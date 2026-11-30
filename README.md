@@ -9,6 +9,10 @@ MRI실 신입 방사선사가 되어, 환자 몸과 차트를 보고 **금속을
 
 ## 실행 방법
 
+**바로 해보기 (Windows):** [WatchOutForMetal.exe 다운로드](https://github.com/gusdnr0909-kwak/watch-out-for-metal/raw/download/WatchOutForMetal.exe) 후 더블클릭. "Windows의 PC 보호" 창이 뜨면 *추가 정보 → 실행*.
+
+**Godot로 열기:**
+
 1. [Godot 4.3](https://godotengine.org/download/archive/4.3-stable/) 이상(표준판)을 설치합니다.
 2. Godot에서 이 폴더의 `project.godot` 를 열고 **F5**(실행)를 누릅니다.
 3. Windows/macOS/Linux 실행 파일이 필요하면 에디터의 *프로젝트 → 내보내기* 에서 내보내기 템플릿을 받아 만들 수 있습니다. (모바일도 같은 메뉴)
