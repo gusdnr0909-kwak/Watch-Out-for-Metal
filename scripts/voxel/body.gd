@@ -242,7 +242,10 @@ func _front_z(x: int, y: int) -> int:
 func _face(skin: int) -> void:
 	var dark := _col("#2a2422")
 	var brow := _col(HAIR[int(p.get("hair_color", 1)) % HAIR.size()])
-	var mouth := _col("#b0574f")
+	var skin_c: Color = colors[skin]
+	var fem_face: bool = p.get("sex", "M") == "F"
+	var mouth := _col(skin_c.darkened(0.32).lerp(Color("#a8524a"), 0.45 if fem_face else 0.2).to_html(false))
+	var nose := _col(skin_c.darkened(0.14).to_html(false))
 	if p.get("weird", false):
 		dark = _col(W_BLACK)
 		brow = dark
@@ -253,9 +256,10 @@ func _face(skin: int) -> void:
 		_put(x, eye_y, _front_z(x, eye_y), dark, Part.HEAD)
 		for bx in [s * 2, s * 3]:
 			_put(bx, eye_y + 2, _front_z(bx, eye_y + 2), brow, Part.HEAD)
-	for mx in range(-1, 2):
+	for mx in (range(-1, 2) if fem_face else range(-1, 1)):
 		_put(mx, eye_y - 3, _front_z(mx, eye_y - 3), mouth, Part.HEAD)
-	_put(0, eye_y - 1, face_z + 1, skin, Part.HEAD)  # 코
+	if not p.get("weird", false):
+		_put(0, eye_y - 1, _front_z(0, eye_y - 1), nose, Part.HEAD)  # 코 (평면 그림에서는 한 칸 그늘)
 	if p.get("sex", "M") == "F" and not p.get("weird", false):
 		var blush := _col("#e8a6a0")
 		for s in [-1, 1]:
@@ -430,16 +434,22 @@ func _is_torso(pt: int) -> bool:
 
 ## 이상한 캐릭터의 둥근 안경. AI 글라스와 같은 물건이지만 흑백이라 알아보기 어렵게 (확정: 스포 방지)
 func _weird_glasses() -> void:
+	# 둥근 테 두 개 (렌즈 안은 하얗게 비어 눈이 안 보임), 가운데 다리, 양옆 안경다리
 	var k := _col(W_BLACK)
+	var wh := _col(W_WHITE)
 	for s in [-1, 1]:
-		var cx: float = s * 2.3
-		for y in range(eye_y - 3, eye_y + 4):
-			for x in range(int(cx) - 3, int(cx) + 4):
-				var d := Vector2(x - cx, y - eye_y).length()
-				if d >= 1.7 and d <= 2.6:
-					_put(x, y, _front_z(x, y) + 1, k, Part.HEAD)
-		_put(int(round(s * (head_r.x - 0.5))), eye_y, _front_z(int(round(s * (head_r.x - 0.5))), eye_y) + 1, k, Part.HEAD)
-	_put(0, eye_y + 1, _front_z(0, eye_y + 1) + 1, k, Part.HEAD)
+		var cx: int = s * 2
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var x: int = cx + dx
+				var y: int = eye_y + dy
+				var c := wh if (dx == 0 and dy == 0) else k
+				if abs(dx) == 1 and abs(dy) == 1:
+					c = k
+				_put(x, y, _front_z(x, y), c, Part.HEAD)
+		var tx: int = s * 4
+		_put(tx, eye_y, _front_z(tx, eye_y), k, Part.HEAD)
+	_put(0, eye_y, _front_z(0, eye_y), k, Part.HEAD)
 
 
 ## 흑백 1비트 정장: 바둑판 디더링(회색), 앞섶은 흰 셔츠와 검은 넥타이
@@ -448,7 +458,7 @@ func _weird_suit(cells: Dictionary, top: bool) -> Dictionary:
 	var wh := Color(W_WHITE)
 	var bk := Color(W_BLACK)
 	for c in cells:
-		var col := wh if (c.x + c.y + c.z) % 2 == 0 else bk
+		var col := wh if posmod(c.x + c.y, 2) == 0 else bk
 		if top and c.z > 0 and abs(c.x) <= 1 and c.y >= y_chest - 3:
 			col = bk if c.x == 0 else wh
 		out[c] = col

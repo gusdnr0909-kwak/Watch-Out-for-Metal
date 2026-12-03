@@ -1,24 +1,23 @@
 extends Control
-## 근무 화면 왼쪽: 환자 3D 복셀 인형. 돌리기(8방향), 확대(3단계), 환복, 돋보기, 터치.
-## 저해상도로 렌더하고 2배 확대해서 도트 그림처럼 보이게 합니다.
+## 근무 화면 왼쪽: 환자 평면 도트 그림 (확정: 평면, 돌리기는 앞/뒤만).
+## 복셀 몸 데이터(VoxelBody)를 앞/뒤로 정사영해 한 장짜리 도트 그림으로 만듭니다.
+## 확대(3단계), 위아래 이동, 환복, 돋보기, 터치.
 
 signal touched(kind: String, index: int)   # item / change / wrong / weird
 
-const SHRINK := 2
-const L_BODY := 1
-const L_CLOTH := 2
-const L_OUTER := 4
-const L_UNDER := 8
-const L_PROTRUDE := 16
-const ZOOM_DIST := [4.1, 2.15, 1.2]
-const CENTER := Vector3(0, 0.98, 0)
+const M := 6                     # 그림 가장자리 여백(칸)
+const SCALES := [8.0, 13.0, 20.0]
+const LENS_R := 46.0
+const INK := Color("#26302f")
 
-var svc: SubViewportContainer
-var vp: SubViewport
-var cam: Camera3D
-var world: Node3D
-var patient_node: Node3D
-var spin: Node3D
+# 칸마다 붙는 정보: 종류
+const K_BODY := 1
+const K_STREET := 2
+const K_GOWN := 3
+const K_WEIRD := 4
+const K_ITEM := 5        # 겉 물건 / 삐져나온 옷
+const K_UNDER := 6       # 검사복 안쪽 물건·옷 (돋보기로)
+
 var overlay: Control
 var bubble: PanelContainer
 var bubble_label: Label
@@ -26,15 +25,23 @@ var bubble_time := 0.0
 
 var p: Dictionary = {}
 var body: VoxelBody
-var item_nodes := {}
-var cloth_node: Node3D = null
-var gown_node: Node3D = null
-var gown_mat: ShaderMaterial = null
-var yaw := 0.0
-var yaw_target := 0.0
+var iw := 0
+var ih := 0
+## 층별 칸: [{cells: Dictionary(Vector3i->Color), kind, index}]
+var layers: Array = []
+## 시점별 결과: {"front": {...}, "back": {...}}  각 {img_n, img_l, id_n, id_l, tex}
+var views := {}
+var tex: ImageTexture
+var item_boxes := {}     # 시점 -> {index: Rect2i}
+var cloth_box := {}      # 시점 -> Rect2i
+var has_cloth := false
+
+var facing := "front"
+var flip := 1.0          # 돌릴 때 가로 폭 (1 -> 0 -> 1)
+var flip_dir := 0.0
 var zoom := 0
-var focus := CENTER
-var focus_target := CENTER
+var focus := Vector2.ZERO
+var focus_target := Vector2.ZERO
 var lens_unlocked := false
 var lens_on := false
 var lens_pos := Vector2.ZERO
@@ -45,26 +52,13 @@ var walk_dir := 0.0
 var walk_target := 0.0
 var walk_done: Callable = Callable()
 var t := 0.0
-var dragging := false
+var bob := 0.0
+var shown := false
 
 
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	svc = SubViewportContainer.new()
-	svc.stretch = true
-	svc.stretch_shrink = SHRINK
-	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.full(svc)
-	add_child(svc)
-	vp = SubViewport.new()
-	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_DISABLED
-	vp.transparent_bg = false
-	svc.add_child(vp)
-	world = Node3D.new()
-	vp.add_child(world)
-	_build_room()
 	overlay = Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.full(overlay)
@@ -78,179 +72,55 @@ func _ready() -> void:
 	add_child(bubble)
 
 
-func _build_room() -> void:
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#d3dee0")
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("#e8f0f2")
-	e.ambient_light_energy = 0.55
-	env.environment = e
-	world.add_child(env)
-	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-35, -30, 0)
-	key.light_energy = 0.85
-	world.add_child(key)
-	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-10, 150, 0)
-	fill.light_energy = 0.35
-	world.add_child(fill)
-	# 바닥 원판
-	var floor_mi := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.75
-	cyl.bottom_radius = 0.75
-	cyl.height = 0.04
-	cyl.radial_segments = 16
-	floor_mi.mesh = cyl
-	var fm := StandardMaterial3D.new()
-	fm.albedo_color = Color("#b9c7cb")
-	floor_mi.material_override = fm
-	floor_mi.position = Vector3(0, -0.02, 0)
-	world.add_child(floor_mi)
-	# 뒷벽 키 재는 눈금
-	var wall := MeshInstance3D.new()
-	var wm := BoxMesh.new()
-	wm.size = Vector3(0.06, 2.1, 0.02)
-	wall.mesh = wm
-	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color("#eef3f4")
-	wall.material_override = wmat
-	wall.position = Vector3(-0.85, 1.05, -0.6)
-	world.add_child(wall)
-	for i in 21:
-		var tick := MeshInstance3D.new()
-		var tm := BoxMesh.new()
-		tm.size = Vector3(0.05 if i % 5 == 0 else 0.03, 0.006, 0.01)
-		tick.mesh = tm
-		var tmat := StandardMaterial3D.new()
-		tmat.albedo_color = Color("#6b7c84")
-		tick.material_override = tmat
-		tick.position = Vector3(-0.85 + (0.0 if i % 5 == 0 else 0.01), i * 0.1, -0.585)
-		world.add_child(tick)
-	cam = Camera3D.new()
-	cam.fov = 32
-	cam.current = true
-	world.add_child(cam)
-	_update_cam(true)
-
-
 # ------------------------------------------------------------------ 환자 만들기
 
 func set_patient(patient: Dictionary) -> void:
 	clear()
 	p = patient
 	body = VoxelBody.new(p)
-	patient_node = Node3D.new()
-	world.add_child(patient_node)
-	spin = Node3D.new()
-	patient_node.add_child(spin)
-	yaw = 0.0
-	yaw_target = 0.0
+	iw = body.W + M * 2
+	ih = body.H + M * 2
+	facing = "front"
+	flip = 1.0
+	flip_dir = 0.0
 	walk = 0.0
 	walk_dir = 0.0
 	walk_done = Callable()
 	zoom = 0
-	focus_target = CENTER
-	_add_mesh(body.body_cells(), L_BODY, {"kind": "body"}, false)
-	var street := body.street_top_cells()
-	var bottom := body.street_bottom_cells()
-	for k in bottom:
-		if not street.has(k):
-			street[k] = bottom[k]
-	if p.get("weird", false):
-		_add_mesh(street, L_CLOTH, {"kind": "weird"}, false)
-	else:
-		cloth_node = _add_mesh(street, L_CLOTH, {"kind": "street"}, false)
-	_rebuild_items()
-	if p.get("weird", false):
-		_flat_1bit(spin)
-	_update_cam(true)
-	queue_redraw()
-
-
-## 이상한 캐릭터는 명암 없는 흑백 1비트로
-func _flat_1bit(n: Node) -> void:
-	for c in n.get_children():
-		if c is MeshInstance3D:
-			(c as MeshInstance3D).material_override = VoxelMesh.material(false, true)
-		_flat_1bit(c)
+	focus_target = _home()
+	focus = focus_target
+	shown = true
+	_rebuild()
 
 
 func clear() -> void:
-	if patient_node:
-		patient_node.queue_free()
-	patient_node = null
-	item_nodes.clear()
-	cloth_node = null
-	gown_node = null
-	gown_mat = null
+	shown = false
+	layers.clear()
+	views.clear()
 	lens_on = false
-	bubble.visible = false
+	if bubble:
+		bubble.visible = false
+	queue_redraw()
 
 
-func _add_mesh(cells: Dictionary, layer: int, meta: Dictionary, lens: bool) -> Node3D:
-	var holder := StaticBody3D.new()
-	holder.collision_layer = layer
-	holder.collision_mask = 0
-	for k in meta:
-		holder.set_meta(k, meta[k])
-	var mi := MeshInstance3D.new()
-	mi.mesh = VoxelMesh.build(cells)
-	if lens:
-		gown_mat = VoxelMesh.material(true)
-		mi.material_override = gown_mat
-	else:
-		mi.material_override = VoxelMesh.material()
-	holder.add_child(mi)
-	if mi.mesh.get_surface_count() > 0:
-		var cs := CollisionShape3D.new()
-		cs.shape = mi.mesh.create_trimesh_shape()
-		holder.add_child(cs)
-	spin.add_child(holder)
-	return holder
+func _home() -> Vector2:
+	# 몸 전체가 보이는 기준: 그림 가운데, 발이 바닥 근처
+	return Vector2(iw * 0.5, M + body.H - body.h * 0.52)
 
 
-func _add_box_item(cells: Dictionary, layer: int, index: int) -> Node3D:
-	var holder := StaticBody3D.new()
-	holder.collision_layer = layer
-	holder.collision_mask = 0
-	holder.set_meta("kind", "item")
-	holder.set_meta("index", index)
-	var mi := MeshInstance3D.new()
-	mi.mesh = VoxelMesh.build(cells)
-	mi.material_override = VoxelMesh.material()
-	holder.add_child(mi)
-	var lo := Vector3(1e9, 1e9, 1e9)
-	var hi := -lo
-	for c in cells:
-		var v := Vector3(c)
-		lo = Vector3(min(lo.x, v.x), min(lo.y, v.y), min(lo.z, v.z))
-		hi = Vector3(max(hi.x, v.x), max(hi.y, v.y), max(hi.z, v.z))
-	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = (hi - lo + Vector3.ONE * 1.6) * VoxelMesh.S
-	cs.shape = bs
-	cs.position = (lo + hi) * 0.5 * VoxelMesh.S + Vector3(0, 0.5, 0) * VoxelMesh.S
-	holder.add_child(cs)
-	holder.set_meta("aabb", AABB(lo * VoxelMesh.S - Vector3(0.5, 0, 0.5) * VoxelMesh.S, (hi - lo + Vector3.ONE) * VoxelMesh.S))
-	spin.add_child(holder)
-	return holder
-
-
-func _rebuild_items() -> void:
-	for k in item_nodes:
-		var arr: Array = item_nodes[k]
-		for n in arr:
-			if is_instance_valid(n):
-				n.queue_free()
-	item_nodes.clear()
+func _rebuild() -> void:
+	layers.clear()
 	var changed: bool = p.get("changed", false)
-	var street_cells := {}
-	if not changed and cloth_node:
-		street_cells = body.street_top_cells()
-		street_cells.merge(body.street_bottom_cells())
+	var weird: bool = p.get("weird", false)
+	layers.append({"cells": body.body_cells(), "kind": K_BODY, "index": -1})
+	var street := {}
+	if not changed:
+		street = body.street_top_cells()
+		street.merge(body.street_bottom_cells())
+		layers.append({"cells": street, "kind": K_WEIRD if weird else K_STREET, "index": -1})
+	else:
+		layers.append({"cells": body.gown_cells(), "kind": K_GOWN, "index": -1})
+	has_cloth = not changed and not weird
 	var items: Array = p["items"]
 	var item_cells := {}
 	for i in items.size():
@@ -265,71 +135,223 @@ func _rebuild_items() -> void:
 		if not changed:
 			var hidden := false
 			for c in cells:
-				if street_cells.has(c):
+				if street.has(c):
 					hidden = true
 					break
 			if hidden:
 				continue
 		item_cells.merge(cells)
-		var layer := L_OUTER if it["layer"] == "outer" else L_UNDER
-		item_nodes[i] = [_add_box_item(cells, layer, i)]
-	if not changed:
+		var k := K_ITEM if it["layer"] == "outer" else K_UNDER
+		layers.append({"cells": cells, "kind": k, "index": i})
+	if changed:
+		var skip := item_cells.duplicate()
+		for i in items.size():
+			var it: Dictionary = items[i]
+			if it["removed"] or it["kind"] != "layered":
+				continue
+			var parts := body.layered_cells(it, skip)
+			layers.append({"cells": parts[0], "kind": K_UNDER, "index": i})
+			if not parts[1].is_empty():
+				layers.append({"cells": parts[1], "kind": K_ITEM, "index": i})
+	for v in ["front", "back"]:
+		views[v] = _project(v)
+	_compose()
+
+
+## 정사영: 칸마다 가장 앞(또는 뒤)의 칸이 보입니다. 층 우선순위는 뒤에 쌓인 층이 이깁니다.
+func _project(view: String) -> Dictionary:
+	var n := iw * ih
+	var depth_n := PackedInt32Array()
+	var depth_l := PackedInt32Array()
+	depth_n.resize(n)
+	depth_l.resize(n)
+	depth_n.fill(-100000)
+	depth_l.fill(-100000)
+	var col_n: Array[Color] = []
+	var col_l: Array[Color] = []
+	col_n.resize(n)
+	col_l.resize(n)
+	var id_n := PackedInt32Array()
+	var id_l := PackedInt32Array()
+	id_n.resize(n)
+	id_l.resize(n)
+	var back := view == "back"
+	for li in layers.size():
+		var L: Dictionary = layers[li]
+		var kind: int = L["kind"]
+		var cells: Dictionary = L["cells"]
+		var code := li + 1
+		for c in cells:
+			var v: Vector3i = c
+			var px := v.x + body.OX + M
+			if back:
+				px = (body.W - 1 - (v.x + body.OX)) + M
+			var py := (body.H - 1 - v.y) + M
+			if px < 0 or py < 0 or px >= iw or py >= ih:
+				continue
+			var k := py * iw + px
+			var d := -v.z if back else v.z
+			d = d * 4 + (1 if kind >= K_GOWN else 0)   # 같은 깊이면 옷·물건이 위로
+			var col = cells[c]
+			var cc: Color = col if col is Color else Color.WHITE
+			if d >= depth_n[k]:
+				depth_n[k] = d
+				col_n[k] = cc
+				id_n[k] = code
+			if kind != K_GOWN and d >= depth_l[k]:
+				depth_l[k] = d
+				col_l[k] = cc
+				id_l[k] = code
+	var img_n := _paint(col_n, id_n, depth_n)
+	var img_l := _paint(col_l, id_l, depth_l)
+	# 물건 상자 (안경 테두리용): 실제로 보이는 칸만
+	var boxes := {}
+	var cbox := Rect2i()
+	var has_c := false
+	for k in n:
+		var code: int = id_n[k]
+		if code == 0:
+			code = id_l[k]
+			if code == 0:
+				continue
+			if int(layers[code - 1]["kind"]) != K_UNDER:
+				continue
+		var L: Dictionary = layers[code - 1]
+		var kind: int = L["kind"]
+		var pt := Vector2i(k % iw, k / iw)
+		if kind == K_ITEM or kind == K_UNDER:
+			var idx: int = L["index"]
+			boxes[idx] = (boxes[idx] as Rect2i).expand(pt) if boxes.has(idx) else Rect2i(pt, Vector2i.ZERO)
+		elif kind == K_STREET and id_n[k] == code:
+			cbox = cbox.expand(pt) if has_c else Rect2i(pt, Vector2i.ZERO)
+			has_c = true
+	return {"img_n": img_n, "img_l": img_l, "id_n": id_n, "id_l": id_l, "boxes": boxes, "cloth": cbox}
+
+
+## 평면 도트로 칠하기: 가장자리만 살짝 어둡게, 바깥 테두리는 잉크색
+func _paint(cols: Array[Color], ids: PackedInt32Array, depth: PackedInt32Array) -> Image:
+	var img := Image.create(iw, ih, false, Image.FORMAT_RGBA8)
+	var weird: bool = p.get("weird", false)
+	for y in ih:
+		for x in iw:
+			var k := y * iw + x
+			if ids[k] == 0:
+				var edge := false
+				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = x + o.x
+					var ny: int = y + o.y
+					if nx >= 0 and ny >= 0 and nx < iw and ny < ih and ids[ny * iw + nx] != 0:
+						edge = true
+						break
+				if edge:
+					img.set_pixel(x, y, Color("#141414") if weird else INK)
+				continue
+			var c: Color = cols[k]
+			if not weird:
+				# 다른 층과 맞닿거나 깊이가 크게 꺾이는 곳: 한 톤 어둡게 (평면 느낌 유지)
+				var shade := 1.0
+				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+					var nx: int = x + o.x
+					var ny: int = y + o.y
+					if nx < 0 or ny < 0 or nx >= iw or ny >= ih:
+						continue
+					var nk := ny * iw + nx
+					if ids[nk] != 0 and ids[nk] != ids[k] and depth[nk] > depth[k] + 4:
+						shade = 0.82
+						break
+				# 왼쪽 위에서 빛: 오른쪽 끝 한 줄은 살짝 어둡게
+				if x + 1 < iw and ids[k + 1] == 0:
+					shade = min(shade, 0.88)
+				c = Color(c.r * shade, c.g * shade, c.b * shade, 1.0)
+			img.set_pixel(x, y, c)
+	return img
+
+
+## 돋보기 원 안은 검사복 없는 그림을 칸 단위로 섞어서 보여 줍니다 (도트 계단 그대로)
+func _compose() -> void:
+	if views.is_empty():
 		return
-	var skip := item_cells.duplicate()
-	for i in items.size():
-		var it: Dictionary = items[i]
-		if it["removed"] or it["kind"] != "layered":
-			continue
-		var parts := body.layered_cells(it, skip)
-		var nodes := []
-		var a := _add_mesh(parts[0], L_UNDER, {"kind": "item", "index": i}, false)
-		a.set_meta("aabb", _aabb_of(parts[0]))
-		nodes.append(a)
-		if not parts[1].is_empty():
-			var b := _add_mesh(parts[1], L_PROTRUDE, {"kind": "item", "index": i}, false)
-			b.set_meta("aabb", _aabb_of(parts[1]))
-			nodes.append(b)
-		item_nodes[i] = nodes
+	var V: Dictionary = views[facing]
+	var img: Image = (V["img_n"] as Image).duplicate()
+	if lens_on and p.get("changed", false):
+		var sc := _scale()
+		var org := _origin()
+		for y in ih:
+			for x in iw:
+				var sp := org + (Vector2(x, y) + Vector2(0.5, 0.5)) * sc
+				if sp.distance_to(lens_pos) <= LENS_R:
+					img.set_pixel(x, y, (V["img_l"] as Image).get_pixel(x, y))
+	if tex == null or tex.get_width() != iw or tex.get_height() != ih:
+		tex = ImageTexture.create_from_image(img)
+	else:
+		tex.update(img)
+	queue_redraw()
 
 
-func _aabb_of(cells: Dictionary) -> AABB:
-	var lo := Vector3(1e9, 1e9, 1e9)
-	var hi := -lo
-	for c in cells:
-		var v := Vector3(c)
-		lo = Vector3(min(lo.x, v.x), min(lo.y, v.y), min(lo.z, v.z))
-		hi = Vector3(max(hi.x, v.x), max(hi.y, v.y), max(hi.z, v.z))
-	if cells.is_empty():
-		return AABB()
-	return AABB(lo * VoxelMesh.S - Vector3(0.5, 0, 0.5) * VoxelMesh.S, (hi - lo + Vector3.ONE) * VoxelMesh.S)
+func _scale() -> float:
+	return SCALES[zoom]
+
+
+## 그림 왼쪽 위의 화면 좌표 (확대·이동·걸어오기 반영)
+func _origin() -> Vector2:
+	var sc := _scale()
+	var c := Vector2(size.x * 0.5, size.y * (0.5 if zoom == 0 else 0.45))
+	var o := c - focus * sc
+	o.x += walk * size.x
+	o.y -= bob
+	return o.round()
+
+
+func _to_pixel(at: Vector2) -> Vector2i:
+	var sc := _scale()
+	var org := _origin()
+	var w := iw * sc
+	var lx: float = (at.x - org.x - w * 0.5) / max(0.05, flip) + w * 0.5
+	return Vector2i(floor(lx / sc), floor((at.y - org.y) / sc))
 
 
 ## 검사복으로 환복 (최초 1회 필수: 확정)
 func change_clothes() -> void:
 	p["changed"] = true
-	if cloth_node:
-		cloth_node.queue_free()
-		cloth_node = null
-	gown_node = _add_mesh(body.gown_cells(), L_CLOTH, {"kind": "gown"}, true)
-	_rebuild_items()
-	queue_redraw()
+	_rebuild()
 
 
 func remove_item(index: int) -> void:
 	p["items"][index]["removed"] = true
-	if item_nodes.has(index):
-		for n in item_nodes[index]:
-			if is_instance_valid(n):
-				n.queue_free()
-		item_nodes.erase(index)
-	if p["items"][index]["kind"] == "layered":
-		_rebuild_items()
+	_rebuild()
+
+
+# ------------------------------------------------------------------ 그리기
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#d3dee0"))
+	if not shown or tex == null:
+		return
+	var sc := _scale()
+	var org := _origin()
+	# 키 재는 눈금 (10cm마다, 칸 = 3cm)
+	var foot_y := org.y + (M + body.H) * sc
+	var rx := org.x - 8.0 * sc - walk * size.x
+	var cm := sc / 3.0
+	draw_rect(Rect2(rx - 6, foot_y - 200 * cm, 12, 200 * cm), Color("#eef3f4"))
+	for i in 21:
+		var yy := foot_y - i * 10 * cm
+		var wlen := 10.0 if i % 5 == 0 else 5.0
+		draw_rect(Rect2(rx - 6, yy - 1, wlen, 2), Color("#6b7c84"))
+	# 바닥 그림자
+	var cx := org.x + iw * sc * 0.5
+	draw_set_transform(Vector2(cx, foot_y - 1.0 * sc), 0, Vector2(1, 0.22))
+	draw_circle(Vector2.ZERO, body.W * 0.42 * sc, Color(0.42, 0.5, 0.53, 0.35))
+	draw_set_transform(Vector2.ZERO)
+	# 몸 (돌릴 때 가로로 접었다 펴기)
+	var w := iw * sc * flip
+	draw_texture_rect(tex, Rect2(Vector2(cx - w * 0.5, org.y), Vector2(w, ih * sc)), false)
 
 
 # ------------------------------------------------------------------ 입력
 
 func _gui_input(event: InputEvent) -> void:
-	if not enabled or patient_node == null or walk_dir != 0.0:
+	if not enabled or not shown or walk_dir != 0.0:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -347,31 +369,29 @@ func _gui_input(event: InputEvent) -> void:
 			zoom_in(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			zoom_out()
-		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
-			dragging = mb.pressed
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		if lens_on:
 			lens_pos = mm.position
 			_update_lens()
-		if dragging:
-			yaw -= mm.relative.x * 0.012
-			yaw_target = yaw
 
 
-func rotate_step(dir: int) -> void:
-	yaw_target = round((yaw_target + dir * PI / 4.0) / (PI / 4.0)) * (PI / 4.0)
+## 앞/뒤 뒤집기 (확정: 돌리기는 앞과 뒤만)
+func rotate_step(_dir: int) -> void:
+	if not shown or flip_dir != 0.0:
+		return
+	flip_dir = -1.0
 	Sfx.play("tick", 1.3)
 
 
 func zoom_in(at: Vector2) -> void:
-	if zoom >= 2:
+	if zoom >= 2 or not shown:
 		return
-	var hit := _ray(at, L_BODY | L_CLOTH | L_OUTER | L_PROTRUDE)
+	var px := _to_pixel(at)
 	zoom += 1
-	if not hit.is_empty():
-		var pos: Vector3 = hit["position"]
-		focus_target = Vector3(pos.x, pos.y, 0)
+	focus_target = Vector2(clamp(px.x, 0, iw), clamp(px.y, 0, ih)) + Vector2(0.5, 0.5)
+	focus = focus_target
+	_compose()
 	Sfx.play("tick", 1.6)
 
 
@@ -380,50 +400,41 @@ func zoom_out() -> void:
 		return
 	zoom -= 1
 	if zoom == 0:
-		focus_target = CENTER
+		focus_target = _home()
+	focus = focus_target
+	_compose()
 	Sfx.play("tick", 1.1)
 
 
 func pan(dy: float) -> void:
-	focus_target.y = clamp(focus_target.y + dy, 0.05, 2.0)
+	if not shown:
+		return
+	focus_target.y = clamp(focus_target.y - dy / VoxelMesh.S, M, ih - M)
 
 
 func _update_lens() -> void:
-	if gown_mat:
-		gown_mat.set_shader_parameter("lens_on", lens_on)
-		gown_mat.set_shader_parameter("lens_center", lens_pos / SHRINK)
-		gown_mat.set_shader_parameter("lens_radius", 46.0 / SHRINK)
+	_compose()
 	overlay.queue_redraw()
 
 
-func _ray(at: Vector2, mask: int) -> Dictionary:
-	var vpos := at / SHRINK
-	var from := cam.project_ray_origin(vpos)
-	var dir := cam.project_ray_normal(vpos)
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 20.0, mask)
-	var space := vp.find_world_3d().direct_space_state
-	return space.intersect_ray(q)
-
-
 func _click(at: Vector2) -> void:
-	var in_lens := lens_on and at.distance_to(lens_pos) <= 46.0
-	var mask := L_BODY | L_OUTER | L_PROTRUDE
-	if in_lens:
-		mask |= L_UNDER
-	else:
-		mask |= L_CLOTH
-	var hit := _ray(at, mask)
-	if hit.is_empty():
+	var px := _to_pixel(at)
+	if px.x < 0 or px.y < 0 or px.x >= iw or px.y >= ih:
 		return
-	var col: Object = hit["collider"]
-	var kind: String = col.get_meta("kind", "body")
+	var V: Dictionary = views[facing]
+	var k := px.y * iw + px.x
+	var in_lens: bool = lens_on and at.distance_to(lens_pos) <= LENS_R and p.get("changed", false)
+	var code: int = (V["id_l"] if in_lens else V["id_n"])[k]
+	if code == 0:
+		return
 	if p.get("weird", false):
 		touched.emit("weird", -1)
 		return
-	match kind:
-		"item":
-			touched.emit("item", int(col.get_meta("index")))
-		"street":
+	var L: Dictionary = layers[code - 1]
+	match int(L["kind"]):
+		K_ITEM, K_UNDER:
+			touched.emit("item", int(L["index"]))
+		K_STREET:
 			touched.emit("change", -1)
 		_:
 			touched.emit("wrong", -1)
@@ -432,23 +443,23 @@ func _click(at: Vector2) -> void:
 # ------------------------------------------------------------------ 움직임
 
 func walk_in(done: Callable) -> void:
-	if patient_node == null:
+	if not shown:
 		return
-	walk = -2.2
+	walk = -0.9
 	walk_target = 0.0
-	walk_dir = 1.0
+	walk_dir = 1.6
 	walk_done = done
-	patient_node.position.x = walk
 
 
 func walk_out(angry: bool, done: Callable) -> void:
-	if patient_node == null:
+	if not shown:
 		done.call()
 		return
-	walk_target = -2.6 if angry else 2.4
-	walk_dir = -2.4 if angry else 1.2
+	walk_target = -1.0 if angry else 1.0
+	walk_dir = -2.2 if angry else 1.3
 	walk_done = done
-	yaw_target = -PI / 2 if angry else PI / 2
+	if facing != "front":
+		facing = "front"
 	lens_on = false
 	_update_lens()
 
@@ -467,71 +478,71 @@ func say(text: String, sec := 1.8) -> void:
 
 func _process(delta: float) -> void:
 	t += delta
-	yaw = lerp_angle(yaw, yaw_target, min(1.0, delta * 10.0))
-	if spin:
-		spin.rotation.y = yaw
-	focus = focus.lerp(focus_target, min(1.0, delta * 8.0))
-	_update_cam(false)
-	if patient_node and walk_dir != 0.0:
-		walk += walk_dir * delta
+	var moved := false
+	if flip_dir != 0.0:
+		flip += flip_dir * delta * 9.0
+		if flip <= 0.0:
+			flip = 0.0
+			flip_dir = 1.0
+			facing = "back" if facing == "front" else "front"
+			_compose()
+		elif flip >= 1.0:
+			flip = 1.0
+			flip_dir = 0.0
+		moved = true
+	if focus.distance_to(focus_target) > 0.01:
+		focus = focus.lerp(focus_target, min(1.0, delta * 10.0))
+		moved = true
+	if shown and walk_dir != 0.0:
+		walk += walk_dir * delta * 0.6
 		var arrived := (walk_dir > 0 and walk >= walk_target) or (walk_dir < 0 and walk <= walk_target)
+		bob = abs(sin(t * 14.0)) * 6.0
 		if arrived:
 			walk = walk_target
 			walk_dir = 0.0
+			bob = 0.0
 			if walk_done.is_valid():
 				var cb := walk_done
 				walk_done = Callable()
 				cb.call()
-		patient_node.position.x = walk
-		spin.position.y = abs(sin(t * 14.0)) * 0.03
-	elif spin:
-		spin.position.y = 0.0
-	if patient_node and p.get("weird", false):
-		spin.position.x = (0.02 if int(t * 7.0) % 5 == 0 else 0.0)
+		moved = true
+	if shown and p.get("weird", false):
+		var jit := 3.0 if int(t * 7.0) % 5 == 0 else 0.0
+		if jit != bob:
+			bob = jit
+			moved = true
+	if moved:
+		queue_redraw()
+		if lens_on:
+			_compose()
 	if bubble.visible:
 		bubble_time -= delta
 		if bubble_time <= 0:
 			bubble.visible = false
-		elif patient_node:
-			var head := patient_node.global_position + Vector3(0, body.y_head * VoxelMesh.S + 0.25, 0)
-			if not cam.is_position_behind(head):
-				var sp := cam.unproject_position(head) * SHRINK
-				bubble.position = (sp - Vector2(bubble.size.x * 0.5, bubble.size.y + 6)).clamp(Vector2(8, 8), size - bubble.size - Vector2(8, 8))
+		elif shown:
+			var sp := head_screen() - Vector2(0, body.head_r.y * _scale() + 10)
+			bubble.position = (sp - Vector2(bubble.size.x * 0.5, bubble.size.y + 6)).clamp(Vector2(8, 8), size - bubble.size - Vector2(8, 8))
 	if glasses or lens_on:
 		overlay.queue_redraw()
-
-
-func _update_cam(snap: bool) -> void:
-	if cam == null:
-		return
-	var d: float = ZOOM_DIST[zoom]
-	var target := cam.position
-	var want := focus + Vector3(0, 0.12 if zoom == 0 else 0.0, d)
-	if snap:
-		cam.position = want
-	else:
-		cam.position = target.lerp(want, 0.25)
-	cam.look_at(focus + Vector3(0, 0.0, 0), Vector3.UP)
 
 
 # ------------------------------------------------------------------ 안경 테두리, 돋보기 원
 
 func _draw_overlay() -> void:
 	if lens_on:
-		overlay.draw_arc(lens_pos, 46.0, 0, TAU, 40, UI.INK, 3.0)
-		overlay.draw_arc(lens_pos, 49.0, 0, TAU, 40, Color(1, 1, 1, 0.8), 2.0)
+		overlay.draw_arc(lens_pos, LENS_R, 0, TAU, 40, UI.INK, 3.0)
+		overlay.draw_arc(lens_pos, LENS_R + 3, 0, TAU, 40, Color(1, 1, 1, 0.8), 2.0)
 		var hdl := lens_pos + Vector2(33, 33)
 		overlay.draw_line(hdl, hdl + Vector2(26, 26), UI.INK, 7.0)
-	if not glasses or patient_node == null or p.get("weird", false):
+	if not glasses or not shown or p.get("weird", false) or flip < 0.99 or views.is_empty():
 		return
+	var V: Dictionary = views[facing]
 	var rects: Array[Rect2] = []
-	if not p.get("changed", false) and cloth_node:
-		rects.append(_screen_rect(AABB(Vector3(-0.3, 0.7, -0.15), Vector3(0.6, 0.9, 0.3))))
-	for i in item_nodes:
-		var arr: Array = item_nodes[i]
-		for n in arr:
-			if is_instance_valid(n) and n.has_meta("aabb"):
-				rects.append(_screen_rect(n.get_meta("aabb")))
+	if has_cloth:
+		rects.append(_screen_rect(V["cloth"]))
+	var boxes: Dictionary = V["boxes"]
+	for i in boxes:
+		rects.append(_screen_rect(boxes[i]))
 	var dash := 6.0
 	var off := fmod(t * 30.0, dash * 2)
 	for r in rects:
@@ -562,26 +573,16 @@ func _dashed_rect(r: Rect2, dash: float, off: float) -> void:
 			k += 1
 
 
-func _screen_rect(box: AABB) -> Rect2:
-	var xf := spin.global_transform
-	var lo := Vector2(1e9, 1e9)
-	var hi := Vector2(-1e9, -1e9)
-	for i in 8:
-		var c := box.get_endpoint(i)
-		var w := xf * c
-		if cam.is_position_behind(w):
-			continue
-		var sp := cam.unproject_position(w) * SHRINK
-		lo = Vector2(min(lo.x, sp.x), min(lo.y, sp.y))
-		hi = Vector2(max(hi.x, sp.x), max(hi.y, sp.y))
-	if hi.x < lo.x:
-		return Rect2()
-	return Rect2(lo, hi - lo)
+func _screen_rect(r: Rect2i) -> Rect2:
+	var sc := _scale()
+	var org := _origin()
+	return Rect2(org + Vector2(r.position) * sc, Vector2(r.size + Vector2i.ONE) * sc)
 
 
-## 화면 좌표 -> 머리 위치 (말풍선 등)
+## 머리 위치의 화면 좌표 (말풍선 등)
 func head_screen() -> Vector2:
-	if patient_node == null:
+	if not shown:
 		return size * 0.5
-	var head := patient_node.global_position + Vector3(0, body.y_head * VoxelMesh.S, 0)
-	return cam.unproject_position(head) * SHRINK
+	var sc := _scale()
+	var org := _origin()
+	return org + Vector2(iw * 0.5, M + body.H - 1 - body.y_head) * sc
