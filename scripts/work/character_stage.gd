@@ -161,8 +161,18 @@ func set_patient(patient: Dictionary) -> void:
 	else:
 		cloth_node = _add_mesh(street, L_CLOTH, {"kind": "street"}, false)
 	_rebuild_items()
+	if p.get("weird", false):
+		_flat_1bit(spin)
 	_update_cam(true)
 	queue_redraw()
+
+
+## 이상한 캐릭터는 명암 없는 흑백 1비트로
+func _flat_1bit(n: Node) -> void:
+	for c in n.get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).material_override = VoxelMesh.material(false, true)
+		_flat_1bit(c)
 
 
 func clear() -> void:
@@ -262,22 +272,7 @@ func _rebuild_items() -> void:
 		item_nodes[i] = [_add_box_item(cells, layer, i)]
 	if not changed:
 		return
-	for i in items.size():
-		var it: Dictionary = items[i]
-		if it["removed"]:
-			continue
-		if it["kind"] == "bra":
-			var cells := body.bra_cells(it)
-			for c in item_cells:
-				cells.erase(c)
-			var n := _add_mesh(cells, L_UNDER, {"kind": "item", "index": i}, false)
-			n.set_meta("aabb", _aabb_of(cells))
-			item_nodes[i] = [n]
 	var skip := item_cells.duplicate()
-	for i in items.size():
-		var it: Dictionary = items[i]
-		if it["kind"] == "bra" and not it["removed"]:
-			skip.merge(body.bra_cells(it))
 	for i in items.size():
 		var it: Dictionary = items[i]
 		if it["removed"] or it["kind"] != "layered":
@@ -324,7 +319,7 @@ func remove_item(index: int) -> void:
 			if is_instance_valid(n):
 				n.queue_free()
 		item_nodes.erase(index)
-	if p["items"][index]["kind"] == "bra" or p["items"][index]["kind"] == "layered":
+	if p["items"][index]["kind"] == "layered":
 		_rebuild_items()
 
 

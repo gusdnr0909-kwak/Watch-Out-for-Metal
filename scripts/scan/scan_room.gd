@@ -457,8 +457,6 @@ func _build_patient() -> void:
 				var ic := body.item_cells(it, true)
 				skip.merge(ic)
 				cells.merge(ic, true)
-			elif it["kind"] == "bra":
-				cells.merge(body.bra_cells(it), true)
 		for it in p["items"]:
 			if not it["removed"] and it["kind"] == "layered":
 				var parts: Array = body.layered_cells(it, skip)
@@ -476,7 +474,7 @@ func _build_patient() -> void:
 	patient.position = Vector3(0, TABLE_TOP + 0.01 + (-minz) * VoxelMesh.S, 1.05)
 	table.add_child(patient)
 	patient_mi = MeshInstance3D.new()
-	patient_mi.material_override = VoxelMesh.material()
+	patient_mi.material_override = VoxelMesh.material(false, p.get("weird", false))
 	patient.add_child(patient_mi)
 	_rebuild()
 

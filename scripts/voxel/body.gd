@@ -11,6 +11,9 @@ const HAIR := ["#2b2220", "#4a3226", "#6b4a32", "#a37a4c", "#c9a15b", "#7a2f2a",
 const CLOTH := ["#3f5a7a", "#7a2f3a", "#2f4f46", "#d8d2c4", "#2a2d33", "#c9a25a", "#6b4f7a", "#9fb7c9", "#b65b3c", "#5d6b3f"]
 const GOWN := "#a8c7d1"
 const GOWN_DOT := "#93b5c1"
+## 이상한 캐릭터: 흑백 1비트 (확정). 회색 정장은 흑백 바둑판 디더링으로 표현
+const W_WHITE := "#f2f2f2"
+const W_BLACK := "#141414"
 const UNDERWEAR := ["#eeeeee", "#2a2a2e", "#c7d3e0", "#e3c2cb"]
 
 var p: Dictionary
@@ -135,7 +138,7 @@ func _build() -> void:
 	var fem := sex == "F"
 	var skin := _col(SKIN[int(p.get("skin", 1)) % SKIN.size()])
 	if p.get("weird", false):
-		skin = _col("#e8e8e8")
+		skin = _col(W_WHITE)
 
 	y_ankle = 0.05 * h
 	y_knee = 0.28 * h
@@ -184,7 +187,7 @@ func _build() -> void:
 				var e := pow((x) / rx, 2) + pow((z - cz) / rz, 2)
 				if e <= 1.0:
 					_put(x, y, z, skin, Part.TORSO)
-	# 가슴 굴곡: 성별 + 체형별 (확정). 유두 없음, 검사복 안 브래지어 없이 표현 (고증)
+	# 가슴 굴곡: 성별 + 체형별 (확정). 유두 없음. 브래지어는 아예 없음 (확정, 고증)
 	var bsz := 0.0
 	if fem:
 		bsz = (1.4 + 0.3 * build) * sc
@@ -240,6 +243,10 @@ func _face(skin: int) -> void:
 	var dark := _col("#2a2422")
 	var brow := _col(HAIR[int(p.get("hair_color", 1)) % HAIR.size()])
 	var mouth := _col("#b0574f")
+	if p.get("weird", false):
+		dark = _col(W_BLACK)
+		brow = dark
+		mouth = dark
 	face_z = _front_z(0, eye_y)
 	for s in [-1, 1]:
 		var x: int = s * 2
@@ -253,6 +260,8 @@ func _face(skin: int) -> void:
 		var blush := _col("#e8a6a0")
 		for s in [-1, 1]:
 			_put(s * 3, eye_y - 1, _front_z(s * 3, eye_y - 1), blush, Part.HEAD)
+	if p.get("weird", false):
+		_weird_glasses()
 	var beard: int = p.get("beard", 0)
 	if beard > 0:
 		var bc := _col(HAIR[int(p.get("hair_color", 1)) % HAIR.size()])
@@ -289,7 +298,7 @@ func _hair() -> void:
 	var style: String = p.get("hair", "short")
 	var hc := _col(HAIR[int(p.get("hair_color", 1)) % HAIR.size()])
 	if p.get("weird", false):
-		hc = _col("#101010")
+		hc = _col(W_BLACK)
 	if style == "bald":
 		for y in range(eye_y - 1, eye_y + 2):
 			for z in range(-6, 1):
@@ -419,6 +428,33 @@ func _is_torso(pt: int) -> bool:
 	return pt == Part.TORSO or pt == Part.CHEST
 
 
+## 이상한 캐릭터의 둥근 안경. AI 글라스와 같은 물건이지만 흑백이라 알아보기 어렵게 (확정: 스포 방지)
+func _weird_glasses() -> void:
+	var k := _col(W_BLACK)
+	for s in [-1, 1]:
+		var cx: float = s * 2.3
+		for y in range(eye_y - 3, eye_y + 4):
+			for x in range(int(cx) - 3, int(cx) + 4):
+				var d := Vector2(x - cx, y - eye_y).length()
+				if d >= 1.7 and d <= 2.6:
+					_put(x, y, _front_z(x, y) + 1, k, Part.HEAD)
+		_put(int(round(s * (head_r.x - 0.5))), eye_y, _front_z(int(round(s * (head_r.x - 0.5))), eye_y) + 1, k, Part.HEAD)
+	_put(0, eye_y + 1, _front_z(0, eye_y + 1) + 1, k, Part.HEAD)
+
+
+## 흑백 1비트 정장: 바둑판 디더링(회색), 앞섶은 흰 셔츠와 검은 넥타이
+func _weird_suit(cells: Dictionary, top: bool) -> Dictionary:
+	var out := {}
+	var wh := Color(W_WHITE)
+	var bk := Color(W_BLACK)
+	for c in cells:
+		var col := wh if (c.x + c.y + c.z) % 2 == 0 else bk
+		if top and c.z > 0 and abs(c.x) <= 1 and c.y >= y_chest - 3:
+			col = bk if c.x == 0 else wh
+		out[c] = col
+	return out
+
+
 func _paint(cells: Dictionary, hex: String, pattern := "") -> Dictionary:
 	var out := {}
 	var base := Color(hex)
@@ -463,6 +499,8 @@ func street_top_cells() -> Dictionary:
 		if pt == Part.NECK and (style == 3 or style == 2):
 			return y <= y_shoulder + 2 and z < 2
 		return false)
+	if p.get("weird", false):
+		return _weird_suit(cells, true)
 	return _paint(cells, col, "stripe" if style == 5 else "")
 
 
@@ -494,10 +532,12 @@ func street_bottom_cells() -> Dictionary:
 					if get_c(x, y, z) == 0 and abs(x) <= hip_rx * (0.8 + 0.25 * (y_crotch - y) / (y_crotch - low)) and abs(z) <= 3:
 						if abs(x) >= hip_rx * (0.7 + 0.25 * (y_crotch - y) / (y_crotch - low)) - 0.5 or abs(z) >= 2:
 							cells[k] = true
+	if p.get("weird", false):
+		return _weird_suit(cells, false)
 	return _paint(cells, col, "denim" if style == 0 else "")
 
 
-## 검사복: 2칸 바깥 껍질 (속에 1칸짜리 겹쳐 입은 옷, 브래지어, 패치가 숨음)
+## 검사복: 2칸 바깥 껍질 (속에 1칸짜리 겹쳐 입은 옷, 패치가 숨음)
 func gown_cells() -> Dictionary:
 	var sleeve := y_shoulder - 5.5 * sc
 	var hem := y_knee - 1
@@ -558,19 +598,6 @@ func layered_cells(it: Dictionary, skip: Dictionary) -> Array:
 		else:
 			inner[c] = col
 	return [inner, outer]
-
-
-func bra_cells(it: Dictionary) -> Dictionary:
-	var lo := y_chest - 2.6 * sc
-	var hi := y_chest + 1.6 * sc
-	var cells := _shell(1, func(x, y, z, pt):
-		if _is_torso(pt):
-			if y >= lo and y <= hi:
-				return true
-			if y > hi and y <= y_shoulder + 1 and abs(abs(x) - 2.2 * sc) <= 0.6:
-				return true
-		return false)
-	return _paint(cells, it["color"])
 
 
 # ------------------------------------------------------------------ 기준점

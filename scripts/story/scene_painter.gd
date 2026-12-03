@@ -9,7 +9,8 @@ const LH := 137
 const HERO := {"skin": "#edc6a3", "hair": "#2b2220", "top": "#5fa8a0", "bottom": "#3f8077", "style": "short"}
 const DIRECTOR := {"skin": "#e0b590", "hair": "#b9b9b9", "top": "#2a2d33", "bottom": "#2a2d33", "style": "bald", "coat": "#f4f7f7", "s": 1.12}
 const RIVAL := {"skin": "#f0cfb3", "hair": "#4a3226", "top": "#3f5a7a", "bottom": "#2a2d33", "style": "side", "tie": "#d9463b"}
-const WEIRD := {"skin": "#e8e8e8", "hair": "#101010", "top": "#4a4a4a", "bottom": "#4a4a4a", "style": "side", "face": "weird"}
+## 이상한 캐릭터: 흑백 1비트, 회색 정장(디더링), 흑백 둥근 안경 (확정)
+const WEIRD := {"skin": "#f2f2f2", "hair": "#141414", "top": "#f2f2f2", "bottom": "#f2f2f2", "style": "side", "face": "weird", "dither": true, "tie": "#141414", "round_glasses": true}
 const POLICE := {"skin": "#d9a57e", "hair": "#2b2220", "top": "#24344d", "bottom": "#24344d", "style": "cap"}
 const MOM := {"skin": "#edc6a3", "hair": "#4a3226", "top": "#b65b3c", "bottom": "#5d6b3f", "style": "perm"}
 
@@ -222,6 +223,17 @@ func person(x: float, gy: float, o: Dictionary) -> void:
 		coat.a = a
 		P.call(-7, ty, 4, 20, coat)
 		P.call(3, ty, 4, 20, coat)
+	if o.get("dither", false):
+		var bk := Color(0.08, 0.08, 0.08, a)
+		for dy in range(int(ty), int(ty) + 17):
+			for dx in range(-6, 6):
+				if (dx + dy) % 2 != 0 and not (abs(dx) <= 1 and dy < ty + 9):
+					P.call(dx, dy, 1, 1, bk)
+		if pose == "stand" or pose == "slump":
+			for dy in range(28, 44):
+				for dx in [-5, -4, -3, -2, 1, 2, 3, 4]:
+					if (dx + dy) % 2 != 0:
+						P.call(dx, dy, 1, 1, bk)
 	if o.has("tie"):
 		var tie := Color(o["tie"])
 		tie.a = a
@@ -320,6 +332,14 @@ func person(x: float, gy: float, o: Dictionary) -> void:
 	if face == "cry":
 		P.call(-3, ey + 2, 1, 3, Color("#6fc3e8"))
 		P.call(3, ey + 2, 1, 3, Color("#6fc3e8"))
+	if o.get("round_glasses", false):
+		# 흑백 둥근 안경: AI 글라스와 같은 물건이지만 알아보기 어렵게 (스포 방지)
+		for sx in [-3, 2]:
+			P.call(sx - 1, ey - 1, 3, 1, ink)
+			P.call(sx - 1, ey + 1, 3, 1, ink)
+			P.call(sx - 2, ey, 1, 1, ink)
+			P.call(sx + 2, ey, 1, 1, ink)
+		P.call(0, ey - 1, 1, 1, ink)
 	if o.get("glasses", false):
 		# AI 글라스: 청록 둥근 테 + 하얀 렌즈, 흐르는 빛
 		var frame := Color("#4f968f")

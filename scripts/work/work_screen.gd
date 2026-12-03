@@ -265,7 +265,7 @@ func _on_touched(kind: String, index: int) -> void:
 					Sfx.play("gown", 1.4)
 				_:
 					Sfx.play("remove")
-			if it["kind"] == "bra" or it["kind"] == "layered":
+			if it["kind"] == "layered":
 				verb = "벗김"
 			toast("%s %s" % [it["name"], verb], UI.MUTED, 1.6)
 		"wrong":

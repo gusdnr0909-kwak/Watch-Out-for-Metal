@@ -104,6 +104,9 @@ static func _weird(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	p["height"] = 176
 	p["weight"] = 70
 	p["voice"] = 0.55
+	p["top"] = 4
+	p["bottom"] = 1
+	p["beard"] = 0
 	var mixed := []
 	for i in 5:
 		var s: String = _pick(DB.DECOYS, rng)
@@ -170,14 +173,7 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 			"layer": it["layer"], "shape": it["shape"], "color": it["color"],
 			"destroy": it["destroy"], "action": it["action"], "removed": false,
 			"gown_only": it.get("gown_only", false)})
-	# 브래지어 (3일차~)
-	if stage >= 1:
-		var chance := 0.75 if p["sex"] == "F" else 0.03
-		if rng.randf() < chance:
-			var b: Dictionary = _pick(DB.BRAS, rng)
-			p["items"].append({"kind": "bra", "id": b["id"], "name": b["name"], "anchor": "chest",
-				"layer": "under", "shape": "bra", "color": b["color"], "destroy": "burn" if b["id"] != "wirebra" else "projectile",
-				"action": "remove", "removed": false})
+	# 브래지어는 아예 나오지 않음 (확정, 고증)
 	# 겹쳐 입기
 	var lc := DB.layered_chance(day) if day <= 31 else 0.35
 	if rng.randf() < lc:
