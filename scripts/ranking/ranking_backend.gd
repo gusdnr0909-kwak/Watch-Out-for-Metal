@@ -10,7 +10,7 @@ func submit(_entry: Dictionary, done: Callable) -> void:
 	done.call(false)
 
 
-## 상위 n개 가져오기. 끝나면 done.call(entries: Array) 호출. 정렬: 월급 ↓, 패널티 ↑, 날짜 ↑ (동점 규칙: 제안)
+## 상위 n개 가져오기. 끝나면 done.call(entries: Array) 호출. 정렬: 총 소득 ↓, 패널티 ↑, 날짜 ↑ (동점 규칙: 제안)
 func fetch_top(_n: int, done: Callable) -> void:
 	done.call([])
 

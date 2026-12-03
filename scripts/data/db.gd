@@ -251,7 +251,7 @@ const MANUAL := [
 const OPENING := [
 	{"scene": "news", "text": "AI 대리 시험이 들통났다. 면허 3만 건 무효 논란. 그런데 아무도 책임지지 않았다."},
 	{"scene": "lobby_fake", "text": "가짜 자격자가 판치는 세상. 결국 사람들은 한 가지만 믿게 됐다. 실적."},
-	{"scene": "director_graph", "text": "\"우리 병원은 실적만큼 드립니다.\" 그 말 한 마디에 이력서를 냈다."},
+	{"scene": "director_graph", "text": "\"우리 병원은 실적만큼 드립니다.\" 여기서 나를 증명하고, 꿈을 그려 보기로 했다."},
 	{"scene": "gate", "text": "진짜 면허를 쥐고 첫 출근. 이건 내가 제대로 인정받는 '방사선사'가 되기까지의 이야기이다."},
 ]
 
@@ -316,7 +316,8 @@ const ENDINGS := {
 
 const ENDING_ORDER := ["home", "luxury", "promo", "decent", "mom", "fired", "jail", "early", "early2", "volunteer", "dumbworld"]
 
-const DISCLAIMER := "이 게임은 MRI 안전을 재미있게 알리기 위한 픽션입니다. 게임 속 판단 기준은 실제 지침을 단순화한 것이며 의료적 조언이 아닙니다. 실제 검사는 각 병원의 안전 절차와 제품 라벨, 의료진의 판단을 따르세요."
+## 면책 문구 (기획서 원문, 맞춤법만 다듬음)
+const DISCLAIMER := "이 게임 속 세계관은 어디까지나 픽션이며, 게임 속 판단 기준은 실제 지침을 단순화한 것입니다. 실제 검사는 각 병원의 안전 절차와 제품 라벨, 의료진의 판단을 따르세요. 게임을 실제 의료학적 근거로 활용해서는 안 됩니다."
 const CREDITS := [
 	"금속을 조심해!",
 	"",
