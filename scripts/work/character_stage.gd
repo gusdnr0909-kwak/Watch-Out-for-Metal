@@ -148,6 +148,9 @@ func set_patient(patient: Dictionary) -> void:
 	patient_node.add_child(spin)
 	yaw = 0.0
 	yaw_target = 0.0
+	walk = 0.0
+	walk_dir = 0.0
+	walk_done = Callable()
 	zoom = 0
 	focus_target = CENTER
 	_add_mesh(body.body_cells(), L_BODY, {"kind": "body"}, false)
@@ -398,7 +401,7 @@ func _ray(at: Vector2, mask: int) -> Dictionary:
 	var from := cam.project_ray_origin(vpos)
 	var dir := cam.project_ray_normal(vpos)
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 20.0, mask)
-	var space := vp.world_3d.direct_space_state
+	var space := vp.find_world_3d().direct_space_state
 	return space.intersect_ray(q)
 
 
@@ -547,7 +550,7 @@ func _dashed_rect(r: Rect2, dash: float, off: float) -> void:
 		var a: Vector2 = pts[i]
 		var b: Vector2 = pts[i + 1]
 		var len := a.distance_to(b)
-		var dirv := (b - a) / max(0.001, len)
+		var dirv: Vector2 = (b - a) / max(0.001, len)
 		var s := -off
 		var k := 0
 		while s < len:

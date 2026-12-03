@@ -47,8 +47,8 @@ var alarm_beat := 0.0
 var running := false
 var triggered := false
 var knock_t := 0.0
-var cam_base := Vector3(2.75, 2.05, 3.35)
-var cam_look := Vector3(-0.15, 0.95, 0.35)
+var cam_base := Vector3(3.5, 2.35, 4.4)
+var cam_look := Vector3(-0.35, 0.85, 0.55)
 
 
 func _ready() -> void:
@@ -129,21 +129,23 @@ func _build_room() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#c4d0d3")
+	e.background_color = Color("#8e9a9e")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("#e6eef0")
-	e.ambient_light_energy = 0.5
+	e.ambient_light_energy = 0.16
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_white = 1.6
 	env.environment = e
 	world.add_child(env)
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-55, 25, 0)
-	key.light_energy = 0.75
+	key.light_energy = 0.32
 	key.shadow_enabled = true
 	world.add_child(key)
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(1.5, 2.9, 2.0)
 	fill.omni_range = 7.0
-	fill.light_energy = 0.6
+	fill.light_energy = 0.12
 	fill.light_color = Color("#eaf6f8")
 	world.add_child(fill)
 	alarm_light = OmniLight3D.new()
@@ -159,17 +161,17 @@ func _build_room() -> void:
 	world.add_child(flash_light)
 
 	# 바닥: 창백한 타일 + 위험 구역(Zone IV) 노란 선
-	_box(world, Vector3(9, 0.1, 9), Vector3(0, -0.05, 0.4), "#dfe6e7")
+	_box(world, Vector3(9, 0.1, 9), Vector3(0, -0.05, 0.4), "#b7c1c3")
 	for i in range(-7, 8):
-		_box(world, Vector3(9, 0.004, 0.012), Vector3(0, 0.002, 0.4 + i * 0.6), "#c8d3d5")
-		_box(world, Vector3(0.012, 0.004, 9), Vector3(i * 0.6, 0.002, 0.4), "#c8d3d5")
+		_box(world, Vector3(9, 0.004, 0.012), Vector3(0, 0.002, 0.4 + i * 0.6), "#9fabae")
+		_box(world, Vector3(0.012, 0.004, 9), Vector3(i * 0.6, 0.002, 0.4), "#9fabae")
 	for side in [-1, 1]:
-		_box(world, Vector3(0.06, 0.006, 4.6), Vector3(side * 1.75, 0.004, 0.9), "#e0b84a")
-	_box(world, Vector3(3.56, 0.006, 0.06), Vector3(0, 0.004, -1.4), "#e0b84a")
-	_box(world, Vector3(3.56, 0.006, 0.06), Vector3(0, 0.004, 3.2), "#e0b84a")
+		_box(world, Vector3(0.06, 0.006, 4.6), Vector3(side * 1.75, 0.004, 0.9), "#c9a23e")
+	_box(world, Vector3(3.56, 0.006, 0.06), Vector3(0, 0.004, -1.4), "#c9a23e")
+	_box(world, Vector3(3.56, 0.006, 0.06), Vector3(0, 0.004, 3.2), "#c9a23e")
 	# 벽
-	_box(world, Vector3(9, 3.4, 0.1), Vector3(0, 1.7, -2.4), "#d7e1e3")
-	_box(world, Vector3(0.1, 3.4, 9), Vector3(-3.3, 1.7, 0.4), "#cfdadc")
+	_box(world, Vector3(9, 3.4, 0.1), Vector3(0, 1.7, -2.4), "#aebbbf")
+	_box(world, Vector3(0.1, 3.4, 9), Vector3(-3.3, 1.7, 0.4), "#a5b3b7")
 	_box(world, Vector3(9, 0.12, 0.12), Vector3(0, 0.06, -2.33), "#9aa8ad")
 	_box(world, Vector3(0.12, 0.12, 9), Vector3(-3.23, 0.06, 0.4), "#9aa8ad")
 	# 조정실 창 (어두운 유리 + 철망 무늬)
@@ -179,8 +181,8 @@ func _build_room() -> void:
 		_box(world, Vector3(0.075, 0.86, 0.01), Vector3(-3.21, 1.55, -0.1 + i * 0.33), "#3c5761")
 	_box(world, Vector3(0.075, 0.2, 0.5), Vector3(-3.21, 1.25, 1.3), "#5fa8a0", 0.6)   # 모니터 빛
 	# 구리 차폐문
-	_box(world, Vector3(1.3, 2.3, 0.08), Vector3(2.0, 1.15, -2.33), "#b87333")
-	_box(world, Vector3(1.1, 2.15, 0.09), Vector3(2.0, 1.08, -2.32), "#cf8a4e")
+	_box(world, Vector3(1.3, 2.3, 0.08), Vector3(2.0, 1.15, -2.33), "#9a5f2a")
+	_box(world, Vector3(1.1, 2.15, 0.09), Vector3(2.0, 1.08, -2.32), "#b5763f")
 	_box(world, Vector3(0.06, 0.4, 0.06), Vector3(1.6, 1.1, -2.26), "#6b4a32")
 	_box(world, Vector3(0.6, 0.18, 0.02), Vector3(2.0, 2.0, -2.27), "#d9463b")       # 경고판
 	_box(world, Vector3(0.5, 0.06, 0.025), Vector3(2.0, 2.0, -2.26), "#f4f7f7")
@@ -194,12 +196,12 @@ func _build_room() -> void:
 	shell.sides = 28
 	shell.rotation_degrees = Vector3(90, 0, 0)
 	shell.position = Vector3(0, BORE_Y, 0)
-	shell.material = _mat("#eef2f3", 0.0, 0.5)
+	shell.material = _mat("#c9d1d3", 0.0, 0.5)
 	magnet.add_child(shell)
 	var base := CSGBox3D.new()
 	base.size = Vector3(2.0, 0.5, 1.6)
 	base.position = Vector3(0, 0.25, 0)
-	base.material = _mat("#dfe6e8")
+	base.material = _mat("#b4bec1")
 	magnet.add_child(base)
 	var cover := CSGCylinder3D.new()
 	cover.radius = 0.98
@@ -207,7 +209,7 @@ func _build_room() -> void:
 	cover.sides = 28
 	cover.rotation_degrees = Vector3(90, 0, 0)
 	cover.position = Vector3(0, BORE_Y, 0.9)
-	cover.material = _mat("#f6f9f9", 0.0, 0.45)
+	cover.material = _mat("#d3dadc", 0.0, 0.45)
 	magnet.add_child(cover)
 	var bore := CSGCylinder3D.new()
 	bore.operation = CSGShape3D.OPERATION_SUBTRACTION
@@ -235,20 +237,20 @@ func _build_room() -> void:
 	_box(world, Vector3(0.18, 0.04, 0.035), Vector3(0.6, BORE_Y + 0.62, 0.99), "#5fa8a0", 0.5)
 	_box(world, Vector3(1.2, 0.04, 0.02), Vector3(0, 0.62, 0.985), "#5fa8a0")
 	# 테이블 받침
-	_box(world, Vector3(0.62, 0.7, 1.7), Vector3(0, 0.35, 2.05), "#e3e9ea")
+	_box(world, Vector3(0.62, 0.7, 1.7), Vector3(0, 0.35, 2.05), "#bfc8ca")
 	_box(world, Vector3(0.66, 0.06, 1.74), Vector3(0, 0.03, 2.05), "#9aa8ad")
 	_box(world, Vector3(0.56, 0.12, 1.74), Vector3(0, 0.76, 2.05), "#cfd8da")
 	# 움직이는 상판 (환자가 눕는 곳)
 	table = Node3D.new()
 	world.add_child(table)
-	_box(table, Vector3(0.54, 0.06, 2.3), Vector3(0, TABLE_TOP - 0.06, 0), "#f1f4f5")
+	_box(table, Vector3(0.54, 0.06, 2.3), Vector3(0, TABLE_TOP - 0.06, 0), "#cdd5d7")
 	_box(table, Vector3(0.5, 0.04, 2.24), Vector3(0, TABLE_TOP - 0.01, 0), "#3f5a7a")
 	# 머리 코일 받침
 	_box(table, Vector3(0.36, 0.08, 0.3), Vector3(0, TABLE_TOP + 0.02, -1.0), "#cfd8da")
 	debris = Node3D.new()
 	world.add_child(debris)
 	cam = Camera3D.new()
-	cam.fov = 40
+	cam.fov = 38
 	cam.current = true
 	world.add_child(cam)
 	cam.position = cam_base

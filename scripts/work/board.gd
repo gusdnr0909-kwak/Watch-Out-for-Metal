@@ -221,7 +221,7 @@ func _cards() -> String:
 			_row("사진", "(고양이)" if c.get("photo", "") == "cat" else "(본인)").strip_edges(),
 		]
 		var block := "\n".join(lines)
-		var important := bad or c["label"] in ["MR Unsafe", "확인 불가"]
+		var important: bool = bad or c["label"] in ["MR Unsafe", "확인 불가"]
 		for r in p.get("reasons", []):
 			if str(r["why"]).begins_with("전기") and str(r["text"]).find(c["device"]) >= 0:
 				important = true

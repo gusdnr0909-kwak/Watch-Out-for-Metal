@@ -363,6 +363,7 @@ func _toggle_glasses() -> void:
 		glasses_t = -1.0
 		Sfx.play("click")
 	stage.glasses = glasses_on
+	stage.overlay.queue_redraw()
 	board.set_glasses(glasses_on)
 	glasses_anim.queue_redraw()
 

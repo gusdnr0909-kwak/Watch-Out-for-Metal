@@ -714,8 +714,16 @@ func _draw() -> void:
 			person(160, 200, WEIRD.merged({"s": 3.2}))
 		"glasses_hand":
 			r(0, 0, LW, LH, "#0e1a22")
-			r(110, 78, 100, 60, "#e8e8e8")
-			r(100, 96, 20, 40, "#4a4a4a")
+			# 흑백 1비트 손 (이상한 캐릭터)
+			for yy in range(96, 137):
+				for xx in range(96, 132):
+					r(xx, yy, 1, 1, "#141414" if (xx + yy) % 2 == 0 else "#f2f2f2")
+			r(128, 72, 48, 30, "#141414")
+			r(130, 74, 44, 26, "#f2f2f2")
+			for fi in 4:
+				r(132 + fi * 11, 66, 9, 10, "#141414")
+				r(133 + fi * 11, 67, 7, 9, "#f2f2f2")
+			r(126, 100, 12, 37, "#141414")
 			# AI 글라스 (사용자 디자인을 도트로 재해석한 그림)
 			var gt := UI.glasses_tex()
 			var gs := gt.get_size() * 1.6
