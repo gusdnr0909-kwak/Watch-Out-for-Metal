@@ -21,6 +21,22 @@ static var _font: Font = null
 static var _bold: Font = null
 static var _small: Font = null
 static var _theme: Theme = null
+static var _tex := {}
+
+
+## 브랜드 그림 (사용자 제공 로고, AI 글라스 도트 재해석)
+static func tex(name: String) -> Texture2D:
+	if not _tex.has(name):
+		_tex[name] = load("res://assets/brand/%s.png" % name)
+	return _tex[name]
+
+
+static func wordmark() -> Texture2D:
+	return tex("wordmark")
+
+
+static func glasses_tex() -> Texture2D:
+	return tex("ai_glasses_px")
 
 
 static func font() -> Font:

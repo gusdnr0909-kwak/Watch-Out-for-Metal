@@ -96,7 +96,7 @@ func _build_hud() -> void:
 	glasses_anim = Control.new()
 	glasses_anim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glasses_anim.position = Vector2(1180, 34)
-	glasses_anim.size = Vector2(94, 80)
+	glasses_anim.size = Vector2(94, 90)
 	glasses_anim.draw.connect(_draw_glasses)
 	add_child(glasses_anim)
 
@@ -104,14 +104,20 @@ func _build_hud() -> void:
 func _draw_glasses() -> void:
 	if glasses_t < 0:
 		return
+	# AI 글라스(사용자 디자인을 도트로 재해석)가 안경집에서 위로 올라옴 (확정)
 	var k: float = clamp(glasses_t / 0.6, 0.0, 1.0)
-	var y: float = 46.0 - 40.0 * (1.0 - pow(1.0 - k, 3))
-	var col := Color("#13a89e").lerp(Color("#9ffff1"), 0.5 + 0.5 * sin(t * 6.0))
-	for s in [-1, 1]:
-		var c := Vector2(47 + s * 17, y)
-		glasses_anim.draw_rect(Rect2(c - Vector2(13, 9), Vector2(26, 18)), UI.INK, false, 3.0)
-		glasses_anim.draw_rect(Rect2(c - Vector2(11, 7), Vector2(22, 14)), Color(col, 0.35), true)
-	glasses_anim.draw_line(Vector2(43, y - 2), Vector2(51, y - 2), UI.INK, 3.0)
+	var y: float = 40.0 - 36.0 * (1.0 - pow(1.0 - k, 3))
+	var tex := UI.glasses_tex()
+	var sz := tex.get_size() * 1.5
+	var pos := Vector2((glasses_anim.size.x - sz.x) * 0.5, y)
+	glasses_anim.draw_texture_rect(tex, Rect2(pos, sz), false)
+	# 렌즈 위로 흐르는 청록 빛
+	var col := Color("#9ffff1")
+	var sweep := fmod(t * 1.4, 1.6) - 0.3
+	for i in 3:
+		var x := pos.x + sz.x * (sweep + i * 0.03)
+		if x > pos.x + 4 and x < pos.x + sz.x - 4:
+			glasses_anim.draw_rect(Rect2(x, pos.y + 6, 3, sz.y - 12), Color(col, 0.55 - i * 0.15))
 
 
 func _build_pause() -> void:

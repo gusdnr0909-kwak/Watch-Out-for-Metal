@@ -321,11 +321,15 @@ func person(x: float, gy: float, o: Dictionary) -> void:
 		P.call(-3, ey + 2, 1, 3, Color("#6fc3e8"))
 		P.call(3, ey + 2, 1, 3, Color("#6fc3e8"))
 	if o.get("glasses", false):
-		var gc := Color("#13a89e").lerp(Color("#9ffff1"), 0.5 + 0.5 * sin(t * 5.0))
-		P.call(-4, ey - 1, 4, 3, ink)
-		P.call(1, ey - 1, 4, 3, ink)
-		P.call(-3, ey, 2, 1, gc)
-		P.call(2, ey, 2, 1, gc)
+		# AI 글라스: 청록 둥근 테 + 하얀 렌즈, 흐르는 빛
+		var frame := Color("#4f968f")
+		frame.a = a
+		var gc := Color("#f4f7f7").lerp(Color("#9ffff1"), 0.5 + 0.5 * sin(t * 5.0))
+		P.call(-5, ey - 2, 5, 4, frame)
+		P.call(1, ey - 2, 5, 4, frame)
+		P.call(0, ey - 1, 1, 1, frame)
+		P.call(-4, ey - 1, 3, 2, gc)
+		P.call(2, ey - 1, 3, 2, gc)
 	# 손에 든 것
 	var hx := 8.0
 	var hyy := ty + 12
@@ -690,14 +694,18 @@ func _draw() -> void:
 			person(160, 200, WEIRD.merged({"s": 3.2}))
 		"glasses_hand":
 			r(0, 0, LW, LH, "#0e1a22")
-			r(110, 70, 100, 60, "#e8e8e8")
-			r(100, 90, 20, 40, "#4a4a4a")
-			var gc := Color("#13a89e").lerp(Color("#9ffff1"), 0.5 + 0.5 * sin(t * 4.0))
-			for sx in [-1, 1]:
-				r(160 + sx * 26 - 20, 40, 40, 26, "#1e2b31")
-				r(160 + sx * 26 - 17, 43, 34, 20, Color(gc, 0.5))
-			r(154, 48, 12, 3, "#1e2b31")
-			r(140 + fmod(t * 30.0, 50.0), 45, 3, 14, Color(1, 1, 1, 0.6))
+			r(110, 78, 100, 60, "#e8e8e8")
+			r(100, 96, 20, 40, "#4a4a4a")
+			# AI 글라스 (사용자 디자인을 도트로 재해석한 그림)
+			var gt := UI.glasses_tex()
+			var gs := gt.get_size() * 1.6
+			var gp := Vector2(160 - gs.x * 0.5, 30)
+			draw_texture_rect(gt, Rect2(gp * PX, gs * PX), false)
+			var sweep := fmod(t * 0.9, 1.5) - 0.25
+			for i in 3:
+				var sx := gp.x + gs.x * (sweep + i * 0.025)
+				if sx > gp.x + 3 and sx < gp.x + gs.x - 3:
+					r(sx, gp.y + 5, 2, gs.y - 10, Color(0.62, 1.0, 0.95, 0.5 - i * 0.14))
 		"glasses_on":
 			r(0, 0, LW, LH, "#0e1a22")
 			person(160, 210, hero.merged({"s": 3.4, "glasses": true, "face": "neutral", "top": "#f4f7f7"}))
