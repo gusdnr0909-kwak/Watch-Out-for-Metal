@@ -19,6 +19,9 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
 		if a.begins_with("--shots="):
 			shots_dir = a.substr(8)
+		elif a.begins_with("--gallery="):
+			_gallery.call_deferred(a.substr(10))
+			return
 		elif a == "--selftest":
 			_selftest.call_deferred()
 			return
@@ -450,6 +453,38 @@ func _selftest() -> void:
 			ok = false
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 개발용: 환자 그림 여러 장을 한 장에 모아 저장 (앞/뒤, 평상복/검사복)
+func _gallery(path: String) -> void:
+	var seeds := [11, 23, 37, 41, 58, 64, 72, 85]
+	var tiles: Array[Image] = []
+	for i in seeds.size():
+		var day: int = [3, 9, 15, 27][i % 4]
+		var p := PatientGen.make(seeds[i] * 131, day, DB.stage_of(day), i == 7)
+		if i % 2 == 1:
+			p["changed"] = true
+		var st := preload("res://scripts/work/character_stage.gd").new()
+		add_child(st)
+		st.size = Vector2(640, 668)
+		st.set_patient(p)
+		for v in ["front", "back"]:
+			var V: Dictionary = st.views[v]
+			var img: Image = st.art.render(v == "back", false, V["boxes_n"])
+			tiles.append(img)
+		st.queue_free()
+	var tw := tiles[0].get_width()
+	var th := tiles[0].get_height()
+	var cols := 8
+	var out := Image.create(tw * cols, th * 2, false, Image.FORMAT_RGBA8)
+	out.fill(Color("#d3dee0"))
+	for i in tiles.size():
+		var t := tiles[i]
+		out.blend_rect(t, Rect2i(0, 0, t.get_width(), t.get_height()), Vector2i((i % cols) * tw, (i / cols) * th))
+	out.resize(out.get_width() * 2, out.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	out.save_png(path)
+	print("gallery ", path)
+	get_tree().quit()
 
 
 func _snap(name: String) -> void:

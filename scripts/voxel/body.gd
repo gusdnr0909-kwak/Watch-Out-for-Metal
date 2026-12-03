@@ -52,6 +52,11 @@ var knee_pt := [Vector3.ZERO, Vector3.ZERO]
 var ankle_pt := [Vector3.ZERO, Vector3.ZERO]
 var belly := 0.0
 var face_z := 4
+var f_build := 1.0
+var waist_rx := 4.0
+var chest_rx := 5.0
+var dz := 2.9
+var bsz := 0.0
 
 
 func _init(patient: Dictionary) -> void:
@@ -135,6 +140,7 @@ func _build() -> void:
 	var f: float = [0.84, 1.0, 1.16, 1.06, 1.4][build]
 	var sf: float = [0.92, 1.0, 1.06, 1.22, 1.1][build]
 	belly = [0.0, 0.0, 1.0, 0.0, 2.6][build] * sc
+	f_build = f
 	var fem := sex == "F"
 	var skin := _col(SKIN[int(p.get("skin", 1)) % SKIN.size()])
 	if p.get("weird", false):
@@ -153,10 +159,10 @@ func _build() -> void:
 	elbow_y = y_waist + 0.5
 
 	hip_rx = (5.0 + (0.8 if fem else 0.0)) * f * sc
-	var waist_rx := (4.4 - (0.5 if fem else 0.0)) * f * sc
-	var chest_rx := (5.0 - (0.3 if fem else 0.0)) * f * sf * sc
+	waist_rx = (4.4 - (0.5 if fem else 0.0)) * f * sc
+	chest_rx = (5.0 - (0.3 if fem else 0.0)) * f * sf * sc
 	shoulder_rx = (5.8 - (0.7 if fem else 0.0)) * sf * sqrt(f) * sc
-	var dz := 2.9 * f * sc
+	dz = 2.9 * f * sc
 	# 몸통
 	for y in range(int(y_crotch), int(y_shoulder) + 2):
 		var fy := float(y)
@@ -188,7 +194,7 @@ func _build() -> void:
 				if e <= 1.0:
 					_put(x, y, z, skin, Part.TORSO)
 	# 가슴 굴곡: 성별 + 체형별 (확정). 유두 없음. 브래지어는 아예 없음 (확정, 고증)
-	var bsz := 0.0
+	bsz = 0.0
 	if fem:
 		bsz = (1.4 + 0.3 * build) * sc
 	elif build >= 3:

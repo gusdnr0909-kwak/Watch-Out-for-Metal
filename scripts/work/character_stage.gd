@@ -6,7 +6,7 @@ extends Control
 signal touched(kind: String, index: int)   # item / change / wrong / weird
 
 const M := 6                     # 그림 가장자리 여백(칸)
-const SCALES := [8.0, 13.0, 20.0]
+const SCALES := [8.0, 12.0, 20.0]   # 저해상도 칸 기준 (고해상도 도트로는 2, 3, 5배)
 const LENS_R := 46.0
 const INK := Color("#26302f")
 
@@ -31,7 +31,10 @@ var ih := 0
 var layers: Array = []
 ## 시점별 결과: {"front": {...}, "back": {...}}  각 {img_n, img_l, id_n, id_l, tex}
 var views := {}
-var tex: ImageTexture
+var art: PatientArt
+var tex_cache := {}
+var lens_layer: Control
+var lens_mat: ShaderMaterial
 var item_boxes := {}     # 시점 -> {index: Rect2i}
 var cloth_box := {}      # 시점 -> Rect2i
 var has_cloth := false
@@ -59,6 +62,30 @@ var shown := false
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	lens_layer = Control.new()
+	lens_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(lens_layer)
+	lens_mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """
+shader_type canvas_item;
+uniform vec2 center = vec2(0.0);
+uniform float radius = 46.0;
+varying vec2 lp;
+void vertex() {
+	lp = VERTEX;
+}
+void fragment() {
+	if (distance(lp, center) > radius) {
+		discard;
+	}
+}
+"""
+	lens_mat.shader = sh
+	lens_layer.material = lens_mat
+	lens_layer.visible = false
+	lens_layer.draw.connect(_draw_lens_layer)
+	add_child(lens_layer)
 	overlay = Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.full(overlay)
@@ -155,6 +182,8 @@ func _rebuild() -> void:
 				layers.append({"cells": parts[1], "kind": K_ITEM, "index": i})
 	for v in ["front", "back"]:
 		views[v] = _project(v)
+	art = PatientArt.new(body, M)
+	tex_cache.clear()
 	_compose()
 
 
@@ -202,89 +231,45 @@ func _project(view: String) -> Dictionary:
 				depth_l[k] = d
 				col_l[k] = cc
 				id_l[k] = code
-	var img_n := _paint(col_n, id_n, depth_n)
-	var img_l := _paint(col_l, id_l, depth_l)
-	# 물건 상자 (안경 테두리용): 실제로 보이는 칸만
 	var boxes := {}
+	var boxes_n := {}
+	var boxes_l := {}
 	var cbox := Rect2i()
 	var has_c := false
 	for k in n:
-		var code: int = id_n[k]
-		if code == 0:
-			code = id_l[k]
+		var pt := Vector2i(k % iw, k / iw)
+		for pass_i in 2:
+			var code: int = id_n[k] if pass_i == 0 else id_l[k]
 			if code == 0:
 				continue
-			if int(layers[code - 1]["kind"]) != K_UNDER:
-				continue
-		var L: Dictionary = layers[code - 1]
-		var kind: int = L["kind"]
-		var pt := Vector2i(k % iw, k / iw)
-		if kind == K_ITEM or kind == K_UNDER:
-			var idx: int = L["index"]
-			boxes[idx] = (boxes[idx] as Rect2i).expand(pt) if boxes.has(idx) else Rect2i(pt, Vector2i.ZERO)
-		elif kind == K_STREET and id_n[k] == code:
-			cbox = cbox.expand(pt) if has_c else Rect2i(pt, Vector2i.ZERO)
-			has_c = true
-	return {"img_n": img_n, "img_l": img_l, "id_n": id_n, "id_l": id_l, "boxes": boxes, "cloth": cbox}
+			var L: Dictionary = layers[code - 1]
+			var kind: int = L["kind"]
+			if kind == K_ITEM or kind == K_UNDER:
+				var idx: int = L["index"]
+				var bx: Dictionary = boxes_n if pass_i == 0 else boxes_l
+				bx[idx] = (bx[idx] as Rect2i).expand(pt) if bx.has(idx) else Rect2i(pt, Vector2i.ZERO)
+				if pass_i == 0 or kind == K_UNDER:
+					boxes[idx] = (boxes[idx] as Rect2i).expand(pt) if boxes.has(idx) else Rect2i(pt, Vector2i.ZERO)
+			elif kind == K_STREET and pass_i == 0:
+				cbox = cbox.expand(pt) if has_c else Rect2i(pt, Vector2i.ZERO)
+				has_c = true
+	return {"id_n": id_n, "id_l": id_l, "boxes": boxes, "boxes_n": boxes_n, "boxes_l": boxes_l, "cloth": cbox}
 
 
-## 평면 도트로 칠하기: 가장자리만 살짝 어둡게, 바깥 테두리는 잉크색
-func _paint(cols: Array[Color], ids: PackedInt32Array, depth: PackedInt32Array) -> Image:
-	var img := Image.create(iw, ih, false, Image.FORMAT_RGBA8)
-	var weird: bool = p.get("weird", false)
-	for y in ih:
-		for x in iw:
-			var k := y * iw + x
-			if ids[k] == 0:
-				var edge := false
-				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					var nx: int = x + o.x
-					var ny: int = y + o.y
-					if nx >= 0 and ny >= 0 and nx < iw and ny < ih and ids[ny * iw + nx] != 0:
-						edge = true
-						break
-				if edge:
-					img.set_pixel(x, y, Color("#141414") if weird else INK)
-				continue
-			var c: Color = cols[k]
-			if not weird:
-				# 다른 층과 맞닿거나 깊이가 크게 꺾이는 곳: 한 톤 어둡게 (평면 느낌 유지)
-				var shade := 1.0
-				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
-					var nx: int = x + o.x
-					var ny: int = y + o.y
-					if nx < 0 or ny < 0 or nx >= iw or ny >= ih:
-						continue
-					var nk := ny * iw + nx
-					if ids[nk] != 0 and ids[nk] != ids[k] and depth[nk] > depth[k] + 4:
-						shade = 0.82
-						break
-				# 왼쪽 위에서 빛: 오른쪽 끝 한 줄은 살짝 어둡게
-				if x + 1 < iw and ids[k + 1] == 0:
-					shade = min(shade, 0.88)
-				c = Color(c.r * shade, c.g * shade, c.b * shade, 1.0)
-			img.set_pixel(x, y, c)
-	return img
+## 고해상도 그림은 필요할 때 한 번만 그립니다 (앞/뒤, 검사복 있음/돋보기 속)
+func _tex(view: String, lens: bool) -> ImageTexture:
+	var key := view + ("_l" if lens else "_n")
+	if not tex_cache.has(key):
+		var V: Dictionary = views[view]
+		var img := art.render(view == "back", lens, V["boxes_l"] if lens else V["boxes_n"])
+		tex_cache[key] = ImageTexture.create_from_image(img)
+	return tex_cache[key]
 
 
-## 돋보기 원 안은 검사복 없는 그림을 칸 단위로 섞어서 보여 줍니다 (도트 계단 그대로)
 func _compose() -> void:
 	if views.is_empty():
 		return
-	var V: Dictionary = views[facing]
-	var img: Image = (V["img_n"] as Image).duplicate()
-	if lens_on and p.get("changed", false):
-		var sc := _scale()
-		var org := _origin()
-		for y in ih:
-			for x in iw:
-				var sp := org + (Vector2(x, y) + Vector2(0.5, 0.5)) * sc
-				if sp.distance_to(lens_pos) <= LENS_R:
-					img.set_pixel(x, y, (V["img_l"] as Image).get_pixel(x, y))
-	if tex == null or tex.get_width() != iw or tex.get_height() != ih:
-		tex = ImageTexture.create_from_image(img)
-	else:
-		tex.update(img)
+	_update_lens_layer()
 	queue_redraw()
 
 
@@ -325,8 +310,9 @@ func remove_item(index: int) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#d3dee0"))
-	if not shown or tex == null:
+	if not shown or views.is_empty():
 		return
+	var tex := _tex(facing, false)
 	var sc := _scale()
 	var org := _origin()
 	# 키 재는 눈금 (10cm마다, 칸 = 3cm)
@@ -345,7 +331,34 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	# 몸 (돌릴 때 가로로 접었다 펴기)
 	var w := iw * sc * flip
-	draw_texture_rect(tex, Rect2(Vector2(cx - w * 0.5, org.y), Vector2(w, ih * sc)), false)
+	draw_texture_rect(tex, _body_rect(), false)
+	lens_layer.queue_redraw()
+
+
+func _body_rect() -> Rect2:
+	var sc := _scale()
+	var org := _origin()
+	var cx := org.x + iw * sc * 0.5
+	var w := iw * sc * flip
+	return Rect2(Vector2(cx - w * 0.5, org.y), Vector2(w, ih * sc))
+
+
+## 돋보기: 검사복 없는 그림을 원 안에만 (셰이더로 잘라냄)
+func _update_lens_layer() -> void:
+	if lens_mat == null:
+		return
+	var on: bool = lens_on and p.get("changed", false) and shown
+	lens_mat.set_shader_parameter("center", lens_pos)
+	lens_mat.set_shader_parameter("radius", LENS_R)
+	lens_layer.visible = on
+	lens_layer.queue_redraw()
+
+
+func _draw_lens_layer() -> void:
+	if not lens_layer.visible or views.is_empty():
+		return
+	lens_layer.draw_rect(Rect2(lens_pos - Vector2(LENS_R, LENS_R), Vector2(LENS_R, LENS_R) * 2), Color("#d3dee0"))
+	lens_layer.draw_texture_rect(_tex(facing, true), _body_rect(), false)
 
 
 # ------------------------------------------------------------------ 입력
