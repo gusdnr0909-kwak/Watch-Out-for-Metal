@@ -1,0 +1,330 @@
+extends Node
+## 전역 상태 (autoload "Game"). 급여, 패널티, 저장, 엔딩 판정.
+## 규칙은 최종 기획서 '급여와 패널티 계산', '엔딩 11개', '저장과 강제 종료'를 따릅니다.
+
+const CAREER_PATH := "user://career.json"
+const PROFILE_PATH := "user://profile.json"
+const LAST_DAY := 31
+
+var mode := "career"          # career(출근) / radio(방사선사)
+var s := {}                   # 현재 판 상태
+var profile := {}
+var weird_quit_detected := false
+var forced_quit_note := ""
+
+
+func _ready() -> void:
+	_load_profile()
+
+
+# ------------------------------------------------------------------ 프로필
+
+func _load_profile() -> void:
+	profile = {"seen": [], "glasses": false, "opening_seen": false, "volume": 0.8, "fullscreen": false, "stains": true}
+	var d = _read_json(PROFILE_PATH)
+	if d is Dictionary:
+		for k in d:
+			profile[k] = d[k]
+	AudioServer.set_bus_volume_db(0, linear_to_db(max(0.001, float(profile["volume"]))))
+
+
+func save_profile() -> void:
+	_write_json(PROFILE_PATH, profile)
+
+
+func has_seen(ending_id: String) -> bool:
+	return ending_id in profile["seen"]
+
+
+func mark_seen(ending_id: String) -> void:
+	if not has_seen(ending_id):
+		profile["seen"].append(ending_id)
+	if ending_id == "dumbworld":
+		profile["glasses"] = true
+	save_profile()
+
+
+# ------------------------------------------------------------------ 파일
+
+func _read_json(path: String):
+	if not FileAccess.file_exists(path):
+		return null
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var txt := f.get_as_text()
+	return JSON.parse_string(txt)
+
+
+func _write_json(path: String, data) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data, "  "))
+
+
+func has_career() -> bool:
+	return FileAccess.file_exists(CAREER_PATH)
+
+
+func delete_career() -> void:
+	if has_career():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CAREER_PATH))
+
+
+# ------------------------------------------------------------------ 판 시작
+
+func new_career() -> void:
+	mode = "career"
+	s = _blank()
+	s["day"] = 1
+	_pick_weird_plan()
+	save_career()
+
+
+func new_radio() -> void:
+	mode = "radio"
+	s = _blank()
+	s["day"] = 1
+
+
+func _blank() -> Dictionary:
+	return {"day": 1, "total": 0, "penalties": 0, "discipline": 0, "unneeded": 0, "glasses_used": false,
+		"weird_seen": false, "weird_day": 0, "weird_at": -1, "time_left": 0.0, "patient_index": 0,
+		"day_seed": 0, "in_patient": false, "cur_seed": 0, "cur_weird": false, "log": [],
+		"day_income": 0, "day_deduct": 0, "day_done": false, "patients_total": 0, "started_day": false}
+
+
+func _pick_weird_plan() -> void:
+	# 10~13일차 각 날 40%, 13일차까지 안 나오면 13일차에 반드시 (제안)
+	var d := 0
+	for day in range(10, 14):
+		if day == 13 or randf() < 0.4:
+			d = day
+			break
+	s["weird_day"] = d
+
+
+## 저장을 불러와 이어하기. 강제 종료 처리까지 여기서 합니다.
+## 돌려주는 값: "" 정상, "dumbworld" 멍청이 월드 엔딩
+func load_career() -> String:
+	mode = "career"
+	var d = _read_json(CAREER_PATH)
+	if not (d is Dictionary):
+		new_career()
+		return ""
+	s = _blank()
+	for k in d:
+		s[k] = d[k]
+	s["day"] = int(s["day"])
+	s["patient_index"] = int(s["patient_index"])
+	forced_quit_note = ""
+	if s["in_patient"]:
+		if s["cur_weird"]:
+			return "dumbworld"
+		# 강제 종료: 그 환자는 불필요 협진 처리, 다음 환자부터 (시간도 그 환자 입장 시각부터)
+		var p := PatientGen.make(int(s["cur_seed"]), int(s["day"]), DB.stage_of(int(s["day"])))
+		_apply("forced", p)
+		forced_quit_note = "지난번 강제 종료한 환자(%s)는 불필요 협진으로 처리됐습니다." % p["name"]
+	return ""
+
+
+func save_career() -> void:
+	if mode != "career":
+		return
+	_write_json(CAREER_PATH, s)
+
+
+# ------------------------------------------------------------------ 하루
+
+func stage() -> int:
+	return 8 if mode == "radio" else DB.stage_of(int(s["day"]))
+
+
+func pay_unit() -> int:
+	return 19800 if mode == "radio" else DB.pay_per_patient(int(s["day"]))
+
+
+func round_seconds() -> float:
+	return 420.0 if mode == "radio" else DB.round_seconds(int(s["day"]))
+
+
+func start_day() -> void:
+	s["time_left"] = round_seconds()
+	s["patient_index"] = 0
+	s["day_seed"] = randi()
+	s["log"] = []
+	s["day_income"] = 0
+	s["day_deduct"] = 0
+	s["day_done"] = false
+	s["in_patient"] = false
+	s["started_day"] = true
+	s["weird_at"] = -1
+	if mode == "career" and not s["weird_seen"] and int(s["day"]) == int(s["weird_day"]):
+		s["weird_at"] = randi_range(1, 4)
+	save_career()
+
+
+func next_patient() -> Dictionary:
+	var idx: int = s["patient_index"]
+	var seed_value := hash(str(s["day_seed"]) + ":" + str(idx))
+	var weird: bool = (idx == int(s["weird_at"]))
+	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird)
+	s["patient_index"] = idx + 1
+	s["cur_seed"] = seed_value
+	s["cur_weird"] = weird
+	s["in_patient"] = true
+	if weird:
+		s["weird_seen"] = true
+	save_career()   # 환자 입장마다 자동 저장 (확정)
+	return p
+
+
+func set_time_left(t: float) -> void:
+	s["time_left"] = t
+
+
+# ------------------------------------------------------------------ 결과 처리
+# kind: ok / refer_ok / unneeded / touch / left / destroyed / forced / timeout / weird
+# 돌려주는 값: {"delta": int, "stop": "" | "jail" | "gameover"}
+
+func wrong_touch(p: Dictionary) -> Dictionary:
+	p["touches"] = int(p["touches"]) + 1
+	if p.get("weird", false):
+		return {"delta": 0, "left": false, "stop": ""}
+	if p["touches"] >= 2:
+		var r := _apply("left", p)
+		r["left"] = true
+		return r
+	var unit := pay_unit()
+	var delta := -unit
+	s["total"] += delta
+	s["day_deduct"] += -delta
+	s["penalties"] += 1
+	p["touch_penalized"] = true
+	return {"delta": delta, "left": false, "stop": ""}
+
+
+func finish_patient(kind: String, p: Dictionary) -> Dictionary:
+	return _apply(kind, p)
+
+
+func _apply(kind: String, p: Dictionary) -> Dictionary:
+	var unit := pay_unit()
+	var delta := 0
+	var entry := {"name": p.get("name", "?"), "kind": kind, "missed": []}
+	match kind:
+		"ok", "refer_ok":
+			delta = unit
+		"unneeded", "forced":
+			delta = -int(round(unit * 1.2))
+			s["unneeded"] += 1
+		"left":
+			# 터치 1회분(-1.0P)은 이미 빠졌고, 퇴장으로 -0.5P 추가 = 총 -1.5P. 패널티는 환자당 1회 (확정 표)
+			delta = -int(round(unit * 0.5))
+			s["discipline"] += 1
+		"destroyed":
+			delta = -unit * 2
+			s["penalties"] += 1
+			s["discipline"] += 1
+			entry["missed"] = PatientGen.missed_names(p)
+		"timeout", "weird":
+			delta = 0
+	if kind in ["ok", "refer_ok", "unneeded", "destroyed", "left", "forced"]:
+		s["patients_total"] += 1
+	s["total"] += delta
+	if delta > 0:
+		s["day_income"] += delta
+	else:
+		s["day_deduct"] += -delta
+	if p.get("touch_penalized", false) and kind != "left":
+		entry["touch"] = true
+	entry["delta"] = delta
+	if kind == "unneeded":
+		entry["missed"] = ["불필요 협진"]
+	if kind != "weird":
+		s["log"].append(entry)
+	s["in_patient"] = false
+	s["cur_weird"] = false
+	var stop := ""
+	if mode == "career" and int(s["discipline"]) >= 10:
+		stop = "jail"
+	if mode == "radio" and (int(s["discipline"]) >= 1 or int(s["unneeded"]) >= 3):
+		stop = "gameover"
+	save_career()
+	return {"delta": delta, "stop": stop}
+
+
+func end_day() -> void:
+	s["day_done"] = true
+	s["in_patient"] = false
+	save_career()
+
+
+## 급여명세서 뒤 [출근]을 눌렀을 때. 돌려주는 값: "" 이면 다음 날 진행, 아니면 엔딩 id
+func on_clock_in() -> String:
+	if mode == "radio":
+		s["day"] = int(s["day"]) + 1
+		return ""
+	if int(s["total"]) < 0:
+		return _final("early")
+	s["day"] = int(s["day"]) + 1
+	s["day_done"] = false
+	s["started_day"] = false
+	save_career()
+	return ""
+
+
+## 하루가 끝난 직후 (급여명세서 전). 31일차면 엔딩 id
+func after_day_end() -> String:
+	if mode == "radio":
+		return ""
+	if int(s["day"]) >= LAST_DAY:
+		if int(s["total"]) < 0:
+			return _final("volunteer")
+		return _final(_salary_ending())
+	return ""
+
+
+func _salary_ending() -> String:
+	var t: int = s["total"]
+	var pen: int = s["penalties"]
+	if t >= 5000000 and pen == 0:
+		return "home"
+	if t >= 5000000:
+		return "luxury"
+	if t >= 3500000 and pen <= 10:
+		return "promo"
+	if t >= 1500000 and pen <= 10:
+		return "decent"
+	if t >= 1500000:
+		return "mom"
+	return "fired"
+
+
+## 안경을 쓴 판은 감옥 수감 외 모두 조기 해고 2 (확정)
+func _final(id: String) -> String:
+	if s.get("glasses_used", false) and id != "jail" and id != "dumbworld":
+		return "early2"
+	return id
+
+
+func jail_ending() -> String:
+	return "jail"
+
+
+func wear_glasses() -> void:
+	s["glasses_used"] = true
+	save_career()
+
+
+func won(n: int) -> String:
+	var neg := n < 0
+	var a := str(abs(n))
+	var out := ""
+	var c := 0
+	for i in range(a.length() - 1, -1, -1):
+		out = a[i] + out
+		c += 1
+		if c % 3 == 0 and i > 0:
+			out = "," + out
+	return ("-" if neg else "") + out + "원"

@@ -1,0 +1,332 @@
+class_name DB
+extends RefCounted
+## 게임 데이터. 아이템, 이식물, 과거력, 브리핑, 매뉴얼, 엔딩 문구.
+## (확정)/(제안) 구분은 최종 기획서를 따릅니다. 의료 정보는 교육용 단순화입니다.
+
+# ------------------------------------------------------------------ 근무표
+
+## 강화일 (확정): 3,5,7,11,15,19,23,27. 31일차는 마지막 근무.
+const STAGE_DAYS := [1, 3, 5, 7, 11, 15, 19, 23, 27]
+
+
+static func stage_of(day: int) -> int:
+	var s := 0
+	for i in STAGE_DAYS.size():
+		if day >= STAGE_DAYS[i]:
+			s = i
+	return s
+
+
+## 라운드 시간(초): 1~5일 5분, 6~8일 6분, 9일~ 7분 (확정)
+static func round_seconds(day: int) -> float:
+	if day <= 5:
+		return 300.0
+	if day <= 8:
+		return 360.0
+	return 420.0
+
+
+## 환자당 수당 B (확정): 9,000원에서 강화일마다 +1,350원
+static func pay_per_patient(day: int) -> int:
+	return 9000 + 1350 * stage_of(day)
+
+
+## 검사복 속 겹쳐 입기 확률 (확정: 7~11일차 사이 시작 / 수치는 제안)
+static func layered_chance(day: int) -> float:
+	if day < 7:
+		return 0.0
+	var t := {7: 0.10, 8: 0.15, 9: 0.20, 10: 0.28}
+	return t.get(day, 0.35)
+
+
+# ------------------------------------------------------------------ 몸 부위
+
+## 아이템이 붙는 자리 -> 파괴 부위
+const ANCHOR_PART := {
+	"head_top": "scalp", "hair_back": "scalp", "hair_side_r": "scalp", "hair_side_l": "scalp",
+	"ear_r": "ear", "ear_l": "ear", "ear_back_r": "ear", "ear_back_l": "ear",
+	"brow": "face", "nose": "face", "eyes": "eye", "face": "face", "lip": "mouth",
+	"neck": "neck", "chest": "chest", "belly": "belly", "back_upper": "back",
+	"arm_upper_r": "arm", "arm_upper_l": "arm", "forearm_r": "arm", "forearm_l": "arm",
+	"wrist_r": "hand", "wrist_l": "hand", "hand_r": "hand", "hand_l": "hand",
+	"hip_r": "thigh", "hip_l": "thigh", "ankle_r": "foot", "ankle_l": "foot",
+	"thigh": "thigh", "knee": "leg", "head": "head", "spine": "back",
+}
+
+const PART_NAME := {
+	"scalp": "두피", "ear": "귀", "face": "얼굴", "eye": "눈", "mouth": "입", "neck": "목",
+	"chest": "가슴", "belly": "배", "back": "등", "arm": "팔", "hand": "손", "thigh": "허벅지",
+	"foot": "발", "leg": "다리", "head": "머리", "body": "전신",
+}
+
+# ------------------------------------------------------------------ 몸 밖 물건 (치울 것)
+# layer: outer = 그냥 보임, under = 검사복 안(돋보기 필요)
+# action: remove(빼기) / peel(떼기) / cool(찬 물수건)
+# destroy: projectile / explode / burn
+# shape: watch band ring chain pendant stud hoop glasses headband clip pin device patch disc tattoo phone lashes
+const ITEMS := [
+	{"id": "watch", "name": "손목시계", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "watch", "color": "#c9ced3", "destroy": "projectile", "action": "remove"},
+	{"id": "smartwatch", "name": "스마트워치", "stage": 0, "layer": "outer", "anchors": ["wrist_l", "wrist_r"], "shape": "watch", "color": "#2b2f36", "destroy": "explode", "action": "remove"},
+	{"id": "bracelet", "name": "금속 팔찌", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "band", "color": "#e0b84a", "destroy": "projectile", "action": "remove"},
+	{"id": "rosary", "name": "묵주 팔찌", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "band", "color": "#9aa3ad", "destroy": "projectile", "action": "remove"},
+	{"id": "medalert", "name": "의료 경고 팔찌", "stage": 0, "layer": "outer", "anchors": ["wrist_l", "wrist_r"], "shape": "band", "color": "#d6dde2", "destroy": "projectile", "action": "remove"},
+	{"id": "ring", "name": "반지", "stage": 0, "layer": "outer", "anchors": ["hand_r", "hand_l"], "shape": "ring", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
+	{"id": "couplering", "name": "커플링", "stage": 0, "layer": "outer", "anchors": ["hand_l", "hand_r"], "shape": "ring", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
+	{"id": "necklace", "name": "목걸이", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "chain", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
+	{"id": "cross", "name": "십자가 목걸이", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "pendant", "color": "#cfd5da", "destroy": "projectile", "action": "remove"},
+	{"id": "earring", "name": "귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "hoop", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
+	{"id": "earcuff", "name": "이어커프", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
+	{"id": "glasses", "name": "금속테 안경", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#8c949c", "destroy": "projectile", "action": "remove"},
+	{"id": "headband", "name": "금속 머리띠", "stage": 0, "layer": "outer", "anchors": ["head_top"], "shape": "headband", "color": "#b8bec4", "destroy": "projectile", "action": "remove"},
+	{"id": "hairclaw", "name": "헤어집게", "stage": 0, "layer": "outer", "anchors": ["hair_back"], "shape": "clip", "color": "#7b6a5a", "destroy": "projectile", "action": "remove"},
+	{"id": "anklet", "name": "발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_r", "ankle_l"], "shape": "band", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
+	{"id": "bobbypin", "name": "실핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_r", "hair_side_l", "hair_back"], "shape": "pin", "color": "#3a3330", "destroy": "projectile", "action": "remove"},
+	{"id": "snapclip", "name": "똑딱핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_l", "hair_side_r"], "shape": "pin", "color": "#e07a8a", "destroy": "projectile", "action": "remove"},
+	{"id": "nosepierce", "name": "코 피어싱", "stage": 1, "layer": "outer", "anchors": ["nose"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "browpierce", "name": "눈썹 피어싱", "stage": 1, "layer": "outer", "anchors": ["brow"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "lippierce", "name": "입술 피어싱", "stage": 1, "layer": "outer", "anchors": ["lip"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "cartilage", "name": "연골 피어싱", "stage": 1, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "stud", "color": "#c7ccd1", "destroy": "projectile", "action": "remove"},
+	{"id": "hearingaid", "name": "보청기", "stage": 1, "layer": "outer", "anchors": ["ear_back_r", "ear_back_l"], "shape": "device", "color": "#d8c3a5", "destroy": "explode", "action": "remove"},
+	{"id": "magnail", "name": "마그네틱 네일", "stage": 1, "layer": "outer", "anchors": ["hand_r", "hand_l"], "shape": "stud", "color": "#7a5ccf", "destroy": "projectile", "action": "remove"},
+	{"id": "pocketphone", "name": "검사복 주머니 속 휴대폰", "stage": 1, "layer": "outer", "anchors": ["hip_r", "hip_l"], "shape": "phone", "color": "#22262b", "destroy": "explode", "action": "remove", "gown_only": true},
+	{"id": "navelpierce", "name": "배꼽 피어싱", "stage": 1, "layer": "under", "anchors": ["belly"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "nicotine", "name": "니코틴 패치", "stage": 2, "layer": "under", "anchors": ["arm_upper_r", "arm_upper_l"], "shape": "patch", "color": "#e6d2b5", "destroy": "burn", "action": "peel"},
+	{"id": "fentanyl", "name": "진통제(펜타닐) 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "patch", "color": "#eadfcf", "destroy": "burn", "action": "peel"},
+	{"id": "motion", "name": "멀미 패치", "stage": 2, "layer": "outer", "anchors": ["ear_back_r", "ear_back_l"], "shape": "disc", "color": "#efe4d2", "destroy": "burn", "action": "peel"},
+	{"id": "cgm", "name": "연속혈당측정기", "stage": 2, "layer": "under", "anchors": ["arm_upper_l", "arm_upper_r"], "shape": "disc", "color": "#f2f4f5", "destroy": "burn", "action": "peel"},
+	{"id": "insulinpump", "name": "인슐린 펌프", "stage": 2, "layer": "under", "anchors": ["belly"], "shape": "device", "color": "#5a6470", "destroy": "explode", "action": "peel"},
+	{"id": "ecgpad", "name": "심전도 패드", "stage": 2, "layer": "under", "anchors": ["chest"], "shape": "disc", "color": "#f4f6f7", "destroy": "burn", "action": "peel"},
+	{"id": "maglash", "name": "자석 속눈썹", "stage": 2, "layer": "outer", "anchors": ["eyes"], "shape": "lashes", "color": "#141414", "destroy": "projectile", "action": "remove"},
+	{"id": "magtherapy", "name": "자석 치료 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "disc", "color": "#c0444a", "destroy": "burn", "action": "peel"},
+	{"id": "tattoo_arm", "name": "팔의 대형 검은 문신", "stage": 2, "layer": "outer", "anchors": ["forearm_r", "forearm_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_back", "name": "등의 대형 검은 문신", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+]
+
+## 브래지어 (3일차부터, 남녀 구분 없이 벗김: 확정)
+const BRAS := [
+	{"id": "bra", "name": "브래지어", "color": "#e9b7c2"},
+	{"id": "wirebra", "name": "와이어 브래지어", "color": "#f1f1f1"},
+	{"id": "sportsbra", "name": "스포츠 브래지어", "color": "#5b6b7a"},
+]
+
+## 검사복 속 겹쳐 입은 옷 (확정: 7~11일차 사이부터). protrude = 검사복 밖으로 삐져나오는 곳
+const LAYERED := [
+	{"id": "thermal", "name": "내복 상의", "color": "#d9d2c5", "top": true, "sleeve": "long", "protrude": "forearm"},
+	{"id": "tshirt", "name": "반팔 티셔츠", "color": "#6f8fb3", "top": true, "sleeve": "short", "protrude": ""},
+	{"id": "metalinner", "name": "금속 섬유 운동용 이너", "color": "#3c4650", "top": true, "sleeve": "short", "protrude": ""},
+	{"id": "leggings", "name": "레깅스", "color": "#2d2f36", "top": false, "leg": "long", "protrude": "shin"},
+	{"id": "stocking", "name": "압박 스타킹", "color": "#d7b99b", "top": false, "leg": "long", "protrude": "shin"},
+	{"id": "shorts", "name": "운동용 반바지", "color": "#556b4f", "top": false, "leg": "short", "protrude": ""},
+]
+
+# ------------------------------------------------------------------ 몸속 이식물 / 숨은 위험 (차트로만 확인)
+# kind: passive(전기 없음) / active(전기) / foreign(파편) / condition(몸 상태)
+# card: 카드 확인 대상인지. refer: 카드와 무관하게 늘 협진인지.
+const IMPLANTS := [
+	{"id": "hip", "name": "인공 고관절", "stage": 3, "kind": "passive", "anchor": "thigh", "line": "%d년 인공 고관절 치환술 (%s)", "model": "AXIS-H%d", "card": true},
+	{"id": "knee", "name": "인공 무릎 관절", "stage": 3, "kind": "passive", "anchor": "knee", "line": "%d년 인공 무릎 관절 수술 (%s)", "model": "KNEO-%d", "card": true},
+	{"id": "spine", "name": "척추 나사·막대", "stage": 3, "kind": "passive", "anchor": "spine", "line": "%d년 요추 유합술 (나사 고정)", "model": "SPN-%d", "card": true},
+	{"id": "plate", "name": "골절 금속판", "stage": 3, "kind": "passive", "anchor": "forearm_r", "line": "%d년 팔 골절 금속판 고정", "model": "PLT-%d", "card": true},
+	{"id": "stent", "name": "관상동맥 스텐트", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 심장 혈관 스텐트 시술", "model": "CORO-%d", "card": true},
+	{"id": "valve", "name": "인공 심장판막", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 심장판막 치환술", "model": "VALV-%d", "card": true},
+	{"id": "iud", "name": "구리 자궁내 장치", "stage": 3, "kind": "passive", "anchor": "belly", "line": "%d년 자궁내 장치(구리) 삽입", "model": "CU-%d", "card": true, "sex": "F"},
+	{"id": "ivcfilter", "name": "하대정맥 필터", "stage": 3, "kind": "passive", "anchor": "belly", "line": "%d년 하대정맥 필터 삽입", "model": "IVC-%d", "card": true},
+	{"id": "port", "name": "항암 정맥 포트", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 정맥 포트 삽입 (항암)", "model": "PORT-%d", "card": true},
+	{"id": "expander", "name": "자석 포트 조직 확장기", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 유방 재건 조직 확장기 삽입", "model": "EXP-%d", "card": true, "force_label": "MR Unsafe", "sex": "F"},
+	{"id": "overseas", "name": "기록 없는 해외 수술 금속", "stage": 3, "kind": "passive", "anchor": "thigh", "line": "%d년 해외에서 다리 수술 (기록 없음, 금속 들어감)", "model": "", "card": false, "refer": true},
+	{"id": "oldclip", "name": "구형 뇌동맥류 클립", "stage": 4, "kind": "passive", "anchor": "head", "line": "%d년 뇌동맥류 클립 결찰술", "model": "모델 불명", "card": true, "force_label": "확인 불가"},
+	{"id": "pacemaker", "name": "심장박동기", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 심장박동기 삽입", "model": "PM-%d", "card": true, "refer": true},
+	{"id": "icd", "name": "삽입형 제세동기", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 삽입형 제세동기(ICD) 시술", "model": "ICD-%d", "card": true, "refer": true},
+	{"id": "leads", "name": "몸속에 남은 리드선", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 박동기 제거, 리드선은 남겨둠", "model": "", "card": false, "refer": true},
+	{"id": "cochlear", "name": "인공와우", "stage": 4, "kind": "active", "anchor": "ear_r", "line": "%d년 인공와우 이식", "model": "CI-%d", "card": true, "refer": true},
+	{"id": "dbs", "name": "뇌심부자극기", "stage": 4, "kind": "active", "anchor": "head", "line": "%d년 파킨슨병 뇌심부자극술", "model": "DBS-%d", "card": true, "refer": true},
+	{"id": "scs", "name": "척수자극기", "stage": 4, "kind": "active", "anchor": "spine", "line": "%d년 척수자극기 삽입 (만성 통증)", "model": "SCS-%d", "card": true, "refer": true},
+	{"id": "vns", "name": "미주신경자극기", "stage": 4, "kind": "active", "anchor": "neck", "line": "%d년 미주신경자극기 삽입 (뇌전증)", "model": "VNS-%d", "card": true, "refer": true},
+	{"id": "pump", "name": "체내 약물 주입 펌프", "stage": 4, "kind": "active", "anchor": "belly", "line": "%d년 체내 약물 주입 펌프 이식", "model": "IDP-%d", "card": true, "refer": true},
+	{"id": "shunt", "name": "프로그래밍형 VP 션트", "stage": 4, "kind": "active", "anchor": "head", "line": "%d년 뇌수두증 션트 수술 (압력 조절형)", "model": "VPS-%d", "card": true, "refer": true},
+	{"id": "eyemetal", "name": "눈 속 금속 파편 의심", "stage": 5, "kind": "foreign", "anchor": "eyes", "line": "%d년 작업 중 눈에 쇳가루 튐, 응급실 세척", "refer": true, "job": "eye"},
+	{"id": "bullet", "name": "총상 파편", "stage": 5, "kind": "foreign", "anchor": "thigh", "line": "%d년 총상 (파편 일부 제거 못 함)", "refer": true},
+	{"id": "shrapnel", "name": "폭발 사고 파편", "stage": 5, "kind": "foreign", "anchor": "forearm_l", "line": "%d년 폭발 사고, 팔에 금속 파편", "refer": true},
+	{"id": "buckshot", "name": "산탄 파편", "stage": 5, "kind": "foreign", "anchor": "back_upper", "line": "%d년 사냥 중 산탄 사고", "refer": true},
+	{"id": "army", "name": "군 복무 중 파편상", "stage": 5, "kind": "foreign", "anchor": "thigh", "line": "%d년 군 복무 중 파편상 (다리)", "refer": true},
+]
+
+## 몸 상태 위험 (19일차~). refer는 조건부: contrast 오더일 때만 등
+const CONDITIONS := [
+	{"id": "egfr_low", "stage": 6, "contrast_only": true},
+	{"id": "dialysis", "stage": 6, "contrast_only": true},
+	{"id": "anaphylaxis", "stage": 6, "contrast_only": true},
+	{"id": "pregnant", "stage": 6, "sex": "F"},
+	{"id": "preg_unknown", "stage": 6, "sex": "F"},
+	{"id": "claustro_severe", "stage": 6},
+]
+
+# ------------------------------------------------------------------ 무해한 섞임 과거력 (확정: 32종 이상)
+const DECOYS := [
+	"%d년 맹장 수술", "%d년 제왕절개", "%d년 라식", "%d년 라섹", "%d년 쌍꺼풀 수술", "%d년 사랑니 발치",
+	"치아 미백 (%d년)", "%d년 치과 스케일링", "%d년 레진 충전", "%d년 발목 골절, 깁스만 함", "%d년 무릎 주사 치료",
+	"%d년 디스크 주사 치료", "도수 치료 중", "한방 침 치료 (침은 빼고 옴)", "부항 자국 있음", "%d년 편도 수술",
+	"%d년 치질 수술", "%d년 내시경 용종 제거", "보톡스 (%d년)", "필러 (%d년)", "철분제 복용 중", "%d년 철분 주사 치료",
+	"금속 알레르기 (피부염)", "녹슨 못 밟음, 파상풍 주사만 맞음", "피어싱 구멍만 남음 (장신구 없음)",
+	"%d년 치아 교정 끝남 (장치 제거)", "예전에 CT 촬영", "%d년 갑상선 초음파", "녹내장 안약 사용", "백내장 검사만 받음",
+	"금니 2개, 아말감 충전", "%d년 비중격 교정술", "반영구 눈썹 문신", "아이라인 반영구 화장", "%d년 수면 내시경",
+	"예전에 MRI 촬영함 (문제 없었음)", "고혈압 약 복용", "당뇨 약 복용 (먹는 약)", "%d년 손목 터널 증후군 수술 (금속 없음)",
+]
+
+## 금속처럼 들리지만 괜찮은 직업 (미끼)
+const JOBS_DECOY := ["철공소 경리", "철물점 운영", "보석 판매 직원", "고철 수집상 사무직", "자석 장난감 디자이너"]
+## 눈 금속 이력이 따라올 수 있는 직업 (직업만으로는 촬영 가능: 제안)
+const JOBS_METAL := ["철골 용접공", "선반·연마공", "금속 가공 기사", "철거 작업자", "대장장이", "자동차 정비공"]
+const JOBS_PLAIN := [
+	"회사원", "초등학교 교사", "간호사", "요리사", "대학생", "주부", "택시 기사", "개발자", "농부", "경찰관",
+	"미용사", "배달 기사", "은퇴", "카페 운영", "공무원", "트럭 기사", "어린이집 교사", "프리랜서 디자이너",
+	"헬스 트레이너", "편의점 점장", "군인", "약사", "회계사", "웹툰 작가",
+]
+
+const SURNAMES := ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "전", "고", "문", "양"]
+const GIVEN_M := ["민준", "서준", "도윤", "예준", "시우", "하준", "지호", "준서", "건우", "현우", "우진", "선우", "정훈", "성민", "동현", "영호", "상철", "재석", "태식", "병철", "광수", "진혁", "승현", "철수"]
+const GIVEN_F := ["서연", "서윤", "지우", "하은", "민서", "지유", "윤서", "채원", "수아", "지민", "은정", "미경", "영희", "순자", "혜진", "수빈", "다은", "나연", "경자", "정숙", "유진", "소희", "보람", "아름"]
+
+const EXAMS := [
+	["뇌", "head"], ["경추", "neck"], ["요추", "spine"], ["무릎", "knee"], ["어깨", "arm"], ["복부", "belly"],
+	["골반", "thigh"], ["손목", "hand"], ["발목", "foot"], ["심장", "chest"], ["유방", "chest", "F"], ["전립선", "belly", "M"],
+]
+
+# ------------------------------------------------------------------ 잘못된 터치 (확정 7개 + 제안 추가)
+const TOUCH_LINES := [
+	"어딜 만져요!", "무슨 짓이오?", "아흥!", "깜짝이야!", "변태!", "왜 이러세요?", "이러시면 곤란합니다!",
+	"간지러워요!", "거기 아니에요!", "어머나!", "제 담당 맞아요?",
+]
+const ANGRY_LINES := ["됐어요! 다른 병원 갈래요!", "원장님 어디 계세요?!", "민원 넣을 거예요!", "두 번이나?! 안 찍어요!"]
+
+const WEIRD_LINES := [
+	"넌 너무 고정관념이 강해. 그래서 제대로 된 것을 보지 못하고, 판단하지 못하고 있지.",
+	"매일 같은 순서로, 같은 곳만 확인하는군. 그게 정말 확인일까?",
+	"저장되지 않는 순간이 있다는 걸, 생각해 본 적은 있나?",
+	"열심히 하는 것과 제대로 보는 것은 다른 일이야.",
+]
+
+# ------------------------------------------------------------------ 아침 브리핑 (강화일, 내용은 제안)
+const BRIEFINGS := {
+	1: {"who": "사수 선배 방사선사", "title": "첫 출근", "line": "이 자석은 꺼지는 날이 없어. 밤에도, 주말에도. 그러니까 문 넘는 건 전부 의심해.",
+		"points": ["상의나 하의를 한 번 눌러 검사복으로 갈아입히기", "캐릭터를 돌리고(A/D) 확대해서(휠) 금속을 눌러 빼기", "다 뺐으면 [촬영], 혼자 판단할 수 없으면 [협진]", "엉뚱한 곳을 누르면 급여 패널티. 두 번이면 환자가 화나서 나갑니다"]},
+	3: {"who": "사수 선배 방사선사", "title": "환복으로 안 사라지는 것", "line": "옷 갈아입었다고 끝 아니야. 머리 속, 귀 뒤, 입. 그리고 검사복 안쪽. 돋보기 줄게, 공짜야.",
+		"points": ["실핀, 피어싱, 보청기는 확대해서 찾기", "오른쪽 버튼을 꾹 누르면 돋보기: 검사복만 투명해집니다", "렌즈를 댄 채 왼쪽 클릭으로 안쪽 물건 제거", "브래지어는 남녀 구분 없이 벗겨야 합니다"]},
+	5: {"who": "접수 문진 간호사", "title": "문진표와 피부에 붙은 것", "line": "환자분이 '없어요' 체크해도 믿지 마세요. 팔 걷어 보면 꼭 하나씩 붙어 있어요.",
+		"points": ["보드판에 문진표가 추가됩니다", "약물 패치, 혈당측정기, 심전도 패드는 눌러서 떼기", "큰 검은 문신은 눌러서 찬 물수건 조치", "반영구 눈썹·아이라인은 조치하지 않아도 됩니다"]},
+	7: {"who": "영상의학과 전문의", "title": "몸속 이식물과 안전 라벨", "line": "찍을지 말지 최종 책임은 내가 져. 근데 카드 확인은 네 손이야. 금속이라고 다 돌려보내면 그것도 사고고.",
+		"points": ["보드판에 이식물 카드가 추가됩니다", "MR Safe / MR Conditional 이면 촬영", "MR Unsafe, 확인 불가, 카드 없음이면 협진", "이제 검사복 안에 옷을 겹쳐 입고 오는 환자가 있습니다"]},
+	11: {"who": "심장기기 간호사와 의학물리학자", "title": "전기로 움직이는 이식기기", "line": "박동기, 인공와우, 자극기. 카드에 Conditional이라 써 있어도 우리 확인 없이 찍으면 안 돼요.",
+		"points": ["전기로 움직이는 이식기기는 카드와 상관없이 늘 협진", "구형 뇌동맥류 클립, 모델 불명도 협진", "그 외 전기 없는 이식물은 지금처럼 카드로 판단"]},
+	15: {"who": "MR 안전 책임자", "title": "숨은 과거력", "line": "직업 칸 한 줄이 제일 무서워. 용접, 연마, 군대. 그런데 직업만으로는 안 돌려보내. '눈에 튄 적' 있으면 그때야.",
+		"points": ["눈에 쇳가루가 튄 적 있으면 협진", "총상, 폭발, 산탄 파편이 남아 있으면 협진", "용접공이어도 눈 이력이 없으면 촬영", "무해한 과거력이 아주 많이 섞입니다. 끝까지 읽기"]},
+	19: {"who": "영상의학과 전문의와 조영제 담당 간호사", "title": "조영제, 임신, 폐소공포증", "line": "오더지에 '조영'이 있으면 결과지부터. 숫자 하나 보는 데 3초면 돼.",
+		"points": ["보드판에 결과지가 추가됩니다", "조영 검사인데 eGFR 30 미만, 투석, 조영제 아나필락시스면 협진", "임신 중이거나 임신 가능성 모름이면 협진 (수유 중은 촬영)", "진정이 필요한 심한 폐소공포증은 협진"]},
+	23: {"who": "병원 안전관리팀장", "title": "더 많이, 더 깊이", "line": "사고는 방심한 날 나. 오늘부터 한 사람한테 붙어 오는 게 더 많아질 거야.",
+		"points": ["환자 한 명이 가진 물건과 과거력이 늘어납니다", "보호자·장비 검사는 다음 업데이트에서 열립니다"]},
+	27: {"who": "병원장 (실적 회의)", "title": "서류를 의심하기", "line": "자격증도 AI로 따는 세상이야. 서류라고 다 진짜겠어? 실적은 사고 안 낸 사람 거야.",
+		"points": ["이식물 카드의 이름, 생년월일, 모델명을 차트와 대조", "하나라도 안 맞거나 위조 표시가 있으면 카드가 없는 것으로 봅니다", "카드가 무효면 전기 없는 이식물도 협진"]},
+	31: {"who": "인사팀", "title": "마지막 근무", "line": "오늘이 마지막 근무일입니다. 평소처럼 하시면 됩니다. 평소처럼요.",
+		"points": ["끝나면 급여명세서와 함께 근무 평가가 나옵니다"]},
+}
+
+# ------------------------------------------------------------------ 가이드 매뉴얼 (출근일 기준 해금)
+const MANUAL := [
+	{"stage": 0, "title": "보이는 금속", "where": "손목, 손가락, 목, 귀, 얼굴, 머리, 발목", "how": "눌러서 뺍니다. 돌려 보고(A/D) 확대해서(휠) 찾기", "miss": "자석에 끌려가 그 부위가 뜯겨 나감"},
+	{"stage": 0, "title": "검사복 환복", "where": "상의나 하의", "how": "한 번 누르면 검사복으로 갈아입힘. 환복 전에는 촬영 불가", "miss": "-"},
+	{"stage": 0, "title": "잘못된 터치", "where": "물건이 없는 몸, 검사복", "how": "누르지 않기. 1회 급여 패널티, 2회면 환자 퇴장 + 징계", "miss": "징계 10회면 감옥"},
+	{"stage": 1, "title": "돋보기", "where": "검사복 안쪽", "how": "오른쪽 버튼 꾹 누른 채 이동, 렌즈 안을 왼쪽 클릭. 무료", "miss": "검사복 속 물건이 그대로 들어감"},
+	{"stage": 1, "title": "숨은 금속", "where": "머리카락 속, 귀 뒤, 코·눈썹·입술, 검사복 주머니, 배꼽", "how": "확대해서 찾고 빼기. 브래지어는 남녀 모두 벗기기", "miss": "부위 파괴"},
+	{"stage": 2, "title": "피부에 붙은 것", "where": "팔뚝, 등, 귀 뒤, 가슴, 배", "how": "눌러서 떼기 (검사 후 재부착 메모 자동)", "miss": "뒷면 은박·센서가 뜨거워져 화상"},
+	{"stage": 2, "title": "문신", "where": "팔, 등의 큰 검은 문신", "how": "눌러서 찬 물수건 조치. 반영구 화장은 조치 불필요 [게임 단순화]", "miss": "화상"},
+	{"stage": 3, "title": "이식물 카드", "where": "보드판 [이식물 카드] 탭", "how": "MR Safe·Conditional = 촬영 / Unsafe·확인 불가·카드 없음 = 협진", "miss": "그 부위 파괴. 괜히 협진하면 불필요 협진 1.2배 차감"},
+	{"stage": 3, "title": "겹쳐 입은 옷", "where": "검사복 안, 소매·발목 끝", "how": "삐져나온 곳은 바로 클릭, 안 보이면 돋보기", "miss": "화상"},
+	{"stage": 4, "title": "전기 이식기기", "where": "차트 과거력, 이식물 카드", "how": "박동기·제세동기·리드선·인공와우·자극기·약물 펌프·압력 조절 션트는 늘 협진 [게임 단순화]", "miss": "기기 폭발"},
+	{"stage": 5, "title": "숨은 과거력", "where": "직업 칸, 과거력", "how": "눈에 쇳가루 튄 적, 총상·폭발·산탄 파편 = 협진. 직업만으로는 촬영", "miss": "눈·파편 부위 파괴"},
+	{"stage": 6, "title": "조영제와 몸 상태", "where": "검사 오더(조영 여부), 결과지, 문진표", "how": "조영 + eGFR 30 미만/투석/아나필락시스 = 협진. 임신·임신 가능성 모름·심한 폐소공포 = 협진", "miss": "의료 사고 (파괴와 같은 처리)"},
+	{"stage": 8, "title": "서류 의심", "where": "이식물 카드의 이름·생년월일·모델명", "how": "차트와 하나라도 다르거나 위조 표시면 카드 무효 → 협진", "miss": "그 부위 파괴"},
+]
+
+# ------------------------------------------------------------------ 스토리 (컷 그림은 코드로 그린 임시 도트)
+const OPENING := [
+	{"scene": "news", "text": "AI 대리 시험이 들통났다. 면허 3만 건 무효 논란. 그런데 아무도 책임지지 않았다."},
+	{"scene": "lobby_fake", "text": "가짜 자격자가 판치는 세상. 결국 사람들은 한 가지만 믿게 됐다. 실적."},
+	{"scene": "director_graph", "text": "\"우리 병원은 실적만큼 드립니다.\" 그 말 한 마디에 이력서를 냈다."},
+	{"scene": "gate", "text": "진짜 면허를 쥐고 첫 출근. 이건 내가 제대로 인정받는 '방사선사'가 되기까지의 이야기이다."},
+]
+
+## 엔딩 4컷 (장면 원문: 사용자 확정 / 컷 나누기·자막: 제안)
+const ENDINGS := {
+	"home": {"title": "승진과 내 집 마련", "cuts": [
+		["podium", "원장과 사회는 마침내 나를 인정했다. 제대로 인정받는 방사선사로."],
+		["office_plate", "얼마 지나지 않아, 나는 젊은 파트장이 되었다."],
+		["home_family", "가족을 꾸렸고, 멋진 집에서 완전히 행복한 날들이 이어졌다."],
+		["mentor", "더 이상 MRI로 직접 검사하지는 않는다. 방사선과의 왕이 되어, 새로운 인재들을 키우는 중이다."]]},
+	"luxury": {"title": "럭셔리 라이프 그러나 쌓여 있는 고소장", "cuts": [
+		["party", "실적으로 번 돈은 비싼 와인과 위스키, 재미있는 럭셔리 라이프가 되었다."],
+		["blank_face", "마음 어딘가는 늘 공허했고, 양심 어딘가가 찔렸다. 그래도 개의치 않았다."],
+		["ocean_view", "그 공허함은 더 비싼 와인과 멋진 야경, 오션뷰로 달랬다."],
+		["lawsuits", "대리석 아일랜드 식탁 위에는 제대로 읽지도 않은 고소장들이 쌓여 있었다."]]},
+	"promo": {"title": "승진", "cuts": [
+		["board_fist", "병원은 나를 인정했고, 나는 승진했다."],
+		["friends", "나를 사랑해 주는 동료와 가족, 친구들이 함께 기뻐했다."],
+		["plaque", "감사패까지 받았다."],
+		["beach", "그리고 바하마에서, 병맥주와 함께 즐거운 휴가를 보냈다."]]},
+	"decent": {"title": "다음 인사고과가 기대되는 번듯한 직장인", "cuts": [
+		["board_rival", "열심히 했지만, 라이벌에게 뒤처져 승진에서 물을 먹었다."],
+		["dark_room", "아쉬운 결과였지만, 후회하지 않았다."],
+		["phone_comfort", "친구들과 가족들은 메신저로 위로를 전해 왔다."],
+		["mirror_tie", "포기하지 않기로 했다. 다음 출근을 위해, 넥타이를 맨다."]]},
+	"mom": {"title": "엄마 걱정하지마 열심히 살게", "cuts": [
+		["scolded", "엄청나게 혼난 날이었다."],
+		["chicken", "퇴근하고 유튜브를 보며 치킨을 먹는데, 엄마에게서 '요즘 잘 지내니?' 연락이 왔다."],
+		["phone_tears", "'그만두고 싶' 까지 쓰다가, 눈물을 한바탕 쏟았다."],
+		["phone_resolve", "그만두고 싶다는 말 대신 보냈다. \"엄마 나 할 수 있어! 명절에 내려갈게\""]]},
+	"fired": {"title": "해고", "cuts": [
+		["rival_up", "라이벌은 승승장구하고 있었다."],
+		["director_talk", "\"다른 직장을 찾아보는 게 낫지 않아?\""],
+		["bench_resume", "벤치에 앉아 이력서를 둘러보고 있었다."],
+		["weird_street", "\"한심한 놈. 다시 시작해보는 건 어때?\""]]},
+	"jail": {"title": "감옥 수감", "cuts": [
+		["arrest", "결국 감옥으로 끌려갔다."],
+		["leaving", "동료들은 손짓하고, 친구들은 떠나갔다."],
+		["cell", "외롭게 살고 있었다. 그런데 면회 온 사람이 있었다."],
+		["weird_visit", "\"한심한 놈. 다시 시작해보는 건 어때?\""]]},
+	"early": {"title": "조기 해고", "cuts": [
+		["kicked", "아무런 설명 없이, 원장에게 발길질당하며 쫓겨났다."],
+		["walk_night", "한심하게 길거리를 전전했다."],
+		["bench_beer", "벤치에 앉아 캔맥주를 마셨다."],
+		["weird_street", "\"한심한 놈. 다시 시작해보는 건 어때?\""]]},
+	"early2": {"title": "조기 해고 2", "cuts": [
+		["kicked_glasses", "아무런 설명 없이, 원장에게 발길질당하며 쫓겨났다."],
+		["walk_night", "한심하게 길거리를 전전했다."],
+		["bench_beer_glasses", "캔맥주를 마시면서 생각했다."],
+		["shout", "\"세상 사람들은 왜 이렇게 멍청한 거야? 젠장!\""]]},
+	"volunteer": {"title": "히든: 무료 봉사원 10년", "cuts": [
+		["aging", "점점 늙어 갔고, 돈은 없었다."],
+		["ward_bed", "결국 집에서 나와, 병원에서 먹고 살기 시작했다."],
+		["endless_line", "병원의 지박령처럼, 일을 무한히 반복했다."],
+		["ghost", "사람들은 수군거렸다. 나는 병원을 떠도는 이상한 존재가 되었다."]]},
+	"dumbworld": {"title": "히든: 멍청이 월드에서 탈출", "cuts": [
+		["smoking_area", "계속 나를 괴롭히던 이상한 마음에, 병원 뒤 흡연장에 쪼그려 앉아 머리를 싸맸다."],
+		["weird_smile", "\"그래. 너도 이제 깨달았구나?\""],
+		["glasses_hand", "\"요령 없이 그저 '열심히'만 하는 게 왜 한심하다는 건지 말야.\""],
+		["glasses_on", "두근거리는 마음으로, 그 안경을 썼다."]]},
+}
+
+const ENDING_ORDER := ["home", "luxury", "promo", "decent", "mom", "fired", "jail", "early", "early2", "volunteer", "dumbworld"]
+
+const DISCLAIMER := "이 게임은 MRI 안전을 재미있게 알리기 위한 픽션입니다. 게임 속 판단 기준은 실제 지침을 단순화한 것이며 의료적 조언이 아닙니다. 실제 검사는 각 병원의 안전 절차와 제품 라벨, 의료진의 판단을 따르세요."
+const CREDITS := [
+	"금속을 조심해!",
+	"",
+	"주요 근거",
+	"ACR Manual on MR Safety (2024)",
+	"ASTM F2503 (MR Safe / Conditional / Unsafe)",
+	"HRS 2017 심장 이식기기 MRI 전문가 합의문",
+	"FDA 금속 성분 경피 패치 권고 (2009)",
+	"ACR·NKF 조영제와 신장 기능 합의",
+	"대한자기공명기술학회 레벨 1 MRI 안전교육 (2025)",
+	"",
+	"폰트: Galmuri (SIL OFL 1.1)",
+]
