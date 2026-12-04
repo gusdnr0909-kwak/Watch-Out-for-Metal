@@ -31,8 +31,6 @@ var ih := 0
 var layers: Array = []
 ## 시점별 결과: {"front": {...}, "back": {...}}  각 {img_n, img_l, id_n, id_l, tex}
 var views := {}
-var art: PatientArt
-var tex_cache := {}
 var lens_layer: Control
 var lens_mat: ShaderMaterial
 var item_boxes := {}     # 시점 -> {index: Rect2i}
@@ -192,8 +190,6 @@ func _rebuild() -> void:
 				layers.append({"cells": parts[1], "kind": K_ITEM, "index": i})
 	for v in ["front", "back"]:
 		views[v] = _project(v)
-	art = PatientArt.new(body, M)
-	tex_cache.clear()
 	_compose()
 
 
@@ -266,16 +262,6 @@ func _project(view: String) -> Dictionary:
 	return {"id_n": id_n, "id_l": id_l, "boxes": boxes, "boxes_n": boxes_n, "boxes_l": boxes_l, "cloth": cbox}
 
 
-## 고해상도 그림은 필요할 때 한 번만 그립니다 (앞/뒤, 검사복 있음/돋보기 속)
-func _tex(view: String, lens: bool) -> ImageTexture:
-	var key := view + ("_l" if lens else "_n")
-	if not tex_cache.has(key):
-		var V: Dictionary = views[view]
-		var img := art.render(view == "back", lens, V["boxes_l"] if lens else V["boxes_n"])
-		tex_cache[key] = ImageTexture.create_from_image(img)
-	return tex_cache[key]
-
-
 func _compose() -> void:
 	if views.is_empty():
 		return
@@ -322,7 +308,6 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#d3dee0"))
 	if not shown or views.is_empty():
 		return
-	var tex := _tex(facing, false)
 	var sc := _scale()
 	var org := _origin()
 	# 키 재는 눈금 (10cm마다, 칸 = 3cm)
@@ -341,8 +326,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	# 몸 (돌릴 때 가로로 접었다 펴기)
 	var w := iw * sc * flip
-	var k: float = lerp(0.72, 1.0, flip)      # 옆으로 누울수록 살짝 어둡게 (종이 인형 느낌)
-	draw_texture_rect(tex, _body_rect(), false, Color(k, k, k))
+	# 환자 그림 없음 (얼굴·몸 그림 전부 폐기, 2026-12-05 사용자 지시)
 	lens_layer.queue_redraw()
 
 
@@ -369,7 +353,6 @@ func _draw_lens_layer() -> void:
 	if not lens_layer.visible or views.is_empty():
 		return
 	lens_layer.draw_rect(Rect2(lens_pos - Vector2(LENS_R, LENS_R), Vector2(LENS_R, LENS_R) * 2), Color("#d3dee0"))
-	lens_layer.draw_texture_rect(_tex(facing, true), _body_rect(), false)
 
 
 # ------------------------------------------------------------------ 입력
