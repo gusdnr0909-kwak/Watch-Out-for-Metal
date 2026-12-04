@@ -53,6 +53,7 @@ var ankle_pt := [Vector3.ZERO, Vector3.ZERO]
 var belly := 0.0
 var face_z := 4
 var f_build := 1.0
+var build_type := 1     # 0 마름, 1 보통, 2 통통 (성별마다 3종, 확정)
 var waist_rx := 4.0
 var chest_rx := 5.0
 var dz := 2.9
@@ -134,14 +135,17 @@ func _build() -> void:
 	grid.resize(W * D * H)
 	parts.resize(W * D * H)
 	var sex: String = p.get("sex", "M")
-	var build: int = 1   # 성별마다 체형 하나로 고정 (확정). 차트의 몸무게는 그대로
+	# 성별마다 체형 3종 (확정): 예전 5단계 값도 3종으로 묶어 읽음
+	var raw: int = int(p.get("build", 1))
+	var build: int = [0, 1, 2, 1, 2][clamp(raw, 0, 4)]
+	build_type = build
+	var fem := sex == "F"
 	h = clamp(round(float(p.get("height", 170)) / 2.65), 54.0, 72.0)
 	sc = h / 64.0
-	var f: float = [0.84, 1.0, 1.16, 1.06, 1.4][build]
-	var sf: float = [0.92, 1.0, 1.06, 1.22, 1.1][build]
-	belly = [0.0, 0.0, 1.0, 0.0, 2.6][build] * sc
+	var f: float = [0.86, 1.0, 1.2][build]
+	var sf: float = [0.94, 1.0, 1.06][build]
+	belly = ([0.0, 0.0, 1.0][build] if fem else [0.0, 0.0, 1.8][build]) * sc
 	f_build = f
-	var fem := sex == "F"
 	var skin := _col(SKIN[int(p.get("skin", 1)) % SKIN.size()])
 	if p.get("weird", false):
 		skin = _col(W_WHITE)
@@ -197,9 +201,9 @@ func _build() -> void:
 	# 가슴 굴곡: 성별 + 체형별 (확정). 유두 없음. 브래지어는 아예 없음 (확정, 고증)
 	bsz = 0.0
 	if fem:
-		bsz = (1.4 + 0.3 * build) * sc
-	elif build >= 3:
-		bsz = (0.8 if build == 3 else 1.25) * sc
+		bsz = (1.3 + 0.35 * build) * sc
+	elif build == 2:
+		bsz = 0.95 * sc
 	if bsz > 0:
 		for s in [-1, 1]:
 			_ellipsoid(Vector3(s * 1.9 * f * sc, y_chest - 0.5, dz * 0.65), Vector3(bsz, bsz * 0.85, bsz * 0.9), skin, Part.CHEST)

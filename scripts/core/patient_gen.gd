@@ -54,20 +54,16 @@ static func _appearance(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	# 체형 0 마름 1 보통 2 통통 3 근육 4 고도비만
 	var build := 1
 	var r := rng.randf()
-	if r < 0.18:
+	if r < 0.25:
 		build = 0
-	elif r < 0.55:
+	elif r < 0.7:
 		build = 1
-	elif r < 0.78:
-		build = 2
-	elif r < 0.9:
-		build = 3
 	else:
-		build = 4
+		build = 2
 	p["build"] = build
 	var h := rng.randi_range(150, 172) if sex == "F" else rng.randi_range(162, 188)
 	p["height"] = h
-	var bmi: float = [17.5, 22.0, 27.0, 25.5, 34.0][build] + rng.randf_range(-1.5, 1.5)
+	var bmi: float = [17.8, 22.3, 29.0][build] + rng.randf_range(-1.5, 1.5)
 	p["weight"] = int(round(bmi * pow(h / 100.0, 2)))
 	p["skin"] = rng.randi_range(0, 4)
 	var age: int = p["age"]

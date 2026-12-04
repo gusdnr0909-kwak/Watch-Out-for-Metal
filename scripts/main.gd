@@ -460,32 +460,33 @@ func _selftest() -> void:
 
 ## 개발용: 남자 체형 5종 (평상복 앞/뒤, 검사복, 맨몸)
 func _men(path: String) -> void:
+	# 성별마다 체형 3종: 열 = 남 마름/보통/통통, 여 마름/보통/통통. 행 = 평상복, 검사복, 돋보기 속, 뒤
 	var tiles: Array[Image] = []
 	var rows := 4
-	var skins := [1, 0, 3, 2, 4]
-	var hairs := ["short", "side", "buzz", "curly", "short"]
+	var skins := [1, 3, 2, 0, 2, 4]
+	var hairs := ["short", "side", "buzz", "long", "bob", "ponytail"]
 	for row in rows:
-		for build in 5:
-			var p := PatientGen.make(500 + build * 37, 9, DB.stage_of(9), false)
-			p["sex"] = "M"
-			p["build"] = build
-			p["height"] = [176, 174, 172, 180, 170][build]
-			p["skin"] = skins[build]
-			p["hair"] = hairs[build]
-			p["beard"] = [0, 0, 1, 0, 4][build]
-			p["age_band"] = [0, 1, 1, 0, 2][build]
+		for c in 6:
+			var p := PatientGen.make(500 + c * 37, 9, DB.stage_of(9), false)
+			p["sex"] = "M" if c < 3 else "F"
+			p["build"] = c % 3
+			p["height"] = [176, 174, 175, 163, 162, 160][c]
+			p["skin"] = skins[c]
+			p["hair"] = hairs[c]
+			p["beard"] = [0, 0, 1, 0, 0, 0][c]
+			p["age_band"] = [0, 1, 1, 0, 1, 2][c]
 			p["items"] = []
-			p["changed"] = row >= 2
+			p["changed"] = row in [1, 2]
 			var body := VoxelBody.new(p)
 			var art := PatientArt.new(body, 6)
-			tiles.append(art.render(row == 1, row == 3, {}))
+			tiles.append(art.render(row == 3, row == 2, {}))
 	var tw := tiles[0].get_width()
 	var th := tiles[0].get_height()
-	var out := Image.create(tw * 5, th * rows, false, Image.FORMAT_RGBA8)
+	var out := Image.create(tw * 6, th * rows, false, Image.FORMAT_RGBA8)
 	out.fill(Color("#d3dee0"))
 	for i in tiles.size():
 		var t := tiles[i]
-		out.blend_rect(t, Rect2i(0, 0, t.get_width(), t.get_height()), Vector2i((i % 5) * tw, (i / 5) * th))
+		out.blend_rect(t, Rect2i(0, 0, t.get_width(), t.get_height()), Vector2i((i % 6) * tw, (i / 6) * th))
 	out.resize(out.get_width() * 2, out.get_height() * 2, Image.INTERPOLATE_NEAREST)
 	out.save_png(path)
 	print("men ", path)
