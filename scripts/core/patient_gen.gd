@@ -83,7 +83,39 @@ static func _appearance(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	p["top_color"] = rng.randi_range(0, 9)
 	p["bottom"] = rng.randi_range(0, 3)
 	p["bottom_color"] = rng.randi_range(0, 9)
+	_korean_look(p, sex)
 	p["voice"] = (rng.randf_range(1.15, 1.5) if sex == "F" else rng.randf_range(0.7, 1.0)) * (0.9 if age > 65 else 1.0)
+
+
+## 한국 병원이니 대부분 한국인 외모로 (피부·머리색·머리 모양·옷). 다른 난수로 뽑아 나머지 생성 순서는 그대로
+static func _korean_look(p: Dictionary, sex: String) -> void:
+	var rk := RandomNumberGenerator.new()
+	rk.seed = int(p["seed"]) * 31 + 5
+	var band: int = p["age_band"]
+	var korean := rk.randf() < 0.88
+	p["korean"] = korean
+	# 옷: 새 디자인까지 고루 (8 줄무늬 9 가디건 10 패딩 11 카라티 12 맨투맨 13 등산복)
+	p["top"] = rk.randi_range(0, 13)
+	p["bottom"] = rk.randi_range(0, 6)
+	if band >= 2 and rk.randf() < 0.35:
+		p["top"] = 13
+	if not korean:
+		return
+	p["skin"] = _pick([0, 0, 1, 1, 1, 2], rk)
+	var hc: int = _pick([0, 0, 0, 1, 1], rk)
+	if band == 0 and rk.randf() < 0.3:
+		hc = _pick([2, 3], rk)
+	if band == 3 or (band == 2 and rk.randf() < 0.5):
+		hc = 6
+	p["hair_color"] = hc
+	if sex == "F":
+		p["hair"] = _pick(["long", "bob", "ponytail", "bun", "short", "long", "bob"], rk)
+		if band >= 2 and rk.randf() < 0.55:
+			p["hair"] = "curly"          # 뽀글 파마
+	else:
+		p["hair"] = _pick(["short", "short", "side", "side", "buzz", "short"], rk)
+		if band >= 2 and rk.randf() < 0.15:
+			p["hair"] = "bald"
 
 
 static func _weird(p: Dictionary, rng: RandomNumberGenerator) -> void:

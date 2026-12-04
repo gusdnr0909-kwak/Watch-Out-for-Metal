@@ -31,6 +31,8 @@ var head_order := -1
 var neck_order := -1
 # 이음새: 같은 덩어리로 칠할 부위 (어깨-팔, 목-몸통). order -> [key, 이 높이 위만]
 var join_of := {}
+# 세부 그림이 이 모양들 위에만 찍히게 (아래 옷 장식이 윗옷 위로 새지 않게)
+var mask := {}
 var join_target := {}
 
 
@@ -98,6 +100,22 @@ func _pattern(x: int, y: int) -> Color:
 				c = c.lightened(0.06)
 		"checker":
 			c = Color(VoxelBody.W_WHITE) if posmod(x + y, 2) == 0 else Color(VoxelBody.W_BLACK)
+		"stripe":
+			if posmod(y, 8) < 3:
+				c = c.lightened(0.55) if c.get_luminance() < 0.55 else c.darkened(0.35)
+		"puffer":
+			var q := posmod(y, 9)
+			if q == 0:
+				c = c.darkened(0.22)
+			elif q < 3:
+				c = c.lightened(0.1)
+		"yoke":
+			var wy := b.H + M - (y + 0.5) / R
+			if wy > b.y_chest + 1.4:
+				c = Color("#2c3440")
+		"rib":
+			if posmod(x, 2) == 0:
+				c = c.darkened(0.1)
 		"stubble":
 			if posmod(x * 7 + y * 3, 5) > 1:
 				return Color(0, 0, 0, 0)
@@ -110,10 +128,12 @@ func _px(x: int, y: int) -> void:
 	var wy := b.H + M - (y + 0.5) / R
 	if wy < lo_y or wy > hi_y:
 		return
+	var k := y * w + x
+	if phase == 1 and not mask.is_empty() and not mask.has(part[k]):
+		return
 	var c := _pattern(x, y)
 	if c.a <= 0.0:
 		return
-	var k := y * w + x
 	col[k * 4] = c.r8
 	col[k * 4 + 1] = c.g8
 	col[k * 4 + 2] = c.b8
@@ -304,11 +324,12 @@ func arm_shape(i: int, upper_only := false) -> Array:
 	var fem: bool = p.get("sex", "M") == "F"
 	var ar := 1.45 * sqrt(b.f_build) * b.sc * (0.9 if fem else 1.0)
 	var s: float = -1.0 if i == 0 else 1.0
-	var sh := Vector2(s * (b.shoulder_rx - 0.35 * ar), b.y_shoulder - 0.4 - ar * 1.28 * 0.9)
+	var r0 := ar * 1.15
+	var sh := Vector2(s * (b.shoulder_rx - 0.2 * ar), b.y_shoulder - 0.3 - r0)
 	var el := _v2(b.elbow[i])
 	var wr := _v2(b.wrist[i])
 	var pts := [sh, sh.lerp(el, 0.28), sh.lerp(el, 0.62), el]
-	var rad := [ar * 1.28, ar * 1.12, ar * (0.98 if fem else 1.04), ar * 0.8]
+	var rad := [r0, ar * 1.08, ar * (0.98 if fem else 1.04), ar * 0.8]
 	if not upper_only:
 		pts += [el.lerp(wr, 0.28), el.lerp(wr, 0.7), wr]
 		rad += [ar * 0.95, ar * 0.76, ar * 0.6]
@@ -323,8 +344,9 @@ func leg_shape(i: int) -> Array:
 	var top := Vector2(s * b.leg_x, b.y_crotch + 1.5)
 	var kn := _v2(b.knee_pt[i])
 	var an := _v2(b.ankle_pt[i])
-	var pts := [top, top.lerp(kn, 0.4), top.lerp(kn, 0.86), kn, kn.lerp(an, 0.3), kn.lerp(an, 0.78), an]
-	var rad := [thigh_r * 1.04, thigh_r * 0.9, calf_r * 0.98, calf_r * 1.04, calf_r * 1.14, calf_r * 0.66, calf_r * 0.7]
+	var heel := Vector2(s * b.leg_x * 0.8, 0.9 * b.sc)
+	var pts := [top, top.lerp(kn, 0.4), top.lerp(kn, 0.86), kn, kn.lerp(an, 0.3), kn.lerp(an, 0.78), an, heel]
+	var rad := [thigh_r * 1.04, thigh_r * 0.9, calf_r * 0.98, calf_r * 1.04, calf_r * 1.14, calf_r * 0.66, calf_r * 0.7, calf_r * 0.78]
 	return [pts, rad]
 
 
@@ -364,6 +386,7 @@ func render(view_back: bool, lens: bool, items_vis: Dictionary) -> Image:
 
 func _draw_all(items_vis: Dictionary) -> void:
 	order = 0
+	mask = {}
 	var changed: bool = p.get("changed", false)
 	_body()
 	if is_lens or not changed:
@@ -391,6 +414,7 @@ func _body() -> void:
 	var thigh_r := 2.4 * f * sc
 	for i in 2:
 		_begin(skin_c)
+		_join_target("leg%d" % i)
 		var lsh := leg_shape(i)
 		sweep(lsh[0], lsh[1])
 	# 발 (평상복: 신발, 검사복: 맨발)
@@ -442,6 +466,7 @@ func _briefs(thigh_r: float) -> void:
 	var bot := b.y_crotch - (0.9 if fem else 1.6)
 	var crotch_w := 1.3 * b.sc if fem else 2.0 * b.sc
 	var cx := X(0)
+	var brief_order := order
 	for py in range(int(Y(top)), int(Y(bot)) + 1):
 		var wy := b.H + M - (py + 0.5) / R
 		var full: float = max(torso_rx(max(wy, b.y_crotch + 0.01)), b.leg_x + thigh_r) + 0.15
@@ -454,7 +479,9 @@ func _briefs(thigh_r: float) -> void:
 	# 허리 고무줄
 	_begin(Color(VoxelBody.UNDERWEAR[int(p.get("seed", 0)) % VoxelBody.UNDERWEAR.size()]).darkened(0.18), "", true)
 	var tw := (torso_rx(top - 0.6) + 0.1) * R
+	mask = {brief_order: true}
 	rect(cx - tw, Y(top) + 2, tw * 2, 2)
+	mask = {}
 
 
 ## 맨몸 굴곡: 가슴 아래 그늘, 쇄골, 배꼽 (앞만)
@@ -611,6 +638,11 @@ func _look() -> Dictionary:
 	var eyes := ["big", "dot", "smile", "sharp", "sleepy", "sparkle", "droopy", "big"]
 	if age >= 2:
 		eyes = ["dot", "smile", "sleepy", "sharp", "big", "droopy"]
+	if p.get("korean", false):
+		# 한국인: 홑꺼풀·가는 눈이 많게
+		eyes = ["mono", "mono", "mono2", "mono2", "sleepy", "sharp", "smile", "dot"] if age < 2 else ["mono", "mono2", "sleepy", "smile", "dot", "droopy"]
+		if fem and rng.randf() < 0.4:
+			eyes = ["big", "sparkle", "mono2", "mono"]
 	look = {
 		"shape": shapes[rng.randi() % shapes.size()],
 		"eye": eyes[rng.randi() % eyes.size()],
@@ -889,6 +921,28 @@ const EYES := {
 		"..wjIIjHjw.",
 		"...kjjjjk..",
 		"....kkkk...",
+	],
+	"mono": [
+		"...........",
+		"...........",
+		"..KKKKKKK..",
+		".KKiiiiiKK.",
+		"K.WiPPHiWk.",
+		"..wIPPPIw..",
+		"...kkkkk...",
+		"...........",
+		"...........",
+	],
+	"mono2": [
+		"...........",
+		"K..........",
+		".KKKKKKKK..",
+		"..KiiiiiKKK",
+		"..WIPPHIW..",
+		"...wjjjw...",
+		"....kkk....",
+		"...........",
+		"...........",
 	],
 	"droopy": [
 		"....SSSS...",
@@ -1174,6 +1228,7 @@ func _foot(i: int) -> void:
 		return
 	if bare:
 		_begin(skin_c)
+		_join("leg%d" % i)
 		# 발등 (발목에서 발끝으로 넓어짐)
 		for py in range(int(ground - fh), int(ground) + 1):
 			var t: float = (py - (ground - fh)) / fh
@@ -1358,41 +1413,57 @@ func _shirt_color() -> Color:
 	var c := Color(VoxelBody.CLOTH[int(p.get("top_color", 0)) % VoxelBody.CLOTH.size()])
 	if style == 4:
 		c = Color("#2a2d33")
+	elif style == 13:
+		var hike := ["#c0392b", "#2e86c1", "#d35400", "#7d3c98", "#16a085", "#c2185b"]
+		c = Color(hike[int(p.get("top_color", 0)) % hike.size()])
 	if p.get("job", "") == "간호사":
 		c = Color("#5f9ea0")
 	return c
 
 
 func _street_top() -> void:
+	mask = {}
 	var style: int = p.get("top", 0)
 	var nurse: bool = p.get("job", "") == "간호사"
 	if nurse:
 		style = 0
 	var c := _shirt_color()
-	var pattern := "knit" if style == 5 else ""
+	var pattern: String = {5: "knit", 8: "stripe", 10: "puffer", 13: "yoke"}.get(style, "")
 	if weird:
 		pattern = "checker"
 	var sleeve := b.y_crotch + 2.5
-	if style == 0:
+	if style in [0, 11]:
 		sleeve = b.elbow_y + 2
 	elif style == 6:
 		sleeve = b.y_shoulder + 5
 	var hem := b.y_hip - 0.5
+	var gw := 0.9                      # 옷 두께
+	if style == 10:
+		gw = 1.6
+		hem = b.y_crotch + 0.3
+	elif style == 13:
+		gw = 1.1
 	# 후드는 등 뒤에
 	if style == 3 and back:
 		_begin(c.darkened(0.08))
 		ellipse(Vector2(0, b.y_shoulder + 0.5), Vector2(3.2, 2.6) * b.sc)
+	var tops := {}
 	for i in 2:
 		_begin(c, pattern)
+		tops[order] = true
 		_join("top", armpit_y())
 		lo_y = sleeve
 		var ash := arm_shape(i)
-		sweep(ash[0], ash[1], 0.9)
+		sweep(ash[0], ash[1], gw)
 		lo_y = -1e9
 	_begin(c, pattern)
+	tops[order] = true
 	_join_target("top")
-	torso(0.9, hem, b.y_shoulder + 2)
+	torso(gw, hem, b.y_shoulder + 2)
 	_folds_top(style, sleeve, hem)
+	mask = tops
+	_top_extra(style, c, sleeve, hem, gw)
+	mask = {}
 	if back:
 		_begin(c.darkened(0.2), "", true)
 		rect(X(0) - 6, Y(b.y_shoulder + 1.2), 12, 1)
@@ -1400,11 +1471,10 @@ func _street_top() -> void:
 			_begin(c.darkened(0.08))
 			ellipse(Vector2(0, b.y_shoulder + 0.8), Vector2(3.0, 2.0) * b.sc)
 		return
-	_chest_curve()
 	var cx := X(0)
 	var ny := Y(b.y_shoulder + 1.0)
 	match style:
-		0, 1, 5, 6:
+		0, 1, 5, 6, 8:
 			# 둥근 목
 			_begin(skin_c, "", true)
 			ellipse(Vector2(0, b.y_shoulder + 0.6), Vector2(1.6, 1.0) * b.sc)
@@ -1473,6 +1543,89 @@ func _street_top() -> void:
 				rect(px, Y(b.y_chest + 1) + 7, 8, 1)
 
 
+## 새 상의 디자인: 9 가디건 10 패딩 11 카라티 12 맨투맨 13 등산복
+func _top_extra(style: int, c: Color, sleeve: float, hem: float, gw: float) -> void:
+	if weird or style < 9:
+		return
+	var cx := X(0)
+	var ny := Y(b.y_shoulder + 1.0)
+	var hy := Y(hem)
+	# 소매 끝 시보리
+	if style in [10, 12, 13] and sleeve < b.elbow_y:
+		_begin(c.darkened(0.2), "rib", true)
+		for i in 2:
+			var wr: Vector3 = b.wrist[i]
+			var cr := (1.45 * sqrt(b.f_build) * b.sc * 0.6 + gw + 0.5) * R
+			rect(X(wr.x) - cr, Y(sleeve) - 4, cr * 2, 4)
+	if back:
+		if style in [10, 13]:
+			_begin(c.darkened(0.15), "", true)
+			rect(cx - (neck_r() + 1.2) * R, Y(b.y_shoulder + 2.6), (neck_r() + 1.2) * 2 * R, 5)
+		return
+	match style:
+		9:
+			# 가디건: 앞이 트여 안의 티가 보이고, 단추
+			var inner := Color("#eeeae2") if c.get_luminance() < 0.6 else Color("#3a4048")
+			_begin(inner, "", true)
+			for py in range(int(ny), int(hy) - 1):
+				var t: float = clamp(float(py - ny) / 26.0, 0.0, 1.0)
+				var hw: float = lerp(6.0, 3.0, t)
+				rect(cx - hw, py, hw * 2, 1)
+			_begin(c.darkened(0.25), "", true)
+			for py in range(int(ny) + 2, int(hy) - 1):
+				var t2: float = clamp(float(py - ny) / 26.0, 0.0, 1.0)
+				dot(cx - lerp(6.0, 3.0, t2) - 1, py)
+				dot(cx + lerp(6.0, 3.0, t2), py)
+			_begin(Color("#e8dcc0"), "", true)
+			for py in range(int(ny) + 10, int(hy) - 3, 8):
+				rect(cx + 4, py, 2, 2)
+		10:
+			# 패딩: 높은 깃, 지퍼
+			_begin(c.darkened(0.12))
+			rect(cx - (neck_r() + 1.3) * R, Y(b.y_shoulder + 3.2), (neck_r() + 1.3) * 2 * R, (2.4) * R)
+			_begin(Color("#c9ced3"), "", true)
+			rect(cx, Y(b.y_shoulder + 3.0), 1, hy - Y(b.y_shoulder + 3.0))
+			rect(cx - 1, Y(b.y_shoulder + 3.0) + 2, 3, 3)
+		11:
+			# 카라티: 깃 두 쪽, 단추 두 개
+			_begin(skin_c, "", true)
+			ellipse(Vector2(0, b.y_shoulder + 0.6), Vector2(1.2, 0.7) * b.sc)
+			_begin(c.lightened(0.18), "", true)
+			for s in [-1, 1]:
+				for i in 6:
+					rect(cx + (i if s > 0 else -i - 3), ny + i, 3, 1)
+			_begin(c.darkened(0.22), "", true)
+			rect(cx, ny + 5, 1, 12)
+			_begin(Color("#eeeeea"), "", true)
+			dot(cx - 1, ny + 8)
+			dot(cx - 1, ny + 13)
+		12:
+			# 맨투맨: 목 시보리, 가슴 프린트, 밑단 시보리
+			_begin(c.darkened(0.15), "rib", true)
+			ellipse(Vector2(0, b.y_shoulder + 0.6), Vector2(1.9, 1.2) * b.sc)
+			_begin(skin_c, "", true)
+			ellipse(Vector2(0, b.y_shoulder + 0.7), Vector2(1.4, 0.8) * b.sc)
+			var pc := Color("#f2efe6") if c.get_luminance() < 0.55 else Color("#2a2d33")
+			_begin(pc, "", true)
+			var py0 := Y(b.y_chest + 0.6)
+			rect(cx - 10, py0, 20, 2)
+			for k in 5:
+				rect(cx - 9 + k * 4, py0 + 4, 3, 2)
+			_begin(c.darkened(0.15), "rib", true)
+			var tw := (torso_rx(hem + 0.5) + gw + 0.5) * R
+			rect(cx - tw, hy - 4, tw * 2, 4)
+		13:
+			# 등산복: 어깨 배색, 높은 깃, 지퍼, 가슴 지퍼 주머니
+			_begin(Color("#2c3440"))
+			rect(cx - (neck_r() + 1.0) * R, Y(b.y_shoulder + 2.9), (neck_r() + 1.0) * 2 * R, 2.0 * R)
+			_begin(Color("#dfe3e6"), "", true)
+			rect(cx, Y(b.y_shoulder + 2.7), 1, hy - Y(b.y_shoulder + 2.7))
+			_begin(c.darkened(0.3), "", true)
+			rect(cx + 6, Y(b.y_chest - 0.2), 10, 1)
+			_begin(Color("#f2efe6"), "", true)
+			rect(cx - 13, Y(b.y_chest - 0.6), 5, 2)
+
+
 func _street_bottom() -> void:
 	var style: int = p.get("bottom", 0)
 	var fem: bool = p.get("sex", "M") == "F"
@@ -1488,7 +1641,11 @@ func _street_bottom() -> void:
 		low = b.y_knee + 3
 	elif style == 3 and fem:
 		low = b.y_knee - 1
-	if style == 3 and fem and not weird:
+	elif style == 6 and fem:
+		low = b.y_ankle + 3
+	if style == 4:
+		c = Color(["#5b6066", "#2a2d33", "#3f5a7a", "#6b5a4a"][int(p.get("bottom_color", 0)) % 4])
+	if style in [3, 6] and fem and not weird:
 		# 치마
 		_begin(c)
 		var top := b.y_hip - 0.5
@@ -1505,11 +1662,39 @@ func _street_bottom() -> void:
 				var tt: float = float(i - Y(b.y_crotch)) / max(1.0, Y(low) - Y(b.y_crotch))
 				dot(X(0) + s * (5 + tt * 4), i)
 		return
+	var lg := 1.6 if style == 5 else 0.8
 	_begin(c, pattern)
-	legs(0.8, low, b.y_crotch + 3)
+	var pants := {order: true}
+	legs(lg, low, b.y_crotch + 3)
 	_begin(c, pattern)
+	pants[order] = true
 	torso(0.9, b.y_crotch - 1, b.y_hip - 0.5)
+	mask = pants
 	_folds_bottom(low)
+	if not weird:
+		if style == 4:
+			# 조거: 발목 시보리, 허리 끈
+			_begin(c.darkened(0.18), "rib", true)
+			for i in 2:
+				var an: Vector2 = _v2(b.ankle_pt[i])
+				var aw := (1.6 * sqrt(b.f_build) * b.sc * 0.7 + lg + 0.6) * R
+				rect(X(an.x) - aw, Y(low) - 4, aw * 2, 5)
+			if not back:
+				_begin(Color("#eeeeea"), "", true)
+				rect(X(0) - 2, Y(b.y_hip - 0.7), 1, 7)
+				rect(X(0) + 2, Y(b.y_hip - 0.7), 1, 6)
+		elif style == 6:
+			# 건빵바지: 허벅지 옆 주머니
+			_begin(c.darkened(0.18), "", true)
+			for i in 2:
+				var s: float = -1.0 if i == 0 else 1.0
+				var px := X(s * (b.leg_x + 1.6)) - 5
+				var py := Y(b.y_crotch - 2.5)
+				rect(px, py, 10, 1)
+				rect(px, py, 1, 11)
+				rect(px + 9, py, 1, 11)
+				rect(px, py + 10, 10, 1)
+				rect(px, py + 3, 10, 1)
 	# 허리띠 줄, 가랑이 솔기
 	_begin(c.darkened(0.3), "", true)
 	rect(X(0) - (b.hip_rx + 1.2) * R, Y(b.y_hip - 0.5), (b.hip_rx * 2 + 2.4) * R, 1)
@@ -1530,6 +1715,7 @@ func _street_bottom() -> void:
 
 
 func _gown() -> void:
+	mask = {}
 	var c := Color(VoxelBody.GOWN)
 	var sleeve := b.sleeve_y()
 	var hem := b.gown_hem_y()
@@ -1562,7 +1748,6 @@ func _gown() -> void:
 			dot(X(0) - 4, Y(yy) + 1)
 			dot(X(0) + 4, Y(yy) + 1)
 		return
-	_chest_curve()
 	# V넥
 	_begin(skin_c, "", true)
 	var cx := X(0)
@@ -1858,7 +2043,9 @@ func _finish() -> void:
 					var wy2 := b.H + M - (y + 0.5) / R
 					var tj: float = clamp((wy2 - jt[me][1]) / (2.5 * b.sc), 0.0, 1.0)
 					bright = lerp(_bright(rp[0][k], rp[1][k], rp[2][k], rp[3][k]), bright, tj)
-				bright += (BAYER[(y % 4) * 4 + (x % 4)] / 16.0 - 0.5) * 0.16
+				var is_hair := hair_set.has(me)
+				if not is_hair:
+					bright += (BAYER[(y % 4) * 4 + (x % 4)] / 16.0 - 0.5) * 0.16
 				if bright > 0.86:
 					out = c.lightened(0.12).lerp(warm_hi, 0.1)
 				elif bright > 0.42:
@@ -1867,23 +2054,46 @@ func _finish() -> void:
 					out = c.darkened(0.15).lerp(shc, 0.1)
 				else:
 					out = c.darkened(0.3).lerp(shc, 0.18)
-				if hair_set.has(me):
-					if curly:
-						if posmod((x / 2) * 3 + (y / 2) * 5, 7) == 0:
-							out = out.darkened(0.18)
-						elif posmod((x / 2) * 5 + (y / 2) * 3, 11) == 0 and bright > 0.4:
-							out = out.lightened(0.12)
-					else:
-						# 머리결: 굵은 다발 사이 어두운 결, 위쪽엔 끊어진 윤기
-						var strand := posmod(x * 2 + y / 2, 11)
-						if strand == 0 or strand == 6:
-							out = out.darkened(0.14).lerp(shc, 0.08)
-						elif vu < -0.25 and vu > -0.75 and posmod(x + y, 3) != 0 and bright > 0.4 and strand in [2, 3, 8]:
-							out = c.lightened(0.2).lerp(warm_hi, 0.12)
+				if is_hair:
+					out = _hair_px(x, y, c, out, bright, shc, curly)
 			col[k * 4] = out.r8
 			col[k * 4 + 1] = out.g8
 			col[k * 4 + 2] = out.b8
 	_cast_shadows()
+
+
+## 머리카락: 정수리에서 흘러내리는 긴 결 + 앞쪽 윤기 띠 (점 무늬 없이)
+func _hair_px(x: int, y: int, c: Color, out: Color, bright: float, shc: Color, curly: bool) -> Color:
+	var warm_hi := Color(1.0, 0.95, 0.82)
+	var style: String = p.get("hair", "short")
+	var part_off := 0.0
+	if style == "side" and not back:
+		part_off = -b.head_r.x * 0.35 * R
+	var crown := Vector2(X(0) + part_off, Y(b.y_head + b.head_r.y * (0.8 if not back else 0.55)))
+	var d := Vector2(x + 0.5, y + 0.5) - crown
+	var rad := d.length()
+	if curly:
+		# 파마: 가로로 구불구불한 물결 줄
+		var wv := fposmod(y + 2.2 * sin(x * 0.55) + (x / 9) * 2, 5.0)
+		if wv < 1.0:
+			return out.darkened(0.2).lerp(shc, 0.1)
+		if wv < 2.0 and bright > 0.4:
+			return out.lightened(0.1).lerp(warm_hi, 0.06)
+		return out
+	var ang := atan2(d.x, max(d.y, 0.0) + 3.0)
+	# 결: 정수리에서 퍼지는 가는 선, 다발마다 길이가 달라 끊김이 자연스럽게
+	var sv := fposmod(ang * 10.0 / PI + rad * 0.012, 1.0)
+	var lane := int(floor(ang * 10.0 / PI + rad * 0.012))
+	var start := 4.0 + posmod(lane * 7, 5) * 3.0
+	if sv < 0.1 and rad > start:
+		out = out.darkened(0.17).lerp(shc, 0.1)
+	elif sv > 0.5 and sv < 0.56 and rad > start + 6.0 and bright < 0.5:
+		out = out.darkened(0.1)
+	# 윤기 띠 (빛이 오는 왼쪽 위가 더 밝게)
+	var ring_r := b.head_r.y * R * (0.55 if not back else 0.7) + sin(ang * 8.0) * 1.6
+	if abs(rad - ring_r) < 1.5 and abs(ang) < 1.15 and not back:
+		out = c.lightened(0.3 if d.x < 0 else 0.15).lerp(warm_hi, 0.14)
+	return out
 
 
 func _runs(arr: PackedInt32Array) -> Array:

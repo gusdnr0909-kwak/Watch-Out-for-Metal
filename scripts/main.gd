@@ -463,8 +463,8 @@ func _men(path: String) -> void:
 	# 성별마다 체형 3종: 열 = 남 마름/보통/통통, 여 마름/보통/통통. 행 = 평상복, 검사복, 돋보기 속, 뒤
 	var tiles: Array[Image] = []
 	var rows := 4
-	var skins := [1, 3, 2, 0, 2, 4]
-	var hairs := ["short", "side", "buzz", "long", "bob", "ponytail"]
+	var skins := [0, 1, 2, 1, 0, 1]
+	var hairs := ["short", "side", "buzz", "long", "bob", "curly"]
 	for row in rows:
 		for c in 6:
 			var p := PatientGen.make(500 + c * 37, 9, DB.stage_of(9), false)
@@ -476,6 +476,10 @@ func _men(path: String) -> void:
 			p["beard"] = [0, 0, 1, 0, 0, 0][c]
 			p["age_band"] = [0, 1, 1, 0, 1, 2][c]
 			p["items"] = []
+			p["korean"] = true
+			p["hair_color"] = [0, 1, 0, 1, 0, 6][c]
+			p["top"] = [10, 13, 12, 9, 11, 8][c]
+			p["bottom"] = [4, 5, 6, 6, 3, 0][c]
 			p["changed"] = row in [1, 2]
 			var body := VoxelBody.new(p)
 			var art := PatientArt.new(body, 6)

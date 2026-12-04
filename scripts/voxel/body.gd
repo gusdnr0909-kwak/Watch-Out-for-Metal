@@ -166,7 +166,7 @@ func _build() -> void:
 	hip_rx = (5.0 + (0.8 if fem else 0.0)) * f * sc
 	waist_rx = (4.4 - (0.5 if fem else 0.0)) * f * sc
 	chest_rx = (5.0 - (0.3 if fem else 0.0)) * f * sf * sc
-	shoulder_rx = (5.8 - (0.7 if fem else 0.0)) * sf * sqrt(f) * sc
+	shoulder_rx = (6.6 - (0.9 if fem else 0.0)) * sf * sqrt(f) * sc
 	dz = 2.9 * f * sc
 	# 몸통
 	for y in range(int(y_crotch), int(y_shoulder) + 2):
@@ -498,7 +498,7 @@ func street_top_cells() -> Dictionary:
 		style = 0
 	var sleeve := 99.0
 	match style:
-		0:
+		0, 11:
 			sleeve = elbow_y + 2
 		6:
 			sleeve = y_shoulder + 5
@@ -529,10 +529,13 @@ func street_top_cells() -> Dictionary:
 func street_bottom_cells() -> Dictionary:
 	var style: int = p.get("bottom", 0)
 	var low := y_ankle + 1.5
+	var fem: bool = p.get("sex", "M") == "F"
 	if style == 2:
 		low = y_knee + 3
-	elif style == 3 and p.get("sex", "M") == "F":
+	elif style == 3 and fem:
 		low = y_knee - 1
+	elif style == 6 and fem:
+		low = y_ankle + 3
 	var col: String = CLOTH[(int(p.get("bottom_color", 0)) + 3) % CLOTH.size()]
 	if style == 0:
 		col = "#3e5674"
@@ -544,7 +547,7 @@ func street_bottom_cells() -> Dictionary:
 		if _is_leg(pt):
 			return y >= low
 		return false)
-	if style == 3 and p.get("sex", "M") == "F":
+	if style in [3, 6] and fem:
 		# 치마: 다리 사이도 채움
 		for y in range(int(low), int(y_crotch)):
 			for x in range(-int(hip_rx) - 1, int(hip_rx) + 2):
