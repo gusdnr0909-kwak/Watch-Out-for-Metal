@@ -27,6 +27,8 @@ var skip := false
 var is_lens := false
 var hair_orders: Array[int] = []
 var skin_orders := {}
+var head_order := -1
+var neck_order := -1
 
 
 func _init(body: VoxelBody, margin: int) -> void:
@@ -60,6 +62,8 @@ func _reset() -> void:
 	order = 0
 	hair_orders.clear()
 	skin_orders.clear()
+	head_order = -1
+	neck_order = -1
 
 
 func _begin(c: Color, pattern := "", detail := false) -> void:
@@ -314,6 +318,7 @@ func _body() -> void:
 	var uw := paint
 	# 목
 	_begin(skin_c)
+	neck_order = order
 	capsule(Vector3(0, b.y_shoulder - 1, 0), Vector3(0, b.y_neck + 1.5, 0), 1.6 * sqrt(f) * sc, 1.5 * sc)
 	# 몸통
 	_begin(skin_c)
@@ -340,6 +345,7 @@ func _body() -> void:
 		_begin(skin_c)
 		ellipse(Vector2(s * (b.head_r.x + 0.2), b.eye_y - 0.5), Vector2(0.95, 1.7) * sc)
 	_begin(skin_c)
+	head_order = order
 	_head()
 	_ear_detail()
 	if not back:
@@ -377,7 +383,7 @@ func _body_shading() -> void:
 func _muscles() -> void:
 	if p.get("sex", "M") == "F":
 		return
-	var build: int = p.get("build", 1)
+	var build: int = 1
 	var amt := 0.16 if build in [1, 3] else 0.1
 	if build == 3:
 		amt = 0.22
@@ -497,11 +503,9 @@ func _look() -> Dictionary:
 	var shapes := ["round", "oval", "long", "square", "heart", "pear"]
 	if fem:
 		shapes = ["round", "oval", "oval", "long", "heart", "heart", "square"]
-	elif int(p.get("build", 1)) == 4:
-		shapes = ["round", "pear", "pear", "square"]
-	var eyes := ["big", "dot", "smile", "sharp", "sleepy", "sparkle", "big", "dot"]
+	var eyes := ["big", "dot", "smile", "sharp", "sleepy", "sparkle", "droopy", "big"]
 	if age >= 2:
-		eyes = ["dot", "smile", "sleepy", "sharp", "big"]
+		eyes = ["dot", "smile", "sleepy", "sharp", "big", "droopy"]
 	look = {
 		"shape": shapes[rng.randi() % shapes.size()],
 		"eye": eyes[rng.randi() % eyes.size()],
@@ -555,271 +559,342 @@ func _head() -> void:
 func _face() -> void:
 	var fem: bool = p.get("sex", "M") == "F"
 	var age: int = p.get("age_band", 0)
-	var ink := Color(VoxelBody.W_BLACK) if weird else Color("#2a2220")
 	var hr := b.head_r * R
 	var cx := X(0)
 	var ey := Y(b.eye_y + 0.5)            # 눈 가운데 줄
-	var ex: float = round(hr.x * 0.43)     # 눈 사이 절반
+	var ex: float = round(hr.x * 0.46)     # 눈 사이 절반
 	if weird:
 		_weird_face(cx, ey, ex)
 		return
 	var L := _look()
-	var iris := Color("#4a3020") if int(p.get("skin", 1)) >= 1 else Color("#5a4a3a")
+	var pal := _face_pal(fem)
+	# 눈 (화면 왼쪽 눈은 그대로, 오른쪽 눈은 좌우 뒤집어 찍음. 템플릿 0열 = 눈꼬리)
+	var eye: Array = EYES[L["eye"]]
+	var ew: int = (eye[0] as String).length()
 	for s in [-1, 1]:
-		_eye(L["eye"], cx + s * ex, ey, s, ink, iris, fem, age)
+		var x0: float = cx + s * ex - floor(ew / 2.0)
+		stamp(eye, x0, ey - 4, s > 0, pal)
+		if fem and L["eye"] != "smile":
+			# 바깥 속눈썹 두 가닥
+			var ox: float = x0 - 1 if s < 0 else x0 + ew
+			_dpx(ox, ey - 3, pal["K"])
+			_dpx(ox + (-1 if s < 0 else 1), ey - 4, pal["K"])
+		if age >= 2:
+			# 눈가 주름, 눈 밑 그늘
+			var cxo: float = x0 - 2 if s < 0 else x0 + ew + 1
+			_dpx(cxo, ey, pal["S"])
+			_dpx(cxo, ey + 2, pal["S"])
+			for k in range(2, ew - 2):
+				_dpx(x0 + k, ey + 5, pal["S"])
+	# 눈썹
+	var brow: Array = BROWS[L["brow"]]
+	var bw: int = (brow[0] as String).length()
 	for s in [-1, 1]:
-		_brow(L["brow"], cx + s * ex, ey - round(hr.y * 0.3), s, fem)
-	var nt: float = ey + round(hr.y * 0.3)
-	_nose(L["nose"], cx, ey, nt)
-	var my: float = ey + round(hr.y * 0.55)
-	_mouth(L["mouth"], cx, my, fem)
-	# 볼, 주름
-	if fem or age == 0 or L["mouth"] in ["grin", "smile"]:
-		for s in [-1, 1]:
-			_begin(skin_c.lerp(Color("#e5867c"), 0.3 if fem else 0.15), "", true)
-			rect(cx + s * (ex + 2) - 3, ey + 5, 6, 2)
+		var bx0: float = cx + s * (ex + 1) - floor(bw / 2.0)
+		stamp(brow, bx0, ey - round(hr.y * 0.34) - 1, s > 0, pal)
+	# 코
+	var nose: Array = NOSES[L["nose"]]
+	var nw: int = (nose[0] as String).length()
+	var ny0: float = ey + round(hr.y * 0.3) - nose.size() + 1
+	stamp(nose, cx - floor(nw / 2.0), ny0, false, pal)
+	# 인중 그늘
+	_dpx(cx + 1, ey + round(hr.y * 0.3) + 2, pal["S"])
+	# 입
+	var mkey: String = L["mouth"]
+	if fem and mkey == "line":
+		mkey = "lips"
+	var mouth: Array = MOUTHS[mkey]
+	var mw: int = (mouth[0] as String).length()
+	var my: float = ey + round(hr.y * 0.56)
+	stamp(mouth, cx - floor(mw / 2.0), my - 1, false, pal)
+	# 턱 끝 그늘 (남자는 턱선 느낌)
+	if not fem:
+		for k in range(-2, 3):
+			_dpx(cx + k, my + 6 + (1 if abs(k) == 2 else 0), pal["S"])
+	# 볼: 여자·어린 얼굴은 분홍 빗금, 나머지는 광대 그늘
+	for s in [-1, 1]:
+		var bxc: float = cx + s * (ex + 3)
+		if fem or age == 0 or mkey in ["grin", "smile"]:
+			for k in 3:
+				_dpx(bxc - 2 + k * 2, ey + 7, pal["R"])
+				_dpx(bxc - 3 + k * 2, ey + 7, pal["R"])
+		else:
+			for k in 3:
+				_dpx(bxc + s * k, ey + 7 + k, pal["S"])
 	if age >= 3:
 		for s in [-1, 1]:
 			for k in 5:
-				shade_px(int(cx + s * (5 + k * 0.6)), int(nt + 1 + k), 0.14)
-			for k in 4:
-				shade_px(int(cx + s * (3 + k)), int(ey - round(hr.y * 0.5)), 0.08)
+				_dpx(cx + s * (6 + k * 0.6), ey + round(hr.y * 0.3) + 1 + k, pal["S"])
+		for k in range(-4, 5):
+			if abs(k) > 1:
+				_dpx(cx + k, ey - round(hr.y * 0.55), pal["S"])
 	_beard(cx, ey, my)
 
 
-## 눈 (만화식 여러 가지). c: 눈 가운데, s: -1 오른눈(화면 왼쪽) / 1 왼눈
-func _eye(kind: String, cxe: float, ey: float, s: int, ink: Color, iris: Color, fem: bool, age: int) -> void:
-	var x0: float = cxe - 3.0
-	var outer: float = x0 + (6.0 if s > 0 else 0.0)
-	match kind:
-		"dot":
-			_begin(ink, "", true)
-			rect(cxe - 1, ey - 2, 2, 4)
-			rect(cxe - 2, ey - 1, 4, 2)
-			_begin(Color(1, 1, 1), "", true)
-			dot(cxe - 1, ey - 1)
-			if fem:
-				_begin(ink, "", true)
-				dot(cxe + s * 2, ey - 3)
-				dot(cxe + s * 3, ey - 4)
-		"smile":
-			# 웃는 눈 (∩)
-			_begin(ink, "", true)
-			rect(x0 + 1, ey - 2, 5, 1)
-			dot(x0, ey - 1)
-			dot(x0 + 6, ey - 1)
-			dot(x0, ey)
-			dot(x0 + 6, ey)
-			if fem:
-				dot(outer + s * 1.0, ey - 3)
-		"sharp":
-			_begin(Color("#f6f3ee"), "", true)
-			rect(x0 + 1, ey - 1, 6, 2)
-			_begin(iris, "", true)
-			rect(x0 + 3, ey - 1, 2, 2)
-			_begin(iris.darkened(0.6), "", true)
-			dot(x0 + 3, ey - 1)
-			_begin(ink, "", true)
-			# 바깥쪽이 올라간 윗선
-			for k in 8:
-				dot(x0 + k, ey - 2 - (k if s > 0 else 7 - k) / 4)
-			dot(outer + s * 1.0, ey - 4)
-			_begin(skin_c.darkened(0.2), "", true)
-			rect(x0 + 2, ey + 1, 4, 1)
-		"sleepy":
-			_begin(Color("#f6f3ee"), "", true)
-			rect(x0, ey, 7, 1)
-			rect(x0 + 1, ey + 1, 5, 1)
-			_begin(iris, "", true)
-			rect(x0 + 2, ey, 3, 2)
-			_begin(skin_c.darkened(0.12), "", true)
-			rect(x0, ey - 2, 7, 2)
-			_begin(ink, "", true)
-			rect(x0 - 1, ey - 1, 9, 1)
-			if fem:
-				dot(outer + s * 1.0, ey - 2)
-			_begin(skin_c.darkened(0.16), "", true)
-			rect(x0 + 1, ey + 2, 5, 1)
-		"sparkle":
-			_begin(Color("#f6f3ee"), "", true)
-			rect(x0 + 1, ey - 3, 5, 1)
-			rect(x0, ey - 2, 7, 4)
-			rect(x0 + 1, ey + 2, 5, 1)
-			_begin(iris, "", true)
-			rect(x0 + 1, ey - 3, 5, 6)
-			_begin(iris.lightened(0.25), "", true)
-			rect(x0 + 2, ey + 1, 3, 1)
-			_begin(iris.darkened(0.6), "", true)
-			rect(x0 + 2, ey - 2, 3, 2)
-			_begin(Color(1, 1, 1), "", true)
-			rect(x0 + 1, ey - 3, 2, 2)
-			dot(x0 + 4, ey)
-			_begin(ink, "", true)
-			rect(x0 - 1, ey - 4, 9, 1)
-			dot(outer + s * 2.0, ey - 5)
-			if fem:
-				rect(x0, ey - 5, 7, 1)
-				dot(outer + s * 2.0, ey - 6)
-				dot(outer + s * 3.0, ey - 4)
-		_:
-			_begin(Color("#f6f3ee"), "", true)
-			rect(x0 + 1, ey - 2, 5, 1)
-			rect(x0, ey - 1, 7, 2)
-			rect(x0 + 1, ey + 1, 5, 1)
-			_begin(iris, "", true)
-			rect(x0 + 2, ey - 2, 3, 4)
-			_begin(iris.darkened(0.55), "", true)
-			rect(x0 + 3, ey - 1, 1, 2)
-			_begin(Color(1, 1, 1), "", true)
-			dot(x0 + 2, ey - 2)
-			_begin(ink, "", true)
-			rect(x0, ey - 3, 7, 1)
-			dot(x0 - 1 if s < 0 else x0 + 7, ey - 2)
-			if fem:
-				rect(x0 + 1, ey - 4, 5, 1)
-				dot(outer + s * 1.0, ey - 4)
-				dot(outer + s * 2.0, ey - 5)
-			_begin(skin_c.darkened(0.16), "", true)
-			rect(x0 + 1, ey + 2, 5, 1)
-	if age >= 2 and kind != "smile":
-		_begin(skin_c.darkened(0.12), "", true)
-		rect(x0 + 2, ey + 3, 4, 1)
+## 그림 칸 하나 (세부 단계에서만)
+func _dpx(x: float, y: float, c: Color) -> void:
+	if phase != 1:
+		return
+	var xi := int(round(x))
+	var yi := int(round(y))
+	if xi < 0 or yi < 0 or xi >= w or yi >= h:
+		return
+	var k := yi * w + xi
+	if part[k] == 0:
+		return
+	col[k * 4] = c.r8
+	col[k * 4 + 1] = c.g8
+	col[k * 4 + 2] = c.b8
 
 
-func _brow(kind: String, bx: float, by: float, s: int, fem: bool) -> void:
-	_begin(hair_c.darkened(0.2) if not fem else hair_c.darkened(0.1), "", true)
-	match kind:
-		"arch":
-			rect(bx - 3, by - 1, 6, 1)
-			dot(bx - 4, by)
-			dot(bx + 3, by)
-			if not fem:
-				rect(bx - 2, by, 4, 1)
-		"angry":
-			# 안쪽(코 쪽)이 내려감
-			for k in 8:
-				var x: float = bx - 4 + k
-				var inner_side: float = (7 - k) if s > 0 else k
-				rect(x, by - 1 + inner_side / 3.0, 1, 2)
-		"worry":
-			for k in 8:
-				var x2: float = bx - 4 + k
-				var inner2: float = (7 - k) if s > 0 else k
-				rect(x2, by + 1 - inner2 / 3.0, 1, 1 if fem else 2)
-		"bushy":
-			rect(bx - 4, by - 1, 8, 3)
-			_begin(hair_c.lightened(0.1), "", true)
-			dot(bx - 2, by - 1)
-			dot(bx + 1, by)
-		_:
-			rect(bx - 4, by, 8, 2 if not fem else 1)
-			dot(bx - s * 4, by + 1)
+## 손으로 찍은 도트 템플릿 찍기. 글자마다 팔레트 색, '.'은 그대로
+func stamp(rows: Array, x0: float, y0: float, mirror: bool, pal: Dictionary) -> void:
+	for r in rows.size():
+		var row: String = rows[r]
+		var n := row.length()
+		for c in n:
+			var ch := row[c]
+			if ch == ".":
+				continue
+			if not pal.has(ch):
+				continue
+			var xx: float = x0 + ((n - 1 - c) if mirror else c)
+			_dpx(xx, y0 + r, pal[ch])
 
 
-func _nose(kind: String, cx: float, ey: float, nt: float) -> void:
-	match kind:
-		"dots":
-			_begin(skin_c.darkened(0.32), "", true)
-			dot(cx - 2, nt)
-			dot(cx + 1, nt)
-		"L":
-			_begin(skin_c.darkened(0.3), "", true)
-			rect(cx + 1, ey + 2, 1, nt - ey - 1)
-			rect(cx - 2, nt, 4, 1)
-		"button":
-			_begin(skin_c.darkened(0.18), "", true)
-			rect(cx - 2, nt, 5, 1)
-			dot(cx - 3, nt - 1)
-			dot(cx + 3, nt - 1)
-			_begin(skin_c.lightened(0.18), "", true)
-			rect(cx - 1, nt - 2, 2, 1)
-		"long":
-			_begin(skin_c.darkened(0.16), "", true)
-			rect(cx + 2, ey - 1, 1, nt - ey + 2)
-			_begin(skin_c.darkened(0.3), "", true)
-			rect(cx - 1, nt + 1, 4, 1)
-			dot(cx - 2, nt)
-		_:
-			_begin(skin_c.darkened(0.14), "", true)
-			rect(cx + 2, ey + 1, 1, nt - ey - 1)
-			rect(cx - 2, nt, 5, 1)
-			_begin(skin_c.darkened(0.32), "", true)
-			dot(cx - 2, nt)
-			dot(cx + 2, nt)
-			_begin(skin_c.lightened(0.12), "", true)
-			dot(cx, nt - 2)
+func _face_pal(fem: bool) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(p.get("seed", 0)) * 131 + 7
+	var irises := [Color("#3b2518"), Color("#4a2e1c"), Color("#5c3a22"), Color("#2c2220"), Color("#6b4a2a")]
+	var iris: Color = irises[rng.randi() % irises.size()]
+	var ink := Color("#1e1414")
+	var lip := skin_c.darkened(0.12).lerp(Color("#c25a58"), 0.6 if fem else 0.22)
+	var brow := hair_c.darkened(0.25) if hair_c.get_luminance() > 0.25 else hair_c.darkened(0.1)
+	if hair_c.get_luminance() > 0.6:
+		brow = hair_c.darkened(0.35)
+	return {
+		"K": ink,
+		"k": ink.lerp(skin_c, 0.45),
+		"W": Color("#f7f4ee"),
+		"w": Color("#cfd6e0"),
+		"I": iris,
+		"i": iris.darkened(0.35),
+		"j": iris.lightened(0.35),
+		"P": Color("#120c0c"),
+		"H": Color("#ffffff"),
+		"S": skin_c.darkened(0.2).lerp(Color(0.5, 0.22, 0.28), 0.18),
+		"s": skin_c.lightened(0.16).lerp(Color(1, 0.95, 0.85), 0.15),
+		"N": skin_c.darkened(0.24).lerp(Color(0.5, 0.22, 0.28), 0.15),
+		"n": skin_c.darkened(0.5).lerp(Color(0.35, 0.12, 0.14), 0.25),
+		"B": brow,
+		"b": brow.lerp(skin_c, 0.45),
+		"D": skin_c.darkened(0.58).lerp(Color("#5a1e22"), 0.45),
+		"L": lip,
+		"l": lip.lightened(0.25),
+		"T": Color("#f3efe6"),
+		"O": Color("#8e3a40"),
+		"R": skin_c.lerp(Color("#e8737a"), 0.42),
+	}
 
 
-func _mouth(kind: String, cx: float, my: float, fem: bool) -> void:
-	var line_c := skin_c.darkened(0.42).lerp(Color("#7a3430"), 0.35)
-	var lip := skin_c.darkened(0.1).lerp(Color("#c4655c"), 0.55 if fem else 0.18)
-	var mw: float = 10.0 if fem else 8.0
-	match kind:
-		"smile":
-			_begin(line_c, "", true)
-			rect(cx - mw * 0.5 + 1, my + 1, mw - 2, 1)
-			dot(cx - mw * 0.5, my)
-			dot(cx + mw * 0.5 - 1, my)
-			dot(cx - mw * 0.5 - 1, my - 1)
-			dot(cx + mw * 0.5, my - 1)
-			if fem:
-				_begin(lip, "", true)
-				rect(cx - 2, my + 2, 4, 1)
-		"grin":
-			_begin(Color("#5a2228"), "", true)
-			rect(cx - mw * 0.5, my - 1, mw, 4)
-			_begin(Color("#f4f2ec"), "", true)
-			rect(cx - mw * 0.5 + 1, my - 1, mw - 2, 1)
-			_begin(Color("#d8706a"), "", true)
-			rect(cx - 2, my + 2, 4, 1)
-			_begin(line_c, "", true)
-			dot(cx - mw * 0.5 - 1, my - 2)
-			dot(cx + mw * 0.5, my - 2)
-		"o":
-			_begin(Color("#5a2228"), "", true)
-			rect(cx - 1, my - 1, 3, 3)
-			_begin(lip, "", true)
-			rect(cx - 1, my - 2, 3, 1)
-			rect(cx - 1, my + 2, 3, 1)
-			dot(cx - 2, my)
-			dot(cx + 2, my)
-		"frown":
-			_begin(line_c, "", true)
-			rect(cx - mw * 0.5 + 1, my, mw - 2, 1)
-			dot(cx - mw * 0.5, my + 1)
-			dot(cx + mw * 0.5 - 1, my + 1)
-			if fem:
-				_begin(lip, "", true)
-				rect(cx - 2, my + 1, 4, 1)
-		"cat":
-			# ω
-			_begin(line_c, "", true)
-			dot(cx - 3, my)
-			dot(cx - 2, my + 1)
-			dot(cx - 1, my)
-			dot(cx, my)
-			dot(cx + 1, my + 1)
-			dot(cx + 2, my)
-		"smirk":
-			_begin(line_c, "", true)
-			rect(cx - mw * 0.5 + 1, my, mw - 2, 1)
-			dot(cx + mw * 0.5 - 1, my - 1)
-			dot(cx + mw * 0.5, my - 2)
-			if fem:
-				_begin(lip, "", true)
-				rect(cx - 2, my + 1, 4, 1)
-		_:
-			_begin(line_c, "", true)
-			rect(cx - mw * 0.5, my, mw, 1)
-			dot(cx - mw * 0.5 - 1, my - 1)
-			dot(cx + mw * 0.5, my - 1)
-			_begin(lip, "", true)
-			rect(cx - mw * 0.5 + 2, my + 1, mw - 4, 2 if fem else 1)
-			if fem:
-				rect(cx - mw * 0.5 + 1, my - 1, mw * 0.5 - 2, 1)
-				rect(cx + 1, my - 1, mw * 0.5 - 2, 1)
-			_begin(lip.lightened(0.2), "", true)
-			dot(cx - 1, my + 1)
+## ---- 손으로 찍은 얼굴 부품 (0열 = 바깥쪽) ----
+const EYES := {
+	"big": [
+		"....SSSSS..",
+		"..KKKKKKKK.",
+		".KKiiiiiiKK",
+		"..WiPPPHiW.",
+		"..WIPPPPIW.",
+		"..WIIPPIIW.",
+		"..wjjIIjjw.",
+		"...kjjjjk..",
+		"....kkkk...",
+	],
+	"dot": [
+		"...........",
+		"...........",
+		"....KKK....",
+		"...KPPPK...",
+		"...KPHPK...",
+		"...KPPPK...",
+		"....KKK....",
+		"...........",
+		"...........",
+	],
+	"smile": [
+		"...........",
+		"...........",
+		"...KKKKK...",
+		"..KK...KK..",
+		".KK.....KK.",
+		"K.........K",
+		"...........",
+		"...........",
+		"...........",
+	],
+	"sharp": [
+		"K..........",
+		".KK........",
+		"..KKKKKKK..",
+		"..KiiiiiKKK",
+		"..WiPPHiW.K",
+		"..wIPPPIw..",
+		"...kkkkkk..",
+		"...........",
+		"...........",
+	],
+	"sleepy": [
+		"...........",
+		"...SSSSSSS.",
+		"...........",
+		".KKKKKKKKK.",
+		"K.KiiiiiiK.",
+		"..WIPPPHIW.",
+		"..wjIPPIjw.",
+		"...kkkkkk..",
+		"...........",
+	],
+	"sparkle": [
+		"...SSSSSS..",
+		".KKKKKKKKK.",
+		"K.KiiiiiiKK",
+		"..WiHHPPiW.",
+		"..WiHPPPIW.",
+		"..WIPPPjIW.",
+		"..wjIIjHjw.",
+		"...kjjjjk..",
+		"....kkkk...",
+	],
+	"droopy": [
+		"....SSSS...",
+		"....KKKKKK.",
+		"...KiiiiiKK",
+		"..KWiPPHiW.",
+		".KWIPPPPI..",
+		"K.wjIIIjw..",
+		"...kkkkk...",
+		"...........",
+		"...........",
+	],
+}
+
+const BROWS := {
+	"straight": [
+		"bBBBBBBBb",
+		"BBBBBBBBB",
+		".........",
+	],
+	"arch": [
+		"...bBBb..",
+		".bBb..bBb",
+		"Bb.......",
+	],
+	"angry": [
+		"BBb......",
+		".bBBBb...",
+		"....bBBBB",
+	],
+	"worry": [
+		"....bBBBB",
+		".bBBBb...",
+		"BBb......",
+	],
+	"bushy": [
+		"bBBBBBBb.",
+		"BBBBBBBBB",
+		".b.b.b.b.",
+	],
+}
+
+const NOSES := {
+	"shade": [
+		"...N.",
+		"...N.",
+		"..sNN",
+		".s..N",
+		"NnNnN",
+	],
+	"dots": [
+		".....",
+		".....",
+		".....",
+		"..s..",
+		".n.n.",
+	],
+	"L": [
+		"...N.",
+		"...N.",
+		"...N.",
+		"...N.",
+		".NNN.",
+	],
+	"button": [
+		".....",
+		".....",
+		"..s..",
+		"N.s.N",
+		".nNn.",
+	],
+	"long": [
+		"..sN.",
+		"..sN.",
+		"..sN.",
+		"..sNN",
+		"NnNnN",
+	],
+}
+
+const MOUTHS := {
+	"line": [
+		"...........",
+		"N.DDDDDDD.N",
+		"...LLLLL...",
+		"....SSS....",
+	],
+	"lips": [
+		"..LLL.LLL..",
+		".DDDDDDDDD.",
+		"..LLlLLLL..",
+		"...LLLLL...",
+		"....SSS....",
+	],
+	"smile": [
+		"D.........D",
+		".D.......D.",
+		"..DDDDDDD..",
+		"....LLL....",
+	],
+	"grin": [
+		"D.........D",
+		".DDDDDDDDD.",
+		".DTTTTTTTD.",
+		"..DOOOOOD..",
+		"...DDDDD...",
+	],
+	"o": [
+		"...LLL...",
+		"..DDDDD..",
+		"..DOOOD..",
+		"..DDDDD..",
+		"...LLL...",
+	],
+	"frown": [
+		"...........",
+		"..DDDDDDD..",
+		".D.......D.",
+		"D.........D",
+	],
+	"cat": [
+		"D...D...D",
+		".DDD.DDD.",
+		"...LLL...",
+	],
+	"smirk": [
+		".........DD",
+		"..DDDDDDD..",
+		"....LLL....",
+	],
+}
 
 
 ## 귀 안쪽 굴곡 (앞: 안쪽 그늘, 뒤: 귓바퀴 선)
@@ -1041,15 +1116,16 @@ func _hair() -> void:
 			_begin(hc)
 			capsule(Vector3(-0.5, cy + hr.y - 0.3, 0), Vector3(-hr.x + 0.8, b.eye_y + 0.25 * hr.y, 0), 1.2, 0.9)
 	if style == "ponytail":
-		_begin(hc)
-		ellipse(Vector2(0, cy + 0.6), Vector2(1.2, 1.2))
 		if back:
+			_begin(hc)
+			ellipse(Vector2(0, cy + 0.6), Vector2(1.2, 1.2))
 			capsule(Vector3(0, cy - 0.5, 0), Vector3(0.3, cy - 1.4 * hr.y, 0), 1.5, 0.9)
 			_begin(Color("#c94f4f") if not weird else Color(VoxelBody.W_WHITE), "", true)
 			rect(X(0) - 4, Y(cy + 0.2), 8, 3)
 	elif style == "bun":
+		# 정수리 위로 솟은 똥머리 (앞에서는 뒤에 숨었다가 위로 빼꼼)
 		_begin(hc)
-		ellipse(Vector2(0, cy + hr.y * 0.85), Vector2(1.9, 1.6))
+		ellipse(Vector2(0, cy + hr.y + thick + (0.6 if back else 1.1)), Vector2(2.0, 1.7))
 	if style == "curly":
 		# 곱슬: 가장자리 동글동글
 		_begin(hc)
@@ -1586,11 +1662,11 @@ func _finish() -> void:
 			var is_skin := skin_orders.has(me)
 			var shc: Color = warm_sh if is_skin else cool
 			if empty_dark:
-				out = c.darkened(0.66).lerp(Color("#1c2224"), 0.3)
+				out = c.darkened(0.82).lerp(Color("#120e10"), 0.45)
 			elif empty_lit:
-				out = c.darkened(0.5).lerp(shc, 0.15)
+				out = c.darkened(0.7).lerp(Color("#1a1418"), 0.3)
 			elif edge_in:
-				out = c.darkened(0.36).lerp(shc, 0.18)
+				out = c.darkened(0.55).lerp(shc, 0.22)
 			else:
 				# 입체 명암
 				var l := float(min(dl[k], 10))
@@ -1624,6 +1700,39 @@ func _finish() -> void:
 							out = out.darkened(0.14).lerp(shc, 0.08)
 						elif vu < -0.25 and vu > -0.75 and posmod(x + y, 3) != 0 and bright > 0.4 and strand in [2, 3, 8]:
 							out = c.lightened(0.2).lerp(warm_hi, 0.12)
+			col[k * 4] = out.r8
+			col[k * 4 + 1] = out.g8
+			col[k * 4 + 2] = out.b8
+	_cast_shadows()
+
+
+## 앞머리가 이마에, 턱이 목에 드리우는 그림자
+func _cast_shadows() -> void:
+	if weird or phase != 0:
+		return
+	var hair_set := {}
+	for o in hair_orders:
+		hair_set[o] = true
+	var sh := Color(0.42, 0.16, 0.22)
+	for y in range(1, h):
+		for x in w:
+			var k := y * w + x
+			var me := part[k]
+			var amt := 0.0
+			if me == head_order and not back:
+				for d in range(1, 4):
+					if y - d >= 0 and hair_set.has(part[k - d * w]):
+						amt = 0.2 if d <= 2 else 0.12
+						break
+			elif me == neck_order:
+				for d in range(1, 4 * R / 2 + 1):
+					if y - d >= 0 and part[k - d * w] == head_order:
+						amt = 0.24 if d <= R else 0.14
+						break
+			if amt <= 0.0:
+				continue
+			var c := Color8(col[k * 4], col[k * 4 + 1], col[k * 4 + 2])
+			var out := c.darkened(amt).lerp(sh, amt * 0.5)
 			col[k * 4] = out.r8
 			col[k * 4 + 1] = out.g8
 			col[k * 4 + 2] = out.b8

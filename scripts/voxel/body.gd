@@ -134,7 +134,7 @@ func _build() -> void:
 	grid.resize(W * D * H)
 	parts.resize(W * D * H)
 	var sex: String = p.get("sex", "M")
-	var build: int = p.get("build", 1)
+	var build: int = 1   # 성별마다 체형 하나로 고정 (확정). 차트의 몸무게는 그대로
 	h = clamp(round(float(p.get("height", 170)) / 2.65), 54.0, 72.0)
 	sc = h / 64.0
 	var f: float = [0.84, 1.0, 1.16, 1.06, 1.4][build]
