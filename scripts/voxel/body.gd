@@ -146,16 +146,17 @@ func _build() -> void:
 	if p.get("weird", false):
 		skin = _col(W_WHITE)
 
-	y_ankle = 0.05 * h
-	y_knee = 0.28 * h
-	y_crotch = 0.47 * h
-	y_hip = 0.53 * h
-	y_waist = 0.61 * h
-	y_chest = 0.71 * h
-	y_shoulder = 0.815 * h
-	y_neck = 0.865 * h
-	head_r = Vector3(3.6, 4.9, 4.0) * sc
-	y_head = 0.925 * h
+	# 5등신 (확정: 모바일에서 확대 없이도 얼굴·손·발이 잘 보이게)
+	head_r = Vector3(5.3, 6.4, 5.4) * sc
+	y_head = h - head_r.y - 0.5
+	y_ankle = 0.04 * h
+	y_knee = 0.235 * h
+	y_crotch = 0.44 * h
+	y_hip = 0.50 * h
+	y_waist = 0.57 * h
+	y_chest = 0.655 * h
+	y_shoulder = 0.745 * h
+	y_neck = y_head - head_r.y + 0.3
 	elbow_y = y_waist + 0.5
 
 	hip_rx = (5.0 + (0.8 if fem else 0.0)) * f * sc
@@ -229,9 +230,9 @@ func _build() -> void:
 	# 목, 머리, 귀
 	_capsule(Vector3(0, y_shoulder - 1, -0.3), Vector3(0, y_neck + 1.5, 0), 1.6 * sqrt(f) * sc, 1.5 * sc, skin, Part.NECK)
 	_ellipsoid(Vector3(0, y_head, 0.2), head_r, skin, Part.HEAD)
-	eye_y = int(round(y_head + 0.3))
+	eye_y = int(round(y_head - 0.12 * head_r.y))
 	for s in [-1, 1]:
-		_ellipsoid(Vector3(s * (head_r.x + 0.4), eye_y - 0.5, 0), Vector3(0.7, 1.3, 0.8), skin, Part.EAR)
+		_ellipsoid(Vector3(s * (head_r.x + 0.3), eye_y - 0.5, 0), Vector3(0.9, 1.7, 0.9) * sc, skin, Part.EAR)
 	_face(skin)
 	_underwear()
 	_hair()
@@ -323,7 +324,7 @@ func _hair() -> void:
 		for z in range(int(-head_r.z - 4), int(head_r.z + 3)):
 			for x in range(int(-head_r.x - 4), int(head_r.x + 5)):
 				var front := z > 0
-				var lim := eye_y + 2 if front else eye_y - 2
+				var lim := eye_y + int(round(head_r.y * 0.42)) if front else eye_y - 2
 				if style in ["long", "bob", "ponytail", "bun"] and not front:
 					lim = eye_y - 3
 				if (style == "long" or style == "bob") and abs(x) >= int(head_r.x) and z > -1:

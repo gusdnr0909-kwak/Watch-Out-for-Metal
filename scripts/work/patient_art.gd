@@ -291,11 +291,9 @@ func _body() -> void:
 		var top := Vector3(s * b.leg_x, b.y_crotch + 1.5, 0)
 		capsule(top, b.knee_pt[i], thigh_r, calf_r * 1.05)
 		capsule(b.knee_pt[i], b.ankle_pt[i], calf_r * 1.05, calf_r * 0.72)
-	# 신발 (회색 실내화)
+	# 발 (평상복: 신발, 검사복: 맨발)
 	for i in 2:
-		var s: float = -1 if i == 0 else 1
-		_begin(Color("#4a5257") if not weird else Color(VoxelBody.W_BLACK))
-		ellipse(Vector2(s * b.leg_x * 0.82, 0.6), Vector2(1.5, 0.9) * sc)
+		_foot(i)
 	# 속옷
 	_begin(Color(VoxelBody.UNDERWEAR[int(p.get("seed", 0)) % VoxelBody.UNDERWEAR.size()]))
 	# (몸통과 함께 아래에서 덧칠)
@@ -322,14 +320,14 @@ func _body() -> void:
 		_begin(skin_c)
 		capsule(b.shoulder[i], b.elbow[i], ar * 1.05, ar * 0.9)
 		capsule(b.elbow[i], b.wrist[i], ar * 0.9, ar * 0.7)
-		_begin(skin_c)
-		ellipse(Vector2(b.wrist[i].x, b.wrist[i].y - 2.3 * sc), Vector2(1.0, 2.0) * sc)
+		_hand(i)
 	# 귀, 머리
 	for s in [-1, 1]:
 		_begin(skin_c)
-		ellipse(Vector2(s * (b.head_r.x + 0.3), b.eye_y - 0.5), Vector2(0.75, 1.3))
+		ellipse(Vector2(s * (b.head_r.x + 0.2), b.eye_y - 0.5), Vector2(0.95, 1.7) * sc)
 	_begin(skin_c)
 	ellipse(Vector2(0, b.y_head), Vector2(b.head_r.x, b.head_r.y))
+	_ear_detail()
 	if not back:
 		_face()
 
@@ -386,61 +384,97 @@ func _face() -> void:
 	var fem: bool = p.get("sex", "M") == "F"
 	var age: int = p.get("age_band", 0)
 	var ink := Color(VoxelBody.W_BLACK) if weird else Color("#2a2220")
+	var hr := b.head_r * R
 	var cx := X(0)
-	var ey := Y(b.eye_y + 0.5)          # 눈 가운데 줄
-	var ex := 2.0 * R                    # 눈 사이 절반
+	var ey := Y(b.eye_y + 0.5)            # 눈 가운데 줄
+	var ex: float = round(hr.x * 0.43)           # 눈 사이 절반
 	if weird:
 		_weird_face(cx, ey, ex)
 		return
-	# 눈
+	var iris := Color("#4a3020") if int(p.get("skin", 1)) >= 1 else Color("#5a4a3a")
+	# 눈: 흰자, 홍채, 동공, 반짝, 윗눈꺼풀(속눈썹), 아랫눈꺼풀
 	for s in [-1, 1]:
-		var x0: float = cx + s * ex - 2.0
-		_begin(Color("#f4f1ec"), "", true)
-		rect(x0, ey - 1, 4, 2)
-		_begin(ink, "", true)
-		rect(x0 + (1 if s < 0 else 1), ey - 1, 2, 2)     # 눈동자
-		_begin(ink.lightened(0.1), "", true)
-		rect(x0 - (1 if s < 0 else 0), ey - 2, 5, 1)     # 윗눈꺼풀
-		if fem:
-			dot(x0 + (-1.0 if s < 0 else 4.0), ey - 2)
+		var x0: float = cx + s * ex - 3.0      # 눈 왼쪽 끝 (7칸 너비)
+		var outer: float = x0 + (6.0 if s > 0 else 0.0)
+		_begin(Color("#f6f3ee"), "", true)
+		rect(x0 + 1, ey - 2, 5, 1)
+		rect(x0, ey - 1, 7, 2)
+		rect(x0 + 1, ey + 1, 5, 1)
+		_begin(iris, "", true)
+		rect(x0 + 2, ey - 2, 3, 4)
+		_begin(iris.darkened(0.55), "", true)
+		rect(x0 + 3, ey - 1, 1, 2)
 		_begin(Color(1, 1, 1), "", true)
-		dot(x0 + 1, ey - 1)                              # 눈 반짝
-	# 눈썹
+		dot(x0 + 2, ey - 2)
+		_begin(ink, "", true)
+		rect(x0, ey - 3, 7, 1)
+		dot(x0 - 1 if s < 0 else x0 + 7, ey - 2)
+		if fem:
+			rect(x0 + 1, ey - 4, 5, 1)
+			dot(outer + s * 1.0, ey - 4)
+			dot(outer + s * 2.0, ey - 5)
+		_begin(skin_c.darkened(0.16), "", true)
+		rect(x0 + 1, ey + 2, 5, 1)
+		if age >= 2:
+			_begin(skin_c.darkened(0.12), "", true)
+			rect(x0 + 2, ey + 3, 4, 1)
+	# 눈썹 (안쪽이 살짝 낮음)
 	for s in [-1, 1]:
-		_begin(hair_c.darkened(0.15), "", true)
+		_begin(hair_c.darkened(0.2) if not fem else hair_c.darkened(0.1), "", true)
 		var bx: float = cx + s * ex
-		var by := ey - 2.0 * R + 2
-		rect(bx - 3, by, 6, 2 if not fem else 1)
-		dot(bx + s * 3, by + 1)
-	# 코: 오른쪽 그늘 + 콧볼
-	_begin(skin_c.darkened(0.18), "", true)
-	var ny := ey + 1.0 * R
-	rect(cx + 1, ey + 2, 1, R + 1)
-	rect(cx - 2, ny + 1, 4, 1)
-	_begin(skin_c.darkened(0.3), "", true)
-	dot(cx - 2, ny + 1)
-	dot(cx + 1, ny + 1)
-	# 입
-	var my := ey + 3.0 * R - 1
-	var mw := 8.0 if fem else 6.0
-	_begin(skin_c.darkened(0.38).lerp(Color("#8a3b36"), 0.3), "", true)
+		var by: float = ey - round(hr.y * 0.3)
+		rect(bx - 4, by, 8, 2 if not fem else 1)
+		dot(bx - s * 4, by + 1)
+		dot(bx - s * 4 - s, by + 1)
+		if fem:
+			rect(bx - 3, by + 1, 6, 1)
+	# 코: 콧대 그늘 + 코끝 + 콧구멍
+	var nt: float = ey + round(hr.y * 0.3)
+	_begin(skin_c.darkened(0.14), "", true)
+	rect(cx + 2, ey + 1, 1, nt - ey - 1)
+	rect(cx - 2, nt, 5, 1)
+	_begin(skin_c.darkened(0.32), "", true)
+	dot(cx - 2, nt)
+	dot(cx + 2, nt)
+	_begin(skin_c.lightened(0.12), "", true)
+	dot(cx, nt - 2)
+	# 입: 윗입술 선 + 아랫입술, 입꼬리
+	var my: float = ey + round(hr.y * 0.55)
+	var mw: float = 10.0 if fem else 8.0
+	var lip := skin_c.darkened(0.1).lerp(Color("#c4655c"), 0.55 if fem else 0.18)
+	_begin(skin_c.darkened(0.42).lerp(Color("#7a3430"), 0.35), "", true)
 	rect(cx - mw * 0.5, my, mw, 1)
-	_begin(skin_c.darkened(0.12).lerp(Color("#c06a62"), 0.45 if fem else 0.15), "", true)
-	rect(cx - mw * 0.5 + 1, my + 1, mw - 2, 1)
-	# 볼, 주름
+	dot(cx - mw * 0.5 - 1, my - 1)
+	dot(cx + mw * 0.5, my - 1)
+	_begin(lip, "", true)
+	rect(cx - mw * 0.5 + 2, my + 1, mw - 4, 2 if fem else 1)
 	if fem:
+		rect(cx - mw * 0.5 + 1, my - 1, mw * 0.5 - 2, 1)
+		rect(cx + 1, my - 1, mw * 0.5 - 2, 1)
+	_begin(lip.lightened(0.2), "", true)
+	dot(cx - 1, my + 1)
+	# 볼, 주름
+	if fem or age == 0:
 		for s in [-1, 1]:
-			_begin(skin_c.lerp(Color("#e58f86"), 0.35), "", true)
-			rect(cx + s * (ex + 2) - 2, ey + 4, 4, 2)
-	if age >= 2:
-		for s in [-1, 1]:
-			for i in 3:
-				shade_px(int(cx + s * ex - 1 + i), int(ey + 2), 0.1)
+			_begin(skin_c.lerp(Color("#e5867c"), 0.3 if fem else 0.15), "", true)
+			rect(cx + s * (ex + 2) - 3, ey + 5, 6, 2)
 	if age >= 3:
 		for s in [-1, 1]:
-			for i in 5:
-				shade_px(int(cx + s * (4 + i * 0.5)), int(ny + 1 + i), 0.13)
+			for k in 5:
+				shade_px(int(cx + s * (5 + k * 0.6)), int(nt + 1 + k), 0.14)
+			for k in 4:
+				shade_px(int(cx + s * (3 + k)), int(ey - round(hr.y * 0.5)), 0.08)
 	_beard(cx, ey, my)
+
+
+## 귀 안쪽 굴곡 (앞: 안쪽 그늘, 뒤: 귓바퀴 선)
+func _ear_detail() -> void:
+	for s in [-1, 1]:
+		var ecx := X(s * (b.head_r.x + 0.2))
+		var ecy := Y(b.eye_y - 0.5 + 0.5)
+		var side: float = sign(ecx - X(0))
+		for k in 7:
+			shade_px(int(ecx - side * 1 + side * (1 if k in [0, 6] else 0)), int(ecy - 3 + k), 0.18)
 
 
 func _beard(cx: float, ey: float, my: float) -> void:
@@ -451,58 +485,157 @@ func _beard(cx: float, ey: float, my: float) -> void:
 	var bc := hair_c.darkened(0.05)
 	var hcy := Y(b.y_head + 0.5)
 	match beard:
-		1:  # 턱수염
+		1:  # 턱수염 (거뭇거뭇)
 			_begin(bc, "stubble", true)
-			for py in range(int(my + 3), int(hcy + hr.y + 3)):
+			for py in range(int(my + 3), int(hcy + hr.y + 2)):
 				var dy := (py + 0.5 - hcy) / (hr.y + 2)
 				if abs(dy) > 1.0:
 					continue
-				var hw := (hr.x + 2) * sqrt(1.0 - dy * dy) * 0.8
+				var hw: float = (hr.x + 1) * sqrt(1.0 - dy * dy) * 0.85
 				_span(py, cx - hw, cx + hw)
 		2:  # 염소수염 + 콧수염
 			_begin(bc, "", true)
-			rect(cx - 3, my - 2, 6, 1)
-			rect(cx - 2, my + 3, 4, 4)
+			rect(cx - 5, my - 3, 10, 2)
+			rect(cx - 3, my + 3, 6, 6)
+			dot(cx - 2, my + 9)
+			dot(cx + 1, my + 9)
 		3:  # 덥수룩한 수염
 			_begin(bc, "", true)
-			for py in range(int(ey + R + 2), int(hcy + hr.y + 4)):
-				var dy := (py + 0.5 - hcy) / (hr.y + 3)
+			for py in range(int(ey + round(hr.y * 0.2)), int(hcy + hr.y + 5)):
+				var dy := (py + 0.5 - hcy) / (hr.y + 4)
 				if abs(dy) > 1.0:
 					continue
-				var hw := (hr.x + 1.5) * sqrt(1.0 - dy * dy)
+				var hw: float = (hr.x + 1.5) * sqrt(1.0 - dy * dy)
 				_span(py, cx - hw, cx + hw)
-			# 입은 보이게
 			_begin(Color("#5a2a26"), "", true)
-			rect(cx - 3, my, 6, 1)
+			rect(cx - 4, my, 8, 1)
 			_begin(bc.darkened(0.25), "", true)
-			for i in 6:
-				dot(cx - 5 + i * 2, hcy + hr.y + 1 - (i % 2) * 2)
+			for k in 9:
+				dot(cx - 8 + k * 2, hcy + hr.y + 2 - (k % 2) * 2)
+				dot(cx - 9 + k * 2, my + 4 + (k % 3))
 		4:  # 콧수염만
 			_begin(bc, "", true)
-			rect(cx - 4, my - 2, 8, 2)
-			dot(cx - 5, my - 1)
-			dot(cx + 4, my - 1)
+			rect(cx - 6, my - 3, 12, 2)
+			dot(cx - 7, my - 1)
+			dot(cx + 6, my - 1)
+			_begin(bc.lightened(0.15), "", true)
+			rect(cx - 4, my - 3, 3, 1)
+
+
+## 손: 벙어리장갑 모양 + 엄지와 손가락 사이 선
+func _hand(i: int) -> void:
+	var sc := b.sc
+	var wr: Vector3 = b.wrist[i]
+	var c := Vector2(wr.x, wr.y - 2.2 * sc)
+	_begin(skin_c)
+	ellipse(c, Vector2(1.15, 2.1) * sc)
+	var hx := X(c.x)
+	var hy := Y(c.y + 0.5)
+	var rx := (1.15 * sc + 0.5) * R
+	var ry := (2.1 * sc + 0.5) * R
+	var inn: float = sign(X(0) - hx)       # 몸 안쪽 방향
+	if weird:
+		_begin(Color(VoxelBody.W_BLACK), "", true)
+		for k in 3:
+			rect(hx - 3 + k * 3, hy + ry * 0.35, 1, ry * 0.45)
+		return
+	var ln := skin_c.darkened(0.3)
+	if not back:
+		# 엄지: 안쪽 위에서 앞으로 굽은 선
+		_begin(ln, "", true)
+		for k in 8:
+			dot(hx + inn * (rx * 0.15 + k * 0.35), hy - ry * 0.35 + k)
+		dot(hx + inn * rx * 0.55, hy + 0.5)
+		_begin(skin_c.lightened(0.1), "", true)
+		rect(hx + inn * rx * 0.35 - 1, hy - ry * 0.2, 2, 4)
+	# 손가락 사이
+	_begin(ln, "", true)
+	for k in 3:
+		var fx: float = hx + (k - 1) * 3.0 - inn * 1.0
+		rect(fx, hy + ry * 0.3, 1, ry * 0.55)
+	# 손톱 / 마디
+	_begin(skin_c.lightened(0.16) if not back else skin_c.darkened(0.12), "", true)
+	for k in 4:
+		dot(hx + (k - 1.5) * 3.0 - inn, hy + ry * 0.82 - (2 if back else 0))
+
+
+## 발: 평상복이면 신발(밑창·코·끈), 검사복이면 맨발(발가락·발톱)
+func _foot(i: int) -> void:
+	var sc := b.sc
+	var s: float = -1 if i == 0 else 1
+	var fx := X(s * b.leg_x * 0.8)
+	var ground := Y(0) - 1
+	var fw := (1.7 * sc + 0.5) * R           # 반폭
+	var fh := (1.0 * sc + 0.5) * R * 1.6       # 높이
+	var inn: float = sign(X(0) - fx)
+	var bare: bool = p.get("changed", false)
+	if weird:
+		_begin(Color(VoxelBody.W_BLACK))
+		ellipse(Vector2(s * b.leg_x * 0.8, 0.9), Vector2(1.7, 1.0) * sc)
+		return
+	if bare:
+		_begin(skin_c)
+		# 발등 (발목에서 발끝으로 넓어짐)
+		for py in range(int(ground - fh), int(ground) + 1):
+			var t: float = (py - (ground - fh)) / fh
+			var hw: float = lerp(fw * 0.55, fw, sqrt(clamp(t, 0.0, 1.0)))
+			_span(py, fx - hw + inn * 1.0, fx + hw + inn * 1.0)
+		if back:
+			_begin(skin_c.darkened(0.12), "", true)
+			rect(fx - fw * 0.4, ground - 2, fw * 0.8, 2)
+			return
+		# 발가락 5개 (엄지발가락이 안쪽, 가장 큼)
+		var ln := skin_c.darkened(0.3)
+		_begin(ln, "", true)
+		var toe_w := fw * 2.0 / 5.0
+		for k in range(1, 5):
+			rect(fx - fw + inn * 1.0 + k * toe_w, ground - 4, 1, 4)
+		_begin(skin_c.lightened(0.22), "", true)
+		for k in 5:
+			var tx: float = fx - fw + inn * 1.0 + k * toe_w + toe_w * 0.5
+			rect(tx - 1, ground - 3, 2 if k != (0 if inn < 0 else 4) else 3, 1)
+		_begin(skin_c.darkened(0.12), "", true)
+		rect(fx - fw * 0.3, ground - fh * 0.6, fw * 0.6, 1)
+		return
+	var palette := [Color("#3a3f44"), Color("#e9ecee"), Color("#6b4a32"), Color("#2a2d33"), Color("#7a2f3a"), Color("#c9ced3")]
+	var sc_c: Color = palette[int(p.get("seed", 0)) % palette.size()]
+	var sole := Color("#f2f2ee") if sc_c.get_luminance() < 0.5 else Color("#55606a")
+	_begin(sc_c)
+	for py in range(int(ground - fh - 2), int(ground) + 1):
+		var t: float = (py - (ground - fh - 2)) / (fh + 2)
+		var hw: float = lerp(fw * 0.6, fw + 1, sqrt(clamp(t, 0.0, 1.0)))
+		_span(py, fx - hw + inn * 1.0, fx + hw + inn * 1.0)
+	_begin(sole, "", true)
+	rect(fx - fw - 1 + inn, ground - 2, fw * 2 + 2, 2)
+	if back:
+		_begin(sc_c.darkened(0.25), "", true)
+		rect(fx - 2 + inn, ground - fh, 4, fh - 2)
+		return
+	_begin(sc_c.lightened(0.25) if sc_c.get_luminance() < 0.5 else sc_c.darkened(0.15), "", true)
+	for k in 3:
+		rect(fx - 3 + inn, ground - fh + 1 + k * 2, 6, 1)
+	_begin(sc_c.lightened(0.15), "", true)
+	rect(fx - fw * 0.6 + inn, ground - 5, 3, 1)
 
 
 ## 이상한 캐릭터: 흑백, 둥근 테 (AI 글라스지만 알아보기 힘들게), 렌즈 속 눈은 안 보임
 func _weird_face(cx: float, ey: float, ex: float) -> void:
 	var k := Color(VoxelBody.W_BLACK)
+	var hr := b.head_r * R
 	for s in [-1, 1]:
 		var c := Vector2(cx + s * ex, ey)
 		_begin(k, "", true)
-		for i in 40:
-			var a: float = TAU * i / 40.0
-			_px(int(floor(c.x + cos(a) * 4.0)), int(floor(c.y + sin(a) * 3.6)))
-		_begin(k, "", true)
-		rect(c.x - 3 if s < 0 else c.x + 3, ey - 1, 1, 1)
+		for i in 56:
+			var a: float = TAU * i / 56.0
+			_px(int(floor(c.x + cos(a) * 5.5)), int(floor(c.y + sin(a) * 5.0)))
+		# 안경다리
+		var tx: float = c.x + s * 6.0
+		rect(tx if s > 0 else tx - 4, ey - 2, 5, 1)
+		# 눈썹
+		rect(c.x - 4, ey - round(hr.y * 0.3), 8, 2)
 	_begin(k, "", true)
-	rect(cx - 2, ey - 2, 4, 1)                       # 다리
-	rect(cx - ex - 6, ey - 2, 3, 1)
-	rect(cx + ex + 4, ey - 2, 3, 1)
-	rect(cx - 2, ey + 3.0 * R - 1, 4, 1)              # 입
-	for s in [-1, 1]:
-		rect(cx + s * ex - 3, ey - 2.0 * R + 1, 6, 1)  # 눈썹
-
+	rect(cx - 3, ey - 2, 6, 1)                                  # 가운데 다리
+	rect(cx - 4, ey + round(hr.y * 0.55), 8, 1)                 # 입
 
 # ------------------------------------------------------------------ 머리카락
 
@@ -519,7 +652,7 @@ func _hair() -> void:
 	var tex := "" if weird else "hair"
 	if style == "bald":
 		_begin(hc)
-		_hair_cap(hr, 0.6, b.eye_y + 1.5, b.eye_y - 1.5, true)
+		_hair_cap(hr, 0.6, b.eye_y + 0.25 * hr.y, b.eye_y - 0.25 * hr.y, true)
 		return
 	# 긴 머리 뒤판 (앞에서는 어깨 위로 흘러내림)
 	if style == "long":
@@ -528,35 +661,35 @@ func _hair() -> void:
 			rect(X(0) - (hr.x + 0.9) * R, Y(cy), (hr.x * 2 + 1.8) * R, (cy - (b.y_shoulder - 6)) * R)
 		else:
 			for s in [-1, 1]:
-				capsule(Vector3(s * (hr.x - 0.1), b.eye_y + 1, 0), Vector3(s * (hr.x + 0.9), b.y_shoulder - 4, 0), 1.1, 0.6)
+				capsule(Vector3(s * (hr.x - 0.1), b.eye_y + 0.15 * hr.y, 0), Vector3(s * (hr.x + 0.9), b.y_shoulder - 3, 0), 1.3, 0.7)
 	if style == "bob":
 		_begin(hc)
-		var bot := b.eye_y - 4.0
+		var bot := b.eye_y - 0.62 * hr.y
 		if back:
 			ellipse(Vector2(0, cy - 1.0), Vector2(hr.x + 1.0, hr.y + 0.8))
 		else:
 			for s in [-1, 1]:
 				capsule(Vector3(s * (hr.x - 0.2), cy, 0), Vector3(s * (hr.x + 0.1), bot, 0), 1.2, 1.1)
 	_begin(hc)
-	var front_line := b.eye_y + 2.2
-	var side_line := b.eye_y - (0.5 if style in ["long", "bob", "ponytail", "bun", "curly"] else -0.5)
+	var front_line := b.eye_y + 0.42 * hr.y
+	var side_line := b.eye_y - (0.08 if style in ["long", "bob", "ponytail", "bun", "curly"] else -0.08) * hr.y
 	if back:
-		front_line = b.eye_y - 3.0 if style in ["long", "bob", "ponytail", "bun"] else b.eye_y - 2.2
+		front_line = b.eye_y - (0.45 if style in ["long", "bob", "ponytail", "bun"] else 0.35) * hr.y
 		side_line = front_line
 	_hair_cap(Vector3(hr.x + thick, hr.y + thick, hr.z), 0.0, front_line, side_line, false)
 	# 앞머리 모양
 	if not back:
 		if style == "side":
 			_begin(hc)
-			capsule(Vector3(-hr.x * 0.6, cy + hr.y - 0.5, 0), Vector3(hr.x * 0.5, b.eye_y + 2.2, 0), 1.3, 0.7)
+			capsule(Vector3(-hr.x * 0.6, cy + hr.y - 0.5, 0), Vector3(hr.x * 0.5, b.eye_y + 0.42 * hr.y, 0), 1.6, 0.9)
 		elif style in ["long", "bob"]:
 			_begin(hc)
-			capsule(Vector3(-0.5, cy + hr.y - 0.3, 0), Vector3(-hr.x + 0.8, b.eye_y + 1.5, 0), 1.0, 0.8)
+			capsule(Vector3(-0.5, cy + hr.y - 0.3, 0), Vector3(-hr.x + 0.8, b.eye_y + 0.25 * hr.y, 0), 1.2, 0.9)
 	if style == "ponytail":
 		_begin(hc)
 		ellipse(Vector2(0, cy + 0.6), Vector2(1.2, 1.2))
 		if back:
-			capsule(Vector3(0, cy - 0.5, 0), Vector3(0.3, cy - 8, 0), 1.3, 0.8)
+			capsule(Vector3(0, cy - 0.5, 0), Vector3(0.3, cy - 1.4 * hr.y, 0), 1.5, 0.9)
 			_begin(Color("#c94f4f") if not weird else Color(VoxelBody.W_WHITE), "", true)
 			rect(X(0) - 4, Y(cy + 0.2), 8, 3)
 	elif style == "bun":
@@ -930,7 +1063,7 @@ func _icon(it: Dictionary, r: Rect2) -> void:
 		"lashes":
 			_begin(c, "", true)
 			for s in [-1, 1]:
-				var ex: float = X(0) + s * 2.0 * R
+				var ex: float = X(0) + s * round(b.head_r.x * R * 0.43)
 				var ey := Y(b.eye_y + 0.5)
 				rect(ex - 3, ey - 3, 6, 1)
 				dot(ex + s * 3, ey - 4)
@@ -944,16 +1077,16 @@ func _icon(it: Dictionary, r: Rect2) -> void:
 			_begin(c, "", true)
 			var ey := Y(b.eye_y + 0.5)
 			for s in [-1, 1]:
-				var ex: float = X(0) + s * 2.0 * R
-				rect(ex - 5, ey - 4, 10, 1)
-				rect(ex - 5, ey + 3, 10, 1)
-				rect(ex - 5, ey - 4, 1, 8)
-				rect(ex + 4, ey - 4, 1, 8)
+				var ex: float = X(0) + s * round(b.head_r.x * R * 0.43)
+				rect(ex - 6, ey - 5, 12, 1)
+				rect(ex - 6, ey + 4, 12, 1)
+				rect(ex - 6, ey - 5, 1, 10)
+				rect(ex + 5, ey - 5, 1, 10)
 				rect(X(0) + s * (b.head_r.x + 0.2) * R - (1 if s < 0 else 0), ey - 3, 2, 1)
 			rect(X(0) - 2, ey - 3, 4, 1)
 			_begin(Color(1, 1, 1), "", true)
 			for s in [-1, 1]:
-				dot(X(0) + s * 2.0 * R - 3, ey - 2)
+				dot(X(0) + s * round(b.head_r.x * R * 0.43) - 4, ey - 2)
 		"headband":
 			_begin(c, "", true)
 			var cy := Y(b.y_head + 0.5)
