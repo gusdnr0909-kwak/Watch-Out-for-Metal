@@ -31,6 +31,8 @@ var head_order := -1
 var neck_order := -1
 # 이음새: 같은 덩어리로 칠할 부위 (어깨-팔, 목-몸통). order -> [key, 이 높이 위만]
 var join_of := {}
+# 부드러운 테두리: 이 높이 위로는 안쪽 경계선을 연하게 (어깨 앞 삼각근 선). order -> wy_min
+var soft_of := {}
 # 세부 그림이 이 모양들 위에만 찍히게 (아래 옷 장식이 윗옷 위로 새지 않게)
 var mask := {}
 var join_target := {}
@@ -71,6 +73,7 @@ func _reset() -> void:
 	neck_order = -1
 	join_of.clear()
 	join_target.clear()
+	soft_of.clear()
 
 
 func _begin(c: Color, pattern := "", detail := false) -> void:
@@ -243,6 +246,11 @@ func _join(key: String, wy_min := -1e9) -> void:
 		join_of[order] = [key, wy_min]
 
 
+func _soft(wy_min: float) -> void:
+	if phase == 0:
+		soft_of[order] = wy_min
+
+
 func _join_target(key: String) -> void:
 	if phase == 0:
 		join_target[key] = order
@@ -266,15 +274,17 @@ func torso_rx(wy: float) -> float:
 		return _ss(b.hip_rx, b.waist_rx, (wy - b.y_hip) / (b.y_waist - b.y_hip))
 	if wy < b.y_chest:
 		return _ss(b.waist_rx, b.chest_rx, (wy - b.y_waist) / (b.y_chest - b.y_waist))
-	var top := b.y_shoulder - 0.4
+	# 몸통 어깨는 삼각근 안쪽(어깨 관절)까지만. 바깥 둥근 어깨는 팔이 앞에서 덮음
+	var sj := b.shoulder_rx - 0.9 * b.sc
+	var top := b.y_shoulder - 0.9
 	if wy < top:
-		return _ss(b.chest_rx, b.shoulder_rx, (wy - b.y_chest) / (top - b.y_chest))
-	# 승모근: 어깨 끝에서 목으로 오목하게 올라감
-	var u := (wy - top) / (2.5 * b.sc)
+		return _ss(b.chest_rx, sj, (wy - b.y_chest) / (top - b.y_chest))
+	# 승모근: 어깨에서 목으로 처지듯 오목하게 올라감
+	var u := (wy - top) / (2.9 * b.sc)
 	if u >= 1.0:
 		return 0.0
 	var nr := neck_r() + 0.2
-	return nr + (b.shoulder_rx - nr) * pow(1.0 - u, 1.7)
+	return nr + (sj - nr) * pow(1.0 - u, 1.5)
 
 
 ## 몸통 (grow: 옷 두께, 칸 단위)
@@ -284,7 +294,7 @@ func torso(grow: float, y0: float, y1: float) -> void:
 		var wy := b.H + M - (py + 0.5) / R
 		if wy < y0 or wy > top:
 			continue
-		var rx: float = torso_rx(wy - grow * 0.6 if wy > b.y_shoulder - 0.4 else wy)
+		var rx: float = torso_rx(wy - grow * 0.6 if wy > b.y_shoulder - 0.9 else wy)
 		if rx <= 0.0:
 			continue
 		rx = (rx + 0.5 + grow) * R
@@ -320,12 +330,13 @@ func _v2(v: Vector3) -> Vector2:
 
 
 ## 팔 뼈대: 삼각근 - 이두 - 팔꿈치 - 전완 - 손목
-func arm_shape(i: int, upper_only := false) -> Array:
+func arm_shape(i: int, upper_only := false, grow := 0.0) -> Array:
 	var fem: bool = p.get("sex", "M") == "F"
 	var ar := 1.45 * sqrt(b.f_build) * b.sc * (0.9 if fem else 1.0)
 	var s: float = -1.0 if i == 0 else 1.0
-	var r0 := ar * 1.15
-	var sh := Vector2(s * (b.shoulder_rx - 0.2 * ar), b.y_shoulder - 0.3 - r0)
+	var r0 := ar * 1.12
+	# 옷 소매는 두께만큼 어깨 꼭대기가 솟지 않게 살짝 내리고 안으로
+	var sh := Vector2(s * (b.shoulder_rx - 0.35 * ar - 0.35 * grow), b.y_shoulder - 0.8 - r0 - 0.5 * grow)
 	var el := _v2(b.elbow[i])
 	var wr := _v2(b.wrist[i])
 	var pts := [sh, sh.lerp(el, 0.28), sh.lerp(el, 0.62), el]
@@ -353,7 +364,7 @@ func leg_shape(i: int) -> Array:
 func arms(grow: float, from_y: float) -> void:
 	for i in 2:
 		lo_y = from_y
-		var sh := arm_shape(i)
+		var sh := arm_shape(i, false, grow)
 		sweep(sh[0], sh[1], grow)
 	lo_y = -1e9
 
@@ -415,6 +426,7 @@ func _body() -> void:
 	for i in 2:
 		_begin(skin_c)
 		_join_target("leg%d" % i)
+		_join("skin", b.y_crotch - 2.0)     # 골반과 허벅지는 한 덩어리
 		var lsh := leg_shape(i)
 		sweep(lsh[0], lsh[1])
 	# 발 (평상복: 신발, 검사복: 맨발)
@@ -441,7 +453,7 @@ func _body() -> void:
 	# 팔과 손
 	for i in 2:
 		_begin(skin_c)
-		_join("skin", armpit_y())
+		_soft(armpit_y())
 		var ash := arm_shape(i)
 		sweep(ash[0], ash[1])
 		_joint_marks(i)
@@ -632,9 +644,10 @@ func _look() -> Dictionary:
 	rng.seed = int(p.get("seed", 0)) * 7919 + 17
 	var fem: bool = p.get("sex", "M") == "F"
 	var age: int = p.get("age_band", 0)
-	var shapes := ["round", "oval", "long", "square", "heart", "pear"]
+	# 얼굴형 13종 + 사람마다 폭·볼살이 조금씩 다름
+	var shapes := ["round", "oval", "long", "square", "heart", "pear", "diamond", "chubby", "angular", "triangle", "horse", "wide", "baby"]
 	if fem:
-		shapes = ["round", "oval", "oval", "long", "heart", "heart", "square"]
+		shapes = ["round", "oval", "oval", "long", "heart", "heart", "square", "diamond", "chubby", "triangle", "baby", "wide"]
 	var eyes := ["big", "dot", "smile", "sharp", "sleepy", "sparkle", "droopy", "big"]
 	if age >= 2:
 		eyes = ["dot", "smile", "sleepy", "sharp", "big", "droopy"]
@@ -644,6 +657,8 @@ func _look() -> Dictionary:
 		if fem and rng.randf() < 0.4:
 			eyes = ["big", "sparkle", "mono2", "mono"]
 	look = {
+		"hw": rng.randf_range(0.93, 1.07),
+		"cheek": rng.randf_range(0.0, 0.06),
 		"shape": shapes[rng.randi() % shapes.size()],
 		"eye": eyes[rng.randi() % eyes.size()],
 		"brow": ["straight", "arch", "angry", "worry", "bushy"][rng.randi() % 5],
@@ -668,40 +683,71 @@ func _look() -> Dictionary:
 
 ## 머리 윤곽: 얼굴형마다 가로 폭이 다르게
 func _head() -> void:
-	var shape: String = _look()["shape"]
+	var L := _look()
+	var shape: String = L["shape"]
 	var cx := X(0)
 	var cy := Y(b.y_head + 0.5)
-	var rx := (b.head_r.x + 0.5) * R
+	var rx := (b.head_r.x + 0.5) * R * float(L["hw"])
 	var ry := (b.head_r.y + 0.5) * R
-	if shape == "long":
-		rx *= 0.88
-	elif shape == "pear":
-		rx *= 1.04
+	var cheek: float = L["cheek"]
+	match shape:
+		"long", "horse":
+			rx *= 0.87
+		"pear", "wide":
+			rx *= 1.06
+		"baby":
+			ry *= 0.95
 	for py in range(int(floor(cy - ry)), int(ceil(cy + ry)) + 1):
 		var t := (py + 0.5 - cy) / ry          # -1 (정수리) .. 1 (턱)
 		if abs(t) > 1.0:
 			continue
-		var wv: float = sqrt(1.0 - t * t)
+		var wv := _head_w(shape, t)
+		if t > 0.0:
+			wv += cheek * exp(-pow((t - 0.32) / 0.22, 2.0))   # 볼살
+		_span(py, cx - rx * wv, cx + rx * wv)
+
+
+## 얼굴형마다 높이 t(-1 정수리..1 턱)에서의 폭 비율
+func _head_w(shape: String, t: float) -> float:
+	var e: float = sqrt(max(0.0, 1.0 - t * t))
+	if t <= 0.0:
 		match shape:
-			"oval":
-				if t > 0:
-					wv *= 1.0 - 0.14 * t
-			"square":
-				if t > -0.35:
-					var q: float = clamp((t - 0.55) / 0.45, 0.0, 1.0)
-					wv = max(wv, 0.97 - q * q * 0.55)
-					if t > 0.97:
-						wv = 0.42
-			"heart":
-				if t > 0:
-					wv = (1.0 - pow(t, 1.5) * 0.78) * (1.0 - t * t * 0.1)
+			"diamond", "triangle":
+				return e * lerp(1.0, 0.84, -t)
 			"pear":
-				if t > 0:
-					wv = max(wv, 1.0 - pow(t, 3.0) * 0.62) * (0.96 if t < 0.95 else 0.7)
-				else:
-					wv *= 0.93
-		var hw := rx * wv
-		_span(py, cx - hw, cx + hw)
+				return e * 0.93
+		return e
+	match shape:
+		"oval":
+			return e * (1.0 - 0.14 * t)
+		"long":
+			return e * (1.0 - 0.1 * t)
+		"square":
+			var q: float = clamp((t - 0.55) / 0.45, 0.0, 1.0)
+			return 0.42 if t > 0.97 else max(e, 0.97 - q * q * 0.55)
+		"heart":
+			return (1.0 - pow(t, 1.5) * 0.78) * (1.0 - t * t * 0.1)
+		"pear":
+			return max(e, 1.0 - pow(t, 3.0) * 0.62) * (0.96 if t < 0.95 else 0.7)
+		"diamond":
+			# 광대가 넓고 턱이 뾰족
+			return (1.04 - pow(t, 1.15) * 0.86)
+		"chubby":
+			# 아래로 갈수록 볼이 처지듯 통통, 턱은 둥글게
+			return min(1.06, max(e, 1.05 - pow(t, 2.6) * 0.95)) if t < 0.96 else 0.5
+		"angular":
+			# 곧은 턱선이 비스듬히 내려옴
+			return 0.98 if t < 0.42 else lerp(0.98, 0.5, (t - 0.42) / 0.58)
+		"triangle":
+			return 1.0 - t * 0.78
+		"baby":
+			return e * (1.0 - 0.22 * clamp((t - 0.5) / 0.5, 0.0, 1.0))
+		"horse":
+			var q2: float = clamp((t - 0.6) / 0.4, 0.0, 1.0)
+			return 0.5 if t > 0.97 else max(e * 0.98, 0.93 - q2 * q2 * 0.45)
+		"wide":
+			return e * (1.0 - 0.06 * t)
+	return e
 
 
 func face_ey() -> float:
@@ -1163,9 +1209,6 @@ func _joint_marks(i: int) -> void:
 		stroke(el + Vector2(-s * 0.1, 0.5) * sc, el + Vector2(-s * 0.7, -0.1) * sc, 0.13, true)
 	else:
 		stroke(el + Vector2(s * 0.2, 0.2) * sc, el + Vector2(s * 0.7, -0.3) * sc, 0.1, true)
-	# 삼각근 아래 경계 (바깥쪽으로 살짝)
-	var ax: float = s * (b.shoulder_rx + 0.2)
-	stroke(Vector2(ax, b.y_shoulder - 3.4 * sc), Vector2(ax + s * 0.7 * sc, b.y_shoulder - 2.2 * sc), 0.08, true)
 	# 무릎
 	var kn := _v2(b.knee_pt[i])
 	if not back:
@@ -1448,18 +1491,20 @@ func _street_top() -> void:
 		_begin(c.darkened(0.08))
 		ellipse(Vector2(0, b.y_shoulder + 0.5), Vector2(3.2, 2.6) * b.sc)
 	var tops := {}
+	if gw == 0.9:
+		gw = 0.7
+	_begin(c, pattern)
+	tops[order] = true
+	torso(gw, hem, b.y_shoulder + 2)
+	# 소매는 몸통 위에: 어깨가 가슴 앞으로 둥글게 나옴
 	for i in 2:
 		_begin(c, pattern)
 		tops[order] = true
-		_join("top", armpit_y())
+		_soft(armpit_y())
 		lo_y = sleeve
-		var ash := arm_shape(i)
+		var ash := arm_shape(i, false, gw)
 		sweep(ash[0], ash[1], gw)
 		lo_y = -1e9
-	_begin(c, pattern)
-	tops[order] = true
-	_join_target("top")
-	torso(gw, hem, b.y_shoulder + 2)
 	_folds_top(style, sleeve, hem)
 	mask = tops
 	_top_extra(style, c, sleeve, hem, gw)
@@ -1665,9 +1710,11 @@ func _street_bottom() -> void:
 	var lg := 1.6 if style == 5 else 0.8
 	_begin(c, pattern)
 	var pants := {order: true}
+	_join("pants", b.y_crotch - 2.0)
 	legs(lg, low, b.y_crotch + 3)
 	_begin(c, pattern)
 	pants[order] = true
+	_join_target("pants")
 	torso(0.9, b.y_crotch - 1, b.y_hip - 0.5)
 	mask = pants
 	_folds_bottom(low)
@@ -1719,15 +1766,7 @@ func _gown() -> void:
 	var c := Color(VoxelBody.GOWN)
 	var sleeve := b.sleeve_y()
 	var hem := b.gown_hem_y()
-	for i in 2:
-		_begin(c, "dots")
-		_join("gown", armpit_y())
-		lo_y = sleeve
-		var ash := arm_shape(i, true)
-		sweep(ash[0], ash[1], 1.6)
-		lo_y = -1e9
 	_begin(c, "dots")
-	_join_target("gown")
 	torso(1.6, b.y_crotch - 1, b.y_shoulder + 2)
 	# 아랫단: 다리 둘을 한 번에 덮는 원피스
 	for py in range(int(Y(b.y_crotch)), int(Y(hem)) + 1):
@@ -1735,6 +1774,13 @@ func _gown() -> void:
 		var t: float = (b.y_crotch - wy) / max(1.0, b.y_crotch - hem)
 		var rx: float = (b.hip_rx * 0.95 + 1.6 + t * 0.6) * R
 		_span(py, X(0) - rx, X(0) + rx)
+	for i in 2:
+		_begin(c, "dots")
+		_soft(armpit_y())
+		lo_y = sleeve
+		var ash := arm_shape(i, true, 1.2)
+		sweep(ash[0], ash[1], 1.2)
+		lo_y = -1e9
 	_folds_gown(hem)
 	_begin(c.darkened(0.22), "", true)
 	rect(X(0) - (b.hip_rx * 0.95 + 2.2) * R, Y(hem) - 1, (b.hip_rx * 1.9 + 4.4) * R, 1)
@@ -1785,7 +1831,7 @@ func _layered(inner: bool) -> void:
 					lo_y = from
 					hi_y = s_y
 					for k in 2:
-						var ash := arm_shape(k)
+						var ash := arm_shape(k, false, 0.9)
 						sweep(ash[0], ash[1], 0.9)
 					lo_y = -1e9
 					hi_y = 1e9
@@ -2027,12 +2073,19 @@ func _finish() -> void:
 					edge_in = true
 			var is_skin := skin_orders.has(me)
 			var shc: Color = warm_sh if is_skin else cool
+			# 겨드랑이에서 위로 갈수록 팔 안쪽 선이 옅어지다 어깨에서는 사라짐
+			var soft_t := 0.0
+			if edge_in and soft_of.has(me):
+				var wys := b.H + M - (y + 0.5) / R
+				soft_t = clamp((wys - soft_of[me]) / (2.2 * b.sc), 0.0, 1.0)
+				if soft_t >= 0.7:
+					edge_in = false
 			if empty_dark:
 				out = c.darkened(0.82).lerp(Color("#120e10"), 0.45)
 			elif empty_lit:
 				out = c.darkened(0.7).lerp(Color("#1a1418"), 0.3)
 			elif edge_in:
-				out = c.darkened(0.55).lerp(shc, 0.22)
+				out = c.darkened(lerp(0.55, 0.2, soft_t / 0.7)).lerp(shc, 0.22)
 			else:
 				# 입체 명암
 				var r := float(min(dr[k], 10))
