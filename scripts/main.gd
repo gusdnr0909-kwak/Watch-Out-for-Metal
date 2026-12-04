@@ -19,6 +19,9 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
 		if a.begins_with("--shots="):
 			shots_dir = a.substr(8)
+		elif a.begins_with("--men="):
+			_men.call_deferred(a.substr(6))
+			return
 		elif a.begins_with("--gallery="):
 			_gallery.call_deferred(a.substr(10))
 			return
@@ -453,6 +456,40 @@ func _selftest() -> void:
 			ok = false
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 개발용: 남자 체형 5종 (평상복 앞/뒤, 검사복, 맨몸)
+func _men(path: String) -> void:
+	var tiles: Array[Image] = []
+	var rows := 4
+	var skins := [1, 0, 3, 2, 4]
+	var hairs := ["short", "side", "buzz", "curly", "short"]
+	for row in rows:
+		for build in 5:
+			var p := PatientGen.make(500 + build * 37, 9, DB.stage_of(9), false)
+			p["sex"] = "M"
+			p["build"] = build
+			p["height"] = [176, 174, 172, 180, 170][build]
+			p["skin"] = skins[build]
+			p["hair"] = hairs[build]
+			p["beard"] = [0, 0, 1, 0, 4][build]
+			p["age_band"] = [0, 1, 1, 0, 2][build]
+			p["items"] = []
+			p["changed"] = row >= 2
+			var body := VoxelBody.new(p)
+			var art := PatientArt.new(body, 6)
+			tiles.append(art.render(row == 1, row == 3, {}))
+	var tw := tiles[0].get_width()
+	var th := tiles[0].get_height()
+	var out := Image.create(tw * 5, th * rows, false, Image.FORMAT_RGBA8)
+	out.fill(Color("#d3dee0"))
+	for i in tiles.size():
+		var t := tiles[i]
+		out.blend_rect(t, Rect2i(0, 0, t.get_width(), t.get_height()), Vector2i((i % 5) * tw, (i / 5) * th))
+	out.resize(out.get_width() * 2, out.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	out.save_png(path)
+	print("men ", path)
+	get_tree().quit()
 
 
 ## 개발용: 환자 그림 여러 장을 한 장에 모아 저장 (앞/뒤, 평상복/검사복)

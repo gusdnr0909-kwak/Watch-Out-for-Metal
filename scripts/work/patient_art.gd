@@ -26,6 +26,7 @@ var phase := 0          # 0: 모양 (테두리·그늘 처리 대상), 1: 세부
 var skip := false
 var is_lens := false
 var hair_orders: Array[int] = []
+var skin_orders := {}
 
 
 func _init(body: VoxelBody, margin: int) -> void:
@@ -58,11 +59,14 @@ func _reset() -> void:
 	part.fill(0)
 	order = 0
 	hair_orders.clear()
+	skin_orders.clear()
 
 
 func _begin(c: Color, pattern := "", detail := false) -> void:
 	order += 1
 	skip = detail != (phase == 1)
+	if phase == 0 and not detail and c == skin_c:
+		skin_orders[order] = true
 	paint = c
 	pat = pattern
 	lo_y = -1e9
@@ -181,6 +185,16 @@ func shade_px(x: int, y: int, amt: float) -> void:
 	col[k * 4] = c.r8
 	col[k * 4 + 1] = c.g8
 	col[k * 4 + 2] = c.b8
+
+
+## 월드 좌표 두 점 사이 그늘 선 (주름, 근육선)
+func stroke(a: Vector2, e: Vector2, amt: float) -> void:
+	var A := Vector2(X(a.x), Y(a.y))
+	var B := Vector2(X(e.x), Y(e.y))
+	var n := int(max(abs(B.x - A.x), abs(B.y - A.y))) + 1
+	for i in n + 1:
+		var q := A.lerp(B, float(i) / n)
+		shade_px(int(q.x), int(q.y), amt)
 
 
 # ------------------------------------------------------------------ 몸통 가로 반지름
@@ -351,11 +365,100 @@ func _body_shading() -> void:
 		for i in n:
 			var q := a.lerp(e, float(i) / n)
 			shade_px(int(q.x), int(q.y), 0.1)
+	_muscles()
 	# 배꼽
 	var nx := X(0)
 	var ny := Y(b.y_waist - 1.0)
 	shade_px(int(nx), int(ny), 0.25)
 	shade_px(int(nx), int(ny) + 1, 0.18)
+
+
+## 맨몸 근육·뱃살 (남자 체형별: 0 마름, 1 보통, 2 통통, 3 근육, 4 비만)
+func _muscles() -> void:
+	if p.get("sex", "M") == "F":
+		return
+	var build: int = p.get("build", 1)
+	var amt := 0.16 if build in [1, 3] else 0.1
+	if build == 3:
+		amt = 0.22
+	# 가슴 근육 아래선
+	for s in [-1, 1]:
+		var cx: float = s * b.chest_rx * 0.45
+		var cy: float = b.y_chest - 0.3
+		var rx: float = b.chest_rx * 0.5
+		var prev := Vector2(cx + cos(0.08 * PI) * rx * s, cy)
+		for k in range(1, 15):
+			var ang: float = lerp(0.08 * PI, 0.92 * PI, k / 14.0)
+			var q := Vector2(cx + cos(ang) * rx * s, cy - sin(ang) * 1.4)
+			stroke(prev, q, amt)
+			prev = q
+	match build:
+		0:
+			for s in [-1, 1]:
+				for k in 3:
+					stroke(Vector2(s * 0.9, b.y_chest - 1.6 - k * 1.0), Vector2(s * b.chest_rx * 0.65, b.y_chest - 1.9 - k * 1.0), 0.07)
+		2, 4:
+			var bw: float = b.waist_rx * (0.8 if build == 2 else 0.95)
+			var prev2 := Vector2(-bw, b.y_waist - 0.5)
+			for k in range(1, 17):
+				var t := k / 16.0
+				var q2 := Vector2(lerp(-bw, bw, t), b.y_waist - 0.5 - sin(t * PI) * (1.4 if build == 2 else 2.4))
+				stroke(prev2, q2, 0.16)
+				prev2 = q2
+			for s in [-1, 1]:
+				stroke(Vector2(s * (b.waist_rx + 0.2), b.y_waist + 1.5), Vector2(s * (b.waist_rx - 0.4), b.y_waist - 0.5), 0.12)
+		3:
+			stroke(Vector2(0, b.y_chest - 1.2), Vector2(0, b.y_waist - 1.8), 0.16)
+			for yy in [b.y_waist + 1.4, b.y_waist + 0.1, b.y_waist - 1.2]:
+				for s in [-1, 1]:
+					stroke(Vector2(s * 0.4, yy), Vector2(s * 1.7, yy + 0.2), 0.15)
+			for s in [-1, 1]:
+				stroke(Vector2(s * b.waist_rx * 0.85, b.y_waist + 1.5), Vector2(s * b.waist_rx * 0.55, b.y_hip + 0.3), 0.15)
+				# 어깨 삼각근 경계
+				stroke(Vector2(s * (b.shoulder_rx - 0.4), b.y_shoulder - 0.6), Vector2(s * (b.shoulder_rx + 0.6), b.y_shoulder - 3.2), 0.14)
+
+
+## 옷 주름
+func _folds_top(style: int, sleeve: float, hem: float) -> void:
+	if weird:
+		return
+	for i in 2:
+		var e: Vector3 = b.elbow[i]
+		if sleeve < e.y - 1:
+			stroke(Vector2(e.x - 0.7, e.y + 0.7), Vector2(e.x + 0.4, e.y), 0.2)
+			stroke(Vector2(e.x - 0.6, e.y - 0.6), Vector2(e.x + 0.5, e.y - 0.1), 0.16)
+			var wr: Vector3 = b.wrist[i]
+			stroke(Vector2(wr.x - 0.8, wr.y + 1.6), Vector2(wr.x + 0.8, wr.y + 1.4), 0.12)
+	for s in [-1, 1]:
+		stroke(Vector2(s * (b.chest_rx - 0.2), b.y_chest + 1.4), Vector2(s * (b.chest_rx - 1.8), b.y_chest - 0.8), 0.15)
+		stroke(Vector2(s * (b.waist_rx + 0.3), b.y_waist + 0.5), Vector2(s * (b.waist_rx - 0.9), b.y_waist - 0.6), 0.1)
+	for k in [-1.0, 0.15, 1.1]:
+		var x: float = k * b.waist_rx * 0.45
+		stroke(Vector2(x, hem + 0.3), Vector2(x + 0.35, hem + 1.7), 0.13)
+
+
+func _folds_bottom(low: float) -> void:
+	if weird:
+		return
+	for i in 2:
+		var kp: Vector3 = b.knee_pt[i]
+		if low < kp.y - 1:
+			stroke(Vector2(kp.x - 1.0, kp.y + 0.5), Vector2(kp.x + 0.9, kp.y + 0.1), 0.17)
+			stroke(Vector2(kp.x - 0.8, kp.y - 0.7), Vector2(kp.x + 0.6, kp.y - 0.4), 0.13)
+			var ap: Vector3 = b.ankle_pt[i]
+			if low < ap.y + 2:
+				stroke(Vector2(ap.x - 0.9, low + 1.2), Vector2(ap.x + 0.5, low + 0.6), 0.14)
+	for s in [-1, 1]:
+		stroke(Vector2(s * 0.3, b.y_crotch + 0.4), Vector2(s * 1.9, b.y_crotch + 2.3), 0.15)
+
+
+func _folds_gown(hem: float) -> void:
+	for k in [-0.5, 0.05, 0.55]:
+		var x: float = k * b.hip_rx
+		stroke(Vector2(x, b.y_waist - 0.5), Vector2(x * 1.15, hem + 0.8), 0.09)
+	for s in [-1, 1]:
+		stroke(Vector2(s * (b.shoulder_rx - 1.0), b.y_shoulder - 0.5), Vector2(s * (b.chest_rx * 0.4), b.y_chest - 1.5), 0.08)
+		stroke(Vector2(s * (b.chest_rx + 0.5), b.y_chest + 1.0), Vector2(s * (b.chest_rx - 1.5), b.y_chest - 1.0), 0.12)
 
 
 ## 가슴 굴곡 (성별 + 체형, 확정). 옷 위에도 같은 자리에 그늘을 넣습니다.
@@ -1021,6 +1124,7 @@ func _street_top() -> void:
 		lo_y = -1e9
 	_begin(c, pattern)
 	torso(0.9, hem, b.y_shoulder + 2)
+	_folds_top(style, sleeve, hem)
 	if back:
 		_begin(c.darkened(0.2), "", true)
 		rect(X(0) - 6, Y(b.y_shoulder + 1.2), 12, 1)
@@ -1137,6 +1241,7 @@ func _street_bottom() -> void:
 	legs(0.8, low, b.y_crotch + 3)
 	_begin(c, pattern)
 	torso(0.9, b.y_crotch - 1, b.y_hip - 0.5)
+	_folds_bottom(low)
 	# 허리띠 줄, 가랑이 솔기
 	_begin(c.darkened(0.3), "", true)
 	rect(X(0) - (b.hip_rx + 1.2) * R, Y(b.y_hip - 0.5), (b.hip_rx * 2 + 2.4) * R, 1)
@@ -1174,6 +1279,7 @@ func _gown() -> void:
 		var t: float = (b.y_crotch - wy) / max(1.0, b.y_crotch - hem)
 		var rx: float = (b.hip_rx * 0.95 + 1.6 + t * 0.6) * R
 		_span(py, X(0) - rx, X(0) + rx)
+	_folds_gown(hem)
 	_begin(c.darkened(0.22), "", true)
 	rect(X(0) - (b.hip_rx * 0.95 + 2.2) * R, Y(hem) - 1, (b.hip_rx * 1.9 + 4.4) * R, 1)
 	if back:
@@ -1391,13 +1497,54 @@ func _icon(it: Dictionary, r: Rect2) -> void:
 
 # ------------------------------------------------------------------ 마무리: 테두리, 그늘, 빛
 
+## 손그림 도트식 마무리:
+## - 모양마다 가장자리까지 거리로 입체 명암 4단계 (빛은 왼쪽 위)
+## - 그늘은 푸른/보랏빛, 살은 붉은빛으로 색을 기울이고, 단계 경계는 바둑판 디더링
+## - 바깥 테두리는 빛 쪽이 옅고 그늘 쪽이 짙게 (셀아웃)
+const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+
+
 func _finish() -> void:
 	var src := col.duplicate()
+	var n := w * h
 	var hair_set := {}
 	var curly: bool = p.get("hair", "") == "curly"
-	var hair_mid: float = Y(b.y_head)
 	for o in hair_orders:
 		hair_set[o] = true
+	# 같은 모양 안에서 왼/오/위/아래 가장자리까지의 거리
+	var dl := PackedInt32Array()
+	var dr := PackedInt32Array()
+	var du := PackedInt32Array()
+	var dd := PackedInt32Array()
+	dl.resize(n)
+	dr.resize(n)
+	du.resize(n)
+	dd.resize(n)
+	for y in h:
+		var run := 0
+		for x in w:
+			var k := y * w + x
+			run = run + 1 if x > 0 and part[k] == part[k - 1] else 0
+			dl[k] = run
+		run = 0
+		for x in range(w - 1, -1, -1):
+			var k := y * w + x
+			run = run + 1 if x < w - 1 and part[k] == part[k + 1] else 0
+			dr[k] = run
+	for x in w:
+		var run2 := 0
+		for y in h:
+			var k := y * w + x
+			run2 = run2 + 1 if y > 0 and part[k] == part[k - w] else 0
+			du[k] = run2
+		run2 = 0
+		for y in range(h - 1, -1, -1):
+			var k := y * w + x
+			run2 = run2 + 1 if y < h - 1 and part[k] == part[k + w] else 0
+			dd[k] = run2
+	var cool := Color(0.24, 0.22, 0.46)
+	var warm_sh := Color(0.5, 0.2, 0.26)
+	var warm_hi := Color(1.0, 0.95, 0.82)
 	for y in h:
 		for x in w:
 			var k := y * w + x
@@ -1405,7 +1552,23 @@ func _finish() -> void:
 			if me == 0:
 				continue
 			var c := Color8(src[k * 4], src[k * 4 + 1], src[k * 4 + 2])
-			var edge_out := false
+			var out := c
+			if weird:
+				var eo := false
+				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = x + o.x
+					var ny: int = y + o.y
+					if nx < 0 or ny < 0 or nx >= w or ny >= h or part[ny * w + nx] == 0:
+						eo = true
+				if eo:
+					out = Color(VoxelBody.W_BLACK)
+				col[k * 4] = out.r8
+				col[k * 4 + 1] = out.g8
+				col[k * 4 + 2] = out.b8
+				continue
+			# 테두리
+			var empty_lit := false
+			var empty_dark := false
 			var edge_in := false
 			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				var nx: int = x + o.x
@@ -1414,35 +1577,53 @@ func _finish() -> void:
 				if nx >= 0 and ny >= 0 and nx < w and ny < h:
 					nk = ny * w + nx
 				if nk < 0 or part[nk] == 0:
-					edge_out = true
-					break
-				if part[nk] < me and part[nk] != me:
+					if o.x < 0 or o.y < 0:
+						empty_lit = true
+					else:
+						empty_dark = true
+				elif part[nk] < me:
 					edge_in = true
-			var out := c
-			if weird:
-				if edge_out:
-					out = Color(VoxelBody.W_BLACK)
-			elif edge_out:
-				out = c.darkened(0.62).lerp(Color("#1e2526"), 0.35)
+			var is_skin := skin_orders.has(me)
+			var shc: Color = warm_sh if is_skin else cool
+			if empty_dark:
+				out = c.darkened(0.66).lerp(Color("#1c2224"), 0.3)
+			elif empty_lit:
+				out = c.darkened(0.5).lerp(shc, 0.15)
 			elif edge_in:
-				out = c.darkened(0.3)
+				out = c.darkened(0.36).lerp(shc, 0.18)
 			else:
-				var r3 := x + 3
-				var l2 := x - 2
-				if r3 < w and part[y * w + r3] != me:
-					out = c.darkened(0.13)
-				elif l2 >= 0 and part[y * w + l2] != me:
-					out = c.lightened(0.09)
+				# 입체 명암
+				var l := float(min(dl[k], 10))
+				var r := float(min(dr[k], 10))
+				var u := float(min(du[k], 8))
+				var d := float(min(dd[k], 8))
+				var hu := (l - r) / (l + r + 1.0)        # -1 왼쪽 끝 .. 1 오른쪽 끝
+				var vu := (u - d) / (u + d + 1.0)        # -1 위 .. 1 아래
+				var bright := 0.6 - 0.42 * hu - 0.2 * vu
+				if r <= 1.0:
+					bright -= 0.12
+				bright += (BAYER[(y % 4) * 4 + (x % 4)] / 16.0 - 0.5) * 0.16
+				if bright > 0.86:
+					out = c.lightened(0.12).lerp(warm_hi, 0.1)
+				elif bright > 0.42:
+					out = c
+				elif bright > 0.16:
+					out = c.darkened(0.15).lerp(shc, 0.1)
+				else:
+					out = c.darkened(0.3).lerp(shc, 0.18)
 				if hair_set.has(me):
 					if curly:
 						if posmod((x / 2) * 3 + (y / 2) * 5, 7) == 0:
-							out = out.darkened(0.16)
-						elif posmod((x / 2) * 5 + (y / 2) * 3, 11) == 0:
-							out = out.lightened(0.1)
-					elif posmod(x + y / 3, 6) == 0:
-						out = out.darkened(0.13)
-					elif posmod(x - y / 4, 9) == 0 and y < hair_mid:
-						out = out.lightened(0.12)
+							out = out.darkened(0.18)
+						elif posmod((x / 2) * 5 + (y / 2) * 3, 11) == 0 and bright > 0.4:
+							out = out.lightened(0.12)
+					else:
+						# 머리결: 굵은 다발 사이 어두운 결, 위쪽엔 끊어진 윤기
+						var strand := posmod(x * 2 + y / 2, 11)
+						if strand == 0 or strand == 6:
+							out = out.darkened(0.14).lerp(shc, 0.08)
+						elif vu < -0.25 and vu > -0.75 and posmod(x + y, 3) != 0 and bright > 0.4 and strand in [2, 3, 8]:
+							out = c.lightened(0.2).lerp(warm_hi, 0.12)
 			col[k * 4] = out.r8
 			col[k * 4 + 1] = out.g8
 			col[k * 4 + 2] = out.b8
