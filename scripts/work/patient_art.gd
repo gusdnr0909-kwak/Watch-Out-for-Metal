@@ -660,20 +660,20 @@ func _look() -> Dictionary:
 		"hw": rng.randf_range(0.88, 1.12),
 		"hh": rng.randf_range(0.93, 1.07),
 		"cheek": rng.randf_range(0.0, 0.06),
-		"fs": [0, 1, 1, 2, 2, 3][rng.randi() % 6],
-		"sp": rng.randf_range(0.44, 0.6),
+		"fs": [0, 1, 1, 1, 2, 2][rng.randi() % 6],
+		"sp": rng.randf_range(0.46, 0.56),
 		"bh": rng.randf_range(0.12, 0.26),
 		"ny": rng.randf_range(0.2, 0.3),
-		"my": rng.randf_range(0.38, 0.5),
-		"mw": rng.randi_range(0, 5),
+		"my": rng.randf_range(0.4, 0.48),
+		"mw": rng.randi_range(0, 3),
 		"shape": shapes[rng.randi() % shapes.size()],
 		"eye": eyes[rng.randi() % eyes.size()],
 		"brow": ["straight", "arch", "angry", "worry", "bushy"][rng.randi() % 5],
-		"nose": ["button", "L", "button", "shade", "L"][rng.randi() % 5],
-		"mouth": ["smile", "grin", "open", "o", "frown", "cat", "smirk", "teeth", "wavy", "line"][rng.randi() % 10],
+		"nose": ["button", "L", "tri", "round", "pointy", "wide", "hook", "snub", "tiny", "bridge"][rng.randi() % 10],
+		"mouth": ["smile", "grin", "open", "smile", "o", "frown", "cat", "smirk", "line", "smile"][rng.randi() % 10],
 	}
 	if age >= 2 and rng.randf() < 0.5:
-		look["nose"] = ["long", "shade"][rng.randi() % 2]
+		look["nose"] = ["bridge", "wide", "hook", "round"][rng.randi() % 4]
 	# 표정이 맞도록 눈썹을 입에 맞춤
 	match look["mouth"]:
 		"frown":
@@ -763,7 +763,7 @@ func face_ey() -> float:
 
 func face_ex() -> float:
 	var L := _look()
-	var ew: int = 11 + [0, 1, 2, 3][int(L.get("fs", 1))]
+	var ew: int = 11 + [0, 1, 2, 2][int(L.get("fs", 1))]
 	return max(round(b.head_r.x * R * float(L.get("sp", 0.5))), ceil(ew / 2.0) + 2.0)
 
 
@@ -781,7 +781,7 @@ func _face() -> void:
 	var pal := _face_pal(fem)
 	# 사람마다 이목구비 크기·간격이 다름 (fs 0 작게 .. 3 아주 크게)
 	var fs: int = L["fs"]
-	var eye: Array = stretch(EYES[L["eye"]], [0, 1, 2, 3][fs], [0, 0, 1, 1][fs])
+	var eye: Array = stretch(EYES[L["eye"]], [0, 1, 2, 2][fs], [0, 0, 1, 1][fs])
 	var ew: int = (eye[0] as String).length()
 	var eh: int = eye.size()
 	for s in [-1, 1]:
@@ -897,7 +897,7 @@ func _face_pal(fem: bool) -> Dictionary:
 		"H": Color("#ffffff"),
 		"S": skin_c.darkened(0.2).lerp(Color(0.5, 0.22, 0.28), 0.18),
 		"s": skin_c.lightened(0.16).lerp(Color(1, 0.95, 0.85), 0.15),
-		"N": skin_c.darkened(0.24).lerp(Color(0.5, 0.22, 0.28), 0.15),
+		"N": skin_c.darkened(0.34).lerp(Color(0.5, 0.22, 0.28), 0.18),
 		"n": skin_c.darkened(0.5).lerp(Color(0.35, 0.12, 0.14), 0.25),
 		"B": brow,
 		"b": brow.lerp(skin_c, 0.45),
@@ -1043,43 +1043,77 @@ const BROWS := {
 }
 
 const NOSES := {
-	"shade": [
-		"...N.",
-		"...N.",
-		"..sNN",
-		".s..N",
-		"NnNnN",
-	],
-	"dots": [
-		".....",
-		".....",
-		".....",
-		"..s..",
-		".n.n.",
-	],
-	"L": [
-		"...N.",
-		"...N.",
-		"...N.",
-		"...N.",
-		".NNN.",
-	],
 	"button": [
 		".....",
 		".....",
 		"..s..",
-		"N.s.N",
-		".nNn.",
+		".NsN.",
+		"..nn.",
 	],
-	"long": [
-		"..sN.",
-		"..sN.",
-		"..sN.",
-		"..sNN",
+	"L": [
+		"..N..",
+		"..N..",
+		"..N..",
+		"..NN.",
+		"...n.",
+	],
+	"tri": [
+		".....",
+		"..N..",
+		".NN..",
+		"NNNn.",
+		".....",
+	],
+	"round": [
+		".....",
+		"..s..",
+		".sNs.",
 		"NnNnN",
+		".....",
+	],
+	"pointy": [
+		".....",
+		"..N..",
+		"..N..",
+		".N.N.",
+		".....",
+	],
+	"wide": [
+		".....",
+		"..N..",
+		"..N..",
+		"nNsNn",
+		".N.N.",
+	],
+	"hook": [
+		"..N..",
+		"...N.",
+		"...N.",
+		"..NN.",
+		".n...",
+	],
+	"snub": [
+		".....",
+		".....",
+		"..s..",
+		".s.s.",
+		".n.n.",
+	],
+	"tiny": [
+		".....",
+		".....",
+		".....",
+		"..NN.",
+		".....",
+	],
+	"bridge": [
+		"..sN.",
+		"..sN.",
+		"..sN.",
+		".nNNn",
+		".....",
 	],
 }
-
 const MOUTHS := {
 	"line": [
 		"...........",
@@ -2158,10 +2192,9 @@ func _hair_px(x: int, y: int, c: Color, out: Color, bright: float, shc: Color, c
 		out = out.darkened(0.17).lerp(shc, 0.1)
 	elif sv > 0.5 and sv < 0.56 and rad > start + 6.0 and bright < 0.5:
 		out = out.darkened(0.1)
-	# 윤기 띠 (빛이 오는 왼쪽 위가 더 밝게)
-	var ring_r := b.head_r.y * R * (0.55 if not back else 0.7) + sin(ang * 8.0) * 1.6
-	if abs(rad - ring_r) < 1.5 and abs(ang) < 1.15 and not back:
-		out = c.lightened(0.3 if d.x < 0 else 0.15).lerp(warm_hi, 0.14)
+	# 윤기: 띠 대신 빛 쪽(왼쪽 위) 몇몇 결에만 짧은 밝은 줄
+	if d.x < 0 and posmod(lane, 3) == 1 and sv > 0.28 and sv < 0.42 and rad > start + 3.0 and rad < start + 15.0 and bright > 0.35:
+		out = c.lightened(0.16).lerp(warm_hi, 0.08)
 	return out
 
 
