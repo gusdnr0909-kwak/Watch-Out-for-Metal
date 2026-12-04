@@ -7,7 +7,7 @@ signal touched(kind: String, index: int)   # item / change / wrong / weird
 
 const M := 6                     # 그림 가장자리 여백(칸)
 const SCALES := [8.0, 12.0, 20.0]   # 저해상도 칸 기준 (고해상도 도트로는 2, 3, 5배)
-const LENS_R := 46.0
+const LENS_R := 92.0   # 돋보기 2배 (확정)
 const INK := Color("#26302f")
 
 # 칸마다 붙는 정보: 종류
@@ -42,6 +42,12 @@ var has_cloth := false
 var facing := "front"
 var flip := 1.0          # 돌릴 때 가로 폭 (1 -> 0 -> 1)
 var flip_dir := 0.0
+var yaw := 0.0            # 종이 인형처럼 도는 각도 (0 = 앞, PI = 뒤)
+var yaw_target := 0.0
+var spinning := false     # 휠버튼 / 드래그로 돌리는 중
+var press_pos := Vector2.ZERO
+var left_down := false
+var left_dragged := false
 var zoom := 0
 var focus := Vector2.ZERO
 var focus_target := Vector2.ZERO
@@ -110,6 +116,10 @@ func set_patient(patient: Dictionary) -> void:
 	facing = "front"
 	flip = 1.0
 	flip_dir = 0.0
+	yaw = 0.0
+	yaw_target = 0.0
+	spinning = false
+	left_down = false
 	walk = 0.0
 	walk_dir = 0.0
 	walk_done = Callable()
@@ -331,7 +341,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	# 몸 (돌릴 때 가로로 접었다 펴기)
 	var w := iw * sc * flip
-	draw_texture_rect(tex, _body_rect(), false)
+	var k: float = lerp(0.72, 1.0, flip)      # 옆으로 누울수록 살짝 어둡게 (종이 인형 느낌)
+	draw_texture_rect(tex, _body_rect(), false, Color(k, k, k))
 	lens_layer.queue_redraw()
 
 
@@ -376,8 +387,23 @@ func _gui_input(event: InputEvent) -> void:
 			elif not mb.pressed:
 				lens_on = false
 			_update_lens()
-		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			_click(mb.position)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			# 짧게 누르면 터치, 끌면 돌리기 (앱에서는 손가락 드래그)
+			if mb.pressed:
+				left_down = true
+				left_dragged = false
+				press_pos = mb.position
+			elif left_down:
+				left_down = false
+				if left_dragged:
+					_end_spin()
+				else:
+					_click(mb.position)
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+			if mb.pressed:
+				spinning = true
+			else:
+				_end_spin()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			zoom_in(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
@@ -387,13 +413,25 @@ func _gui_input(event: InputEvent) -> void:
 		if lens_on:
 			lens_pos = mm.position
 			_update_lens()
+		if left_down and not left_dragged and mm.position.distance_to(press_pos) > 10.0:
+			left_dragged = true
+			spinning = true
+		if spinning:
+			yaw += mm.relative.x * 0.011
+			yaw_target = yaw
 
 
-## 앞/뒤 뒤집기 (확정: 돌리기는 앞과 뒤만)
-func rotate_step(_dir: int) -> void:
-	if not shown or flip_dir != 0.0:
+func _end_spin() -> void:
+	spinning = false
+	# 손을 떼면 가까운 앞/뒤로 부드럽게 돌아옴
+	yaw_target = round(yaw / PI) * PI
+
+
+## A/D: 반 바퀴 돌리기 (앞 <-> 뒤)
+func rotate_step(dir: int) -> void:
+	if not shown:
 		return
-	flip_dir = -1.0
+	yaw_target = round(yaw_target / PI) * PI + dir * PI
 	Sfx.play("tick", 1.3)
 
 
@@ -471,6 +509,8 @@ func walk_out(angry: bool, done: Callable) -> void:
 	walk_target = -1.0 if angry else 1.0
 	walk_dir = -2.2 if angry else 1.3
 	walk_done = done
+	yaw = 0.0
+	yaw_target = 0.0
 	if facing != "front":
 		facing = "front"
 	lens_on = false
@@ -492,16 +532,17 @@ func say(text: String, sec := 1.8) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	var moved := false
-	if flip_dir != 0.0:
-		flip += flip_dir * delta * 9.0
-		if flip <= 0.0:
-			flip = 0.0
-			flip_dir = 1.0
-			facing = "back" if facing == "front" else "front"
+	if not spinning and abs(yaw - yaw_target) > 0.001:
+		yaw = lerp(yaw, yaw_target, min(1.0, delta * 9.0))
+		if abs(yaw - yaw_target) < 0.002:
+			yaw = yaw_target
+	var nf: float = abs(cos(yaw))
+	var nface := "front" if cos(yaw) >= 0.0 else "back"
+	if abs(nf - flip) > 0.0001 or nface != facing:
+		flip = max(nf, 0.04)
+		if nface != facing:
+			facing = nface
 			_compose()
-		elif flip >= 1.0:
-			flip = 1.0
-			flip_dir = 0.0
 		moved = true
 	if focus.distance_to(focus_target) > 0.01:
 		focus = focus.lerp(focus_target, min(1.0, delta * 10.0))
@@ -545,8 +586,8 @@ func _draw_overlay() -> void:
 	if lens_on:
 		overlay.draw_arc(lens_pos, LENS_R, 0, TAU, 40, UI.INK, 3.0)
 		overlay.draw_arc(lens_pos, LENS_R + 3, 0, TAU, 40, Color(1, 1, 1, 0.8), 2.0)
-		var hdl := lens_pos + Vector2(33, 33)
-		overlay.draw_line(hdl, hdl + Vector2(26, 26), UI.INK, 7.0)
+		var hdl := lens_pos + Vector2(66, 66)
+		overlay.draw_line(hdl, hdl + Vector2(40, 40), UI.INK, 9.0)
 	if not glasses or not shown or p.get("weird", false) or flip < 0.99 or views.is_empty():
 		return
 	var V: Dictionary = views[facing]

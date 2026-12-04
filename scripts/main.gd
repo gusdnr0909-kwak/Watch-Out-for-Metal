@@ -457,25 +457,25 @@ func _selftest() -> void:
 
 ## 개발용: 환자 그림 여러 장을 한 장에 모아 저장 (앞/뒤, 평상복/검사복)
 func _gallery(path: String) -> void:
-	var seeds := [11, 23, 37, 41, 58, 64, 72, 85]
+	var seeds := [11, 23, 37, 41, 58, 64, 72, 85, 91, 103, 117, 122, 139, 147, 158, 166]
 	var tiles: Array[Image] = []
 	for i in seeds.size():
 		var day: int = [3, 9, 15, 27][i % 4]
-		var p := PatientGen.make(seeds[i] * 131, day, DB.stage_of(day), i == 7)
+		var p := PatientGen.make(seeds[i] * 131, day, DB.stage_of(day), i == 15)
 		if i % 2 == 1:
 			p["changed"] = true
 		var st := preload("res://scripts/work/character_stage.gd").new()
 		add_child(st)
 		st.size = Vector2(640, 668)
 		st.set_patient(p)
-		for v in ["front", "back"]:
+		for v in (["front", "back"] if i < 4 else ["front"]):
 			var V: Dictionary = st.views[v]
 			var img: Image = st.art.render(v == "back", false, V["boxes_n"])
 			tiles.append(img)
 		st.queue_free()
 	var tw := tiles[0].get_width()
 	var th := tiles[0].get_height()
-	var cols := 8
+	var cols := 10
 	var out := Image.create(tw * cols, th * 2, false, Image.FORMAT_RGBA8)
 	out.fill(Color("#d3dee0"))
 	for i in tiles.size():
@@ -512,6 +512,12 @@ func _shots() -> void:
 	w.begin(true)
 	await _wait(2.6)
 	await _snap("02_work_street")
+	w.stage.spinning = true
+	w.stage.yaw = 0.95
+	await _wait(0.2)
+	await _snap("02b_spin")
+	w.stage._end_spin()
+	await _wait(0.8)
 	w.stage.change_clothes()
 	w.board.set_scan_enabled(true)
 	w.stage.rotate_step(1)

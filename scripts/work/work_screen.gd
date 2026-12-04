@@ -202,7 +202,7 @@ func begin(fresh: bool) -> void:
 	glasses_t = -1.0
 	stage.glasses = false
 	board.set_glasses(false)
-	key_hint.text = "A/D 돌리기 · 휠 확대 · W/S 위아래" + (" · 오른쪽 버튼 꾹: 돋보기" if stage.lens_unlocked else "")
+	key_hint.text = "A/D·휠버튼 끌기: 돌리기 · 휠 확대 · W/S 위아래" + (" · 오른쪽 버튼 꾹: 돋보기" if stage.lens_unlocked else "")
 	running = true
 	paused = false
 	pause_layer.visible = false
