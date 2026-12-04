@@ -262,7 +262,7 @@ func neck_r() -> float:
 
 ## 겨드랑이 높이: 이 위로는 팔과 몸통이 한 덩어리
 func armpit_y() -> float:
-	return b.y_shoulder - 3.2 * b.sc
+	return b.y_shoulder - 4.0 * b.sc
 
 
 func torso_rx(wy: float) -> float:
@@ -276,11 +276,11 @@ func torso_rx(wy: float) -> float:
 		return _ss(b.waist_rx, b.chest_rx, (wy - b.y_waist) / (b.y_chest - b.y_waist))
 	# 몸통 어깨는 삼각근 안쪽(어깨 관절)까지만. 바깥 둥근 어깨는 팔이 앞에서 덮음
 	var sj := b.shoulder_rx - 0.9 * b.sc
-	var top := b.y_shoulder - 0.9
+	var top := b.y_shoulder - 1.9
 	if wy < top:
 		return _ss(b.chest_rx, sj, (wy - b.y_chest) / (top - b.y_chest))
 	# 승모근: 어깨에서 목으로 처지듯 오목하게 올라감
-	var u := (wy - top) / (2.9 * b.sc)
+	var u := (wy - top) / (3.8 * b.sc)
 	if u >= 1.0:
 		return 0.0
 	var nr := neck_r() + 0.2
@@ -294,7 +294,7 @@ func torso(grow: float, y0: float, y1: float) -> void:
 		var wy := b.H + M - (py + 0.5) / R
 		if wy < y0 or wy > top:
 			continue
-		var rx: float = torso_rx(wy - grow * 0.6 if wy > b.y_shoulder - 0.9 else wy)
+		var rx: float = torso_rx(wy - grow * 0.6 if wy > b.y_shoulder - 1.9 else wy)
 		if rx <= 0.0:
 			continue
 		rx = (rx + 0.5 + grow) * R
@@ -336,7 +336,7 @@ func arm_shape(i: int, upper_only := false, grow := 0.0) -> Array:
 	var s: float = -1.0 if i == 0 else 1.0
 	var r0 := ar * 1.12
 	# 옷 소매는 두께만큼 어깨 꼭대기가 솟지 않게 살짝 내리고 안으로
-	var sh := Vector2(s * (b.shoulder_rx - 0.35 * ar - 0.35 * grow), b.y_shoulder - 0.8 - r0 - 0.5 * grow)
+	var sh := Vector2(s * (b.shoulder_rx - 0.35 * ar - 0.35 * grow), b.y_shoulder - 1.8 - r0 - 0.5 * grow)
 	var el := _v2(b.elbow[i])
 	var wr := _v2(b.wrist[i])
 	var pts := [sh, sh.lerp(el, 0.28), sh.lerp(el, 0.62), el]
@@ -657,12 +657,19 @@ func _look() -> Dictionary:
 		if fem and rng.randf() < 0.4:
 			eyes = ["big", "sparkle", "mono2", "mono"]
 	look = {
-		"hw": rng.randf_range(0.93, 1.07),
+		"hw": rng.randf_range(0.88, 1.12),
+		"hh": rng.randf_range(0.93, 1.07),
 		"cheek": rng.randf_range(0.0, 0.06),
+		"fs": [0, 1, 1, 2, 2, 3][rng.randi() % 6],
+		"sp": rng.randf_range(0.44, 0.6),
+		"bh": rng.randf_range(0.12, 0.26),
+		"ny": rng.randf_range(0.2, 0.3),
+		"my": rng.randf_range(0.38, 0.5),
+		"mw": rng.randi_range(0, 5),
 		"shape": shapes[rng.randi() % shapes.size()],
 		"eye": eyes[rng.randi() % eyes.size()],
 		"brow": ["straight", "arch", "angry", "worry", "bushy"][rng.randi() % 5],
-		"nose": ["dots", "button", "L", "dots", "button", "shade"][rng.randi() % 6],
+		"nose": ["button", "L", "button", "shade", "L"][rng.randi() % 5],
 		"mouth": ["smile", "grin", "open", "o", "frown", "cat", "smirk", "teeth", "wavy", "line"][rng.randi() % 10],
 	}
 	if age >= 2 and rng.randf() < 0.5:
@@ -688,7 +695,7 @@ func _head() -> void:
 	var cx := X(0)
 	var cy := Y(b.y_head + 0.5)
 	var rx := (b.head_r.x + 0.5) * R * float(L["hw"])
-	var ry := (b.head_r.y + 0.5) * R
+	var ry := (b.head_r.y + 0.5) * R * float(L["hh"])
 	var cheek: float = L["cheek"]
 	match shape:
 		"long", "horse":
@@ -755,7 +762,9 @@ func face_ey() -> float:
 
 
 func face_ex() -> float:
-	return round(b.head_r.x * R * 0.5)
+	var L := _look()
+	var ew: int = 11 + [0, 1, 2, 3][int(L.get("fs", 1))]
+	return max(round(b.head_r.x * R * float(L.get("sp", 0.5))), ceil(ew / 2.0) + 2.0)
 
 
 func _face() -> void:
@@ -770,66 +779,53 @@ func _face() -> void:
 		return
 	var L := _look()
 	var pal := _face_pal(fem)
-	# 눈 (화면 왼쪽 눈은 그대로, 오른쪽 눈은 좌우 뒤집어 찍음. 템플릿 0열 = 눈꼬리)
-	var eye: Array = EYES[L["eye"]]
+	# 사람마다 이목구비 크기·간격이 다름 (fs 0 작게 .. 3 아주 크게)
+	var fs: int = L["fs"]
+	var eye: Array = stretch(EYES[L["eye"]], [0, 1, 2, 3][fs], [0, 0, 1, 1][fs])
 	var ew: int = (eye[0] as String).length()
+	var eh: int = eye.size()
 	for s in [-1, 1]:
 		var x0: float = cx + s * ex - floor(ew / 2.0)
-		stamp(eye, x0, ey - 4, s > 0, pal)
+		stamp(eye, x0, ey - floor(eh / 2.0), s > 0, pal)
 		if fem and L["eye"] != "smile":
 			# 바깥 속눈썹 두 가닥
 			var ox: float = x0 - 1 if s < 0 else x0 + ew
 			_dpx(ox, ey - 3, pal["K"])
 			_dpx(ox + (-1 if s < 0 else 1), ey - 4, pal["K"])
-		if age >= 2:
-			# 눈가 주름, 눈 밑 그늘
-			var cxo: float = x0 - 2 if s < 0 else x0 + ew + 1
-			_dpx(cxo, ey, pal["S"])
-			_dpx(cxo, ey + 2, pal["S"])
-			for k in range(2, ew - 2):
-				_dpx(x0 + k, ey + 5, pal["S"])
 	# 눈썹
-	var brow: Array = BROWS[L["brow"]]
+	var brow: Array = stretch(BROWS[L["brow"]], [0, 1, 2, 3][fs], 0)
 	var bw: int = (brow[0] as String).length()
 	for s in [-1, 1]:
 		var bx0: float = cx + s * (ex + 1) - floor(bw / 2.0)
-		stamp(brow, bx0, ey - round(hr.y * 0.34) - 1, s > 0, pal)
+		stamp(brow, bx0, ey - floor(eh / 2.0) - round(hr.y * float(L["bh"])), s > 0, pal)
 	# 코
-	var nose: Array = NOSES[L["nose"]]
+	var nose: Array = stretch(NOSES[L["nose"]], 0, [0, 0, 1, 2][fs])
 	var nw: int = (nose[0] as String).length()
-	var ny0: float = ey + round(hr.y * 0.25) - nose.size() + 1
-	stamp(nose, cx - floor(nw / 2.0), ny0, false, pal)
-	# 인중 그늘
-	_dpx(cx + 1, ey + round(hr.y * 0.25) + 2, pal["S"])
+	var ny: float = ey + round(hr.y * float(L["ny"]))
+	stamp(nose, cx - floor(nw / 2.0), ny - nose.size() + 1, false, pal)
 	# 입
 	var mkey: String = L["mouth"]
 	if fem and mkey == "line":
 		mkey = "lips"
-	var mouth: Array = MOUTHS[mkey]
+	var mouth: Array = stretch(MOUTHS[mkey], int(L["mw"]), 0)
 	var mw: int = (mouth[0] as String).length()
-	var my: float = ey + round(hr.y * 0.46)
+	var my: float = max(ey + round(hr.y * float(L["my"])), ny + 3)
 	stamp(mouth, cx - floor(mw / 2.0), my - 1, false, pal)
-	# 턱 끝 그늘 (남자는 턱선 느낌)
-	if not fem:
-		for k in range(-2, 3):
-			_dpx(cx + k, my + 6 + (1 if abs(k) == 2 else 0), pal["S"])
-	# 볼: 여자·어린 얼굴은 분홍 빗금, 나머지는 광대 그늘
-	for s in [-1, 1]:
-		var bxc: float = cx + s * (ex + 3)
-		if fem or age == 0 or mkey in ["grin", "smile"]:
-			for k in 3:
-				_dpx(bxc - 2 + k * 2, ey + 7, pal["R"])
-				_dpx(bxc - 3 + k * 2, ey + 7, pal["R"])
-		else:
-			for k in 3:
-				_dpx(bxc + s * k, ey + 7 + k, pal["S"])
+	# 볼터치: 점 없이 작은 면으로 (여자·어린 얼굴·웃는 얼굴만)
+	if fem or age == 0 or mkey in ["grin", "smile", "open"]:
+		var blush: Color = pal["R"]
+		for s in [-1, 1]:
+			var bxc: float = cx + s * (ex + 2)
+			var by: float = ey + floor(eh / 2.0) + 2
+			for k in range(-3, 4):
+				_dpx(bxc + k, by, blush)
+				if abs(k) < 3:
+					_dpx(bxc + k, by + 1, blush)
+	# 나이 든 얼굴: 팔자 주름만 매끈한 선으로
 	if age >= 3:
 		for s in [-1, 1]:
-			for k in 5:
-				_dpx(cx + s * (6 + k * 0.6), ey + round(hr.y * 0.3) + 1 + k, pal["S"])
-		for k in range(-4, 5):
-			if abs(k) > 1:
-				_dpx(cx + k, ey - round(hr.y * 0.55), pal["S"])
+			for k in 4:
+				_dpx(cx + s * (round(nw / 2.0) + 2 + floor(k * 0.5)), ny + k, pal["S"])
 	_beard(cx, ey, my)
 
 
@@ -847,6 +843,21 @@ func _dpx(x: float, y: float, c: Color) -> void:
 	col[k * 4] = c.r8
 	col[k * 4 + 1] = c.g8
 	col[k * 4 + 2] = c.b8
+
+
+## 템플릿 가운데 열·줄을 반복해 늘림 (도트 느낌 그대로 크게)
+func stretch(rows: Array, add_w: int, add_h: int) -> Array:
+	var out: Array = []
+	for r in rows.size():
+		var row: String = rows[r]
+		var mid := row.length() / 2
+		var nr := row.substr(0, mid) + row[mid].repeat(add_w + 1) + row.substr(mid + 1)
+		out.append(nr)
+	if add_h > 0:
+		var midr := out.size() / 2
+		for i in add_h:
+			out.insert(midr, out[midr])
+	return out
 
 
 ## 손으로 찍은 도트 템플릿 찍기. 글자마다 팔레트 색, '.'은 그대로
@@ -1161,7 +1172,7 @@ func _beard(cx: float, ey: float, my: float) -> void:
 	var hcy := Y(b.y_head + 0.5)
 	match beard:
 		1:  # 턱수염 (거뭇거뭇)
-			_begin(bc, "stubble", true)
+			_begin(skin_c.lerp(bc, 0.32), "", true)
 			for py in range(int(my + 3), int(hcy + hr.y + 2)):
 				var dy := (py + 0.5 - hcy) / (hr.y + 2)
 				if abs(dy) > 1.0:
@@ -2097,9 +2108,14 @@ func _finish() -> void:
 					var tj: float = clamp((wy2 - jt[me][1]) / (2.5 * b.sc), 0.0, 1.0)
 					bright = lerp(_bright(rp[0][k], rp[1][k], rp[2][k], rp[3][k]), bright, tj)
 				var is_hair := hair_set.has(me)
-				if not is_hair:
+				if me == head_order:
+					# 얼굴: 점·얼룩 없이 평평하게, 오른쪽 가장자리만 한 단 그늘
+					out = c.darkened(0.1).lerp(shc, 0.08) if bright < 0.28 else c
+				elif not is_hair:
 					bright += (BAYER[(y % 4) * 4 + (x % 4)] / 16.0 - 0.5) * 0.16
-				if bright > 0.86:
+				if me == head_order:
+					pass
+				elif bright > 0.86:
 					out = c.lightened(0.12).lerp(warm_hi, 0.1)
 				elif bright > 0.42:
 					out = c
@@ -2217,7 +2233,7 @@ func _cast_shadows() -> void:
 			if me == head_order and not back:
 				for d in range(1, 4):
 					if y - d >= 0 and hair_set.has(part[k - d * w]):
-						amt = 0.2 if d <= 2 else 0.12
+						amt = 0.1 if d <= 2 else 0.0
 						break
 			elif me == neck_order:
 				for d in range(1, R + 3):
