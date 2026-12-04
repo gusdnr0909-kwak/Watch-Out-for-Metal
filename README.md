@@ -41,8 +41,8 @@ AI 부정 시험으로 무자격자가 자격자로 둔갑한 디스토피아 �
 1. 에디터의 *편집기 → 내보내기 템플릿 관리* 에서 4.3 템플릿을 설치합니다.
 2. *프로젝트 → 내보내기 → Windows Desktop* 으로 `build/windows/WatchOutForMetal.exe` 를 만듭니다.
    명령줄: `godot --headless --export-release "Windows Desktop" build/windows/WatchOutForMetal.exe`
-3. 실행 파일 자체의 탐색기 아이콘까지 바꾸려면 Windows에서 rcedit 경로를 설정하고 *Application → Modify Resources* 를 켜 주세요.
-   창·작업 표시줄 아이콘은 설정 없이도 브랜드 아이콘으로 나옵니다.
+3. 실행 파일 자체(탐색기) 아이콘은 내보낸 뒤 `python3 tools/set_exe_icon.py build/windows/WatchOutForMetal.exe assets/brand/icon_source.png` 로 바꿉니다.
+   rcedit·wine 없이 exe 안의 아이콘 그림만 같은 자리에 덮어씁니다. 창·작업 표시줄 아이콘은 원래부터 브랜드 아이콘으로 나옵니다.
 
 ## 개발용 점검
 
