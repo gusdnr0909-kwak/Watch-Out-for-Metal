@@ -27,6 +27,7 @@ var toasts: VBoxContainer
 var pause_layer: Control
 var manual_layer: Control
 var key_hint: Label
+var mag: Control   # 돋보기 도구 (트레이에서 끌어 씀)
 
 var p := {}
 var basket := 0
@@ -55,8 +56,11 @@ func _ready() -> void:
 	add_child(board)
 	board.scan_pressed.connect(_on_scan)
 	board.refer_pressed.connect(_on_refer)
+	mag = preload("res://scripts/work/magnifier.gd").new()
+	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
+	add_child(mag)
 	_build_hud()
-	key_hint = UI.label(self, "A/D 돌리기 · 휠 확대 · W/S 위아래 · 가운데 버튼 끌기 회전", 13, UI.MUTED, UI.small())
+	key_hint = UI.label(self, "", 13, UI.MUTED, UI.small())
 	key_hint.position = Vector2(12, 698)
 	toasts = UI.vbox(self, 4)
 	toasts.position = Vector2(100, 64)
@@ -197,13 +201,13 @@ func begin(fresh: bool) -> void:
 	if time_left <= 0:
 		time_left = Game.round_seconds()
 	scan.clear_debris()
-	stage.lens_unlocked = true   # 돋보기는 1일차부터 기본 제공 (2026-12-05 사용자)
 	glasses_btn.visible = bool(Game.profile.get("glasses", false)) and Game.mode == "career"   # 방사선사 모드에는 안경집 없음 (확정)
 	glasses_on = false
 	glasses_t = -1.0
 	stage.glasses = false
 	board.set_glasses(false)
-	key_hint.text = "A/D·휠버튼 끌기: 돌리기 · 휠 확대 · W/S 위아래" + (" · 오른쪽 버튼 꾹: 돋보기" if stage.lens_unlocked else "")
+	key_hint.text = "A/D·휠버튼 끌기: 돌리기 · 휠 확대 · W/S 위아래 · 돋보기는 트레이에서 끌어 쓰기"
+	mag.dock()
 	running = true
 	paused = false
 	pause_layer.visible = false
@@ -427,6 +431,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	_sync_lens()
 	if glasses_t >= 0:
 		glasses_t += delta
 		glasses_anim.queue_redraw()
@@ -460,3 +465,14 @@ func _process(delta: float) -> void:
 		elif time_left <= 0 and busy and not scan.visible:
 			# 걸어 나가는 중이면 그 환자가 끝난 뒤 _next 에서 하루를 마칩니다
 			pass
+
+
+## 돋보기 위치를 캐릭터 무대의 렌즈로 전달 (렌즈 중심이 무대 위에 있을 때만 검사복 속이 보임)
+func _sync_lens() -> void:
+	var want: bool = not mag.docked and mag.visible
+	var lp: Vector2 = mag.lens_center() - stage.position
+	want = want and Rect2(Vector2.ZERO, stage.size).grow(40.0).has_point(lp)
+	if want != stage.lens_on or (want and lp != stage.lens_pos):
+		stage.lens_on = want
+		stage.lens_pos = lp
+		stage._update_lens()

@@ -16,6 +16,7 @@ var scan_btn: Button
 var refer_btn: Button
 var basket_label: Label
 var lens_hint: Label
+var tray_rect := Rect2()   # 도구 트레이 자리 (보드 좌표)
 var t := 0.0
 var flow := UI.FlowEffect.new()
 var tab_buttons := {}
@@ -57,7 +58,16 @@ func _ready() -> void:
 	stamp = UI.label(sheet, "", 30, Color(0.85, 0.27, 0.23, 0.0), UI.bold())
 	stamp.position = Vector2(290, 360)
 	stamp.rotation = -0.2
-	# 보드판 오른쪽: 도구와 버튼 (보드판은 작게, 오른쪽 영역은 넓게: 2026-12-05 사용자)
+	# 촬영·협진 버튼은 보드판 바로 아래 (2026-12-05 사용자)
+	scan_btn = UI.button(self, "촬영", "primary", 26)
+	UI.place(scan_btn, Vector2(24, 568), Vector2(264, 58))
+	scan_btn.pressed.connect(func(): scan_pressed.emit())
+	refer_btn = UI.button(self, "협진", "danger", 26)
+	UI.place(refer_btn, Vector2(300, 568), Vector2(264, 58))
+	refer_btn.pressed.connect(func(): refer_pressed.emit())
+	var hint := UI.label(self, "협진 = 영상의학과로 판단 넘기기", 13, UI.MUTED, UI.small())
+	hint.position = Vector2(300, 634)
+	# 보드판 오른쪽: 보관함과 도구 트레이
 	var col_x := 588.0
 	var col_w := size.x - col_x - 20.0
 	var tools := UI.vbox(self, 6)
@@ -65,16 +75,32 @@ func _ready() -> void:
 	tools.size = Vector2(col_w, 10)
 	basket_label = UI.label(tools, "보관함 0", 18, UI.INK)
 	lens_hint = UI.label(tools, "", 15, UI.MUTED)
-	lens_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lens_hint.custom_minimum_size = Vector2(col_w, 0)
-	scan_btn = UI.button(self, "촬영", "primary", 26)
-	UI.place(scan_btn, Vector2(col_x, 380), Vector2(col_w, 64))
-	scan_btn.pressed.connect(func(): scan_pressed.emit())
-	refer_btn = UI.button(self, "협진", "danger", 26)
-	UI.place(refer_btn, Vector2(col_x, 456), Vector2(col_w, 64))
-	refer_btn.pressed.connect(func(): refer_pressed.emit())
-	var hint := UI.label(self, "협진 = 영상의학과로\n판단 넘기기", 13, UI.MUTED, UI.small())
-	hint.position = Vector2(col_x, 528)
+	tray_rect = Rect2(col_x, 236, col_w, 116)
+	var tray := Control.new()
+	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tray.position = tray_rect.position
+	tray.size = tray_rect.size
+	tray.draw.connect(func(): _draw_tray_placeholder(tray))
+	add_child(tray)
+
+
+## 트레이 그림은 사용자가 만들어 줄 예정이라 빈 자리만 표시 (2026-12-05 사용자 지시)
+func _draw_tray_placeholder(c: Control) -> void:
+	var r := Rect2(Vector2.ZERO, c.size)
+	c.draw_rect(r, Color(0, 0, 0, 0.06))
+	var col := Color(UI.INK, 0.45)
+	var step := 8.0
+	var x := 0.0
+	while x < r.size.x:
+		c.draw_line(Vector2(x, 0), Vector2(min(x + 4, r.size.x), 0), col, 2.0)
+		c.draw_line(Vector2(x, r.size.y), Vector2(min(x + 4, r.size.x), r.size.y), col, 2.0)
+		x += step
+	var y := 0.0
+	while y < r.size.y:
+		c.draw_line(Vector2(0, y), Vector2(0, min(y + 4, r.size.y)), col, 2.0)
+		c.draw_line(Vector2(r.size.x, y), Vector2(r.size.x, min(y + 4, r.size.y)), col, 2.0)
+		y += step
+	c.draw_string(UI.small(), Vector2(2, r.size.y + 16), "트레이 (그림 자리)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
 
 
 func set_patient(patient: Dictionary, st: int) -> void:
@@ -92,7 +118,7 @@ func set_patient(patient: Dictionary, st: int) -> void:
 		_tab_button("card", "이식물 카드")
 	if stage >= 6:
 		_tab_button("labs", "결과지")
-	lens_hint.text = "돋보기: 오른쪽 버튼 꾹"   # 1일차부터 기본 제공 (2026-12-05 사용자)
+	lens_hint.text = "돋보기는 끌어서 사용"   # 1일차부터 기본 제공 (2026-12-05 사용자)
 	refresh()
 
 

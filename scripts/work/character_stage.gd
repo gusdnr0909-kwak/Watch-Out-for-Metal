@@ -49,7 +49,6 @@ var left_dragged := false
 var zoom := 0
 var focus := Vector2.ZERO
 var focus_target := Vector2.ZERO
-var lens_unlocked := false
 var lens_on := false
 var lens_pos := Vector2.ZERO
 var glasses := false
@@ -362,15 +361,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			if mb.pressed and lens_unlocked:
-				lens_on = true
-				lens_pos = mb.position
-				Sfx.play("tick", 0.8)
-			elif not mb.pressed:
-				lens_on = false
-			_update_lens()
-		elif mb.button_index == MOUSE_BUTTON_LEFT:
+		if mb.button_index == MOUSE_BUTTON_LEFT:
 			# 짧게 누르면 터치, 끌면 돌리기 (앱에서는 손가락 드래그)
 			if mb.pressed:
 				left_down = true
@@ -393,9 +384,6 @@ func _gui_input(event: InputEvent) -> void:
 			zoom_out()
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if lens_on:
-			lens_pos = mm.position
-			_update_lens()
 		if left_down and not left_dragged and mm.position.distance_to(press_pos) > 10.0:
 			left_dragged = true
 			spinning = true
@@ -566,11 +554,7 @@ func _process(delta: float) -> void:
 # ------------------------------------------------------------------ 안경 테두리, 돋보기 원
 
 func _draw_overlay() -> void:
-	if lens_on:
-		overlay.draw_arc(lens_pos, LENS_R, 0, TAU, 40, UI.INK, 3.0)
-		overlay.draw_arc(lens_pos, LENS_R + 3, 0, TAU, 40, Color(1, 1, 1, 0.8), 2.0)
-		var hdl := lens_pos + Vector2(66, 66)
-		overlay.draw_line(hdl, hdl + Vector2(40, 40), UI.INK, 9.0)
+	# 돋보기 테와 손잡이는 근무 화면의 돋보기 도구(사용자 이미지)가 그림
 	if not glasses or not shown or p.get("weird", false) or flip < 0.99 or views.is_empty():
 		return
 	var V: Dictionary = views[facing]

@@ -491,13 +491,15 @@ func _shots() -> void:
 	await _snap("03_work_gown")
 	w.stage.zoom_in(w.stage.size * Vector2(0.5, 0.35))
 	await _wait(0.8)
-	w.stage.lens_on = true
-	w.stage.lens_pos = w.stage.size * Vector2(0.5, 0.5)
-	w.stage._update_lens()
+	# 돋보기를 실제로 끌어 와서 확인 (트레이 → 캐릭터 → 다시 트레이)
+	var from: Vector2 = w.mag.position + w.mag.size * Vector2(0.8, 0.5)
+	await _drag(from, w.stage.position + w.stage.size * Vector2(0.5, 0.5) + Vector2(260, 0))
+	print("MAG out: docked=", w.mag.docked, " lens_on=", w.stage.lens_on)
 	await _wait(0.3)
 	await _snap("04_zoom_lens")
-	w.stage.lens_on = false
-	w.stage._update_lens()
+	var back: Vector2 = w.mag.position + Vector2(300, 132)
+	await _drag(back, w.mag.tray_rect.get_center())
+	print("MAG back: docked=", w.mag.docked, " lens_on=", w.stage.lens_on)
 	w.board.tab = "card"
 	w.board.refresh()
 	Game.profile["glasses"] = true
@@ -540,3 +542,27 @@ func _shots() -> void:
 	await _wait(0.4)
 	await _snap("11_briefing")
 	get_tree().quit()
+
+
+func _drag(a: Vector2, b: Vector2) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = a
+	ev.global_position = a
+	Input.parse_input_event(ev)
+	await _wait(0.05)
+	for i in 8:
+		var mm := InputEventMouseMotion.new()
+		mm.position = a.lerp(b, (i + 1) / 8.0)
+		mm.global_position = mm.position
+		get_viewport().warp_mouse(mm.position)
+		Input.parse_input_event(mm)
+		await _wait(0.03)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = b
+	up.global_position = b
+	Input.parse_input_event(up)
+	await _wait(0.1)
