@@ -34,18 +34,18 @@ func _ready() -> void:
 		grain.size = Vector2(size.x if size.x > 0 else 640, 2)
 		grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		desk.add_child(grain)
-	var clip := UI.panel(self, Rect2(22, 10, 596, 560), UI.BOARD, UI.INK, 4)
+	var clip := UI.panel(self, Rect2(24, 16, 540, 540), UI.BOARD, UI.INK, 4)
 	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var clamp_r := UI.panel(self, Rect2(240, 2, 160, 26), Color("#9aa3ad"), UI.INK, 2)
+	var clamp_r := UI.panel(self, Rect2(214, 8, 160, 26), Color("#9aa3ad"), UI.INK, 2)
 	clamp_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tabs_box = UI.hbox(self, 4)
-	tabs_box.position = Vector2(40, 34)
-	sheet = UI.panel(self, Rect2(38, 70, 564, 486), UI.PAPER, UI.INK, 2)
+	tabs_box.position = Vector2(40, 40)
+	sheet = UI.panel(self, Rect2(38, 76, 512, 466), UI.PAPER, UI.INK, 2)
 	text = RichTextLabel.new()
 	text.bbcode_enabled = true
 	text.scroll_active = true
 	text.position = Vector2(18, 14)
-	text.size = Vector2(530, 460)
+	text.size = Vector2(478, 440)
 	text.add_theme_font_size_override("normal_font_size", 18)
 	text.add_theme_font_size_override("bold_font_size", 18)
 	text.add_theme_font_override("normal_font", UI.font())
@@ -55,21 +55,26 @@ func _ready() -> void:
 	text.install_effect(flow)
 	sheet.add_child(text)
 	stamp = UI.label(sheet, "", 30, Color(0.85, 0.27, 0.23, 0.0), UI.bold())
-	stamp.position = Vector2(330, 380)
+	stamp.position = Vector2(290, 360)
 	stamp.rotation = -0.2
-	# 아래: 도구와 버튼
-	var tools := UI.hbox(self, 14)
-	tools.position = Vector2(30, 586)
-	basket_label = UI.label(tools, "보관함 0", 16, UI.INK)
-	lens_hint = UI.label(tools, "", 16, UI.MUTED)
+	# 보드판 오른쪽: 도구와 버튼 (보드판은 작게, 오른쪽 영역은 넓게: 2026-12-05 사용자)
+	var col_x := 588.0
+	var col_w := size.x - col_x - 20.0
+	var tools := UI.vbox(self, 6)
+	tools.position = Vector2(col_x, 140)   # 위쪽은 안경집 애니메이션 자리
+	tools.size = Vector2(col_w, 10)
+	basket_label = UI.label(tools, "보관함 0", 18, UI.INK)
+	lens_hint = UI.label(tools, "", 15, UI.MUTED)
+	lens_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lens_hint.custom_minimum_size = Vector2(col_w, 0)
 	scan_btn = UI.button(self, "촬영", "primary", 26)
-	UI.place(scan_btn, Vector2(300, 612), Vector2(150, 56))
+	UI.place(scan_btn, Vector2(col_x, 380), Vector2(col_w, 64))
 	scan_btn.pressed.connect(func(): scan_pressed.emit())
 	refer_btn = UI.button(self, "협진", "danger", 26)
-	UI.place(refer_btn, Vector2(464, 612), Vector2(150, 56))
+	UI.place(refer_btn, Vector2(col_x, 456), Vector2(col_w, 64))
 	refer_btn.pressed.connect(func(): refer_pressed.emit())
-	var hint := UI.label(self, "협진 = 영상의학과로 판단 넘기기", 13, UI.MUTED, UI.small())
-	hint.position = Vector2(32, 646)
+	var hint := UI.label(self, "협진 = 영상의학과로\n판단 넘기기", 13, UI.MUTED, UI.small())
+	hint.position = Vector2(col_x, 528)
 
 
 func set_patient(patient: Dictionary, st: int) -> void:
@@ -87,7 +92,7 @@ func set_patient(patient: Dictionary, st: int) -> void:
 		_tab_button("card", "이식물 카드")
 	if stage >= 6:
 		_tab_button("labs", "결과지")
-	lens_hint.text = "돋보기: 오른쪽 버튼 꾹" if stage >= 1 else ""
+	lens_hint.text = "돋보기: 오른쪽 버튼 꾹"   # 1일차부터 기본 제공 (2026-12-05 사용자)
 	refresh()
 
 

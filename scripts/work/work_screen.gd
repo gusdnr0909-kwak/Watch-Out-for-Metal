@@ -7,7 +7,8 @@ signal day_over
 signal stopped(kind: String)     # jail / gameover
 signal quit_to_title
 
-const STAGE_W := 640
+const STAGE_W := 500   # 캐릭터 영역 가로 축소 (2026-12-05 사용자)
+const HUD_H := 52
 
 var stage: Control
 var board: Control
@@ -49,8 +50,8 @@ func _ready() -> void:
 	add_child(stage)
 	stage.touched.connect(_on_touched)
 	board = preload("res://scripts/work/board.gd").new()
-	board.position = Vector2(STAGE_W, 0)
-	board.size = Vector2(640, 720)
+	board.position = Vector2(STAGE_W, HUD_H)
+	board.size = Vector2(1280 - STAGE_W, 720 - HUD_H)
 	add_child(board)
 	board.scan_pressed.connect(_on_scan)
 	board.refer_pressed.connect(_on_refer)
@@ -58,7 +59,7 @@ func _ready() -> void:
 	key_hint = UI.label(self, "A/D 돌리기 · 휠 확대 · W/S 위아래 · 가운데 버튼 끌기 회전", 13, UI.MUTED, UI.small())
 	key_hint.position = Vector2(12, 698)
 	toasts = UI.vbox(self, 4)
-	toasts.position = Vector2(170, 64)
+	toasts.position = Vector2(100, 64)
 	toasts.size = Vector2(300, 10)
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scan = preload("res://scripts/scan/scan_room.gd").new()
@@ -69,7 +70,7 @@ func _ready() -> void:
 
 
 func _build_hud() -> void:
-	hud = UI.panel(self, Rect2(0, 0, STAGE_W, 52), UI.PAPER, UI.INK, 0)
+	hud = UI.panel(self, Rect2(0, 0, 1280, HUD_H), UI.PAPER, UI.INK, 0)
 	var row := UI.hbox(hud, 16)
 	row.position = Vector2(12, 12)
 	l_day = UI.label(row, "", 20, UI.INK, UI.bold())
@@ -79,23 +80,23 @@ func _build_hud() -> void:
 	l_pen = UI.label(row, "", 16, UI.MUTED)
 	l_disc = UI.label(row, "", 16, UI.RED_D)
 	save_icon = UI.label(hud, "▣", 18, UI.MUTED)
-	save_icon.position = Vector2(STAGE_W - 92, 13)
+	save_icon.position = Vector2(1280 - 92, 13)
 	var man := UI.button(hud, "?", "plain", 16)
-	UI.place(man, Vector2(STAGE_W - 70, 9), Vector2(30, 32))
+	UI.place(man, Vector2(1280 - 70, 9), Vector2(30, 32))
 	man.tooltip_text = "매뉴얼"
 	man.pressed.connect(func(): _open_manual())
 	var pa := UI.button(hud, "Ⅱ", "plain", 16)
-	UI.place(pa, Vector2(STAGE_W - 36, 9), Vector2(30, 32))
+	UI.place(pa, Vector2(1280 - 36, 9), Vector2(30, 32))
 	pa.pressed.connect(func(): _set_paused(true))
 	# 안경집 (멍청이 월드 엔딩 뒤 해금: 확정)
 	glasses_btn = UI.button(self, "", "dark", 14)
-	UI.place(glasses_btn, Vector2(1180, 4), Vector2(94, 30))
+	UI.place(glasses_btn, Vector2(1080, 11), Vector2(94, 30))
 	glasses_btn.text = "안경집"
 	glasses_btn.pressed.connect(_toggle_glasses)
 	glasses_btn.visible = false
 	glasses_anim = Control.new()
 	glasses_anim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glasses_anim.position = Vector2(1180, 34)
+	glasses_anim.position = Vector2(1080, 41)
 	glasses_anim.size = Vector2(94, 90)
 	glasses_anim.draw.connect(_draw_glasses)
 	add_child(glasses_anim)
@@ -196,7 +197,7 @@ func begin(fresh: bool) -> void:
 	if time_left <= 0:
 		time_left = Game.round_seconds()
 	scan.clear_debris()
-	stage.lens_unlocked = Game.stage() >= 1
+	stage.lens_unlocked = true   # 돋보기는 1일차부터 기본 제공 (2026-12-05 사용자)
 	glasses_btn.visible = bool(Game.profile.get("glasses", false)) and Game.mode == "career"   # 방사선사 모드에는 안경집 없음 (확정)
 	glasses_on = false
 	glasses_t = -1.0
