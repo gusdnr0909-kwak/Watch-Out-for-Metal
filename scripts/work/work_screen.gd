@@ -1,0 +1,478 @@
+extends Control
+## 근무 화면. 왼쪽 캐릭터, 오른쪽 보드판, 위 근무 정보.
+## 환자는 라운드 시간이 끝날 때까지 계속 들어옵니다 (확정).
+## 출근 모드: ESC·매뉴얼 열면 시간 정지. 방사선사 모드: 시간 계속 흐름 (확정).
+
+signal day_over
+signal stopped(kind: String)     # jail / gameover
+signal quit_to_title
+
+const STAGE_W := 500   # 캐릭터 영역 가로 축소 (2026-12-05 사용자)
+const HUD_H := 52
+
+var stage: Control
+var board: Control
+var scan: Control
+var hud: Control
+var l_day: Label
+var l_time: Label
+var l_today: Label
+var l_total: Label
+var l_pen: Label
+var l_disc: Label
+var save_icon: Label
+var glasses_btn: Button
+var glasses_anim: Control
+var toasts: VBoxContainer
+var pause_layer: Control
+var manual_layer: Control
+var key_hint: Label
+var mag: Control   # 돋보기 도구 (트레이에서 끌어 씀)
+
+var p := {}
+var basket := 0
+var busy := true
+var running := false
+var paused := false
+var time_left := 0.0
+var save_flash := 0.0
+var glasses_on := false
+var glasses_t := -1.0
+var t := 0.0
+var _save_tick := 0.0
+
+
+func _ready() -> void:
+	UI.full(self)
+	UI.wall_bg(self)
+	stage = preload("res://scripts/work/character_stage.gd").new()
+	stage.position = Vector2(0, 52)
+	stage.size = Vector2(STAGE_W, 668)
+	add_child(stage)
+	stage.touched.connect(_on_touched)
+	board = preload("res://scripts/work/board.gd").new()
+	board.position = Vector2(STAGE_W, HUD_H)
+	board.size = Vector2(1280 - STAGE_W, 720 - HUD_H)
+	add_child(board)
+	board.scan_pressed.connect(_on_scan)
+	board.refer_pressed.connect(_on_refer)
+	mag = preload("res://scripts/work/magnifier.gd").new()
+	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
+	add_child(mag)
+	_build_hud()
+	key_hint = UI.label(self, "", 13, UI.MUTED, UI.small())
+	key_hint.position = Vector2(12, 698)
+	toasts = UI.vbox(self, 4)
+	toasts.position = Vector2(100, 64)
+	toasts.size = Vector2(300, 10)
+	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scan = preload("res://scripts/scan/scan_room.gd").new()
+	UI.full(scan)
+	add_child(scan)
+	scan.finished.connect(_on_scan_done)
+	_build_pause()
+
+
+func _build_hud() -> void:
+	hud = UI.panel(self, Rect2(0, 0, 1280, HUD_H), UI.PAPER, UI.INK, 0)
+	var row := UI.hbox(hud, 16)
+	row.position = Vector2(12, 12)
+	l_day = UI.label(row, "", 20, UI.INK, UI.bold())
+	l_time = UI.label(row, "", 20, UI.INK, UI.bold())
+	l_today = UI.label(row, "", 16)
+	l_total = UI.label(row, "", 16)
+	l_pen = UI.label(row, "", 16, UI.MUTED)
+	l_disc = UI.label(row, "", 16, UI.RED_D)
+	save_icon = UI.label(hud, "▣", 18, UI.MUTED)
+	save_icon.position = Vector2(1280 - 92, 13)
+	var man := UI.button(hud, "?", "plain", 16)
+	UI.place(man, Vector2(1280 - 70, 9), Vector2(30, 32))
+	man.tooltip_text = "매뉴얼"
+	man.pressed.connect(func(): _open_manual())
+	var pa := UI.button(hud, "Ⅱ", "plain", 16)
+	UI.place(pa, Vector2(1280 - 36, 9), Vector2(30, 32))
+	pa.pressed.connect(func(): _set_paused(true))
+	# 안경집 (멍청이 월드 엔딩 뒤 해금: 확정)
+	glasses_btn = UI.button(self, "", "dark", 14)
+	UI.place(glasses_btn, Vector2(1080, 11), Vector2(94, 30))
+	glasses_btn.text = "안경집"
+	glasses_btn.pressed.connect(_toggle_glasses)
+	glasses_btn.visible = false
+	glasses_anim = Control.new()
+	glasses_anim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glasses_anim.position = Vector2(1080, 41)
+	glasses_anim.size = Vector2(94, 90)
+	glasses_anim.draw.connect(_draw_glasses)
+	add_child(glasses_anim)
+
+
+func _draw_glasses() -> void:
+	if glasses_t < 0:
+		return
+	# AI 글라스(사용자 디자인을 도트로 재해석)가 안경집에서 위로 올라옴 (확정)
+	var k: float = clamp(glasses_t / 0.6, 0.0, 1.0)
+	var y: float = 40.0 - 36.0 * (1.0 - pow(1.0 - k, 3))
+	var tex := UI.glasses_tex()
+	var sz := tex.get_size() * 1.5
+	var pos := Vector2((glasses_anim.size.x - sz.x) * 0.5, y)
+	glasses_anim.draw_texture_rect(tex, Rect2(pos, sz), false)
+	# 렌즈 위로 흐르는 청록 빛
+	var col := Color("#9ffff1")
+	var sweep := fmod(t * 1.4, 1.6) - 0.3
+	for i in 3:
+		var x := pos.x + sz.x * (sweep + i * 0.03)
+		if x > pos.x + 4 and x < pos.x + sz.x - 4:
+			glasses_anim.draw_rect(Rect2(x, pos.y + 6, 3, sz.y - 12), Color(col, 0.55 - i * 0.15))
+
+
+func _build_pause() -> void:
+	pause_layer = ColorRect.new()
+	(pause_layer as ColorRect).color = Color(0.1, 0.14, 0.16, 0.6)
+	UI.full(pause_layer)
+	pause_layer.visible = false
+	add_child(pause_layer)
+	var box := UI.panel(pause_layer, Rect2(440, 170, 400, 380))
+	var v := UI.vbox(box, 12)
+	v.position = Vector2(40, 28)
+	v.size = Vector2(320, 330)
+	var title := UI.label(v, "일시 정지", 26, UI.INK, UI.bold())
+	title.name = "Title"
+	var note := UI.label(v, "", 14, UI.MUTED, UI.small())
+	note.name = "Note"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(320, 0)
+	var b1 := UI.button(v, "계속", "primary", 20)
+	b1.pressed.connect(func(): _set_paused(false))
+	var b2 := UI.button(v, "매뉴얼", "plain", 20)
+	b2.pressed.connect(func(): _open_manual())
+	var vol_row := UI.hbox(v, 10)
+	UI.label(vol_row, "소리", 18)
+	var sl := HSlider.new()
+	sl.min_value = 0
+	sl.max_value = 1
+	sl.step = 0.05
+	sl.value = float(Game.profile.get("volume", 0.8))
+	sl.custom_minimum_size = Vector2(220, 24)
+	sl.value_changed.connect(func(v2):
+		Game.profile["volume"] = v2
+		AudioServer.set_bus_volume_db(0, linear_to_db(max(0.001, v2)))
+		Game.save_profile())
+	vol_row.add_child(sl)
+	var b3 := UI.button(v, "타이틀로", "danger", 20)
+	b3.pressed.connect(func():
+		_set_paused(false)
+		running = false
+		scan.visible = false
+		Engine.time_scale = 1.0
+		quit_to_title.emit())
+	manual_layer = preload("res://scripts/screens/manual_screen.gd").new()
+	manual_layer.visible = false
+	add_child(manual_layer)
+	manual_layer.closed.connect(func():
+		manual_layer.visible = false
+		if not pause_layer.visible:
+			paused = false)
+
+
+func _set_paused(on: bool) -> void:
+	pause_layer.visible = on
+	paused = on
+	var note: Label = pause_layer.find_child("Note", true, false)
+	if Game.mode == "radio":
+		note.text = "방사선사 모드는 일시 정지 중에도 시간이 흐릅니다. 타이틀로 나가면 이번 판은 끝나고 결과로 갑니다."
+	else:
+		note.text = "출근 모드는 일시 정지 중 시간이 멈춥니다. 진료 중에 나가면 지금 환자는 다음에 불필요 협진으로 처리됩니다."
+	Sfx.play("click")
+
+
+func _open_manual() -> void:
+	manual_layer.open(Game.stage())
+	manual_layer.visible = true
+	paused = true
+
+
+# ------------------------------------------------------------------ 하루 흐름
+
+## fresh: 새 날 시작이면 true, 저장에서 이어하면 false
+func begin(fresh: bool) -> void:
+	if fresh:
+		Game.start_day()
+	time_left = float(Game.s["time_left"])
+	if time_left <= 0:
+		time_left = Game.round_seconds()
+	scan.clear_debris()
+	glasses_btn.visible = bool(Game.profile.get("glasses", false)) and Game.mode == "career"   # 방사선사 모드에는 안경집 없음 (확정)
+	glasses_on = false
+	glasses_t = -1.0
+	stage.glasses = false
+	board.set_glasses(false)
+	key_hint.text = "A/D·휠버튼 끌기: 돌리기 · 휠 확대 · W/S 위아래 · 돋보기는 트레이에서 끌어 쓰기"
+	mag.dock()
+	running = true
+	paused = false
+	pause_layer.visible = false
+	_refresh_hud()
+	if Game.forced_quit_note != "":
+		toast(Game.forced_quit_note, UI.RED_D, 4.5)
+		Game.forced_quit_note = ""
+	_next()
+
+
+func _next() -> void:
+	stage.clear()
+	if time_left <= 0:
+		_end_day()
+		return
+	p = Game.next_patient()
+	save_flash = 1.0
+	Sfx.play("save", 1.0, -8.0)
+	stage.set_patient(p)
+	board.set_patient(p, Game.stage())
+	basket = 0
+	board.set_basket(0)
+	board.set_scan_enabled(p.get("weird", false), "먼저 환복")
+	busy = true
+	Sfx.play("steps")
+	stage.walk_in(func():
+		busy = false
+		Sfx.voice(float(p.get("voice", 1.0)), 5)
+		if p.get("weird", false):
+			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 3.0)
+		else:
+			stage.say(["안녕하세요.", "잘 부탁드려요.", "오래 걸리나요?", "여기 맞죠?", "추워요..."][randi() % 5], 1.6))
+	_refresh_hud()
+
+
+func _on_touched(kind: String, index: int) -> void:
+	if busy or paused or not running:
+		return
+	match kind:
+		"change":
+			if not p.get("changed", false):
+				stage.change_clothes()
+				Sfx.play("gown")
+				board.set_scan_enabled(true)
+				toast("검사복으로 환복", UI.TEAL_D)
+		"item":
+			var it: Dictionary = p["items"][index]
+			if it["removed"]:
+				return
+			stage.remove_item(index)
+			basket += 1
+			board.set_basket(basket)
+			var verb := "뺌"
+			match it.get("action", "remove"):
+				"peel":
+					verb = "뗌"
+					Sfx.play("remove", 0.8)
+				"cool":
+					verb = "찬 물수건 조치"
+					Sfx.play("gown", 1.4)
+				_:
+					Sfx.play("remove")
+			if it["kind"] == "layered":
+				verb = "벗김"
+			toast("%s %s" % [it["name"], verb], UI.MUTED, 1.6)
+		"wrong":
+			var r: Dictionary = Game.wrong_touch(p)
+			Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 3)
+			Sfx.play("buzz", 1.4, -6.0)
+			if r.get("left", false):
+				busy = true
+				stage.say(DB.ANGRY_LINES[randi() % DB.ANGRY_LINES.size()], 2.2)
+				toast("%s  환자 퇴장 · 징계" % Game.won(-int(round(Game.pay_unit() * 0.5))), UI.RED_D, 2.5)
+				_refresh_hud()
+				stage.walk_out(true, func(): _after(r))
+			else:
+				stage.say(DB.TOUCH_LINES[randi() % DB.TOUCH_LINES.size()], 1.6)
+				toast("%s  잘못된 터치" % Game.won(int(r["delta"])), UI.RED, 1.8)
+				_refresh_hud()
+		"weird":
+			Sfx.play("glitch")
+			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 2.4)
+			save_flash = 1.0
+
+
+func _on_scan() -> void:
+	if busy or paused or not running:
+		return
+	if not p.get("changed", false) and not p.get("weird", false):
+		return
+	busy = true
+	stage.lens_on = false
+	scan.run(p)
+
+
+func _on_scan_done(judge: Dictionary) -> void:
+	var kind := "ok" if judge["ok"] else "destroyed"
+	if p.get("weird", false):
+		kind = "weird"
+	var r: Dictionary = Game.finish_patient(kind, p)
+	if kind == "destroyed":
+		toast("%s  신체 파괴 · 징계" % Game.won(int(r["delta"])), UI.RED_D, 3.0)
+	elif kind == "ok":
+		toast("+%s  촬영 완료" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
+		Sfx.play("coin_up")
+	stage.clear()
+	_after(r)
+
+
+func _on_refer() -> void:
+	if busy or paused or not running:
+		return
+	busy = true
+	var kind := "refer_ok" if p["refer"] else "unneeded"
+	if p.get("weird", false):
+		kind = "weird"
+	var r: Dictionary = Game.finish_patient(kind, p)
+	board.show_stamp("협진 의뢰")
+	if kind == "refer_ok":
+		toast("+%s  협진 의뢰" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
+		Sfx.play("coin_up")
+	elif kind == "unneeded":
+		toast("%s  불필요 협진" % Game.won(int(r["delta"])), UI.RED, 2.2)
+		Sfx.play("coin_down")
+	_refresh_hud()
+	stage.walk_out(false, func(): _after(r))
+
+
+func _after(r: Dictionary) -> void:
+	_refresh_hud()
+	if r.get("stop", "") != "":
+		running = false
+		var why: String = r["stop"]
+		get_tree().create_timer(0.8).timeout.connect(func(): stopped.emit(why))
+		return
+	_next()
+
+
+func _end_day() -> void:
+	running = false
+	busy = true
+	if Game.s.get("in_patient", false) and not p.is_empty():
+		Game.finish_patient("timeout", p)
+	stage.clear()
+	Sfx.play("alarm", 1.2, -4.0)
+	toast("근무 종료!", UI.INK, 2.0)
+	Game.set_time_left(0.0)
+	get_tree().create_timer(1.4).timeout.connect(func(): day_over.emit())
+
+
+func _toggle_glasses() -> void:
+	glasses_on = not glasses_on
+	if glasses_on:
+		Game.wear_glasses()
+		glasses_t = 0.0
+		Sfx.play("glasses")
+	else:
+		glasses_t = -1.0
+		Sfx.play("click")
+	stage.glasses = glasses_on
+	stage.overlay.queue_redraw()
+	board.set_glasses(glasses_on)
+	glasses_anim.queue_redraw()
+
+
+# ------------------------------------------------------------------ 표시
+
+func toast(text: String, col: Color, sec := 2.0) -> void:
+	var l := UI.label(null, text, 18, col, UI.bold())
+	var bg := UI.box(Color(UI.PAPER, 0.92), col, 2, 2)
+	l.add_theme_stylebox_override("normal", bg)
+	toasts.add_child(l)
+	var tw := l.create_tween()
+	tw.tween_interval(sec)
+	tw.tween_property(l, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(l.queue_free)
+	while toasts.get_child_count() > 5:
+		toasts.get_child(0).queue_free()
+		toasts.remove_child(toasts.get_child(0))
+
+
+func _refresh_hud() -> void:
+	var s: Dictionary = Game.s
+	l_day.text = ("%d일차" % int(s["day"])) if Game.mode == "career" else ("방사선사 %d일" % int(s["day"]))
+	var sec := int(ceil(max(0.0, time_left)))
+	l_time.text = "%d:%02d" % [sec / 60, sec % 60]
+	l_time.add_theme_color_override("font_color", UI.RED if sec <= 30 else UI.INK)
+	l_today.text = "오늘 +%s" % Game.won(int(s["day_income"])).trim_suffix("원")
+	l_total.text = "누계 %s" % Game.won(int(s["total"]))
+	l_pen.text = "패널티 %d" % int(s["penalties"])
+	if Game.mode == "career":
+		l_disc.text = "징계 %d/10" % int(s["discipline"])
+	else:
+		l_disc.text = "징계 %d/1 · 불필요 %d/3" % [int(s["discipline"]), int(s["unneeded"])]
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not running:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k := event as InputEventKey
+		if k.keycode == KEY_ESCAPE:
+			if manual_layer.visible:
+				manual_layer.closed.emit()
+			else:
+				_set_paused(not pause_layer.visible)
+			get_viewport().set_input_as_handled()
+			return
+		if paused or busy or scan.visible:
+			return
+		match k.keycode:
+			KEY_A, KEY_LEFT:
+				stage.rotate_step(-1)
+			KEY_D, KEY_RIGHT:
+				stage.rotate_step(1)
+			KEY_Q:
+				stage.zoom_out()
+			KEY_E:
+				stage.zoom_in(stage.size * 0.5)
+
+
+func _process(delta: float) -> void:
+	t += delta
+	_sync_lens()
+	if glasses_t >= 0:
+		glasses_t += delta
+		glasses_anim.queue_redraw()
+	if save_flash > 0:
+		save_flash -= delta
+		if p.get("weird", false):
+			save_icon.text = ["▣", "▦", "?", "▤", "#"][int(t * 12) % 5]
+			save_icon.add_theme_color_override("font_color", Color("#b04ad9") if int(t * 9) % 2 == 0 else UI.MUTED)
+			save_flash = 1.0
+		else:
+			save_icon.text = "▣"
+			save_icon.add_theme_color_override("font_color", UI.TEAL_D if save_flash > 0 else UI.MUTED)
+	if not running:
+		return
+	stage.enabled = not paused and not busy
+	if not paused and not busy and not scan.visible:
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			stage.pan(delta * 0.9)
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			stage.pan(-delta * 0.9)
+	var clock_runs := not scan.visible and (not paused or Game.mode == "radio")
+	if clock_runs:
+		time_left -= delta
+		_save_tick += delta
+		if _save_tick > 1.0:
+			_save_tick = 0.0
+			Game.set_time_left(max(0.0, time_left))
+			_refresh_hud()
+		if time_left <= 0 and not busy:
+			_end_day()
+		elif time_left <= 0 and busy and not scan.visible:
+			# 걸어 나가는 중이면 그 환자가 끝난 뒤 _next 에서 하루를 마칩니다
+			pass
+
+
+## 돋보기 위치를 캐릭터 무대의 렌즈로 전달 (렌즈 중심이 무대 위에 있을 때만 검사복 속이 보임)
+func _sync_lens() -> void:
+	var want: bool = not mag.docked and mag.visible
+	var lp: Vector2 = mag.lens_center() - stage.position
+	want = want and Rect2(Vector2.ZERO, stage.size).grow(40.0).has_point(lp)
+	if want != stage.lens_on or (want and lp != stage.lens_pos):
+		stage.lens_on = want
+		stage.lens_pos = lp
+		stage._update_lens()

@@ -1,574 +1,568 @@
-extends Node
-## 금속을 조심해! (가제) - 게임 흐름과 화면(UI)
+extends Control
+## 화면 관리자: 타이틀 → 모드 → (오프닝) → 브리핑 → 근무 → 급여명세서 → … → 엔딩 → 크레딧.
+## 실행 인자: --shots=폴더 (자동 스크린샷), --selftest (자동 점검 후 종료)
 
-const DAY_LENGTH := 120.0
-const PENALTY_LIMIT := 100
-const SEVERITY := {"projectile": 3, "device": 2, "heat": 1}
-const PENALTY := {"projectile": 30, "device": 25, "heat": 12}
-const KIND_TEXT := {"projectile": "투사체 사고", "device": "기기 오작동 사고", "heat": "발열·화상 사고"}
-const WRONG_REFUSE_PENALTY := 6
-const QUOTA_MISS_PENALTY := 10
-const SAVE_PATH := "user://save.cfg"
+const WorkScreen := preload("res://scripts/work/work_screen.gd")
+const StoryPlayer := preload("res://scripts/story/story_player.gd")
+const ManualScreen := preload("res://scripts/screens/manual_screen.gd")
 
-var font: FontFile
-var font_bold: FontFile
-var font_small: FontFile
-var rng := RandomNumberGenerator.new()
-var room  # scan_room.gd
-
-var ui_root: Control
-var desk: Control
-var hud: Control
-var hud_day: Label
-var hud_time: Label
-var hud_pass: Label
-var hud_pen: Label
-var hud_dirt: Label
-var pen_bar: ProgressBar
-var npc_view  # npc_view.gd
-var chart: RichTextLabel
-var tray_label: Label
-var btn_scan: Button
-var btn_refuse: Button
-var toast: Label
-var toast_tween: Tween
-var dim: ColorRect
-var overlay: Panel
-var overlay_text: RichTextLabel
-var overlay_btn: Button
-var overlay_action: Callable
-var scan_caption: Label
-
-var day := 0
-var penalty := 0
-var score := 0
-var time_left := 0.0
-var day_running := false
-var busy := false
-var npc: Dictionary = {}
-var passed_today := 0
-var refused_ok_today := 0
-var accidents_today := 0
-var mistakes_today: Array = []
-var best_days := 0
+var cur: Control = null
 var shots_dir := ""
 
 
 func _ready() -> void:
-	rng.randomize()
-	for a in OS.get_cmdline_user_args():
+	theme = UI.theme()
+	UI.full(self)
+	get_window().min_size = Vector2i(960, 540)
+	if bool(Game.profile.get("fullscreen", false)):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
 		if a.begins_with("--shots="):
 			shots_dir = a.substr(8)
-	font = _load_font("res://assets/fonts/Galmuri11.ttf")
-	font_bold = _load_font("res://assets/fonts/Galmuri11-Bold.ttf")
-	font_small = _load_font("res://assets/fonts/Galmuri9.ttf")
-	room = preload("res://scripts/scan_room.gd").new()
-	room.label_font = font
-	add_child(room)
-	_build_ui()
-	_load_best()
-	_show_title()
+		elif a == "--selftest":
+			_selftest.call_deferred()
+			return
 	if shots_dir != "":
-		_autotest()
-
-
-func _load_font(path: String) -> FontFile:
-	var f: FontFile = load(path)
-	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
-	f.hinting = TextServer.HINTING_NONE
-	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-	return f
-
-
-# ================================================================== UI
-
-func _sb(bg: Color, border: Color, w := 4, margin := 10) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(w)
-	s.set_content_margin_all(margin)
-	return s
-
-
-func _make_theme() -> Theme:
-	var t := Theme.new()
-	t.default_font = font
-	t.default_font_size = 22
-	t.set_stylebox("normal", "Button", _sb(Color("#2b3a55"), Color("#0b0f18")))
-	t.set_stylebox("hover", "Button", _sb(Color("#3d5a80"), Color("#0b0f18")))
-	t.set_stylebox("pressed", "Button", _sb(Color("#1d2a3f"), Color("#0b0f18")))
-	t.set_stylebox("disabled", "Button", _sb(Color("#3a3d46"), Color("#0b0f18")))
-	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	t.set_color("font_color", "Button", Color("#f4f1e4"))
-	t.set_color("font_hover_color", "Button", Color("#ffffff"))
-	t.set_color("font_disabled_color", "Button", Color("#8a8d96"))
-	t.set_color("font_color", "Label", Color("#e8e6d9"))
-	t.set_stylebox("panel", "Panel", _sb(Color("#1b2436"), Color("#0b0f18")))
-	t.set_stylebox("background", "ProgressBar", _sb(Color("#0e1422"), Color("#0b0f18"), 2, 0))
-	t.set_stylebox("fill", "ProgressBar", _sb(Color("#e85d5d"), Color("#e85d5d"), 0, 0))
-	return t
-
-
-func _panel(parent: Control, rect: Rect2, bg: Color, border: Color) -> Panel:
-	var p := Panel.new()
-	p.position = rect.position
-	p.size = rect.size
-	p.add_theme_stylebox_override("panel", _sb(bg, border))
-	parent.add_child(p)
-	return p
-
-
-func _lbl(parent: Control, text: String, pos: Vector2, size := 22, color := Color("#e8e6d9")) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.position = pos
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	parent.add_child(l)
-	return l
-
-
-func _rich(parent: Control, rect: Rect2, color: Color, size := 18) -> RichTextLabel:
-	var r := RichTextLabel.new()
-	r.bbcode_enabled = true
-	r.position = rect.position
-	r.size = rect.size
-	r.add_theme_font_override("normal_font", font_small if size < 20 else font)
-	r.add_theme_font_override("bold_font", font_bold)
-	r.add_theme_font_size_override("normal_font_size", size)
-	r.add_theme_font_size_override("bold_font_size", 22 if size < 20 else size)
-	r.add_theme_color_override("default_color", color)
-	r.add_theme_constant_override("line_separation", 4)
-	parent.add_child(r)
-	return r
-
-
-func _build_ui() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	ui_root = Control.new()
-	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui_root.theme = _make_theme()
-	layer.add_child(ui_root)
-
-	# ---- 책상(접수/탈의실) 화면
-	desk = Control.new()
-	desk.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui_root.add_child(desk)
-	var bg := ColorRect.new()
-	bg.color = Color("#141b2b")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	desk.add_child(bg)
-
-	var left := _panel(desk, Rect2(20, 68, 440, 580), Color("#2a3650"), Color("#0b0f18"))
-	_lbl(left, "탈의실 - 금속을 찾아서 클릭!", Vector2(14, 8), 22, Color("#ffde59"))
-	npc_view = preload("res://scripts/npc_view.gd").new()
-	npc_view.position = Vector2(10, 40)
-	npc_view.size = Vector2(420, 530)
-	left.add_child(npc_view)
-	npc_view.item_clicked.connect(_on_item_clicked)
-
-	var tray := _panel(desk, Rect2(20, 652, 440, 60), Color("#222c40"), Color("#0b0f18"))
-	tray_label = _lbl(tray, "", Vector2(12, 8), 18)
-	tray_label.add_theme_font_override("font", font_small)
-	tray_label.size = Vector2(416, 44)
-	tray_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
-	var paper := _panel(desk, Rect2(476, 68, 784, 540), Color("#f1ead2"), Color("#8a7a55"))
-	chart = _rich(paper, Rect2(20, 14, 744, 512), Color("#2a2620"), 18)
-
-	btn_scan = Button.new()
-	btn_scan.text = "촬영 시작 ▶"
-	btn_scan.position = Vector2(476, 620)
-	btn_scan.size = Vector2(470, 92)
-	btn_scan.add_theme_font_size_override("font_size", 33)
-	btn_scan.add_theme_stylebox_override("normal", _sb(Color("#2f8f5b"), Color("#0b0f18")))
-	btn_scan.add_theme_stylebox_override("hover", _sb(Color("#3fae70"), Color("#0b0f18")))
-	btn_scan.pressed.connect(_on_scan)
-	desk.add_child(btn_scan)
-
-	btn_refuse = Button.new()
-	btn_refuse.text = "촬영 보류\n(영상의학과 협진)"
-	btn_refuse.position = Vector2(958, 620)
-	btn_refuse.size = Vector2(302, 92)
-	btn_refuse.add_theme_stylebox_override("normal", _sb(Color("#b5523b"), Color("#0b0f18")))
-	btn_refuse.add_theme_stylebox_override("hover", _sb(Color("#d0664c"), Color("#0b0f18")))
-	btn_refuse.pressed.connect(_on_refuse)
-	desk.add_child(btn_refuse)
-
-	# ---- 상단 HUD (촬영 중에도 보임)
-	hud = Control.new()
-	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui_root.add_child(hud)
-	var bar := _panel(hud, Rect2(0, 0, 1280, 56), Color("#0e1422"), Color("#0b0f18"))
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud_day = _lbl(bar, "", Vector2(16, 14), 22, Color("#ffde59"))
-	hud_time = _lbl(bar, "", Vector2(150, 14))
-	hud_pass = _lbl(bar, "", Vector2(350, 14))
-	_lbl(bar, "패널티", Vector2(640, 14), 22, Color("#ff9b8f"))
-	pen_bar = ProgressBar.new()
-	pen_bar.position = Vector2(728, 16)
-	pen_bar.size = Vector2(220, 24)
-	pen_bar.max_value = PENALTY_LIMIT
-	pen_bar.show_percentage = false
-	bar.add_child(pen_bar)
-	hud_pen = _lbl(bar, "", Vector2(958, 14), 22, Color("#ff9b8f"))
-	hud_dirt = _lbl(bar, "", Vector2(1070, 14), 22, Color("#c9b38a"))
-
-	scan_caption = _lbl(hud, "[Space] 누르고 있으면 빨리감기", Vector2(0, 676), 22, Color("#ffffff"))
-	scan_caption.size = Vector2(1280, 30)
-	scan_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	scan_caption.add_theme_color_override("font_outline_color", Color("#0b0f18"))
-	scan_caption.add_theme_constant_override("outline_size", 8)
-	scan_caption.visible = false
-
-	toast = _lbl(hud, "", Vector2(0, 300), 44, Color("#ffffff"))
-	toast.size = Vector2(1280, 60)
-	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast.add_theme_font_override("font", font_bold)
-	toast.add_theme_color_override("font_outline_color", Color("#0b0f18"))
-	toast.add_theme_constant_override("outline_size", 12)
-	toast.modulate.a = 0.0
-
-	# ---- 공지/결과 창
-	dim = ColorRect.new()
-	dim.color = Color(0.02, 0.03, 0.06, 0.82)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui_root.add_child(dim)
-	overlay = _panel(ui_root, Rect2(190, 70, 900, 590), Color("#f1ead2"), Color("#8a7a55"))
-	overlay_text = _rich(overlay, Rect2(36, 28, 828, 440), Color("#2a2620"), 22)
-	overlay_btn = Button.new()
-	overlay_btn.position = Vector2(300, 490)
-	overlay_btn.size = Vector2(300, 70)
-	overlay_btn.add_theme_font_size_override("font_size", 33)
-	overlay_btn.pressed.connect(func(): overlay_action.call())
-	overlay.add_child(overlay_btn)
-
-
-func _show_overlay(text: String, button: String, action: Callable) -> void:
-	overlay_text.text = text
-	overlay_btn.text = button
-	overlay_action = action
-	dim.visible = true
-	overlay.visible = true
-
-
-func _hide_overlay() -> void:
-	dim.visible = false
-	overlay.visible = false
-
-
-func _toast(text: String, color := Color.WHITE, hold := 1.2) -> void:
-	toast.text = text
-	toast.add_theme_color_override("font_color", color)
-	if toast_tween:
-		toast_tween.kill()
-	toast.modulate.a = 1.0
-	toast_tween = create_tween()
-	toast_tween.tween_interval(hold)
-	toast_tween.tween_property(toast, "modulate:a", 0.0, 0.4)
-
-
-func _update_hud() -> void:
-	hud_day.text = "DAY %d" % max(day, 1)
-	var t := int(ceil(time_left))
-	hud_time.text = "남은 시간 %d:%02d" % [t / 60, t % 60]
-	hud_time.add_theme_color_override("font_color", Color("#ff7b72") if time_left < 20 else Color("#e8e6d9"))
-	hud_pass.text = "처리 %d / 목표 %d" % [passed_today + refused_ok_today, _quota()]
-	pen_bar.value = penalty
-	hud_pen.text = "%d/%d" % [penalty, PENALTY_LIMIT]
-	hud_dirt.text = "오염도 %d%%" % room.dirt_percent()
-
-
-func _update_tray() -> void:
-	var names: Array = []
-	for id in npc.get("removed", []):
-		names.append(ItemsDB.VISIBLE[id].name)
-	tray_label.text = "보관함: " + (", ".join(names) if not names.is_empty() else "(비어 있음)")
-
-
-# ================================================================== 게임 흐름
-
-func _quota() -> int:
-	return 2 + max(day, 1)
-
-
-func _show_title() -> void:
-	hud.visible = false
-	var best := ""
-	if best_days > 0:
-		best = "\n[center][color=#8a7a55]최고 기록: %d일 버팀[/color][/center]" % best_days
-	_show_overlay(
-		"[center][font_size=44][b]금속을 조심해![/b][/font_size]\n[color=#8a7a55](가제)[/color][/center]\n\n"
-		+ "당신은 MRI실 신입 방사선사.\n환자 몸과 차트를 보고 [b]금속을 빼고[/b], 몸속 기기가 위험하면 [b]촬영을 보류[/b]하세요.\n"
-		+ "놓친 금속은 자석이 아주 요란하게 처리해 드립니다.\n\n"
-		+ "패널티가 [color=#a03a2a][b]%d점[/b][/color]이 되면 해고입니다. 며칠이나 버틸 수 있을까요?\n\n" % PENALTY_LIMIT
-		+ "[font_size=18][color=#8a7a55]※ 의학 정보는 실제 MRI 안전 지침을 쉽게 풀어 쓴 교육용 단순화입니다. 몸이 박살나는 연출은 게임적 과장이며, 실제 검사는 각 기관의 프로토콜과 제품 라벨을 따릅니다.[/color][/font_size]"
-		+ best,
-		"출근하기", _new_game)
-
-
-func _new_game() -> void:
-	day = 0
-	penalty = 0
-	score = 0
-	room.clean_all()
-	_start_day()
-
-
-func _start_day() -> void:
-	day += 1
-	time_left = DAY_LENGTH
-	passed_today = 0
-	refused_ok_today = 0
-	accidents_today = 0
-	mistakes_today = []
-	npc = {}
-	npc_view.set_npc({})
-	chart.text = ""
-	hud.visible = true
-	_update_hud()
-	_show_overlay(
-		"[center][font_size=44][b]DAY %d[/b][/font_size][/center]\n\n%s\n\n[color=#8a7a55]오늘 목표: %d명 처리 · 근무 시간 %d초[/color]" % [day, ItemsDB.briefing(day), _quota(), int(DAY_LENGTH)],
-		"근무 시작", _begin_shift)
-
-
-func _begin_shift() -> void:
-	_hide_overlay()
-	day_running = true
-	_next_patient()
-
-
-func _next_patient() -> void:
-	npc = NpcGen.generate(day, rng)
-	npc_view.set_npc(npc)
-	chart.text = NpcGen.chart_bbcode(npc, day)
-	_update_tray()
-	_update_hud()
-
-
-func _process(delta: float) -> void:
-	if day_running:
-		time_left -= delta / Engine.time_scale
-		if time_left <= 0.0:
-			time_left = 0.0
-			if not busy:
-				_end_day()
-		_update_hud()
-	if busy and room.scanning:
-		Engine.time_scale = 3.0 if Input.is_key_pressed(KEY_SPACE) else 1.0
-
-
-func _on_item_clicked(id: String) -> void:
-	if busy or not day_running:
+		_shots.call_deferred()
 		return
-	npc.items.erase(id)
-	npc.removed.append(id)
-	if id == "clothing_metal":
-		npc.top_style = 3
-		_toast("검사복으로 갈아입었습니다", Color("#7fd1c7"), 0.5)
-	else:
-		_toast("%s 제거!" % ItemsDB.VISIBLE[id].name, Color("#ffde59"), 0.5)
-	npc_view.refresh()
-	_update_tray()
+	_title()
 
 
-func _find_accident() -> Dictionary:
-	var worst := {}
-	var worst_sev := 0
-	for id in npc.items:
-		var d: Dictionary = ItemsDB.VISIBLE[id]
-		var s: int = SEVERITY[d.kind]
-		if s > worst_sev:
-			worst_sev = s
-			worst = {"id": id, "name": d.name, "kind": d.kind, "origin": NpcArt.item_origin(id), "fact": d.fact, "src": d.src}
-	for id in npc.internal:
-		var d: Dictionary = ItemsDB.INTERNAL[id]
-		if d.verdict != "refuse":
-			continue
-		var s: int = SEVERITY[d.kind]
-		if s > worst_sev:
-			worst_sev = s
-			worst = {"id": id, "name": d.name, "kind": d.kind, "origin": d.origin, "fact": d.fact, "src": d.src}
-	return worst
-
-
-func _has_refuse_internal() -> bool:
-	for id in npc.internal:
-		if ItemsDB.INTERNAL[id].verdict == "refuse":
-			return true
-	return false
-
-
-func _on_scan() -> void:
-	if busy or not day_running or npc.is_empty():
-		return
-	busy = true
-	var accident := _find_accident()
-	if toast_tween:
-		toast_tween.kill()
-	toast.modulate.a = 0.0
-	desk.visible = false
-	scan_caption.visible = true
-	await room.run_scan(npc, accident)
+func _show(c: Control) -> Control:
+	if cur:
+		cur.queue_free()
 	Engine.time_scale = 1.0
-	scan_caption.visible = false
-	desk.visible = true
-	if accident.is_empty():
-		passed_today += 1
-		score += 100
-		_toast("통과! 깨끗한 영상입니다", Color("#7bd88f"))
-	else:
-		accidents_today += 1
-		var p: int = PENALTY[accident.kind]
-		penalty += p
-		mistakes_today.append({"who": npc.name, "title": "%s: %s" % [KIND_TEXT[accident.kind], accident.name], "fact": accident.fact, "src": accident.src, "pen": p})
-		_toast("사고 발생! 패널티 +%d" % p, Color("#ff7b72"), 1.6)
-	busy = false
-	_after_patient()
+	cur = c
+	add_child(c)
+	UI.full(c)
+	return c
 
 
-func _on_refuse() -> void:
-	if busy or not day_running or npc.is_empty():
+func _screen() -> Control:
+	var c := Control.new()
+	_show(c)
+	UI.wall_bg(c)
+	return c
+
+
+# ------------------------------------------------------------------ 타이틀
+
+func _title() -> void:
+	var c := _screen()
+	var logo := TextureRect.new()
+	logo.texture = UI.wordmark()
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	UI.place(logo, Vector2(260, 40), Vector2(760, 257))
+	c.add_child(logo)
+	var kr := UI.label(c, "금속을 조심해!", 26, UI.INK, UI.bold())
+	kr.position = Vector2(560, 300)
+	var v := UI.vbox(c, 12)
+	v.position = Vector2(470, 352)
+	v.custom_minimum_size = Vector2(340, 0)
+	var career_txt := "출근 모드"
+	if Game.has_career():
+		var d = Game._read_json(Game.CAREER_PATH)
+		if d is Dictionary:
+			career_txt = "출근 모드  ·  %d일차 이어하기" % int(d.get("day", 1))
+	var b1 := UI.button(v, career_txt, "primary", 22)
+	b1.custom_minimum_size = Vector2(340, 54)
+	b1.pressed.connect(_start_career)
+	var b2 := UI.button(v, "방사선사 모드", "plain", 22)
+	b2.custom_minimum_size = Vector2(340, 54)
+	b2.pressed.connect(_start_radio)
+	var b3 := UI.button(v, "랭킹", "plain", 20)
+	b3.custom_minimum_size = Vector2(340, 46)
+	b3.pressed.connect(_ranking)
+	var row := UI.hbox(v, 10)
+	var b4 := UI.button(row, "엔딩 기록", "plain", 16)
+	b4.custom_minimum_size = Vector2(110, 38)
+	b4.pressed.connect(_album)
+	var b5 := UI.button(row, "전체 화면", "plain", 16)
+	b5.custom_minimum_size = Vector2(110, 38)
+	b5.pressed.connect(func():
+		var fs := DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fs else DisplayServer.WINDOW_MODE_WINDOWED)
+		Game.profile["fullscreen"] = fs
+		Game.save_profile())
+	var b6 := UI.button(row, "종료", "danger", 16)
+	b6.custom_minimum_size = Vector2(100, 38)
+	b6.pressed.connect(func(): get_tree().quit())
+	if Game.has_career():
+		var nb := UI.button(c, "출근 모드 처음부터", "plain", 13)
+		UI.place(nb, Vector2(1080, 640), Vector2(180, 30))
+		nb.pressed.connect(func(): _confirm("저장된 출근 기록을 지우고 1일차부터 시작할까요?", func():
+			Game.delete_career()
+			_start_career()))
+	var disc := UI.label(c, DB.DISCLAIMER, 13, UI.MUTED, UI.small())
+	disc.position = Vector2(140, 664)
+	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	disc.custom_minimum_size = Vector2(1000, 0)
+	disc.size = Vector2(1000, 40)
+	disc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var ver := UI.label(c, "v" + Ranking.VERSION, 12, UI.MUTED, UI.small())
+	ver.position = Vector2(16, 696)
+
+
+func _confirm(text: String, yes: Callable) -> void:
+	var layer := ColorRect.new()
+	layer.color = Color(0.1, 0.14, 0.16, 0.6)
+	UI.full(layer)
+	cur.add_child(layer)
+	var box := UI.panel(layer, Rect2(390, 250, 500, 200))
+	var l := UI.label(box, text, 20)
+	l.position = Vector2(30, 30)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(440, 0)
+	l.size = Vector2(440, 70)
+	var ok := UI.button(box, "예", "danger", 20)
+	UI.place(ok, Vector2(250, 130), Vector2(100, 46))
+	ok.pressed.connect(func():
+		layer.queue_free()
+		yes.call())
+	var no := UI.button(box, "아니요", "plain", 20)
+	UI.place(no, Vector2(370, 130), Vector2(100, 46))
+	no.pressed.connect(func(): layer.queue_free())
+
+
+# ------------------------------------------------------------------ 출근 모드
+
+func _start_career() -> void:
+	if Game.has_career():
+		var r := Game.load_career()
+		if r == "dumbworld":
+			_ending("dumbworld")
+			return
+		_resume()
 		return
-	if _has_refuse_internal():
-		refused_ok_today += 1
-		score += 60
-		_toast("좋은 판단! 협진으로 넘깁니다", Color("#7bd88f"))
+	Game.new_career()
+	if Game.has_seen("__opening") or bool(Game.profile.get("opening_seen", false)):
+		_story(DB.OPENING, "", true, func(): _begin_day())
 	else:
-		penalty += WRONG_REFUSE_PENALTY
-		var why := "몸속 금속이 촬영 가능한 종류였습니다." if not npc.internal.is_empty() else "몸속에 위험한 금속이 없었습니다. 겉의 금속은 빼고 찍으면 됩니다."
-		var fact := why
-		if not npc.internal.is_empty():
-			fact += " " + ItemsDB.INTERNAL[npc.internal[0]].fact
-		mistakes_today.append({"who": npc.name, "title": "불필요한 촬영 보류", "fact": fact, "src": "", "pen": WRONG_REFUSE_PENALTY})
-		_toast("괜히 보류했어요... 패널티 +%d" % WRONG_REFUSE_PENALTY, Color("#ffb347"))
-	_after_patient()
+		_story(DB.OPENING, "", false, func():
+			Game.profile["opening_seen"] = true
+			Game.save_profile()
+			_begin_day())
 
 
-func _after_patient() -> void:
-	_update_hud()
-	if penalty >= PENALTY_LIMIT or time_left <= 0.0:
-		_end_day()
+func _resume() -> void:
+	var s: Dictionary = Game.s
+	if s.get("day_done", false):
+		_payslip()
+	elif s.get("started_day", false) and float(s.get("time_left", 0.0)) > 0.0:
+		_work(false)
 	else:
-		_next_patient()
+		_begin_day()
 
 
-func _end_day() -> void:
-	if not day_running:
-		return
-	day_running = false
-	npc = {}
-	npc_view.set_npc({})
-	chart.text = ""
-	var handled := passed_today + refused_ok_today
-	var s := "[center][font_size=44][b]DAY %d 결과[/b][/font_size][/center]\n\n" % day
-	s += "통과 [b]%d[/b]명 · 올바른 보류 [b]%d[/b]명 · 사고 [color=#a03a2a][b]%d[/b][/color]건\n" % [passed_today, refused_ok_today, accidents_today]
-	if handled < _quota() and penalty < PENALTY_LIMIT:
-		penalty += QUOTA_MISS_PENALTY
-		s += "목표 %d명 미달: [color=#a03a2a]패널티 +%d[/color]\n" % [_quota(), QUOTA_MISS_PENALTY]
-	s += "누적 패널티: [b]%d / %d[/b]   촬영실 오염도 %d%%\n" % [penalty, PENALTY_LIMIT, room.dirt_percent()]
-	if not mistakes_today.is_empty():
-		s += "\n[b]- 오늘의 MRI 안전 노트 -[/b]\n[font_size=18]"
-		for m in mistakes_today:
-			s += "[color=#a03a2a]▶ %s (%s, +%d)[/color]\n%s" % [m.title, m.who, m.pen, m.fact]
-			if m.src != "":
-				s += " [color=#8a7a55](근거: %s)[/color]" % m.src
-			s += "\n"
-		s += "[/font_size]"
+func _begin_day() -> void:
+	var day := int(Game.s["day"])
+	if Game.mode == "career" and DB.BRIEFINGS.has(day):
+		_briefing(day)
 	else:
-		s += "\n[color=#2f6b3a]오늘은 사고 없이 끝냈습니다. 완벽해요![/color]\n"
-	_update_hud()
-	if penalty >= PENALTY_LIMIT:
-		var survived := day - 1
-		if survived > best_days:
-			best_days = survived
-			_save_best()
-		s += "\n[center][font_size=33][color=#a03a2a][b]해고 통지서[/b][/color][/font_size]\n[b]%d일[/b] 버텼습니다. 총점 %d점[/center]" % [survived, score]
-		_show_overlay(s, "다시 출근", _new_game)
-	else:
-		if day > best_days:
-			best_days = day
-			_save_best()
-		_show_overlay(s, "다음 날 ▶", _start_day)
+		_work(true)
 
 
-func _load_best() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
-		best_days = int(cfg.get_value("record", "best_days", 0))
+func _briefing(day: int) -> void:
+	var b: Dictionary = DB.BRIEFINGS[day]
+	var c := _screen()
+	var box := UI.panel(c, Rect2(160, 60, 960, 600))
+	var d := UI.label(box, "%d일차 아침 브리핑" % day, 16, UI.MUTED, UI.small())
+	d.position = Vector2(40, 30)
+	var t := UI.label(box, b["title"], 34, UI.INK, UI.bold())
+	t.position = Vector2(40, 54)
+	var who := UI.label(box, b["who"], 18, UI.TEAL_D, UI.bold())
+	who.position = Vector2(40, 118)
+	var line := UI.label(box, "\"%s\"" % b["line"], 20)
+	line.position = Vector2(40, 150)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size = Vector2(880, 0)
+	line.size = Vector2(880, 90)
+	var v := UI.vbox(box, 10)
+	v.position = Vector2(56, 260)
+	for pnt in b["points"]:
+		var pl := UI.label(v, "·  " + pnt, 19)
+		pl.custom_minimum_size = Vector2(840, 0)
+		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Sfx.voice(0.9, 8)
+	var ok := UI.button(box, "확인", "primary", 22)
+	UI.place(ok, Vector2(780, 520), Vector2(140, 52))
+	ok.pressed.connect(func():
+		var st := DB.stage_of(day)
+		var has_new := false
+		for page in DB.MANUAL:
+			if int(page["stage"]) == st:
+				has_new = true
+		if has_new:
+			var m := ManualScreen.new()
+			c.add_child(m)
+			m.open(st, st)
+			m.closed.connect(func(): _work(true))
+		else:
+			_work(true))
 
 
-func _save_best() -> void:
-	var cfg := ConfigFile.new()
-	cfg.set_value("record", "best_days", best_days)
-	cfg.save(SAVE_PATH)
+func _work(fresh: bool) -> void:
+	var w: Control = WorkScreen.new()
+	_show(w)
+	w.day_over.connect(_on_day_over)
+	w.stopped.connect(func(kind):
+		if kind == "jail":
+			_ending("jail")
+		else:
+			_result(kind))
+	w.quit_to_title.connect(func():
+		if Game.mode == "radio":
+			_result("quit")
+		else:
+			_title())
+	w.begin(fresh)
 
 
-# ================================================================== 자동 테스트 (스크린샷)
-# 실행: godot --path . -- --shots=/저장/경로
+func _on_day_over() -> void:
+	Game.end_day()
+	_payslip()
 
-func _shot(name: String) -> void:
+
+func _payslip() -> void:
+	var s: Dictionary = Game.s
+	var c := _screen()
+	var box := UI.panel(c, Rect2(300, 30, 680, 660), Color.WHITE)
+	var t := UI.label(box, "급여명세서" if Game.mode == "career" else "일일 결산", 30, UI.INK, UI.bold())
+	t.position = Vector2(40, 26)
+	var d := UI.label(box, "%d일차   ·   %s" % [int(s["day"]), "출근 모드" if Game.mode == "career" else "방사선사 모드"], 16, UI.MUTED, UI.small())
+	d.position = Vector2(42, 72)
+	var rows := [
+		["오늘 수당", "+" + Game.won(int(s["day_income"]))],
+		["오늘 차감", "-" + Game.won(int(s["day_deduct"]))],
+		["오늘 합계", Game.won(int(s["day_income"]) - int(s["day_deduct"]))],
+		["누적 소득", Game.won(int(s["total"]))],
+		["패널티", "%d회" % int(s["penalties"])],
+		["징계", ("%d / 10" % int(s["discipline"])) if Game.mode == "career" else ("%d / 1" % int(s["discipline"]))],
+	]
+	if Game.mode == "radio":
+		rows.append(["불필요 협진", "%d / 3" % int(s["unneeded"])])
+	var y := 110
+	for r in rows:
+		var k := UI.label(box, r[0], 19, UI.MUTED)
+		k.position = Vector2(48, y)
+		var v := UI.label(box, r[1], 19, UI.INK, UI.bold())
+		v.position = Vector2(300, y)
+		y += 32
+	if Game.mode == "career":
+		# 출근 모드만 놓친 리스크 표시 (확정)
+		var h := UI.label(box, "오늘 놓친 것", 18, UI.RED_D, UI.bold())
+		h.position = Vector2(48, y + 12)
+		var sc := ScrollContainer.new()
+		sc.position = Vector2(48, y + 44)
+		sc.size = Vector2(590, 560 - y - 70)
+		box.add_child(sc)
+		var list := UI.vbox(sc, 4)
+		var any := false
+		for e in s["log"]:
+			var missed: Array = e.get("missed", [])
+			if missed.is_empty() and not e.get("touch", false) and e["kind"] != "left":
+				continue
+			any = true
+			var parts := missed.duplicate()
+			if e.get("touch", false):
+				parts.append("잘못된 터치")
+			if e["kind"] == "left":
+				parts.append("환자 퇴장")
+			var l := UI.label(list, "%s  ·  %s  (%s)" % [e["name"], ", ".join(parts), Game.won(int(e["delta"]))], 16)
+			l.custom_minimum_size = Vector2(570, 0)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if not any:
+			UI.label(list, "없음. 깔끔한 하루였습니다.", 16, UI.TEAL_D)
+	Sfx.play("stamp")
+	var ending := Game.after_day_end() if Game.mode == "career" else ""
+	var btn_txt := "출근" if ending == "" else "근무 평가 보기"
+	if Game.mode == "radio":
+		btn_txt = "다음 날"
+	var ok := UI.button(box, btn_txt, "primary", 22)
+	UI.place(ok, Vector2(480, 590), Vector2(160, 50))
+	ok.pressed.connect(func():
+		if ending != "":
+			_ending(ending)
+			return
+		var e2 := Game.on_clock_in()
+		if e2 != "":
+			_ending(e2)
+		elif Game.mode == "radio":
+			_work(true)
+		else:
+			_begin_day())
+	var home := UI.button(box, "타이틀로", "plain", 16)
+	UI.place(home, Vector2(40, 598), Vector2(120, 40))
+	home.pressed.connect(func():
+		if Game.mode == "radio":
+			_result("quit")
+		else:
+			_title())
+
+
+# ------------------------------------------------------------------ 방사선사 모드
+
+func _start_radio() -> void:
+	Game.new_radio()
+	_work(true)
+
+
+func _result(why: String) -> void:
+	var s: Dictionary = Game.s
+	var c := _screen()
+	var box := UI.panel(c, Rect2(340, 90, 600, 540), Color.WHITE)
+	var t := UI.label(box, "근무 종료", 32, UI.INK, UI.bold())
+	t.position = Vector2(40, 30)
+	var reason := "스스로 퇴근했습니다."
+	if why == "gameover":
+		reason = "징계 1회 또는 불필요 협진 3회로 근무가 끝났습니다."
+	var r := UI.label(box, reason, 17, UI.RED_D if why == "gameover" else UI.MUTED)
+	r.position = Vector2(42, 82)
+	var big := UI.label(box, Game.won(int(s["total"])), 44, UI.TEAL_D, UI.bold())
+	big.position = Vector2(40, 130)
+	var info := UI.label(box, "총 소득   ·   %d일 근무   ·   패널티 %d회" % [int(s["day"]), int(s["penalties"])], 17, UI.MUTED)
+	info.position = Vector2(42, 196)
+	var nl := UI.label(box, "랭킹에 올릴 이름", 17)
+	nl.position = Vector2(42, 262)
+	var name_edit := LineEdit.new()
+	name_edit.max_length = 12
+	name_edit.placeholder_text = "방사선사"
+	UI.place(name_edit, Vector2(40, 294), Vector2(360, 46))
+	box.add_child(name_edit)
+	var sub := UI.button(box, "랭킹 등록", "primary", 20)
+	UI.place(sub, Vector2(416, 294), Vector2(140, 46))
+	sub.pressed.connect(func():
+		var nm := name_edit.text.strip_edges()
+		if nm == "":
+			nm = "방사선사"
+		sub.disabled = true
+		Ranking.submit(nm, int(s["total"]), int(s["penalties"]), int(s["day"]), func(_ok): _ranking()))
+	var home := UI.button(box, "등록 안 하고 타이틀로", "plain", 16)
+	UI.place(home, Vector2(40, 460), Vector2(240, 42))
+	home.pressed.connect(_title)
+	Sfx.play("coin_down" if why == "gameover" else "badge")
+
+
+func _ranking() -> void:
+	var c := _screen()
+	var box := UI.panel(c, Rect2(240, 40, 800, 640), Color.WHITE)
+	var t := UI.label(box, "랭킹", 32, UI.INK, UI.bold())
+	t.position = Vector2(40, 26)
+	var sub := UI.label(box, "방사선사 모드 총 소득 기준  ·  %s  ·  온라인 랭킹은 준비 중" % Ranking.backend.label(), 15, UI.MUTED, UI.small())
+	sub.position = Vector2(42, 74)
+	var v := UI.vbox(box, 6)
+	v.position = Vector2(40, 110)
+	Ranking.fetch_top(15, func(entries):
+		if entries.is_empty():
+			UI.label(v, "아직 기록이 없습니다. 방사선사 모드에서 첫 기록을 남겨 보세요.", 18, UI.MUTED)
+		for i in entries.size():
+			var e: Dictionary = entries[i]
+			var row := UI.hbox(v, 0)
+			var rk := UI.label(row, "%2d" % (i + 1), 20, UI.TEAL_D if i < 3 else UI.INK, UI.bold())
+			rk.custom_minimum_size = Vector2(50, 0)
+			var nm := UI.label(row, str(e.get("name", "?")), 20)
+			nm.custom_minimum_size = Vector2(260, 0)
+			var tot := UI.label(row, Game.won(int(e.get("total", 0))), 20, UI.INK, UI.bold())
+			tot.custom_minimum_size = Vector2(220, 0)
+			UI.label(row, "패널티 %d · %d일" % [int(e.get("penalties", 0)), int(e.get("days", 0))], 16, UI.MUTED))
+	var back := UI.button(box, "돌아가기", "plain", 18)
+	UI.place(back, Vector2(620, 580), Vector2(140, 44))
+	back.pressed.connect(_title)
+
+
+# ------------------------------------------------------------------ 스토리, 엔딩
+
+func _story(cuts: Array, title: String, can_skip: bool, then: Callable, glasses := false) -> void:
+	var sp: Control = StoryPlayer.new()
+	_show(sp)
+	sp.finished.connect(then)
+	sp.play(cuts, title, can_skip, glasses)
+
+
+func _ending(id: String) -> void:
+	var e: Dictionary = DB.ENDINGS[id]
+	var seen := Game.has_seen(id)
+	var glasses := id in ["early2", "glasses_on"]
+	_story(e["cuts"], "엔딩 · " + e["title"], seen, func():
+		Game.mark_seen(id)
+		if Game.mode == "career":
+			Game.delete_career()
+		_credits(id), glasses)
+
+
+func _credits(id: String) -> void:
+	var c := _screen()
+	var box := UI.panel(c, Rect2(290, 50, 700, 620), Color.WHITE)
+	var t := UI.label(box, DB.ENDINGS[id]["title"], 28, UI.INK, UI.bold())
+	t.position = Vector2(40, 30)
+	var n := UI.label(box, "엔딩 %d / %d 달성" % [Game.profile["seen"].size(), DB.ENDING_ORDER.size()], 16, UI.TEAL_D)
+	n.position = Vector2(42, 76)
+	var v := UI.vbox(box, 4)
+	v.position = Vector2(42, 120)
+	for line in DB.CREDITS:
+		UI.label(v, line, 17, UI.INK if line != "" else UI.MUTED)
+	var disc := UI.label(box, DB.DISCLAIMER, 14, UI.MUTED, UI.small())
+	disc.position = Vector2(42, 470)
+	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	disc.custom_minimum_size = Vector2(616, 0)
+	disc.size = Vector2(616, 60)
+	if id == "dumbworld":
+		var g := UI.label(box, "새로 열림: 출근 모드 화면 오른쪽 위 안경집", 17, Color("#13a89e"), UI.bold())
+		g.position = Vector2(42, 430)
+	var ok := UI.button(box, "타이틀로", "primary", 20)
+	UI.place(ok, Vector2(520, 556), Vector2(140, 46))
+	ok.pressed.connect(_title)
+
+
+func _album() -> void:
+	var c := _screen()
+	var box := UI.panel(c, Rect2(240, 40, 800, 640), Color.WHITE)
+	var t := UI.label(box, "엔딩 기록", 30, UI.INK, UI.bold())
+	t.position = Vector2(40, 26)
+	var v := UI.vbox(box, 8)
+	v.position = Vector2(40, 90)
+	for id in DB.ENDING_ORDER:
+		var seen := Game.has_seen(id)
+		var b := UI.button(v, ("▶  " + DB.ENDINGS[id]["title"]) if seen else "???", "plain", 18)
+		b.custom_minimum_size = Vector2(720, 40)
+		b.disabled = not seen
+		var eid: String = id
+		b.pressed.connect(func(): _story(DB.ENDINGS[eid]["cuts"], "엔딩 · " + DB.ENDINGS[eid]["title"], true, _album, eid == "early2"))
+	var back := UI.button(box, "돌아가기", "plain", 18)
+	UI.place(back, Vector2(620, 580), Vector2(140, 44))
+	back.pressed.connect(_title)
+
+
+# ------------------------------------------------------------------ 자동 점검과 스크린샷
+
+func _selftest() -> void:
+	var ok := true
+	for day in [1, 7, 13, 27, 31]:
+		for i in 30:
+			var p := PatientGen.make(day * 777 + i, day, DB.stage_of(day))
+			var b := VoxelBody.new(p)
+			if b.body_cells().is_empty():
+				ok = false
+	for id in DB.ENDING_ORDER:
+		if not DB.ENDINGS.has(id):
+			ok = false
+	print("SELFTEST ", "OK" if ok else "FAIL")
+	get_tree().quit(0 if ok else 1)
+
+
+## 개발용: 남자 체형 5종 (평상복 앞/뒤, 검사복, 맨몸)
+func _snap(name: String) -> void:
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(shots_dir.path_join(name + ".png"))
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(shots_dir.path_join(name + ".png"))
 	print("shot ", name)
 
 
-func _sleep(t: float) -> void:
-	await get_tree().create_timer(t, true, false, true).timeout
+func _wait(sec: float) -> void:
+	await get_tree().create_timer(sec, true, false, true).timeout
 
 
-func _autotest() -> void:
-	await _sleep(0.5)
-	await _shot("01_title")
-	_new_game()
-	day = 2
-	_start_day()  # DAY 3 브리핑
-	await _sleep(0.3)
-	await _shot("02_briefing")
-	_begin_shift()
-	npc = NpcGen.generate(3, rng)
-	npc.items = ["hairpin", "earrings", "clothing_metal", "phone", "watch"]
-	npc.top_style = 1
-	npc.internal = ["pacemaker_cond"]
-	npc.history = ["2019 심박동기 삽입술 (MR Conditional 시스템)", "2011 충수돌기(맹장) 절제술"]
-	npc.cards = [ItemsDB.INTERNAL["pacemaker_cond"].card]
-	npc.q_answer = "있음"
-	npc_view.set_npc(npc)
-	chart.text = NpcGen.chart_bbcode(npc, day)
-	_update_tray()
-	await _sleep(0.6)
-	await _shot("03_desk")
-	for id in ["earrings", "clothing_metal", "watch"]:
-		_on_item_clicked(id)
-	await _sleep(0.6)
-	await _shot("04_desk_removed")
-	# 헤어핀, 스마트폰을 놓친 채 촬영 -> 사고
-	_on_scan()
-	await _sleep(0.35)
-	await _shot("05_pop3d")
-	await _sleep(2.6)
-	await _shot("06_on_table")
-	await _sleep(1.15)
-	await _shot("07_boom")
-	await _sleep(1.0)
-	await _shot("08_debris")
-	while busy:
-		await _sleep(0.2)
-	await _sleep(0.3)
-	await _shot("09_after")
-	# 정상 촬영 하나
-	npc.items = []
-	npc.internal = []
-	_on_scan()
-	await _sleep(3.2)
-	await _shot("10_normal_scan")
-	while busy:
-		await _sleep(0.2)
-	time_left = 0.0
-	await _sleep(0.5)
-	await _shot("11_report")
+func _shots() -> void:
+	DirAccess.make_dir_recursive_absolute(shots_dir)
+	_title()
+	await _wait(0.6)
+	await _snap("01_title")
+	# 출근 모드 7일차
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 7
+	var w: Control = WorkScreen.new()
+	_show(w)
+	w.begin(true)
+	await _wait(2.6)
+	await _snap("02_work_street")
+	w.stage.spinning = true
+	w.stage.yaw = 0.95
+	await _wait(0.2)
+	await _snap("02b_spin")
+	w.stage._end_spin()
+	await _wait(0.8)
+	w.stage.change_clothes()
+	w.board.set_scan_enabled(true)
+	w.stage.rotate_step(1)
+	await _wait(0.6)
+	await _snap("03_work_gown")
+	w.stage.zoom_in(w.stage.size * Vector2(0.5, 0.35))
+	await _wait(0.8)
+	# 돋보기를 실제로 끌어 와서 확인 (트레이 → 캐릭터 → 다시 트레이)
+	var from: Vector2 = w.mag.position + w.mag.size * Vector2(0.8, 0.5)
+	await _drag(from, w.stage.position + w.stage.size * Vector2(0.5, 0.5) + Vector2(260, 0))
+	print("MAG out: docked=", w.mag.docked, " lens_on=", w.stage.lens_on)
+	await _wait(0.3)
+	await _snap("04_zoom_lens")
+	var back: Vector2 = w.mag.position + Vector2(300, 132)
+	await _drag(back, w.mag.tray_rect.get_center())
+	print("MAG back: docked=", w.mag.docked, " lens_on=", w.stage.lens_on)
+	w.board.tab = "card"
+	w.board.refresh()
+	Game.profile["glasses"] = true
+	w._toggle_glasses()
+	await _wait(1.0)
+	await _snap("05_glasses")
+	w._toggle_glasses()
+	# 검사실 파괴
+	var p: Dictionary = w.p
+	p["changed"] = true
+	if p["items"].is_empty():
+		p["items"].append({"kind": "item", "id": "watch", "name": "손목시계", "anchor": "wrist_r", "layer": "outer", "shape": "watch", "color": "#c9ced3", "destroy": "projectile", "action": "remove", "removed": false})
+	w.busy = true
+	w.scan.run(p)
+	await _wait(0.9)
+	await _snap("06a_scan_start")
+	await _wait(2.3)
+	await _snap("06_scan_destroy")
+	await _wait(3.0)
+	# 이상한 캐릭터
+	var wp := PatientGen.make(99, 12, DB.stage_of(12), true)
+	w.stage.set_patient(wp)
+	w.board.set_patient(wp, DB.stage_of(12))
+	await _wait(0.6)
+	await _snap("07_weird")
+	# 급여명세서
+	Game.s["log"] = [{"name": "김민수", "kind": "destroyed", "missed": ["손목시계"], "delta": -18000}]
+	Game.s["day_income"] = 54000
+	Game.s["day_deduct"] = 18000
+	_payslip()
+	await _wait(0.5)
+	await _snap("08_payslip")
+	_story(DB.OPENING, "", true, func(): pass)
+	await _wait(1.6)
+	await _snap("09_opening")
+	_story(DB.ENDINGS["dumbworld"]["cuts"].slice(2), "엔딩 · 멍청이 월드에서 탈출", true, func(): pass)
+	await _wait(1.2)
+	await _snap("10_glasses_cut")
+	_briefing(7)
+	await _wait(0.4)
+	await _snap("11_briefing")
 	get_tree().quit()
+
+
+func _drag(a: Vector2, b: Vector2) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = a
+	ev.global_position = a
+	Input.parse_input_event(ev)
+	await _wait(0.05)
+	for i in 8:
+		var mm := InputEventMouseMotion.new()
+		mm.position = a.lerp(b, (i + 1) / 8.0)
+		mm.global_position = mm.position
+		get_viewport().warp_mouse(mm.position)
+		Input.parse_input_event(mm)
+		await _wait(0.03)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = b
+	up.global_position = b
+	Input.parse_input_event(up)
+	await _wait(0.1)
