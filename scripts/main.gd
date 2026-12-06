@@ -195,10 +195,7 @@ func _briefing(day: int) -> void:
 		if day == 0:
 			Game.profile["radio_guide_seen"] = true
 			Game.save_profile()
-			var mr := ManualScreen.new()
-			c.add_child(mr)
-			mr.open(99, -1)
-			mr.closed.connect(func(): _work(true))
+			_work(true)
 			return
 		var st := DB.stage_of(day)
 		var has_new := false
