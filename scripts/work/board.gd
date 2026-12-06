@@ -60,7 +60,7 @@ func _ready() -> void:
 	scan_btn = UI.button(self, "촬영", "primary", 26)
 	UI.place(scan_btn, Vector2(24, 568), Vector2(264, 58))
 	scan_btn.pressed.connect(func(): scan_pressed.emit())
-	refer_btn = UI.button(self, "협진", "danger", 26)
+	refer_btn = UI.button(self, "진료과로 이관", "danger", 26)
 	UI.place(refer_btn, Vector2(300, 568), Vector2(264, 58))
 	refer_btn.pressed.connect(func(): refer_pressed.emit())
 	# 보드판 오른쪽: 보관함과 도구 트레이

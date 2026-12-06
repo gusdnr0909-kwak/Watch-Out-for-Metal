@@ -124,7 +124,7 @@ func load_career() -> String:
 		# 강제 종료: 그 환자는 불필요 협진 처리, 다음 환자부터 (시간도 그 환자 입장 시각부터)
 		var p := PatientGen.make(int(s["cur_seed"]), int(s["day"]), DB.stage_of(int(s["day"])))
 		_apply("forced", p)
-		forced_quit_note = "지난번 강제 종료한 환자(%s)는 불필요 협진으로 처리됐습니다." % p["name"]
+		forced_quit_note = "지난번 강제 종료한 환자(%s)는 불필요 이관으로 처리됐습니다." % p["name"]
 	return ""
 
 
@@ -240,7 +240,7 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 		entry["touch"] = true
 	entry["delta"] = delta
 	if kind == "unneeded":
-		entry["missed"] = ["불필요 협진"]
+		entry["missed"] = ["불필요 이관"]
 	if kind != "weird":
 		s["log"].append(entry)
 	s["in_patient"] = false

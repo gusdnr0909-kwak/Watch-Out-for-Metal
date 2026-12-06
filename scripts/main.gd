@@ -250,7 +250,7 @@ func _payslip() -> void:
 		["징계", ("%d / 10" % int(s["discipline"])) if Game.mode == "career" else ("%d / 1" % int(s["discipline"]))],
 	]
 	if Game.mode == "radio":
-		rows.append(["불필요 협진", "%d / 3" % int(s["unneeded"])])
+		rows.append(["불필요 이관", "%d / 3" % int(s["unneeded"])])
 	var y := 110
 	for r in rows:
 		var k := UI.label(box, r[0], 19, UI.MUTED)
@@ -325,7 +325,7 @@ func _result(why: String) -> void:
 	t.position = Vector2(40, 30)
 	var reason := "스스로 퇴근했습니다."
 	if why == "gameover":
-		reason = "징계 1회 또는 불필요 협진 3회로 근무가 끝났습니다."
+		reason = "징계 1회 또는 불필요 이관 3회로 근무가 끝났습니다."
 	var r := UI.label(box, reason, 17, UI.RED_D if why == "gameover" else UI.MUTED)
 	r.position = Vector2(42, 82)
 	var big := UI.label(box, Game.won(int(s["total"])), 44, UI.TEAL_D, UI.bold())

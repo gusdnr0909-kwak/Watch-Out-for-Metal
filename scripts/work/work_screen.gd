@@ -178,7 +178,7 @@ func _set_paused(on: bool) -> void:
 	if Game.mode == "radio":
 		note.text = "방사선사 모드는 일시 정지 중에도 시간이 흐릅니다. 타이틀로 나가면 이번 판은 끝나고 결과로 갑니다."
 	else:
-		note.text = "출근 모드는 일시 정지 중 시간이 멈춥니다. 진료 중에 나가면 지금 환자는 다음에 불필요 협진으로 처리됩니다."
+		note.text = "출근 모드는 일시 정지 중 시간이 멈춥니다. 진료 중에 나가면 지금 환자는 다음에 불필요 이관으로 처리됩니다."
 	Sfx.play("click")
 
 
@@ -321,12 +321,12 @@ func _on_refer() -> void:
 	if p.get("weird", false):
 		kind = "weird"
 	var r: Dictionary = Game.finish_patient(kind, p)
-	board.show_stamp("협진 의뢰")
+	board.show_stamp("진료과로 이관")
 	if kind == "refer_ok":
-		toast("+%s  협진 의뢰" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
+		toast("+%s  진료과로 이관" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
 		Sfx.play("coin_up")
 	elif kind == "unneeded":
-		toast("%s  불필요 협진" % Game.won(int(r["delta"])), UI.RED, 2.2)
+		toast("%s  불필요 이관" % Game.won(int(r["delta"])), UI.RED, 2.2)
 		Sfx.play("coin_down")
 	_refresh_hud()
 	stage.walk_out(false, func(): _after(r))
