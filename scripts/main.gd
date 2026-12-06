@@ -160,15 +160,18 @@ func _begin_day() -> void:
 	var day := int(Game.s["day"])
 	if Game.mode == "career" and DB.BRIEFINGS.has(day):
 		_briefing(day)
+	elif Game.mode == "radio" and not bool(Game.profile.get("radio_guide_seen", false)):
+		# 화면에 조작 안내를 띄우지 않는 대신, 방사선사 모드 첫 판에 한 번 안내 (2026-12-06 사용자)
+		_briefing(0)
 	else:
 		_work(true)
 
 
 func _briefing(day: int) -> void:
-	var b: Dictionary = DB.BRIEFINGS[day]
+	var b: Dictionary = DB.BRIEFINGS[day] if day > 0 else DB.RADIO_GUIDE
 	var c := _screen()
 	var box := UI.panel(c, Rect2(160, 60, 960, 600))
-	var d := UI.label(box, "%d일차 아침 브리핑" % day, 16, UI.MUTED, UI.small())
+	var d := UI.label(box, ("%d일차 아침 브리핑" % day) if day > 0 else "방사선사 모드 안내", 16, UI.MUTED, UI.small())
 	d.position = Vector2(40, 30)
 	var t := UI.label(box, b["title"], 34, UI.INK, UI.bold())
 	t.position = Vector2(40, 54)
@@ -189,6 +192,14 @@ func _briefing(day: int) -> void:
 	var ok := UI.button(box, "확인", "primary", 22)
 	UI.place(ok, Vector2(780, 520), Vector2(140, 52))
 	ok.pressed.connect(func():
+		if day == 0:
+			Game.profile["radio_guide_seen"] = true
+			Game.save_profile()
+			var mr := ManualScreen.new()
+			c.add_child(mr)
+			mr.open(99, -1)
+			mr.closed.connect(func(): _work(true))
+			return
 		var st := DB.stage_of(day)
 		var has_new := false
 		for page in DB.MANUAL:
@@ -538,9 +549,12 @@ func _shots() -> void:
 	_story(DB.ENDINGS["dumbworld"]["cuts"].slice(2), "엔딩 · 멍청이 월드에서 탈출", true, func(): pass)
 	await _wait(1.2)
 	await _snap("10_glasses_cut")
-	_briefing(7)
+	_briefing(1)
 	await _wait(0.4)
 	await _snap("11_briefing")
+	_briefing(0)
+	await _wait(0.4)
+	await _snap("12_radio_guide")
 	get_tree().quit()
 
 

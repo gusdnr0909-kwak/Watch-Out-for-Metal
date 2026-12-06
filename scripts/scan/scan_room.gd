@@ -25,7 +25,6 @@ var alarm_light: OmniLight3D
 var flash_light: OmniLight3D
 var ring_mat: StandardMaterial3D
 var caption: RichTextLabel
-var hint: Label
 var fade: ColorRect
 
 var p := {}
@@ -90,10 +89,6 @@ func _ready() -> void:
 	caption.add_theme_color_override("default_color", UI.PAPER)
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(caption)
-	hint = UI.label(self, "검사실   ·   Space 꾹: 빨리 감기", 15, UI.PAPER, UI.small())
-	hint.position = Vector2(20, 14)
-	var hint_bg := UI.box(Color(0.06, 0.08, 0.1, 0.7), Color(0, 0, 0, 0), 0)
-	hint.add_theme_stylebox_override("normal", hint_bg)
 	fade = ColorRect.new()
 	fade.color = Color(0, 0, 0, 1)
 	UI.full(fade)

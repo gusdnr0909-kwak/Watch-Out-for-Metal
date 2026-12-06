@@ -14,8 +14,6 @@ var sheet: Panel
 var text: RichTextLabel
 var scan_btn: Button
 var refer_btn: Button
-var basket_label: Label
-var lens_hint: Label
 var tray_rect := Rect2()   # 도구 트레이 자리 (보드 좌표)
 var t := 0.0
 var flow := UI.FlowEffect.new()
@@ -65,16 +63,9 @@ func _ready() -> void:
 	refer_btn = UI.button(self, "협진", "danger", 26)
 	UI.place(refer_btn, Vector2(300, 568), Vector2(264, 58))
 	refer_btn.pressed.connect(func(): refer_pressed.emit())
-	var hint := UI.label(self, "협진 = 영상의학과로 판단 넘기기", 13, UI.MUTED, UI.small())
-	hint.position = Vector2(300, 634)
 	# 보드판 오른쪽: 보관함과 도구 트레이
 	var col_x := 588.0
 	var col_w := size.x - col_x - 20.0
-	var tools := UI.vbox(self, 6)
-	tools.position = Vector2(col_x, 140)   # 위쪽은 안경집 애니메이션 자리
-	tools.size = Vector2(col_w, 10)
-	basket_label = UI.label(tools, "보관함 0", 18, UI.INK)
-	lens_hint = UI.label(tools, "", 15, UI.MUTED)
 	tray_rect = Rect2(col_x, 236, col_w, 116)
 	var tray := Control.new()
 	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,7 +91,6 @@ func _draw_tray_placeholder(c: Control) -> void:
 		c.draw_line(Vector2(0, y), Vector2(0, min(y + 4, r.size.y)), col, 2.0)
 		c.draw_line(Vector2(r.size.x, y), Vector2(r.size.x, min(y + 4, r.size.y)), col, 2.0)
 		y += step
-	c.draw_string(UI.small(), Vector2(2, r.size.y + 16), "트레이 (그림 자리)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
 
 
 func set_patient(patient: Dictionary, st: int) -> void:
@@ -118,7 +108,6 @@ func set_patient(patient: Dictionary, st: int) -> void:
 		_tab_button("card", "이식물 카드")
 	if stage >= 6:
 		_tab_button("labs", "결과지")
-	lens_hint.text = "돋보기는 끌어서 사용"   # 1일차부터 기본 제공 (2026-12-05 사용자)
 	refresh()
 
 
@@ -132,8 +121,9 @@ func _tab_button(id: String, label: String) -> void:
 	tab_buttons[id] = b
 
 
-func set_basket(n: int) -> void:
-	basket_label.text = "보관함 %d" % n
+## 뺀 물건 개수. 화면에 숫자로 띄우지 않음 (2026-12-06 사용자: 의미 불명 표시 정리)
+func set_basket(_n: int) -> void:
+	pass
 
 
 func set_glasses(on: bool) -> void:
@@ -143,7 +133,7 @@ func set_glasses(on: bool) -> void:
 
 func set_scan_enabled(on: bool, why := "") -> void:
 	scan_btn.disabled = not on
-	scan_btn.text = "촬영" if on else why
+	scan_btn.text = "촬영"   # 비활성 이유는 버튼에 쓰지 않음 (가이드에서 설명)
 
 
 func show_stamp(word: String) -> void:

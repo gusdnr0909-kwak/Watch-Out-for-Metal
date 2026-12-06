@@ -26,7 +26,6 @@ var glasses_anim: Control
 var toasts: VBoxContainer
 var pause_layer: Control
 var manual_layer: Control
-var key_hint: Label
 var mag: Control   # 돋보기 도구 (트레이에서 끌어 씀)
 
 var p := {}
@@ -60,8 +59,6 @@ func _ready() -> void:
 	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
 	add_child(mag)
 	_build_hud()
-	key_hint = UI.label(self, "", 13, UI.MUTED, UI.small())
-	key_hint.position = Vector2(12, 698)
 	toasts = UI.vbox(self, 4)
 	toasts.position = Vector2(100, 64)
 	toasts.size = Vector2(300, 10)
@@ -206,7 +203,6 @@ func begin(fresh: bool) -> void:
 	glasses_t = -1.0
 	stage.glasses = false
 	board.set_glasses(false)
-	key_hint.text = "A/D·휠버튼 끌기: 돌리기 · 휠 확대 · W/S 위아래 · 돋보기는 트레이에서 끌어 쓰기"
 	mag.dock()
 	running = true
 	paused = false
