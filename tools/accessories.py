@@ -8,6 +8,7 @@ import math
 import os
 
 import numpy as np
+from scipy import ndimage
 from PIL import Image
 
 PAL = {
@@ -243,10 +244,10 @@ def anklet(w, view):
 
 # ================================================================ 손
 
-def ring(kind, hand_w):
-    """반지: 손가락 하나를 두른 띠. ring = 금 + 붉은 알, couplering = 은 민무늬."""
+def ring(kind, finger_w):
+    """반지: 손가락 하나를 두른 띠 (손가락 폭 + 외곽선). ring = 금 + 붉은 알, couplering = 은 민무늬."""
     p = Pix()
-    w = max(3, int(round(hand_w * 0.34)))
+    w = max(3, int(round(finger_w + 1.4)))
     hi, mid, lo = ("Y", "G", "g") if kind == "ring" else ("H", "S", "s")
     for x in range(w):
         p.set(x, 0, hi if x < w - 1 else mid)
@@ -260,7 +261,7 @@ def ring(kind, hand_w):
 def nails(hand_w, view):
     """마그네틱 네일: 손끝에 줄지은 보랏빛 손톱."""
     p = Pix()
-    n = 3
+    n = max(2, min(4, int(round((hand_w + 1) / 2.0))))
     for i in range(n):
         x = i * 2
         p.set(x, 0, "L" if i == 0 else "V", False)
@@ -375,58 +376,67 @@ def motion_patch():
 
 # ================================================================ 얼굴
 
-def glasses(eye_dist, eye_w, face_w):
-    """금속테 안경: 눈 사이 거리에 맞춘 두 알 + 코걸이 + 관자놀이 다리."""
+def glasses(eye_dist, eye_w, eye_h, face_w):
+    """금속테 안경: 두 눈 한가운데에 알을 맞추고 눈 전체(속눈썹 포함)를 덮는 크기 + 코걸이 + 관자놀이 다리."""
     p = Pix()
-    lw = int(round(max(eye_w * 1.25, eye_dist * 0.62)))      # 알 하나 가로
-    lw = max(7, lw)
-    lh = max(6, int(round(lw * 0.72)))
-    cxl, cxr = -eye_dist / 2.0, eye_dist / 2.0
-    glass = (214, 236, 246, 70)
-    shine = (255, 255, 255, 150)
-    for cxe in (cxl, cxr):
-        x0 = int(round(cxe - lw / 2.0))
-        y0 = -int(round(lh * 0.45))
+    lw = int(round(eye_w * 1.42))                      # 알 하나 가로: 눈보다 넉넉하게
+    lw = min(lw, int(eye_dist - 3))                    # 두 알 사이에 코걸이 자리는 남김
+    lw = max(8, lw)
+    lh = max(7, int(round(max(eye_h * 1.5, lw * 0.74))))
+    glass = (208, 232, 244, 56)
+    shine = (255, 255, 255, 130)
+    top = -int(round(lh * 0.5))
+    spans = []
+    for cxe in (-eye_dist / 2.0, eye_dist / 2.0):
+        x0 = int(round(cxe - (lw - 1) / 2.0))
+        y0 = top
         x1, y1 = x0 + lw - 1, y0 + lh - 1
+        spans.append((x0, x1))
+
+        def inside(x, y):
+            if x < x0 or x > x1 or y < y0 or y > y1:
+                return False
+            ex, ey = min(x - x0, x1 - x), min(y - y0, y1 - y)
+            return ex + ey >= 2                       # 모서리 둥글게 (2칸 깎기)
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
-                corner = (x in (x0, x1)) and (y in (y0, y1))
-                if corner:
+                if not inside(x, y):
                     continue
-                edge = x in (x0, x1) or y in (y0, y1)
-                inner_corner = (x in (x0 + 1, x1 - 1)) and (y in (y0 + 1, y1 - 1))
-                if edge or inner_corner:
-                    p.set(x, y, "D" if y > y0 else "s", False)
+                rim = not (inside(x - 1, y) and inside(x + 1, y) and inside(x, y - 1) and inside(x, y + 1))
+                if rim:
+                    p.set(x, y, "s" if y == y0 else "D", False)
                 else:
                     p.set(x, y, glass, False)
-        # 알 위 반사
-        p.set(x0 + 2, y0 + 2, shine, False)
-        p.set(x0 + 3, y0 + 2, shine, False)
-        p.set(x0 + 2, y0 + 3, shine, False)
-        p.set(x0 + 1, y0, "H", False)
+        # 알 위 반사 (왼쪽 위에서 비스듬히)
+        for dx, dy in ((2, 2), (3, 2), (2, 3), (4, 1 + 1), (lw - 4, lh - 3)):
+            if inside(x0 + dx, y0 + dy) and inside(x0 + dx - 1, y0 + dy - 1):
+                p.set(x0 + dx, y0 + dy, shine, False)
         p.set(x0 + 2, y0, "H", False)
-    # 코걸이
-    bx0 = int(round(cxl + lw / 2.0))
-    bx1 = int(round(cxr - lw / 2.0)) - 1
+        p.set(x0 + 3, y0, "H", False)
+    # 코걸이: 알 위쪽 1/3 높이에서 살짝 아치
+    by = top + max(1, int(round(lh * 0.3)))
+    bx0, bx1 = spans[0][1] + 1, spans[1][0] - 1
     for x in range(bx0, bx1 + 1):
-        p.set(x, -int(round(lh * 0.18)), "D", False)
-    # 다리: 알 바깥에서 얼굴 가장자리까지
+        up = 1 if (bx1 - bx0 >= 3 and bx0 < x < bx1) else 0
+        p.set(x, by - up, "D", False)
+    # 다리: 알 바깥에서 얼굴 가장자리(머리카락 밑)까지
+    ty = top + max(1, int(round(lh * 0.3)))
     reach = int(round(face_w / 2.0))
-    for x in range(int(round(cxr + lw / 2.0)), reach + 1):
-        p.set(x, -int(round(lh * 0.2)), "D", False)
-    for x in range(-reach, int(round(cxl - lw / 2.0)) + 1):
-        p.set(x, -int(round(lh * 0.2)), "D", False)
+    for x in range(spans[1][1] + 1, max(reach, spans[1][1] + 1) + 1):
+        p.set(x, ty, "D", False)
+    for x in range(min(-reach, spans[0][0] - 1), spans[0][0]):
+        p.set(x, ty, "D", False)
     return p, (0, 0)
 
 
-def lashes(eye_dist, eye_w):
-    """자석 속눈썹: 눈 위로 길게 뻗은 짙은 속눈썹 + 자석 띠의 은빛 점."""
+def lashes(eye_dist, eye_w, eye_h):
+    """자석 속눈썹: 눈 윗선을 따라 길게 뻗은 짙은 속눈썹 + 자석 띠의 은빛 점."""
     p = Pix()
-    w = max(6, int(round(eye_w * 1.05)))
+    w = max(6, int(round(eye_w * 1.1)))
+    top = -int(round(eye_h * 0.5)) - 1
     for sgn in (-1, 1):
         cxe = sgn * eye_dist / 2.0
-        x0 = int(round(cxe - w / 2.0))
-        top = -int(round(max(3, eye_w * 0.36)))
+        x0 = int(round(cxe - (w - 1) / 2.0))
         for i in range(w):
             x = x0 + i
             p.set(x, top, "n", False)
@@ -705,6 +715,51 @@ def denture():
 
 # ================================================================ 배치
 
+# 맞춤 규칙: 기준점에 놓은 뒤 그림을 보고 한 번 더 다듬는 방법
+#   skin  = 맨살 위에 온전히 올라가도록 가까운 자리로 밀어 맞춤 (패치·패드·센서)
+#   paint = 살 위에만 그려짐 (문신: 속옷·외곽선 위로는 안 보임) + 살이 넓은 쪽으로 맞춤
+#   hair  = 머리카락 위에 온전히 올라가도록 맞춤 (핀·집게)
+FIT = {
+    "nicotine": "skin", "cgm": "skin", "fentanyl": "skin", "magtherapy": "skin", "ecgpad": "skin",
+    "motion": "skin", "insulinpump": "skin",
+    "tattoo_arm": "paint", "tattoo_back": "paint",
+    "bobbypin": "hair", "snapclip": "hair", "hairclaw": "hair",
+}
+SNAP_CELLS = {"skin": 5, "paint": 3, "hair": 4}          # 밀어 맞출 수 있는 최대 거리(칸)
+HIDE_BELOW = 0.42                                         # 옷 밖으로 이만큼도 안 보이면 옷 속에 있는 것으로 침
+
+
+def skin_of(a):
+    rgb = a[:, :, :3].astype(int)
+    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    return (r > 170) & (r - b > 35) & (r >= g) & (g >= b - 5) & (g > 110) & (a[:, :, 3] > 0)
+
+
+def snap_to(mask, target, x, y, reach):
+    """그림 조각(mask)을 (x, y) 근처에서 target 위에 가장 많이 올라가는 자리로 옮깁니다.
+    충분히 올라가는 자리 가운데 가장 가까운 곳을 고릅니다. (dx, dy, 올라간 비율)"""
+    H, W = target.shape
+    h, w = mask.shape
+    n = float(mask.sum()) or 1.0
+    best = (0, 0, -1.0)
+    best_cost = None
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            if dx * dx + dy * dy > reach * reach:
+                continue
+            x0, y0 = x + dx, y + dy
+            gx0, gy0, gx1, gy1 = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
+            if gx1 <= gx0 or gy1 <= gy0:
+                continue
+            on = float((mask[gy0 - y0:gy1 - y0, gx0 - x0:gx1 - x0] & target[gy0:gy1, gx0:gx1]).sum()) / n
+            # 거의 다 올라가면(97%) 더 멀리 갈 이유가 없음 → 거리 벌점
+            cost = -min(on, 0.97) * 1000.0 + (dx * dx + dy * dy) ** 0.5
+            if best_cost is None or cost < best_cost:
+                best_cost = cost
+                best = (dx, dy, on)
+    return best
+
+
 def _wd(L, key, P, default):
     return L.get(key, [default * P, 0])[0] / P
 
@@ -713,19 +768,20 @@ def specs(lms, P):
     """(item_id, anchor, view, Pix, pivot, 기준 좌표, 외곽선 여부) 목록."""
     out = []
 
-    def add(item, anchor, view, made, at=None, dx=0.0, dy=0.0, outline=True):
+    def add(item, anchor, view, made, at=None, dx=0.0, dy=0.0, outline=True, fit=None):
         pz, pivot = made
         L = lms[view]
         key = at or anchor
         if key not in L:
             return
         x, y = L[key][0] + dx * P, L[key][1] + dy * P
-        out.append((item, anchor, view, pz, pivot, (x, y), outline))
+        out.append((item, anchor, view, pz, pivot, (x, y), outline, fit or FIT.get(item)))
 
     F = lms["front"]
     face_w = F["face_w"][0] / P
     eye_dist = abs(F["eye_l"][0] - F["eye_r"][0]) / P
     eye_w = F.get("eye_w", [face_w * 0.2 * P, 0])[0] / P
+    eye_h = F.get("eye_h", [eye_w * 0.7 * P, 0])[0] / P
     for view in ("front", "back"):
         L = lms[view]
         cx = L["cx"][0]
@@ -737,10 +793,11 @@ def specs(lms, P):
                 add(item, "wrist_" + s, view, fn(ww, view))
             aw = int(round(_wd(L, "ankle_w_" + s, P, 12)))
             add("anklet", "ankle_" + s, view, anklet(aw, view), outline=False)
-            hw = _wd(L, "hand_w_" + s, P, 9)
+            fgw = _wd(L, "finger_w_" + s, P, 3)
             for item in ("ring", "couplering"):
-                add(item, "hand_" + s, view, ring(item, hw), at="finger_" + s, dy=-hw * 0.55)
-            add("magnail", "hand_" + s, view, nails(hw, view), at="finger_" + s, dy=-1.0, outline=False)
+                add(item, "hand_" + s, view, ring(item, fgw), at="finger_" + s)
+            nlw = _wd(L, "nail_w_" + s, P, 5)
+            add("magnail", "hand_" + s, view, nails(nlw, view), at="nail_" + s, dy=0.3, outline=False)
             add("earring", "ear_" + s, view, hoop(view), dx=out_dir * 0.3, dy=0.5)
             add("earcuff", "ear_" + s, view, earcuff(), dx=out_dir * 0.4, dy=-3.5)
             add("cartilage", "ear_" + s, view, cartilage(), dx=out_dir * 0.2, dy=-4.5)
@@ -751,15 +808,16 @@ def specs(lms, P):
                 add("motion", "ear_back_" + s, view, motion_patch(), dx=-out_dir * 3.2, dy=3.5)
                 add("cgm", "arm_upper_" + s, view, cgm())
             else:
-                add("nicotine", "arm_upper_" + s, view, patch_square(6))
-                add("pocketphone", "hip_" + s, view, phone(), dx=-out_dir * 2.0, outline=True)
+                uw = _wd(L, "arm_upper_w_" + s, P, 7)
+                add("nicotine", "arm_upper_" + s, view, patch_square(max(3, min(6, int(uw - 0.6)))))
+                add("pocketphone", "hip_" + s, view, phone(), outline=True)
             fw = _wd(L, "forearm_w_" + s, P, 10)
-            add("tattoo_arm", "forearm_" + s, view, tattoo(max(5, int(fw * 0.62)), 20, 7 if s == "r" else 11), outline=False)
+            add("tattoo_arm", "forearm_" + s, view, tattoo(max(4, int(fw * 0.8)), 20, 7 if s == "r" else 11), outline=False)
         hbw = _wd(L, "headband_w", P, 40)
         add("headband", "head_top", view, headband(hbw * 0.96))
         if view == "front":
-            add("glasses", "face", view, glasses(eye_dist, eye_w, face_w), at="eyes", outline=False)
-            add("maglash", "eyes", view, lashes(eye_dist, eye_w), outline=False)
+            add("glasses", "face", view, glasses(eye_dist, eye_w, eye_h, face_w), at="eyes", outline=False)
+            add("maglash", "eyes", view, lashes(eye_dist, eye_w, eye_h), outline=False)
             add("nosepierce", "nose", view, nose_stud(), outline=False)
             add("browpierce", "brow", view, stud_pair(), outline=False)
             add("lippierce", "lip", view, lip_ring(), dx=2.0, dy=1.0, outline=False)
@@ -781,7 +839,12 @@ def specs(lms, P):
     return out
 
 
-def build_all(out_dir, lms, P, imgs, covers):
+# 몸 밖으로 나가도 되는 정도 (귀걸이·머리띠처럼 원래 삐져나오는 물건은 넉넉히)
+OFF_BODY_WARN = {"earring": 0.7, "hearingaid": 0.6, "earcuff": 0.6, "cartilage": 0.6, "headband": 0.5,
+                 "watch": 0.5, "smartwatch": 0.5, "bracelet": 0.5, "rosary": 0.5, "medalert": 0.5, "anklet": 0.5}
+
+
+def build_all(out_dir, lms, P, imgs, covers, overrides=None):
     """액세서리를 구워 acc/ 에 저장하고 배치 정보를 돌려줍니다.
 
     shows[옷] = "full"(다 보임) / "part"(옷에 일부 가림: 가려진 부분을 지운 그림 file_<옷> 사용) / "none"(옷 속)
@@ -793,20 +856,57 @@ def build_all(out_dir, lms, P, imgs, covers):
             os.remove(os.path.join(acc_dir, f))
     placed = []
     H, W = imgs[("body", "front")].shape[:2]
-    for item, anchor, view, pz, pivot, (ax, ay), outline in specs(lms, P):
+    skin = {v: skin_of(imgs[("body", v)]) for v in ("front", "back")}
+    # 외곽선 바로 옆 살은 빼고 맞춤 (패치가 윤곽선에 걸치지 않게)
+    skin_in = {v: ndimage.binary_erosion(skin[v], iterations=max(1, int(P * 0.4))) for v in skin}
+    hair = {}
+    for v in ("front", "back"):
+        st = imgs[("street", v)]
+        hm = (st[:, :, 3] > 0) & ~skin_of(st)
+        chin = int(lms[v].get("chin", lms[v]["neck"])[1])
+        hm[chin:] = False
+        hair[v] = ndimage.binary_erosion(hm, iterations=max(1, int(P * 0.3)))
+    report = []
+    for item, anchor, view, pz, pivot, (ax, ay), outline, fit in specs(lms, P):
         im, org = pz.render(P, outline)
         px = org[0] + (pivot[0] + 0.5) * P
         py = org[1] + (pivot[1] + 0.5) * P
         x, y = int(round(ax - px)), int(round(ay - py))
-        fn = "%s_%s_%s.png" % (item, anchor, view)
-        im.save(os.path.join(acc_dir, fn), optimize=True)
         arr = np.array(im)
         a = arr[:, :, 3] > 40
+        note = ""
+        if fit:
+            target = hair[view] if fit == "hair" else skin_in[view]
+            dx, dy, on = snap_to(a, target, x, y, int(round(SNAP_CELLS[fit] * P)))
+            x, y = x + dx, y + dy
+            note = "%s 맞춤 %+d,%+d (%.0f%%)" % (fit, dx, dy, on * 100)
+            if fit == "paint":
+                gx0, gy0 = max(0, x), max(0, y)
+                gx1, gy1 = min(W, x + im.width), min(H, y + im.height)
+                keep = np.zeros(a.shape, dtype=bool)
+                if gx1 > gx0 and gy1 > gy0:
+                    keep[gy0 - y:gy1 - y, gx0 - x:gx1 - x] = skin[view][gy0:gy1, gx0:gx1]
+                arr[~keep] = 0
+                im = Image.fromarray(arr)
+                a = arr[:, :, 3] > 40
+        ov = (overrides or {}).get("%s@%s@%s" % (item, anchor, view))
+        if ov:
+            x, y = x + int(ov[0]), y + int(ov[1])
+            note += " 수동 %+d,%+d" % (int(ov[0]), int(ov[1]))
+        fn = "%s_%s_%s.png" % (item, anchor, view)
+        im.save(os.path.join(acc_dir, fn), optimize=True)
         entry = {"item": item, "anchor": anchor, "view": view, "file": "acc/" + fn,
                  "pos": [x, y], "size": [im.width, im.height], "shows": {}, "img": im}
         # 그림 안에서 캐릭터 그림과 겹치는 영역
         gx0, gy0 = max(0, x), max(0, y)
         gx1, gy1 = min(W, x + im.width), min(H, y + im.height)
+        n = int(a.sum())
+        # 몸(실루엣) 밖으로 나간 비율: 크면 위치가 어긋났다는 신호
+        on_body = np.zeros(a.shape, dtype=bool)
+        if gx1 > gx0 and gy1 > gy0:
+            sil = (imgs[("body", view)][:, :, 3] > 0) | (imgs[("street", view)][:, :, 3] > 0)
+            on_body[gy0 - y:gy1 - y, gx0 - x:gx1 - x] = sil[gy0:gy1, gx0:gx1]
+        off = 1.0 - (float((a & on_body).sum()) / n if n else 0.0)
         for outfit in ("street", "gown"):
             if item == "pocketphone":
                 entry["shows"][outfit] = "full" if outfit == "gown" else "none"
@@ -814,11 +914,10 @@ def build_all(out_dir, lms, P, imgs, covers):
             cov = np.zeros(a.shape, dtype=bool)
             if gx1 > gx0 and gy1 > gy0:
                 cov[gy0 - y:gy1 - y, gx0 - x:gx1 - x] = covers[(outfit, view)][gy0:gy1, gx0:gx1]
-            n = int(a.sum())
             vis = 1.0 - (float((a & cov).sum()) / n if n else 1.0)
             if vis >= 0.88:
                 entry["shows"][outfit] = "full"
-            elif vis >= 0.15:
+            elif vis >= HIDE_BELOW:
                 entry["shows"][outfit] = "part"
                 clip = arr.copy()
                 clip[cov] = 0
@@ -827,7 +926,10 @@ def build_all(out_dir, lms, P, imgs, covers):
                 entry["file_" + outfit] = "acc/" + fn2
             else:
                 entry["shows"][outfit] = "none"
+        report.append({"key": "%s@%s@%s" % (item, anchor, view), "note": note.strip(), "off_body": round(off, 2),
+                       "warn": off > OFF_BODY_WARN.get(item, 0.34)})
         placed.append(entry)
+    build_all.report = report
     im, org = denture()[0].render(P)
     im.save(os.path.join(acc_dir, "denture.png"), optimize=True)
     return placed

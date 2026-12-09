@@ -15,6 +15,15 @@
 - 옷이 몸을 가린 곳(cover)을 계산해 액세서리가 옷 밖으로 보이는지 판단할 수 있게 합니다.
 - 액세서리 도트 그림을 그림 크기에 맞춰 구워 acc/ 에 넣습니다 (tools/accessories.py).
 - --debug <png> : 기준점과 액세서리를 얹은 확인용 그림.
+- --review <png> : 액세서리 하나하나를 그림 위에 올린 확대 점검표 (tools/fit_review.py).
+
+자동 맞춤 (그림이 바뀌어도 손대지 않고 맞게 붙도록)
+1. 부위 찾기: 눈(흰자), 눈썹, 코, 입, 귀, 목, 어깨, 팔, 손목(가장 가는 줄), 손가락, 손끝, 배꼽, 골반(팔을 뺀 몸통), 발목(가장 가는 줄).
+2. 크기 맞추기: 안경은 눈 크기·눈 사이, 시계·팔찌는 손목 폭, 반지는 손가락 폭, 발찌는 발목 폭, 패치는 팔 폭에 맞춰 그립니다.
+3. 자리 다듬기 (tools/accessories.py 의 FIT): 패치·패드·센서는 맨살 위로, 핀·집게는 머리카락 위로 가까운 자리에 밀어 맞추고,
+   문신은 살 위에만 그려집니다. 옷에 대부분 가린 물건은 옷 속에 있는 것으로 칩니다.
+4. 점검: fit_report.json 에 얼마나 밀었는지·몸 밖으로 나갔는지 기록하고, 어긋난 것은 "! 확인 필요" 로 알려 줍니다.
+   그래도 어긋나면 landmarks_override.json 의 "accessories": {"glasses@face@front": [dx, dy]} 로 그 물건만 밉니다.
 
 입력 파일 이름에 "신체/검사복/일상복", "정면/후면" 이 들어 있어야 합니다.
 """
@@ -186,6 +195,8 @@ def detect(a, view):
     eye_xl, eye_xr = face_cx - face_w * 0.24, face_cx + face_w * 0.24
     mouth = [face_cx, chin_y - face_w * 0.16, face_w * 0.09]
     eye_w = face_w * 0.2
+    eye_h = face_w * 0.14
+    brow_feat = None
     if view == "front":
         y0, y1 = max(top, int(chin_y - face_w * 1.25)), chin_y
         x0, x1 = int(face_l - face_w * 0.1), int(face_r + face_w * 0.1)
@@ -210,29 +221,73 @@ def detect(a, view):
             eye_y = int((e_l["y"] + e_r["y"]) / 2)
             eye_xl, eye_xr = e_l["x"], e_r["x"]
             eye_w = ((e_l["x1"] - e_l["x0"]) + (e_r["x1"] - e_r["x0"])) / 2
-        else:
-            # 눈이 머리카락과 붙어 있으면: 흰자(밝은 무채색)로 찾기
-            rgb = a[:, :, :3].astype(int)
-            white = (rgb.min(axis=2) > 205) & (rgb.max(axis=2) - rgb.min(axis=2) < 30) & m
-            white[:y0] = False
-            white[y1:] = False
-            wy, wx = np.where(white[:, x0:x1])
-            if len(wy) > 6:
-                eye_y = int(np.median(wy))
-                lft = wx[wx + x0 < face_cx]
-                rgt = wx[wx + x0 > face_cx]
-                if len(lft):
-                    eye_xl = x0 + float(np.median(lft))
-                if len(rgt):
-                    eye_xr = x0 + float(np.median(rgt))
+            eye_h = ((e_l["y1"] - e_l["y0"]) + (e_r["y1"] - e_r["y0"])) / 2
+        # 흰자(밝은 무채색)가 보이면 그쪽이 더 정확함: 속눈썹이 머리카락과 붙어 있어도 눈 한가운데를 잡음
+        rgb = a[:, :, :3].astype(int)
+        white = (rgb.min(axis=2) > 200) & (rgb.max(axis=2) - rgb.min(axis=2) < 36) & m
+        wy0, wy1 = int(chin_y - face_w * 0.95), int(chin_y - face_w * 0.42)
+        white[:wy0] = False
+        white[wy1:] = False
+        white[:, :int(face_l)] = False
+        white[:, int(face_r):] = False
+        wlab, wk = ndimage.label(white)
+        def white_eye(sign):
+            # 흰자는 눈동자 때문에 둘로 갈라져 있음 → 가장 큰 조각을 기준으로 같은 눈의 조각을 모두 합침
+            parts = []
+            for i in range(1, wk + 1):
+                yy, xx = np.where(wlab == i)
+                if len(yy) < 3 or sign * (xx.mean() - face_cx) < face_w * 0.06:
+                    continue
+                parts.append((len(yy), xx.min(), xx.max() + 1, yy.min(), yy.max() + 1, xx.mean(), yy.mean()))
+            if not parts:
+                return None
+            big = max(parts)
+            if big[0] < max(6, (face_w * 0.03) ** 2):
+                return None
+            same = [q for q in parts if abs(q[6] - big[6]) < face_w * 0.11 and abs(q[5] - big[5]) < face_w * 0.3]
+            return (sum(q[0] for q in same), min(q[1] for q in same), max(q[2] for q in same),
+                    min(q[3] for q in same), max(q[4] for q in same))
+        w_l, w_r = white_eye(-1), white_eye(1)
+        if w_l and w_r and abs((w_l[3] + w_l[4]) - (w_r[3] + w_r[4])) / 2 < face_w * 0.12:
+            eye_xl, eye_xr = (w_l[1] + w_l[2]) / 2.0, (w_r[1] + w_r[2]) / 2.0
+            eye_y = (w_l[3] + w_l[4] + w_r[3] + w_r[4]) / 4.0
+            eye_w = ((w_l[2] - w_l[1]) + (w_r[2] - w_r[1])) / 2.0
+            eye_h = ((w_l[4] - w_l[3]) + (w_r[4] - w_r[3])) / 2.0
         c = [f for f in feats if abs(f["x"] - face_cx) < face_w * 0.14 and f["y"] > eye_y + (chin_y - eye_y) * 0.45]
         if c:
             f = max(c, key=lambda f: f["area"])
             mouth = [f["x"], f["y"], (f["x1"] - f["x0"]) / 2.0 + 1]
+        # 눈썹: 화면 오른쪽 눈 바로 위의 가로로 긴 덩어리
+        c = [f for f in feats if abs(f["x"] - eye_xr) < eye_w * 0.8 and f["y1"] < eye_y - eye_h * 0.3
+             and f["y"] > eye_y - eye_h * 2.2 and (f["x1"] - f["x0"]) > (f["y1"] - f["y0"]) * 1.5]
+        if c:
+            brow_feat = max(c, key=lambda f: f["area"])
     mouth_x, mouth_y, mouth_w = mouth
     eye_cx = (eye_xl + eye_xr) / 2
-    nose_y = eye_y + (mouth_y - eye_y) * 0.62
-    brow_y = eye_y - (mouth_y - eye_y) * 0.50
+    nose_y = eye_y + (mouth_y - eye_y) * 0.66
+    brow_x, brow_y = eye_xr + eye_w * 0.2, eye_y - max(eye_h * 1.05, face_w * 0.26)
+    if brow_feat:
+        brow_x = brow_feat["x0"] + (brow_feat["x1"] - brow_feat["x0"]) * 0.72
+        brow_y = (brow_feat["y0"] + brow_feat["y1"]) / 2.0
+    elif view == "front":
+        # 눈에서 위로 올라가며: 속눈썹(어두움) → 눈두덩(살) → 눈썹(어두운 얇은 띠)
+        found = []
+        for bx in range(int(eye_xr - eye_w * 0.2), int(eye_xr + eye_w * 0.45), 2):
+            y = int(eye_y - eye_h * 0.5)
+            lim = int(eye_y - face_w * 0.6)
+            while y > lim and not sk[y, bx]:
+                y -= 1
+            while y > lim and sk[y, bx]:
+                y -= 1
+            y_b1 = y
+            while y > lim and not sk[y, bx] and m[y, bx]:
+                y -= 1
+            thick = y_b1 - y
+            if 0 < thick < face_w * 0.09 and y > lim:
+                found.append((bx, (y_b1 + y + 1) / 2.0))
+        if len(found) >= 2:
+            brow_y = float(np.median([f[1] for f in found]))
+            brow_x = float(found[int(len(found) * 0.7)][0])
 
     # ---- 귀: 눈~입 높이에서 가장 바깥쪽 살색 덩어리
     def ear(side):
@@ -273,16 +328,22 @@ def detect(a, view):
     head_l, head_r = edge(hm_y)
     L["head_w"] = [head_r - head_l, 0]
     L["hair_back"] = [cx, top + head_h * (0.52 if view == "back" else 0.2)]
-    sy = int(eye_y - face_w * 0.28) if view == "front" else int(top + head_h * 0.55)
+    sy = int(eye_y - face_w * 0.34) if view == "front" else int(top + head_h * 0.55)
     sl, sr = edge(sy)
-    L["hair_side_sl"] = [sl + (sr - sl) * 0.13, sy]
-    L["hair_side_sr"] = [sr - (sr - sl) * 0.13, sy]
+    if view == "front":
+        # 실핀·똑딱핀: 관자놀이 옆 머리카락 위 (머리 가장자리 말고 얼굴 쪽으로)
+        L["hair_side_sl"] = [sl + (face_l - sl) * 0.72, sy]
+        L["hair_side_sr"] = [sr - (sr - face_r) * 0.72, sy]
+    else:
+        L["hair_side_sl"] = [sl + (sr - sl) * 0.22, sy]
+        L["hair_side_sr"] = [sr - (sr - sl) * 0.22, sy]
     L["face"] = [eye_cx, eye_y]
     L["eyes"] = [eye_cx, eye_y]
     L["eye_sl"] = [eye_xl, eye_y]
     L["eye_sr"] = [eye_xr, eye_y]
     L["eye_w"] = [eye_w, 0]
-    L["brow"] = [eye_xr + eye_w * 0.25, brow_y]
+    L["eye_h"] = [eye_h, 0]
+    L["brow"] = [brow_x, brow_y]
     L["nose"] = [eye_cx + face_w * 0.045, nose_y]
     L["lip"] = [mouth_x, mouth_y]
     L["mouth_w"] = [mouth_w, 0]
@@ -312,7 +373,10 @@ def detect(a, view):
     L["shoulder_sr"] = [shr, sh_y]
 
     # ---- 팔: 바깥 윤곽에서 안쪽으로, 외곽선을 지나 살색이 끝날 때까지
-    def arm_span(y, side):
+    cell = h / 277.0                 # 그림 도트 한 칸 (대략)
+
+    def arm_parts(y, side):
+        """바깥 윤곽에서 안쪽으로: (바깥 외곽선 시작, 살 시작, 살 끝, 안쪽 외곽선 끝). 화면 왼쪽 → 오른쪽 순서로 돌려줌."""
         row_m, row_d = m[int(y)], dk[int(y)]
         xs_ = np.where(row_m)[0]
         if not len(xs_):
@@ -324,11 +388,37 @@ def detect(a, view):
         while 0 <= x < W and row_m[x] and row_d[x] and n < h * 0.02:
             x += step
             n += 1
+        s0 = x
         n = 0
         while 0 <= x < W and row_m[x] and not row_d[x] and n < h * 0.075:
             x += step
             n += 1
-        return (min(x0, x), max(x0, x))
+        s1 = x - step
+        n = 0
+        while 0 <= x < W and row_m[x] and row_d[x] and n < h * 0.012:
+            x += step
+            n += 1
+        x1 = x - step
+        if side == "l":
+            return (x0, s0, s1, x1)
+        return (x1, s1, s0, x0)
+
+    def arm_span(y, side):
+        """팔(손목)의 살 부분: 띠·패치를 살 한가운데에 맞추기 위한 구간."""
+        q = arm_parts(y, side)
+        if q is None:
+            return None
+        return (q[1], q[2])
+
+    def band_w(y, side, s):
+        """팔찌·시계 띠 폭: 살 폭 + 양쪽 외곽선을 한 칸씩 덮음."""
+        return (s[1] - s[0]) + 2.0 * cell
+
+    def soft_spans(y, xa, xb):
+        """외곽선이 아닌(살·그늘) 구간들."""
+        xa, xb = max(0, int(xa)), min(W, int(xb))
+        row = m[int(y), xa:xb] & ~dk[int(y), xa:xb]
+        return [(a_ + xa, b_ + xa) for a_, b_ in spans(row)]
 
     hand_len = h * 0.068
     for side in ("l", "r"):
@@ -347,36 +437,72 @@ def detect(a, view):
             tip = top + int(h * 0.63)
         wy = int(tip - hand_len * 1.16)
         ws = arm_span(wy, side)
-        if ws is None or ws[1] - ws[0] < h * 0.012:
+        if ws is None or ws[1] - ws[0] < h * 0.008:
             e = edge(wy)
-            ws = (e[0], e[0] + int(h * 0.035)) if side == "l" else (e[1] - int(h * 0.035), e[1])
-        L["wrist_s" + side] = [(ws[0] + ws[1]) / 2, wy]
-        L["wrist_w_s" + side] = [ws[1] - ws[0], 0]
+            ws = (e[0], e[0] + int(h * 0.03)) if side == "l" else (e[1] - int(h * 0.03), e[1])
+        # 손목은 그 근처에서 가장 가는 줄
+        best = (ws[1] - ws[0], wy, ws)
+        for yy in range(int(wy - hand_len * 0.25), int(wy + hand_len * 0.2)):
+            q = arm_span(yy, side)
+            if q and h * 0.008 < q[1] - q[0] < best[0]:
+                best = (q[1] - q[0], yy, q)
+        _, wy, ws = best
+        L["wrist_s" + side] = [(ws[0] + ws[1]) / 2.0, wy]
+        L["wrist_w_s" + side] = [band_w(wy, side, ws), 0]
         hy = tip - hand_len * 0.5
+        hq = arm_parts(hy, side)
         hs = arm_span(hy, side) or ws
-        L["hand_s" + side] = [(hs[0] + hs[1]) / 2, hy]
+        # 손 전체 폭: 바깥 윤곽에서 손가락이 끝나는 곳까지 (허벅지 살은 넓어서 제외)
+        o_edge = edge(hy)[0] if side == "l" else edge(hy)[1]
+        reach = h * 0.062
+        def near_spans(y, o):
+            # 바깥 윤곽에서 reach 안에서 시작하는 좁은 구간만 (넓은 허벅지 살은 빠짐)
+            if side == "l":
+                return [q for q in soft_spans(y, o, o + reach * 2.2) if q[0] <= o + reach and q[1] - q[0] <= h * 0.036]
+            return [q for q in soft_spans(y, o - reach * 2.2, o + 1) if q[1] >= o - reach and q[1] - q[0] <= h * 0.036]
+        fingers = [q for q in near_spans(hy, o_edge) if q[1] - q[0] >= cell * 1.2]
+        if fingers:
+            hs = (min(q[0] for q in fingers), max(q[1] for q in fingers))
+        L["hand_s" + side] = [(hs[0] + hs[1]) / 2.0, hy]
         L["hand_w_s" + side] = [hs[1] - hs[0], 0]
-        L["hand_tip_s" + side] = [(hs[0] + hs[1]) / 2, tip]
-        # 손가락 끝: 손끝 바로 위 줄에서 손 안쪽 절반의 가운데
-        fy = tip - h * 0.012
-        fs = arm_span(fy, side) or hs
-        L["finger_s" + side] = [(fs[0] + fs[1]) / 2, fy]
+        L["hand_tip_s" + side] = [(hs[0] + hs[1]) / 2.0, tip]
+        # 손끝(손톱 자리): 손끝 바로 위 줄의 살 구간
+        ny = tip - h * 0.012
+        o2 = edge(ny)[0] if side == "l" else edge(ny)[1]
+        tips = [q for q in near_spans(ny, o2) if q[1] - q[0] >= cell * 1.2]
+        ts = max(tips, key=lambda q: q[1] - q[0]) if tips else hs
+        L["nail_s" + side] = [(ts[0] + ts[1]) / 2.0, ny]
+        L["nail_w_s" + side] = [ts[1] - ts[0], 0]
+        # 반지 낄 손가락: 손 가운데 높이에서 손끝으로 이어지는 손가락 한 줄
+        wide = [q for q in fingers if q[1] - q[0] >= cell * 2.2] or fingers
+        fs = min(wide, key=lambda q: abs((q[0] + q[1]) / 2.0 - (ts[0] + ts[1]) / 2.0)) if wide else hs
+        L["finger_s" + side] = [(fs[0] + fs[1]) / 2.0, hy]
+        L["finger_w_s" + side] = [fs[1] - fs[0], 0]
         for key, f in (("arm_upper", 0.30), ("forearm", 0.74)):
             y = sh_y + (wy - sh_y) * f
-            s = arm_span(y, side) or ws
-            L[key + "_s" + side] = [(s[0] + s[1]) / 2, y]
-            L[key + "_w_s" + side] = [s[1] - s[0], 0]
+            sp_ = arm_span(y, side) or ws
+            L[key + "_s" + side] = [(sp_[0] + sp_[1]) / 2.0, y]
+            L[key + "_w_s" + side] = [sp_[1] - sp_[0], 0]
 
     # ---- 다리와 발목
-    ay = int(bot - h * 0.078)
-    for side in ("l", "r"):
-        sp = [s for s in spans(m[ay]) if s[1] - s[0] > h * 0.012]
+    def leg_spans(y):
+        sp = [q for q in spans(m[int(y)]) if q[1] - q[0] > h * 0.012]
         if len(sp) < 2:
-            e = edge(ay)
-            sp = [(e[0], int(cx) - 2), (int(cx) + 2, e[1])]
-        s = sp[0] if side == "l" else sp[-1]
-        L["ankle_s" + side] = [(s[0] + s[1]) / 2, ay]
-        L["ankle_w_s" + side] = [s[1] - s[0], 0]
+            e_ = edge(y)
+            sp = [(e_[0], int(cx) - 2), (int(cx) + 2, e_[1])]
+        return sp
+    for side in ("l", "r"):
+        # 발목: 발 위에서 다리가 가장 가늘어지는 줄
+        best = None
+        for yy in range(int(bot - h * 0.105), int(bot - h * 0.05)):
+            sp = leg_spans(yy)
+            q = sp[0] if side == "l" else sp[-1]
+            wq = q[1] - q[0]
+            if best is None or wq <= best[0]:
+                best = (wq, yy, q)
+        wq, ay, q = best
+        L["ankle_s" + side] = [(q[0] + q[1]) / 2.0, ay]
+        L["ankle_w_s" + side] = [wq, 0]
 
     # ---- 몸통
     crotch = top + h * 0.535
@@ -400,8 +526,21 @@ def detect(a, view):
             navel = [best[1], best[2]]
     L["belly"] = navel
     e = edge(top + h * 0.56)
-    L["hip_sl"] = [cx - (cx - e[0]) * 0.62, top + h * 0.50]
-    L["hip_sr"] = [cx + (e[1] - cx) * 0.62, top + h * 0.50]
+    # 골반: 팔·손을 뺀 몸통 폭 (가운데에서 바깥으로 가다 처음 만나는 외곽선까지)
+    def torso_half(y, step):
+        x = int(cx)
+        n = 0
+        while 0 < x < W - 1 and m[int(y), x] and not (dk[int(y), x] and n > h * 0.04) and n < h * 0.14:
+            x += step
+            n += 1
+        return n
+    hy = top + h * 0.50
+    halves_l = [torso_half(hy + d, -1) for d in range(-int(h * 0.01), int(h * 0.01) + 1, 2)]
+    halves_r = [torso_half(hy + d, 1) for d in range(-int(h * 0.01), int(h * 0.01) + 1, 2)]
+    hl, hr = float(np.median(halves_l)), float(np.median(halves_r))
+    L["hip_w"] = [hl + hr, 0]
+    L["hip_sl"] = [cx - hl * 0.66, hy]
+    L["hip_sr"] = [cx + hr * 0.66, hy]
     L["thigh"] = [cx - (cx - e[0]) * 0.5, top + h * 0.62]
     L["knee"] = [cx - (cx - e[0]) * 0.5, top + h * 0.735]
     L["foot"] = [cx, bot - h * 0.02]
@@ -479,6 +618,7 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--keep-source", default=None, help="원본을 새 이름으로 복사해 둘 폴더")
     ap.add_argument("--debug", default=None)
+    ap.add_argument("--review", default=None, help="액세서리 맞춤 점검표(확대 컷 모음) PNG 를 여기에 저장")
     args = ap.parse_args()
     files = []
     for i in args.inputs:
@@ -529,11 +669,14 @@ def main():
 
     lms = {v: detect(imgs[("body", v)], v) for v in VIEWS.values()}
     ov_path = os.path.join(out_dir, "landmarks_override.json")
+    acc_ov = {}
     if os.path.exists(ov_path):
         ov = json.load(open(ov_path, encoding="utf-8"))
         for v in ov:
             if v in lms:
                 lms[v].update(ov[v])
+        # "accessories": {"glasses@face@front": [dx, dy]} = 그 액세서리만 그림 픽셀 단위로 더 밀기
+        acc_ov = ov.get("accessories", {})
     h = lms["front"]["foot_bottom"][1] - lms["front"]["top"][1]
     art_px = float(lms["front"].get("art_px", [h / 277.0])[0])
 
@@ -546,7 +689,7 @@ def main():
         covers[(o, v)] = cov
         Image.fromarray(np.where(cov, 255, 0).astype(np.uint8)).save(os.path.join(out_dir, fname(o, v).replace(".png", "_cover.png")), optimize=True)
 
-    placed = ACC.build_all(out_dir, lms, art_px, imgs, covers)
+    placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov)
     meta = {
         "id": args.id, "name": args.name, "sex": args.sex, "age": args.age, "tag": tag,
         "size": [int(imgs[("body", "front")].shape[1]), int(imgs[("body", "front")].shape[0])],
@@ -562,6 +705,14 @@ def main():
     json.dump({"characters": tags}, open(os.path.join(chars_dir, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     if args.debug:
         debug_png(imgs, lms, placed, args.debug)
+    rep = getattr(ACC.build_all, "report", [])
+    json.dump(rep, open(os.path.join(out_dir, "fit_report.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    for r in rep:
+        if r["warn"]:
+            print("  ! 확인 필요:", r["key"], "몸 밖 %.0f%%" % (r["off_body"] * 100), r["note"])
+    if args.review:
+        import subprocess
+        subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fit_review.py"), out_dir, args.review])
     print("OK", out_dir, meta["size"], "art_px", meta["art_px"], "accessories", len(placed))
 
 

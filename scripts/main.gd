@@ -578,6 +578,12 @@ func _shots() -> void:
 	await _wait(0.5)
 	st.yaw = 0.0
 	st.yaw_target = 0.0
+	# 자동 맞춤 확인: 얼굴·손·발 액세서리 확대 컷
+	st._zoom_to(4.2, st.size * Vector2(0.5, 0.165))
+	await _wait(0.6)
+	await _snap("05a_fit_face")
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.4)
 	# 확대해도 돋보기 크기는 그대로
 	st._zoom_to(2.6, st.size * Vector2(0.5, 0.16))
 	await _wait(0.6)
@@ -694,6 +700,15 @@ func _shots() -> void:
 	w.board.set_patient(wp, DB.stage_of(12))
 	await _wait(0.6)
 	await _snap("18_weird")
+	# 운영자 모드: 하루 스킵 버튼 → 바로 근무 종료
+	var skipped := [false]
+	w.day_over.connect(func(): skipped[0] = true)
+	w.running = true
+	w.busy = false
+	if w.skip_btn:
+		await _tap(w.skip_btn.global_position + w.skip_btn.size * 0.5)
+		await _wait(0.9)
+	print("INPUT day skip button: ", skipped[0], "  running=", w.running)
 	# 급여명세서, 브리핑, 매뉴얼
 	Game.s["log"] = [{"name": "서하윤", "kind": "destroyed", "missed": ["검사복 환복 안 함", "손목시계"], "delta": -18000}]
 	Game.s["day_income"] = 54000

@@ -58,6 +58,7 @@ AI 부정 시험으로 무자격자가 자격자로 둔갑한 디스토피아 �
 | `scripts/chars/` | 캐릭터 그림 세트 보관소 (`assets/characters/<번호_이름_나이>/`) |
 | `scripts/work/` | 근무 화면: 두께 있는 보드형 캐릭터 무대, 촬영 연출(베드·MRI 기계·판 파손), 차트 보드판, 돋보기, HUD |
 | `tools/prep_character.py` | 받은 캐릭터 그림 6장을 정리하고 기준점·액세서리를 자동으로 맞춰 붙이는 도구 |
+| `tools/fit_review.py` | 액세서리가 얼굴·몸 부위에 잘 맞았는지 확대 컷으로 모아 보는 점검표 도구 |
 | `scripts/story/` | 도트 컷 그림과 레터박스 스토리 재생 |
 | `scripts/ranking/` | 랭킹 인터페이스와 로컬 저장 구현 (온라인 백엔드는 미정) |
 | `assets/brand/` | 아이콘 로고, 글자 로고, AI 글라스 도트 |

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bdm5eeuv6t56h"
-path="res://.godot/imported/smartwatch_wrist_r_back_street.png-2a605a94124ec7f62fb42df9f5df687e.ctex"
+uid="uid://dgpgb5xrbkpe3"
+path="res://.godot/imported/ring_hand_l_back_gown.png-3e4d692a4852c1d69439f20ebad5ab3f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/01_서하윤_22/acc/smartwatch_wrist_r_back_street.png"
-dest_files=["res://.godot/imported/smartwatch_wrist_r_back_street.png-2a605a94124ec7f62fb42df9f5df687e.ctex"]
+source_file="res://assets/characters/01_서하윤_22/acc/ring_hand_l_back_gown.png"
+dest_files=["res://.godot/imported/ring_hand_l_back_gown.png-3e4d692a4852c1d69439f20ebad5ab3f.ctex"]
 
 [params]
 

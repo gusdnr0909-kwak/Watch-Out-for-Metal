@@ -22,6 +22,7 @@ var l_pen: Label
 var l_disc: Label
 var save_icon: Label
 var glasses_btn: Button
+var skip_btn: Button
 var glasses_anim: Control
 var toasts: VBoxContainer
 var pause_layer: Control
@@ -100,15 +101,20 @@ func _build_hud() -> void:
 	var pa := UI.button(hud, "Ⅱ", "plain", 16)
 	UI.place(pa, Vector2(1280 - 36, 9), Vector2(30, 32))
 	pa.pressed.connect(func(): _set_paused(true))
+	# 운영자 모드: 하루 스킵 (출근 모드에서만. 지금 하루를 바로 끝내고 급여명세서로)
+	if DB.OPERATOR_MODE and Game.mode != "radio":
+		skip_btn = UI.button(hud, "하루 스킵 ▶▶", "plain", 14)
+		UI.place(skip_btn, Vector2(1280 - 92 - 124, 9), Vector2(116, 32))
+		skip_btn.pressed.connect(_skip_day)
 	# 안경집 (멍청이 월드 엔딩 뒤 해금: 확정)
 	glasses_btn = UI.button(self, "", "dark", 14)
-	UI.place(glasses_btn, Vector2(968, 11), Vector2(94, 30))
+	UI.place(glasses_btn, Vector2(960, 11), Vector2(94, 30))
 	glasses_btn.text = "안경집"
 	glasses_btn.pressed.connect(_toggle_glasses)
 	glasses_btn.visible = false
 	glasses_anim = Control.new()
 	glasses_anim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glasses_anim.position = Vector2(968, 41)
+	glasses_anim.position = Vector2(960, 41)
 	glasses_anim.size = Vector2(94, 90)
 	glasses_anim.draw.connect(_draw_glasses)
 	add_child(glasses_anim)
@@ -392,16 +398,29 @@ func _after(r: Dictionary) -> void:
 	_next()
 
 
-func _end_day() -> void:
+## 운영자 모드: 남은 시간과 상관없이 오늘 근무를 바로 끝냅니다 (보던 환자는 시간 종료와 똑같이 처리)
+func _skip_day() -> void:
+	if not running:
+		return
+	if paused:
+		_set_paused(false)
+	mag.dock()
+	_set_dim(false)
+	_end_day(0.5)
+
+
+func _end_day(wait: float = 1.4) -> void:
 	running = false
 	busy = true
+	if skip_btn:
+		skip_btn.disabled = true
 	if Game.s.get("in_patient", false) and not p.is_empty():
 		Game.finish_patient("timeout", p)
 	stage.clear()
 	Sfx.play("alarm", 1.2, -4.0)
 	toast("근무 종료!", UI.INK, 2.0)
 	Game.set_time_left(0.0)
-	get_tree().create_timer(1.4).timeout.connect(func(): day_over.emit())
+	get_tree().create_timer(wait).timeout.connect(func(): day_over.emit())
 
 
 func _toggle_glasses() -> void:

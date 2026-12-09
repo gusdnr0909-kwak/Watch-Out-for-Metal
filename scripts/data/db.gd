@@ -38,6 +38,8 @@ static func pay_per_patient(day: int) -> int:
 
 ## 겹쳐 입기 기믹 스위치. 지금은 꺼 둠: 신체+검사복 합성 그림을 받은 뒤 켭니다 (2026-12-09 사용자)
 const LAYERED_ENABLED := false
+## 운영자 모드: 개발·점검용 버튼(하루 스킵)을 보여 줍니다. 출시 전에 false 로. (2026-12-09 사용자)
+const OPERATOR_MODE := true
 
 ## 틀니 (2026-12-09 사용자): 50대 이상만. 차트에 적히지 않고, 입이 3초에 한 번 꾸물거림
 const DENTURE_MIN_AGE := 50
