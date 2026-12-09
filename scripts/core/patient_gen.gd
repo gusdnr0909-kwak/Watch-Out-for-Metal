@@ -15,6 +15,7 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		"items": [], "reasons": [], "refer": false, "important": [],
 		"cards": [], "card_note": "", "labs": {}, "quest": [], "history": [],
 		"contrast": false, "changed": false, "touches": 0,
+		"vendor": {"need": false, "ok": false, "called": false, "say": ""},
 	}
 	_appearance(p, rng, char_tag)
 	if weird:
@@ -160,6 +161,9 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 	for it in DB.ITEMS:
 		if int(it["stage"]) <= stage and int(p["age"]) >= int(it.get("min_age", 0)):
 			pool.append(it)
+			if p["sex"] == "F":
+				for k in int(it.get("female_boost", 1)) - 1:
+					pool.append(it)
 	var tries := 0
 	while p["items"].size() < n and tries < 80:
 		tries += 1
@@ -167,6 +171,8 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 		var anchors: Array = it["anchors"]
 		var anchor: String = _pick(anchors, rng)
 		if used.has(anchor) or used.has("id_" + it["id"]):
+			continue
+		if p["sex"] == "M" and it.has("male_rate") and rng.randf() > float(it["male_rate"]):
 			continue
 		# 이 캐릭터 그림에 맞춰 만들어 둔 액세서리만 (tools/prep_character.py)
 		if not CharLib.has_acc(cs, it["id"], anchor):
@@ -367,12 +373,24 @@ static func _add_active(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	var imp: Dictionary = _pick(pool, rng)
 	var line := _implant_line(p, imp, rng)
 	p["history"].append(line)
+	# 카드가 MR Conditional 인 전기 이식기기 = 장비회사 콜 대상 (2026-12-10 사용자).
+	# 직원이 된다고 하면 촬영이 정답, 안 된다고 하면 이관이 정답. 구형(MR Unsafe)·카드 없음은 콜 없이 이관.
+	var label := "MR Conditional"
+	if imp.get("card", false) and rng.randf() < DB.LEGACY_UNSAFE_CHANCE:
+		label = "MR Unsafe"
 	if imp.get("card", false):
 		var model: String = imp["model"] % rng.randi_range(1, 9) if "%d" in imp["model"] else imp["model"]
 		p["cards"].append({"holder": p["name"], "birth": p["birth"], "device": imp["name"], "model": model,
-			"label": "MR Conditional", "issued": "%d-%02d" % [rng.randi_range(max(2010, NOW_YEAR - int(p["age"]) + 1), 2025), rng.randi_range(1, 12)], "flaw": ""})
-	_add_reason(p, line, imp["anchor"], "explode", "전기 이식기기")
+			"label": label, "issued": "%d-%02d" % [rng.randi_range(max(2010, NOW_YEAR - int(p["age"]) + 1), 2025), rng.randi_range(1, 12)], "flaw": ""})
 	p["important"].append(line)
+	if imp.get("card", false) and label == "MR Conditional" and DB.VENDOR_LINES.has(imp["id"]):
+		var ok := rng.randf() < DB.VENDOR_OK_CHANCE
+		var lines: Array = DB.VENDOR_LINES[imp["id"]]["ok" if ok else "no"]
+		p["vendor"] = {"need": true, "ok": ok, "called": false, "device": imp["name"], "say": _pick(lines, rng)}
+		if not ok:
+			_add_reason(p, line, imp["anchor"], "explode", "장비회사 확인: 촬영 불가")
+		return
+	_add_reason(p, line, imp["anchor"], "explode", "전기 이식기기")
 
 
 static func _add_foreign(p: Dictionary, rng: RandomNumberGenerator) -> void:

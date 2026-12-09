@@ -42,6 +42,37 @@ const LAYERED_ENABLED := false
 const OPERATOR_MODE := true
 
 ## 틀니 (2026-12-09 사용자): 50대 이상만. 차트에 적히지 않고, 입이 3초에 한 번 꾸물거림
+## 원장 뇌물 (2026-12-10 사용자): 다음 출근 전에 30만 원을 내고 징계 1회 삭제, 하루 한 번
+const BRIBE_COST := 300000
+## 장비회사 콜이 열리는 단계 (11일차 = 전기 이식기기가 나오기 시작하는 날. Claude 제안, 사용자 확인 전)
+const VENDOR_STAGE := 4
+const VENDOR_CALL_SEC := 2.4          # 통화에 걸리는 시간 (근무 시계는 계속 흐름)
+const VENDOR_OK_CHANCE := 0.5
+const LEGACY_UNSAFE_CHANCE := 0.15    # 전기 이식기기 카드가 구형(MR Unsafe)일 확률: 콜 없이 이관
+
+## 장비회사 직원의 답 (실제 MR Conditional 조건을 단순화).
+## 박동기·제세동기: 본체와 리드가 모두 조건부 모델인지, 이식 6주, 배터리 교체 시기, 끊어지거나 남겨진 리드.
+## 인공와우: 내부 자석과 고정 밴드. 자극기: 구성·임피던스·MRI 모드. 펌프·션트: 촬영 뒤 점검.
+const VENDOR_LINES := {
+	"pacemaker": {"ok": ["본체랑 리드 모두 조건부 모델 맞습니다. MRI 모드로 바꿔 드렸어요. 찍으셔도 됩니다."],
+		"no": ["리드가 조건부 모델이 아니네요. 촬영 안 됩니다.", "이식한 지 6주가 안 됐습니다. 지금은 안 됩니다.", "배터리 교체 시기라 MRI 모드 전환이 안 됩니다."]},
+	"icd": {"ok": ["조건 다 맞습니다. 충격 치료 꺼 두었으니 찍으셔도 됩니다."],
+		"no": ["예전 리드가 몸에 남아 있는 분입니다. 촬영 안 됩니다.", "리드 하나가 끊어져 있어요. 촬영 안 됩니다.", "이식한 지 6주가 안 됐습니다."]},
+	"cochlear": {"ok": ["전용 고정 밴드 채우면 1.5T까지 됩니다. 찍으셔도 됩니다."],
+		"no": ["이 모델은 내부 자석을 먼저 빼야 합니다. 오늘은 안 됩니다.", "촬영이 금지된 모델입니다."]},
+	"dbs": {"ok": ["전신 촬영 되는 구성이고 저항값도 정상입니다. 찍으셔도 됩니다."],
+		"no": ["저항값이 비정상으로 나옵니다. 촬영 안 됩니다.", "조건이 확인 안 되는 구성입니다. 촬영 안 됩니다."]},
+	"scs": {"ok": ["MRI 모드로 바꿨습니다. 찍으셔도 됩니다."],
+		"no": ["리드 위치가 조건 밖입니다. 촬영 안 됩니다.", "MRI 모드가 없는 구형 모델입니다."]},
+	"vns": {"ok": ["출력을 0으로 맞췄습니다. 찍으셔도 됩니다."],
+		"no": ["이 모델은 오늘 검사 부위가 금지 구역입니다.", "리드만 남은 상태라 조건 확인이 안 됩니다."]},
+	"pump": {"ok": ["촬영 가능합니다. 끝나면 펌프 점검만 잡아 주세요."],
+		"no": ["촬영이 금지된 모델입니다.", "약이 가득 찬 상태라 오늘은 안 됩니다."]},
+	"shunt": {"ok": ["촬영 가능합니다. 끝나고 밸브 압력만 다시 확인하면 됩니다."],
+		"no": ["자석에 설정이 바뀌는 구형 밸브입니다. 재설정 장비가 없으면 안 됩니다."]},
+}
+const VENDOR_NONE_LINES := ["저희 쪽에 확인할 기기가 없는데요?", "그건 저희 제품이 아닙니다.", "등록된 기기가 없습니다. 카드를 다시 봐 주세요."]
+
 const DENTURE_MIN_AGE := 50
 const DENTURE_CHANCE := 0.3
 
@@ -79,6 +110,7 @@ const PART_NAME := {
 # action: remove(빼기) / peel(떼기) / cool(찬 물수건)
 # destroy: projectile / explode / burn
 # shape: watch band ring chain pendant stud hoop glasses headband clip pin device patch disc tattoo phone lashes
+# male_rate: 남성 환자에게는 이 확률로만 통과 / female_boost: 여성 환자에게는 뽑힐 몫이 이만큼 배 (2026-12-10 사용자: 헤어집게·속눈썹은 여성에게 자주, 남성에게 드물게)
 # min_age: 이 나이부터만 나옴 (어린이에게 문신·니코틴 패치·피어싱이 붙지 않도록. Claude 판단, 사용자 확인 전)
 const ITEMS := [
 	{"id": "watch", "name": "손목시계", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "watch", "color": "#c9ced3", "destroy": "projectile", "action": "remove"},
@@ -94,7 +126,7 @@ const ITEMS := [
 	{"id": "earcuff", "min_age": 13, "name": "이어커프", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
 	{"id": "glasses", "name": "금속테 안경", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#8c949c", "destroy": "projectile", "action": "remove"},
 	{"id": "headband", "name": "금속 머리띠", "stage": 0, "layer": "outer", "anchors": ["head_top"], "shape": "headband", "color": "#b8bec4", "destroy": "projectile", "action": "remove"},
-	{"id": "hairclaw", "name": "헤어집게", "stage": 0, "layer": "outer", "anchors": ["hair_back"], "shape": "clip", "color": "#7b6a5a", "destroy": "projectile", "action": "remove"},
+	{"id": "hairclaw", "male_rate": 0.12, "female_boost": 2, "name": "헤어집게", "stage": 0, "layer": "outer", "anchors": ["hair_back"], "shape": "clip", "color": "#7b6a5a", "destroy": "projectile", "action": "remove"},
 	{"id": "anklet", "min_age": 13, "name": "발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_r", "ankle_l"], "shape": "band", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
 	{"id": "bobbypin", "name": "실핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_r", "hair_side_l", "hair_back"], "shape": "pin", "color": "#3a3330", "destroy": "projectile", "action": "remove"},
 	{"id": "snapclip", "name": "똑딱핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_l", "hair_side_r"], "shape": "pin", "color": "#e07a8a", "destroy": "projectile", "action": "remove"},
@@ -112,7 +144,7 @@ const ITEMS := [
 	{"id": "cgm", "name": "연속혈당측정기", "stage": 2, "layer": "under", "anchors": ["arm_upper_l", "arm_upper_r"], "shape": "disc", "color": "#f2f4f5", "destroy": "burn", "action": "peel"},
 	{"id": "insulinpump", "name": "인슐린 펌프", "stage": 2, "layer": "under", "anchors": ["belly"], "shape": "device", "color": "#5a6470", "destroy": "explode", "action": "peel"},
 	{"id": "ecgpad", "name": "심전도 패드", "stage": 2, "layer": "under", "anchors": ["chest"], "shape": "disc", "color": "#f4f6f7", "destroy": "burn", "action": "peel"},
-	{"id": "maglash", "min_age": 15, "name": "자석 속눈썹", "stage": 2, "layer": "outer", "anchors": ["eyes"], "shape": "lashes", "color": "#141414", "destroy": "projectile", "action": "remove"},
+	{"id": "maglash", "min_age": 15, "male_rate": 0.12, "female_boost": 2, "name": "자석 속눈썹", "stage": 2, "layer": "outer", "anchors": ["eyes"], "shape": "lashes", "color": "#141414", "destroy": "projectile", "action": "remove"},
 	{"id": "magtherapy", "min_age": 15, "name": "자석 치료 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "disc", "color": "#c0444a", "destroy": "burn", "action": "peel"},
 	{"id": "tattoo_arm", "min_age": 19, "name": "팔의 대형 검은 문신", "stage": 2, "layer": "outer", "anchors": ["forearm_r", "forearm_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
 	{"id": "tattoo_back", "min_age": 19, "name": "등의 대형 검은 문신", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
@@ -256,8 +288,8 @@ const BRIEFINGS := {
 		"points": ["보드판에 문진표가 추가됩니다", "약물 패치, 혈당측정기, 심전도 패드는 눌러서 떼기", "큰 검은 문신은 눌러서 찬 물수건 조치", "반영구 눈썹·아이라인은 조치하지 않아도 됩니다"]},
 	7: {"who": "영상의학과 전문의", "title": "몸속 이식물과 안전 라벨", "line": "찍을지 말지 최종 책임은 내가 져. 근데 카드 확인은 네 손이야. 금속이라고 다 돌려보내면 그것도 사고고.",
 		"points": ["보드판에 이식물 카드가 추가됩니다", "MR Safe / MR Conditional 이면 촬영", "MR Unsafe, 확인 불가, 카드 없음이면 이관"]},
-	11: {"who": "심장기기 간호사와 의학물리학자", "title": "전기로 움직이는 이식기기", "line": "박동기, 인공와우, 자극기. 카드에 Conditional이라 써 있어도 우리 확인 없이 찍으면 안 돼요.",
-		"points": ["전기로 움직이는 이식기기는 카드와 상관없이 늘 이관", "구형 뇌동맥류 클립, 모델 불명도 이관", "그 외 전기 없는 이식물은 지금처럼 카드로 판단"]},
+	11: {"who": "심장기기 간호사와 의학물리학자", "title": "전기로 움직이는 이식기기", "line": "박동기, 인공와우, 자극기. 카드에 Conditional이라 써 있어도 조건이 맞는지는 만든 회사만 알아요. 전화 한 통이면 됩니다.",
+		"points": ["전기로 움직이는 이식기기 카드가 MR Conditional이면 [장비회사 콜]로 확인", "된다고 하면 촬영, 안 된다고 하면 이관. 콜 없이 촬영하거나 이관하면 패널티", "카드가 없거나 MR Unsafe, 리드선만 남은 경우는 콜 없이 이관", "구형 뇌동맥류 클립, 모델 불명도 이관. 전기 없는 이식물은 지금처럼 카드로 판단"]},
 	15: {"who": "MR 안전 책임자", "title": "숨은 과거력", "line": "직업 칸 한 줄이 제일 무서워. 용접, 연마, 군대. 그런데 직업만으로는 안 돌려보내. '눈에 튄 적' 있으면 그때야.",
 		"points": ["눈에 쇳가루가 튄 적 있으면 이관", "총상, 폭발, 산탄 파편이 남아 있으면 이관", "용접공이어도 눈 이력이 없으면 촬영", "무해한 과거력이 아주 많이 섞입니다. 끝까지 읽기"]},
 	19: {"who": "영상의학과 전문의와 조영제 담당 간호사", "title": "조영제, 임신, 폐소공포증", "line": "오더지에 '조영'이 있으면 결과지부터. 숫자 하나 보는 데 3초면 돼.",
@@ -281,13 +313,14 @@ const MANUAL := [
 	{"stage": 0, "title": "잘못된 터치", "where": "물건이 없는 몸, 검사복", "how": "누르지 않기. 1회 급여 패널티, 2회면 환자 퇴장 + 징계", "miss": "징계 10회면 감옥"},
 	{"stage": 0, "title": "조작", "where": "캐릭터 화면, 검사실", "how": "A/D·옆으로 끌기로 돌리기, 휠·두 손가락으로 확대. 확대한 상태에서는 W/S로 위아래 이동. 촬영 중 Space나 화면을 꾹 누르면 빨리 감기", "miss": "-"},
 	{"stage": 0, "title": "촬영과 이관", "where": "보드판 아래 버튼", "how": "환복하고 금속을 다 뺐으면 [촬영]. 혼자 판단할 수 없으면 [진료과로 이관]: 처방한 진료과에 확인 요청", "miss": "필요 없는 이관은 1.2배 차감"},
+	{"stage": 0, "title": "원장 뇌물", "where": "급여명세서 (다음 출근 전)", "how": "30만 원을 내면 징계 1회 삭제. 하루에 한 번만", "miss": "-"},
 	{"stage": 0, "title": "돋보기", "where": "검사복 안쪽", "how": "트레이에서 끌어 옮기고, 렌즈 안을 왼쪽 클릭. 트레이 근처에 놓으면 제자리로. 무료", "miss": "검사복 속 물건이 그대로 들어감"},
 	{"stage": 1, "title": "숨은 금속", "where": "머리카락 속, 귀 뒤, 코·눈썹·입술, 검사복 주머니, 배꼽", "how": "확대해서 찾고 빼기", "miss": "부위 파괴"},
 	{"stage": 1, "title": "틀니", "where": "50대 이상 환자의 입", "how": "차트에 적혀 있지 않음. 입이 자꾸 꾸물거리면 입가를 눌러 빼기", "miss": "입 부위 파괴"},
 	{"stage": 2, "title": "피부에 붙은 것", "where": "팔뚝, 등, 귀 뒤, 가슴, 배", "how": "눌러서 떼기 (검사 후 재부착 메모 자동)", "miss": "뒷면 은박·센서가 뜨거워져 화상"},
 	{"stage": 2, "title": "문신", "where": "팔, 등의 큰 검은 문신", "how": "눌러서 찬 물수건 조치. 반영구 화장은 조치 불필요 [게임 단순화]", "miss": "화상"},
 	{"stage": 3, "title": "이식물 카드", "where": "보드판 [이식물 카드] 탭", "how": "MR Safe·Conditional = 촬영 / Unsafe·확인 불가·카드 없음 = 이관", "miss": "그 부위 파괴. 괜히 이관하면 불필요 이관 1.2배 차감"},
-	{"stage": 4, "title": "전기 이식기기", "where": "차트 과거력, 이식물 카드", "how": "박동기·제세동기·리드선·인공와우·자극기·약물 펌프·압력 조절 션트는 늘 이관 [게임 단순화]", "miss": "기기 폭발"},
+	{"stage": 4, "title": "전기 이식기기", "where": "차트 과거력, 이식물 카드, [장비회사 콜] 버튼", "how": "박동기·제세동기·인공와우·자극기·약물 펌프·압력 조절 션트 카드가 MR Conditional이면 장비회사 콜. 가능하다면 촬영, 불가라면 이관. 카드 없음·MR Unsafe·남은 리드선은 콜 없이 이관 [게임 단순화]", "miss": "기기 폭발. 콜을 건너뛰면 촬영이든 이관이든 패널티"},
 	{"stage": 5, "title": "숨은 과거력", "where": "직업 칸, 과거력", "how": "눈에 쇳가루 튄 적, 총상·폭발·산탄 파편 = 이관. 직업만으로는 촬영", "miss": "눈·파편 부위 파괴"},
 	{"stage": 6, "title": "조영제와 몸 상태", "where": "검사 오더(조영 여부), 결과지, 문진표", "how": "조영 + eGFR 30 미만/투석/아나필락시스 = 이관. 임신·임신 가능성 모름·심한 폐소공포 = 이관", "miss": "의료 사고 (파괴와 같은 처리)"},
 	{"stage": 8, "title": "서류 의심", "where": "이식물 카드의 이름·생년월일·모델명", "how": "차트와 하나라도 다르거나 위조 표시면 카드 무효 → 이관", "miss": "그 부위 파괴"},

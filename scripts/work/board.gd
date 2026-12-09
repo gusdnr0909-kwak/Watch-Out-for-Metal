@@ -14,6 +14,8 @@ var sheet: Panel
 var text: RichTextLabel
 var scan_btn: Button
 var refer_btn: Button
+var vendor_btn: Button          # 장비회사 콜 (11일차부터 보임)
+signal vendor_pressed
 const DOCK_MARK := preload("res://assets/tools/magnifier_dock.png")
 const DOCK_SCALE := 0.42      # magnifier.gd 의 DOCK_SCALE 과 같음
 var tray_rect := Rect2()   # 도구 트레이 자리 (보드 좌표)
@@ -70,11 +72,12 @@ func _ready() -> void:
 	add_child(over)
 	# 촬영·이관 버튼은 보드판 바로 아래 (2026-12-05 사용자)
 	scan_btn = UI.button(self, "촬영", "primary", 26)
-	UI.place(scan_btn, Vector2(20, 586), Vector2(268, 58))
 	scan_btn.pressed.connect(func(): scan_pressed.emit())
 	refer_btn = UI.button(self, "진료과로 이관", "danger", 26)
-	UI.place(refer_btn, Vector2(300, 586), Vector2(268, 58))
 	refer_btn.pressed.connect(func(): refer_pressed.emit())
+	vendor_btn = UI.button(self, VENDOR_TEXT, "dark", 22)
+	vendor_btn.pressed.connect(func(): vendor_pressed.emit())
+	_layout_buttons(false)
 	# 보드판 오른쪽 맨 위: 돋보기 자리 (2026-12-09 사용자)
 	var col_x := 588.0
 	var col_w: float = (size.x if size.x > 0 else 780.0) - col_x - 20.0
@@ -83,6 +86,30 @@ func _ready() -> void:
 
 
 ## 옵션에서 고른 글씨 크기를 차트에 적용
+const VENDOR_TEXT := "장비회사 콜"
+
+
+## 버튼 두 개(촬영·이관) 또는 세 개(+장비회사 콜)를 보드판 아래에 나란히 (2026-12-10 사용자: 버튼 총 세 개)
+func _layout_buttons(three: bool) -> void:
+	vendor_btn.visible = three
+	if three:
+		for b in [scan_btn, refer_btn, vendor_btn]:
+			b.add_theme_font_size_override("font_size", 22)
+		UI.place(scan_btn, Vector2(20, 586), Vector2(176, 58))
+		UI.place(refer_btn, Vector2(206, 586), Vector2(176, 58))
+		UI.place(vendor_btn, Vector2(392, 586), Vector2(176, 58))
+	else:
+		for b in [scan_btn, refer_btn]:
+			b.add_theme_font_size_override("font_size", 26)
+		UI.place(scan_btn, Vector2(20, 586), Vector2(268, 58))
+		UI.place(refer_btn, Vector2(300, 586), Vector2(268, 58))
+
+
+## 통화 결과를 버튼에 남김 (다시 눌러 보지 않아도 알 수 있게)
+func set_vendor_result(word: String) -> void:
+	vendor_btn.text = VENDOR_TEXT if word == "" else word
+
+
 func apply_font() -> void:
 	var fs: int = FONT_SIZES[clamp(int(Game.profile.get("font_size", 1)), 0, 2)]
 	text.add_theme_font_size_override("normal_font_size", fs)
@@ -186,6 +213,8 @@ func set_patient(patient: Dictionary, st: int) -> void:
 	stage = st
 	tab = "chart"
 	stamp.modulate.a = 0.0
+	_layout_buttons(stage >= DB.VENDOR_STAGE)
+	set_vendor_result("")
 	for c in tabs_box.get_children():
 		c.queue_free()
 	tab_buttons.clear()
@@ -354,6 +383,8 @@ func _cards() -> String:
 		for r in p.get("reasons", []):
 			if str(r["why"]).begins_with("전기") and str(r["text"]).find(c["device"]) >= 0:
 				important = true
+		if p.get("vendor", {}).get("need", false) and str(p["vendor"].get("device", "")) == str(c["device"]):
+			important = true
 		if glasses and important:
 			block = "[b][flow]%s[/flow][/b]" % block
 		o += block + "\n\n"
@@ -376,7 +407,18 @@ func _labs() -> String:
 
 func _process(delta: float) -> void:
 	t += delta
-	if glasses and p.get("refer", false):
+	# 안경: 장비회사 확인이 필요한데 아직 안 했으면 콜 버튼이, 확인이 끝났으면 정답 버튼이 흐름
+	var v: Dictionary = p.get("vendor", {})
+	var must_call: bool = glasses and v.get("need", false) and not v.get("called", false)
+	if must_call:
+		var kv := 0.5 + 0.5 * sin(t * 5.0)
+		var cv := Color("#13a89e").lerp(Color("#9ffff1"), kv)
+		vendor_btn.add_theme_stylebox_override("normal", UI.box(UI.INK, cv, 5, 3))
+		vendor_btn.add_theme_stylebox_override("hover", UI.box(UI.INK.lightened(0.1), cv, 5, 3))
+	else:
+		vendor_btn.add_theme_stylebox_override("normal", UI.box(UI.INK, UI.INK, 2, 3))
+		vendor_btn.add_theme_stylebox_override("hover", UI.box(UI.INK.lightened(0.15), UI.INK, 2, 3))
+	if glasses and p.get("refer", false) and not must_call:
 		var k := 0.5 + 0.5 * sin(t * 5.0)
 		var col := Color("#13a89e").lerp(Color("#9ffff1"), k)
 		refer_btn.add_theme_stylebox_override("normal", UI.box(UI.PAPER, col, 5, 3))

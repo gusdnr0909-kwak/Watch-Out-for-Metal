@@ -233,7 +233,7 @@ func _on_day_over() -> void:
 	_payslip()
 
 
-func _payslip() -> void:
+func _payslip(quiet := false) -> void:
 	var s: Dictionary = Game.s
 	var c := _screen()
 	var box := UI.panel(c, Rect2(300, 30, 680, 660), Color.WHITE)
@@ -283,8 +283,19 @@ func _payslip() -> void:
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if not any:
 			UI.label(list, "없음. 깔끔한 하루였습니다.", 16, UI.TEAL_D)
-	Sfx.play("stamp")
+	if not quiet:
+		Sfx.play("stamp")
 	var ending := Game.after_day_end() if Game.mode == "career" else ""
+	# 원장 뇌물: 다음 출근 전, 30만 원에 징계 1회 삭제. 하루 한 번 (2026-12-10 사용자)
+	if Game.mode == "career" and ending == "":
+		var used: bool = int(s.get("bribe_day", 0)) == int(s["day"])
+		var bribe := UI.button(box, "뇌물 완료" if used else "원장 뇌물  -%s" % Game.won(DB.BRIBE_COST), "danger", 18)
+		UI.place(bribe, Vector2(200, 594), Vector2(240, 44))
+		bribe.disabled = not Game.can_bribe()
+		bribe.pressed.connect(func():
+			if Game.bribe():
+				Sfx.play("coin_down")
+				_payslip(true))
 	var btn_txt := "출근" if ending == "" else "근무 평가 보기"
 	if Game.mode == "radio":
 		btn_txt = "다음 날"
@@ -509,6 +520,73 @@ func _selftest() -> void:
 				ok = false
 	if n_items == 0:
 		ok = false
+	# 장비회사 콜: 대상 환자는 직원 답이 OK 면 촬영이 정답, 아니면 이관이 정답
+	var n_vendor := 0
+	for i in 600:
+		var vp := PatientGen.make(9000 + i, 31, 8)
+		var v: Dictionary = vp["vendor"]
+		if not v["need"]:
+			continue
+		n_vendor += 1
+		# 불가 답이면 이관이 정답. 가능 답이면 장비 때문에 이관할 이유는 없음 (다른 사유로 이관일 수는 있음)
+		var vendor_reason := false
+		for rr in vp["reasons"]:
+			if str(rr["why"]).begins_with("장비회사"):
+				vendor_reason = true
+		if (not v["ok"] and not vp["refer"]) or v["ok"] == vendor_reason or str(v["say"]) == "":
+			print("장비회사 콜 정답 불일치 ", vp["name"], " ", v)
+			ok = false
+	if n_vendor < 10:
+		print("장비회사 콜 대상이 너무 적음 ", n_vendor)
+		ok = false
+	for i in 200:
+		if PatientGen.make(9000 + i, 7, 3)["vendor"]["need"]:
+			print("11일차 전에 장비회사 콜 대상이 나옴")
+			ok = false
+	# 헤어집게·자석 속눈썹: 여성에게 자주, 남성에게 드물게 (2026-12-10 사용자)
+	var by_sex := {"F": [0, 0], "M": [0, 0]}
+	for i in 3000:
+		var gp := PatientGen.make(20000 + i, 31, 8)
+		if int(gp["age"]) < 15:
+			continue
+		by_sex[gp["sex"]][1] += 1
+		for it in gp["items"]:
+			if it["id"] in ["hairclaw", "maglash"]:
+				by_sex[gp["sex"]][0] += 1
+	var rate_f: float = float(by_sex["F"][0]) / max(1, by_sex["F"][1])
+	var rate_m: float = float(by_sex["M"][0]) / max(1, by_sex["M"][1])
+	print("헤어집게·속눈썹 빈도  여 %.3f  남 %.3f" % [rate_f, rate_m])
+	if rate_m <= 0.0 or rate_f < rate_m * 4.0:
+		ok = false
+	# 확인 누락 패널티와 원장 뇌물
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+	Game.s = Game._blank()
+	Game.s["day"] = 12
+	var r1: Dictionary = Game.finish_patient("skip_check", {"name": "시험"})
+	if int(r1["delta"]) >= 0 or int(Game.s["penalties"]) != 1 or int(Game.s["discipline"]) != 0:
+		print("확인 누락 패널티 ", r1)
+		ok = false
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 5
+	Game.s["total"] = 700000
+	Game.s["discipline"] = 2
+	var b_ok: bool = Game.can_bribe()
+	Game.s["bribe_day"] = 5
+	var b_twice: bool = Game.can_bribe()
+	Game.s["bribe_day"] = 4
+	Game.s["total"] = 299999
+	var b_poor: bool = Game.can_bribe()
+	Game.s["total"] = 700000
+	Game.s["discipline"] = 0
+	var b_clean: bool = Game.can_bribe()
+	if not b_ok or b_twice or b_poor or b_clean:
+		print("원장 뇌물 조건 ", b_ok, b_twice, b_poor, b_clean)
+		ok = false
+	Game.mode = keep_mode
+	Game.s = keep_s
 	if seen_chars.size() != CharLib.tags().size():
 		print("한 번도 안 나온 캐릭터가 있음 ", seen_chars.size(), "/", CharLib.tags().size())
 		ok = false
@@ -743,6 +821,35 @@ func _shots() -> void:
 		await _wait(0.3)
 		await _scan_shots(w, "22_scan_%s" % str(tag).substr(0, 2), [1.4, 3.2, 5.0])
 	w._set_dim(false)
+	# 장비회사 콜: 버튼 세 개, 통화 결과
+	Game.s["day"] = 11
+	var vseed := 0
+	for i in 4000:
+		var cand := PatientGen.make(7000 + i, 11, DB.stage_of(11))
+		if cand["vendor"]["need"] and cand["vendor"]["ok"]:
+			vseed = 7000 + i
+			break
+	p = PatientGen.make(vseed, 11, DB.stage_of(11))
+	p["changed"] = true
+	for it in p["items"]:
+		it["removed"] = true
+	w.p = p
+	w.running = true
+	w.paused = false
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(11))
+	w.board.tab = "card"
+	w.board.refresh()
+	await _wait(0.4)
+	await _snap("23a_vendor_buttons")
+	w._on_vendor()
+	await _wait(DB.VENDOR_CALL_SEC + 0.5)
+	print("INPUT vendor call: called=", p["vendor"]["called"], " ok=", p["vendor"]["ok"], " btn=", w.board.vendor_btn.text)
+	await _snap("23b_vendor_answer")
+	w.running = false
+	Game.s["day"] = 7
+	w.board.set_patient(p, DB.stage_of(7))
 	# 이상한 캐릭터
 	var wp := PatientGen.make(99, 12, DB.stage_of(12), true)
 	w.p = wp
@@ -802,9 +909,17 @@ func _shots() -> void:
 	Game.s["log"] = [{"name": "서하윤", "kind": "destroyed", "missed": ["검사복 환복 안 함", "손목시계"], "delta": -18000}]
 	Game.s["day_income"] = 54000
 	Game.s["day_deduct"] = 18000
+	Game.s["total"] = 812000
+	Game.s["discipline"] = 3
 	_payslip()
 	await _wait(0.5)
 	await _snap("19_payslip")
+	var could: bool = Game.can_bribe()
+	var paid: bool = Game.bribe()
+	_payslip(true)
+	await _wait(0.3)
+	print("INPUT bribe: ", could and paid and int(Game.s["discipline"]) == 2 and int(Game.s["total"]) == 512000 and not Game.can_bribe())
+	await _snap("19b_payslip_bribed")
 	_briefing(1)
 	await _wait(0.4)
 	await _snap("20_briefing")

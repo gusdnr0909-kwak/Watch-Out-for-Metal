@@ -91,7 +91,8 @@ func _blank() -> Dictionary:
 	return {"day": 1, "total": 0, "penalties": 0, "discipline": 0, "unneeded": 0, "glasses_used": false,
 		"weird_seen": false, "weird_day": 0, "weird_at": -1, "time_left": 0.0, "patient_index": 0,
 		"day_seed": 0, "in_patient": false, "cur_seed": 0, "cur_weird": false, "log": [],
-		"day_income": 0, "day_deduct": 0, "day_done": false, "patients_total": 0, "started_day": false}
+		"day_income": 0, "day_deduct": 0, "day_done": false, "patients_total": 0, "started_day": false,
+		"bribes": 0, "bribe_day": 0}
 
 
 func _pick_weird_plan() -> void:
@@ -184,7 +185,7 @@ func set_time_left(t: float) -> void:
 
 
 # ------------------------------------------------------------------ 결과 처리
-# kind: ok / refer_ok / unneeded / touch / left / destroyed / forced / timeout / weird
+# kind: ok / refer_ok / unneeded / skip_check / touch / left / destroyed / forced / timeout / weird
 # 돌려주는 값: {"delta": int, "stop": "" | "jail" | "gameover"}
 
 func wrong_touch(p: Dictionary) -> Dictionary:
@@ -218,6 +219,11 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 		"unneeded", "forced":
 			delta = -int(round(unit * 1.2))
 			s["unneeded"] += 1
+		"skip_check":
+			# 장비회사 확인 없이 촬영하거나 이관: 결과가 맞았더라도 기본 차감 + 패널티 (크기는 Claude 제안, 사용자 확인 전)
+			delta = -unit
+			s["penalties"] += 1
+			entry["missed"] = ["장비회사 확인 누락"]
 		"left":
 			# 터치 1회분(-1.0P)은 이미 빠졌고, 퇴장으로 -0.5P 추가 = 총 -1.5P. 패널티는 환자당 1회 (확정 표)
 			delta = -int(round(unit * 0.5))
@@ -229,7 +235,7 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 			entry["missed"] = PatientGen.missed_names(p)
 		"timeout", "weird":
 			delta = 0
-	if kind in ["ok", "refer_ok", "unneeded", "destroyed", "left", "forced"]:
+	if kind in ["ok", "refer_ok", "unneeded", "skip_check", "destroyed", "left", "forced"]:
 		s["patients_total"] += 1
 	s["total"] += delta
 	if delta > 0:
@@ -258,6 +264,23 @@ func end_day() -> void:
 	s["day_done"] = true
 	s["in_patient"] = false
 	save_career()
+
+
+## 원장 뇌물: 다음 출근 전, 30만 원에 징계 1회 삭제. 하루 한 번 (2026-12-10 사용자)
+func can_bribe() -> bool:
+	return mode == "career" and int(s["discipline"]) >= 1 and int(s["total"]) >= DB.BRIBE_COST \
+		and int(s.get("bribe_day", 0)) != int(s["day"])
+
+
+func bribe() -> bool:
+	if not can_bribe():
+		return false
+	s["total"] = int(s["total"]) - DB.BRIBE_COST
+	s["discipline"] = int(s["discipline"]) - 1
+	s["bribes"] = int(s.get("bribes", 0)) + 1
+	s["bribe_day"] = int(s["day"])
+	save_career()
+	return true
 
 
 ## 급여명세서 뒤 [출근]을 눌렀을 때. 돌려주는 값: "" 이면 다음 날 진행, 아니면 엔딩 id

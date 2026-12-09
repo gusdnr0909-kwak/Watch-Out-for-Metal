@@ -57,6 +57,7 @@ func _ready() -> void:
 	add_child(board)
 	board.scan_pressed.connect(_on_scan)
 	board.refer_pressed.connect(_on_refer)
+	board.vendor_pressed.connect(_on_vendor)
 	mag = preload("res://scripts/work/magnifier.gd").new()
 	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
 	add_child(mag)
@@ -352,8 +353,48 @@ func _on_scan() -> void:
 	stage.start_scan(PatientGen.judge_scan(p))
 
 
+## 장비회사 확인이 필요한데 콜을 안 한 환자인지
+func _skipped_check() -> bool:
+	var v: Dictionary = p.get("vendor", {})
+	return v.get("need", false) and not v.get("called", false)
+
+
+## 장비회사 콜: 통화하는 동안에도 근무 시계는 흐릅니다. 답은 버튼에 남습니다.
+func _on_vendor() -> void:
+	if busy or paused or not running or p.is_empty() or p.get("weird", false):
+		return
+	var v: Dictionary = p.get("vendor", {})
+	if v.get("called", false) or p.get("vendor_none", false):
+		return
+	busy = true
+	board.set_vendor_result("통화 중…")
+	for i in 3:
+		get_tree().create_timer(0.1 + i * 0.7).timeout.connect(func(): Sfx.play("tick", 1.6, -4.0))
+	get_tree().create_timer(DB.VENDOR_CALL_SEC).timeout.connect(_vendor_answer.bind(p))
+
+
+func _vendor_answer(who: Dictionary) -> void:
+	if who != p or not running:
+		return          # 통화 중에 근무가 끝났거나 환자가 바뀜
+	busy = false
+	var v: Dictionary = p.get("vendor", {})
+	if v.get("need", false):
+		v["called"] = true
+		var ok: bool = v.get("ok", false)
+		board.set_vendor_result("콜: 촬영 가능" if ok else "콜: 촬영 불가")
+		toast("장비회사: " + str(v.get("say", "")), UI.TEAL_D if ok else UI.RED_D, 4.5)
+		Sfx.play("page")
+	else:
+		p["vendor_none"] = true
+		board.set_vendor_result("콜: 해당 없음")
+		toast("장비회사: " + DB.VENDOR_NONE_LINES[randi() % DB.VENDOR_NONE_LINES.size()], UI.MUTED, 3.0)
+		Sfx.play("buzz", 1.2, -8.0)
+
+
 func _on_scan_done(judge: Dictionary) -> void:
 	var kind := "ok" if judge["ok"] else "destroyed"
+	if kind == "ok" and _skipped_check():
+		kind = "skip_check"
 	if p.get("weird", false):
 		kind = "weird"
 	var r: Dictionary = Game.finish_patient(kind, p)
@@ -367,6 +408,9 @@ func _on_scan_done(judge: Dictionary) -> void:
 	elif kind == "ok":
 		toast("+%s  촬영 완료" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
 		Sfx.play("coin_up")
+	elif kind == "skip_check":
+		toast("%s  장비회사 확인 없이 촬영" % Game.won(int(r["delta"])), UI.RED, 2.6)
+		Sfx.play("coin_down")
 	stage.clear()
 	_set_dim(false)
 	_after(r)
@@ -377,6 +421,8 @@ func _on_refer() -> void:
 		return
 	busy = true
 	var kind := "refer_ok" if p["refer"] else "unneeded"
+	if _skipped_check():
+		kind = "skip_check"
 	if p.get("weird", false):
 		kind = "weird"
 	var r: Dictionary = Game.finish_patient(kind, p)
@@ -386,6 +432,9 @@ func _on_refer() -> void:
 		Sfx.play("coin_up")
 	elif kind == "unneeded":
 		toast("%s  불필요 이관" % Game.won(int(r["delta"])), UI.RED, 2.2)
+		Sfx.play("coin_down")
+	elif kind == "skip_check":
+		toast("%s  장비회사 확인 없이 이관" % Game.won(int(r["delta"])), UI.RED, 2.6)
 		Sfx.play("coin_down")
 	_refresh_hud()
 	stage.walk_out(false, func(): _after(r))
