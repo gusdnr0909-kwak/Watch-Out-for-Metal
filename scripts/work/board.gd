@@ -14,7 +14,7 @@ var sheet: Panel
 var text: RichTextLabel
 var scan_btn: Button
 var refer_btn: Button
-var vendor_btn: Button          # 장비회사 콜 (11일차부터 보임)
+var vendor_btn: Button          # 장비회사 콜 (처음부터 보이고, 11일차 전에는 어둡게 잠김)
 signal vendor_pressed
 const DOCK_MARK := preload("res://assets/tools/magnifier_dock.png")
 const DOCK_SCALE := 0.42      # magnifier.gd 의 DOCK_SCALE 과 같음
@@ -26,8 +26,11 @@ var stamp: Label
 
 
 const FONT_SIZES := [16, 18, 22]          # 옵션의 글씨 크기 3단계: 작게 / 보통 / 크게
-const CLIPBOARD := Rect2(20, 24, 548, 540)
-const SHEET := Rect2(38, 78, 512, 468)
+## 돋보기 자리는 캐릭터 바로 옆(화면 가운데), 보드판은 오른쪽 끝 (2026-12-10 사용자: 크기는 그대로, 위치만 서로 바꾸기)
+const TRAY_W := 172.0
+const BX := TRAY_W + 20.0          # 보드판·버튼을 오른쪽으로 민 만큼
+const CLIPBOARD := Rect2(20 + BX, 24, 548, 540)
+const SHEET := Rect2(38 + BX, 78, 512, 468)
 
 var rule := "────────────────────────────"
 
@@ -40,7 +43,7 @@ func _ready() -> void:
 	under.draw.connect(func(): _draw_under(under))
 	add_child(under)
 	tabs_box = UI.hbox(self, 3)
-	tabs_box.position = Vector2(46, 46)
+	tabs_box.position = Vector2(46 + BX, 46)
 	sheet = Panel.new()
 	sheet.position = SHEET.position
 	sheet.size = SHEET.size
@@ -77,11 +80,9 @@ func _ready() -> void:
 	refer_btn.pressed.connect(func(): refer_pressed.emit())
 	vendor_btn = UI.button(self, VENDOR_TEXT, "dark", 22)
 	vendor_btn.pressed.connect(func(): vendor_pressed.emit())
-	_layout_buttons(false)
-	# 보드판 오른쪽 맨 위: 돋보기 자리 (2026-12-09 사용자)
-	var col_x := 588.0
-	var col_w: float = (size.x if size.x > 0 else 780.0) - col_x - 20.0
-	tray_rect = Rect2(col_x, 24, col_w, 150)
+	_layout_buttons()
+	# 돋보기 자리: 보드판 왼쪽 위 = 화면 가운데 (2026-12-10 사용자. 이전엔 보드판 오른쪽 맨 위)
+	tray_rect = Rect2(20, 24, TRAY_W, 150)
 	apply_font()
 
 
@@ -89,20 +90,19 @@ func _ready() -> void:
 const VENDOR_TEXT := "장비회사 콜"
 
 
-## 버튼 두 개(촬영·이관) 또는 세 개(+장비회사 콜)를 보드판 아래에 나란히 (2026-12-10 사용자: 버튼 총 세 개)
-func _layout_buttons(three: bool) -> void:
-	vendor_btn.visible = three
-	if three:
-		for b in [scan_btn, refer_btn, vendor_btn]:
-			b.add_theme_font_size_override("font_size", 22)
-		UI.place(scan_btn, Vector2(20, 586), Vector2(176, 58))
-		UI.place(refer_btn, Vector2(206, 586), Vector2(176, 58))
-		UI.place(vendor_btn, Vector2(392, 586), Vector2(176, 58))
-	else:
-		for b in [scan_btn, refer_btn]:
-			b.add_theme_font_size_override("font_size", 26)
-		UI.place(scan_btn, Vector2(20, 586), Vector2(268, 58))
-		UI.place(refer_btn, Vector2(300, 586), Vector2(268, 58))
+## 버튼 세 개(촬영·이관·장비회사 콜)는 처음부터 보드판 아래에 나란히 (2026-12-10 사용자: 처음부터 세 개)
+func _layout_buttons() -> void:
+	for b in [scan_btn, refer_btn, vendor_btn]:
+		b.add_theme_font_size_override("font_size", 22)
+	UI.place(scan_btn, Vector2(20 + BX, 586), Vector2(176, 58))
+	UI.place(refer_btn, Vector2(206 + BX, 586), Vector2(176, 58))
+	UI.place(vendor_btn, Vector2(392 + BX, 586), Vector2(176, 58))
+
+
+## 아직 쓸 수 없는 버튼은 어둡게 잠가 둠. 이유는 버튼에 쓰지 않음 (2026-12-10 사용자)
+func _lock_buttons() -> void:
+	refer_btn.disabled = stage < DB.REFER_STAGE
+	vendor_btn.disabled = stage < DB.VENDOR_STAGE
 
 
 ## 통화 결과를 버튼에 남김 (다시 눌러 보지 않아도 알 수 있게)
@@ -213,7 +213,7 @@ func set_patient(patient: Dictionary, st: int) -> void:
 	stage = st
 	tab = "chart"
 	stamp.modulate.a = 0.0
-	_layout_buttons(stage >= DB.VENDOR_STAGE)
+	_lock_buttons()
 	set_vendor_result("")
 	for c in tabs_box.get_children():
 		c.queue_free()

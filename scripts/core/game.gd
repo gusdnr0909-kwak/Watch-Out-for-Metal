@@ -92,7 +92,7 @@ func _blank() -> Dictionary:
 		"weird_seen": false, "weird_day": 0, "weird_at": -1, "time_left": 0.0, "patient_index": 0,
 		"day_seed": 0, "in_patient": false, "cur_seed": 0, "cur_weird": false, "log": [],
 		"day_income": 0, "day_deduct": 0, "day_done": false, "patients_total": 0, "started_day": false,
-		"bribes": 0, "bribe_day": 0}
+		"bribes": 0, "bribe_day": 0, "day_rent": 0, "day_fee": 0, "charged_day": 0, "broke": false}
 
 
 func _pick_weird_plan() -> void:
@@ -263,7 +263,26 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 func end_day() -> void:
 	s["day_done"] = true
 	s["in_patient"] = false
+	_charge_day()
 	save_career()
+
+
+## 일급을 받자마자 빠지는 돈. 하루에 한 번만 (강제 종료 뒤 다시 열어도 두 번 빠지지 않게)
+## 출근 모드: 숙소 임대료 / 방사선사 모드: 5일마다 보수교육비, 내고 나서 0원 이하면 종료 (2026-12-10 사용자)
+func _charge_day() -> void:
+	var day := int(s["day"])
+	if int(s.get("charged_day", 0)) == day:
+		return
+	s["charged_day"] = day
+	s["day_rent"] = 0
+	s["day_fee"] = 0
+	if mode == "career":
+		s["day_rent"] = DB.rent(day)
+		s["total"] = int(s["total"]) - int(s["day_rent"])
+	elif day % DB.EDU_EVERY == 0:
+		s["day_fee"] = DB.EDU_FEE
+		s["total"] = int(s["total"]) - DB.EDU_FEE
+		s["broke"] = int(s["total"]) <= 0
 
 
 ## 원장 뇌물: 다음 출근 전, 30만 원에 징계 1회 삭제. 하루 한 번 (2026-12-10 사용자)

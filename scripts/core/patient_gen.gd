@@ -228,7 +228,7 @@ static func _implant_line(p: Dictionary, imp: Dictionary, rng: RandomNumberGener
 
 
 static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
-	if stage < 3:
+	if stage < DB.REFER_STAGE:
 		return
 	var refer_chance: float = [0, 0, 0, 0.2, 0.25, 0.3, 0.3, 0.3, 0.32][stage]
 	var wants_refer := rng.randf() < refer_chance

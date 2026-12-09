@@ -363,6 +363,8 @@ func _skipped_check() -> bool:
 func _on_vendor() -> void:
 	if busy or paused or not running or p.is_empty() or p.get("weird", false):
 		return
+	if Game.stage() < DB.VENDOR_STAGE:
+		return          # 아직 잠긴 버튼
 	var v: Dictionary = p.get("vendor", {})
 	if v.get("called", false) or p.get("vendor_none", false):
 		return
@@ -419,6 +421,8 @@ func _on_scan_done(judge: Dictionary) -> void:
 func _on_refer() -> void:
 	if busy or paused or not running:
 		return
+	if Game.stage() < DB.REFER_STAGE:
+		return          # 아직 잠긴 버튼
 	busy = true
 	var kind := "refer_ok" if p["refer"] else "unneeded"
 	if _skipped_check():

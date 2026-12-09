@@ -241,16 +241,30 @@ func _payslip(quiet := false) -> void:
 	t.position = Vector2(40, 26)
 	var d := UI.label(box, "%d일차   ·   %s" % [int(s["day"]), "출근 모드" if Game.mode == "career" else "방사선사 모드"], 16, UI.MUTED, UI.small())
 	d.position = Vector2(42, 72)
+	var rent := int(s.get("day_rent", 0))
+	var fee := int(s.get("day_fee", 0))
 	var rows := [
 		["오늘 수당", "+" + Game.won(int(s["day_income"]))],
 		["오늘 차감", "-" + Game.won(int(s["day_deduct"]))],
-		["오늘 합계", Game.won(int(s["day_income"]) - int(s["day_deduct"]))],
+	]
+	# 일급 받자마자 빠지는 돈 (2026-12-10 사용자)
+	if Game.mode == "career":
+		rows.append(["숙소 임대료", "-" + Game.won(rent)])
+	elif fee > 0:
+		rows.append(["보수교육비", "-" + Game.won(fee)])
+	rows.append_array([
+		["오늘 합계", Game.won(int(s["day_income"]) - int(s["day_deduct"]) - rent - fee)],
 		["누적 소득", Game.won(int(s["total"]))],
 		["패널티", "%d회" % int(s["penalties"])],
 		["징계", ("%d / 10" % int(s["discipline"])) if Game.mode == "career" else ("%d / 1" % int(s["discipline"]))],
-	]
+	])
+	if Game.mode == "career" and int(s["day"]) < Game.LAST_DAY:
+		rows.append(["내일 임대료", "-" + Game.won(DB.rent(int(s["day"]) + 1))])
 	if Game.mode == "radio":
 		rows.append(["불필요 이관", "%d / 3" % int(s["unneeded"])])
+		if not bool(s.get("broke", false)):
+			var next_fee := (int(s["day"]) / DB.EDU_EVERY + 1) * DB.EDU_EVERY
+			rows.append(["다음 보수교육비", "%d일차  -%s" % [next_fee, Game.won(DB.EDU_FEE)]])
 	var y := 110
 	for r in rows:
 		var k := UI.label(box, r[0], 19, UI.MUTED)
@@ -297,13 +311,17 @@ func _payslip(quiet := false) -> void:
 				Sfx.play("coin_down")
 				_payslip(true))
 	var btn_txt := "출근" if ending == "" else "근무 평가 보기"
+	var broke: bool = Game.mode == "radio" and bool(s.get("broke", false))
 	if Game.mode == "radio":
-		btn_txt = "다음 날"
+		btn_txt = "결과 보기" if broke else "다음 날"
 	var ok := UI.button(box, btn_txt, "primary", 22)
 	UI.place(ok, Vector2(480, 590), Vector2(160, 50))
 	ok.pressed.connect(func():
 		if ending != "":
 			_ending(ending)
+			return
+		if broke:
+			_result("broke")
 			return
 		var e2 := Game.on_clock_in()
 		if e2 != "":
@@ -316,7 +334,7 @@ func _payslip(quiet := false) -> void:
 	UI.place(home, Vector2(40, 598), Vector2(120, 40))
 	home.pressed.connect(func():
 		if Game.mode == "radio":
-			_result("quit")
+			_result("broke" if broke else "quit")
 		else:
 			_title())
 
@@ -337,7 +355,9 @@ func _result(why: String) -> void:
 	var reason := "스스로 퇴근했습니다."
 	if why == "gameover":
 		reason = "징계 1회 또는 불필요 이관 3회로 근무가 끝났습니다."
-	var r := UI.label(box, reason, 17, UI.RED_D if why == "gameover" else UI.MUTED)
+	elif why == "broke":
+		reason = "보수교육비를 내고 나니 남은 돈이 없어 근무가 끝났습니다."
+	var r := UI.label(box, reason, 17, UI.RED_D if why in ["gameover", "broke"] else UI.MUTED)
 	r.position = Vector2(42, 82)
 	var big := UI.label(box, Game.won(int(s["total"])), 44, UI.TEAL_D, UI.bold())
 	big.position = Vector2(40, 130)
@@ -543,6 +563,25 @@ func _selftest() -> void:
 		if PatientGen.make(9000 + i, 7, 3)["vendor"]["need"]:
 			print("11일차 전에 장비회사 콜 대상이 나옴")
 			ok = false
+	# 이관 버튼이 잠겨 있는 동안(7일차 전)에는 이관이 정답인 환자가 없어야 함
+	for d in [1, 3, 5]:
+		for i in 300:
+			if PatientGen.make(31000 + i, d, DB.stage_of(d))["refer"]:
+				print("%d일차에 이관이 정답인 환자가 나옴" % d)
+				ok = false
+				break
+	# 버튼은 처음부터 세 개. 이관은 7일차, 장비회사 콜은 11일차 전까지 어둡게 잠김 (2026-12-10 사용자)
+	var lock_board: Control = preload("res://scripts/work/board.gd").new()
+	lock_board.size = Vector2(780, 660)
+	add_child(lock_board)
+	for row in [[1, true, true], [6, true, true], [7, false, true], [10, false, true], [11, false, false], [31, false, false]]:
+		lock_board.set_patient(PatientGen.make(31500, int(row[0]), DB.stage_of(int(row[0]))), DB.stage_of(int(row[0])))
+		if not lock_board.vendor_btn.visible or lock_board.scan_btn.disabled \
+				or lock_board.refer_btn.disabled != row[1] or lock_board.vendor_btn.disabled != row[2] \
+				or lock_board.refer_btn.text != "진료과로 이관" or lock_board.vendor_btn.text != "장비회사 콜":
+			print("버튼 잠금 상태가 다름: ", row[0], "일차")
+			ok = false
+	lock_board.queue_free()
 	# 헤어집게·자석 속눈썹: 여성에게 자주, 남성에게 드물게 (2026-12-10 사용자)
 	var by_sex := {"F": [0, 0], "M": [0, 0]}
 	for i in 3000:
@@ -585,6 +624,34 @@ func _selftest() -> void:
 	if not b_ok or b_twice or b_poor or b_clean:
 		print("원장 뇌물 조건 ", b_ok, b_twice, b_poor, b_clean)
 		ok = false
+	# 숙소 임대료 (출근 모드, 2026-12-10 사용자): 1일차 5만, 10일차 10만, 30일차 15만, 계속 오르거나 같음
+	var rents := [DB.rent(1), DB.rent(10), DB.rent(30), DB.rent(31)]
+	if rents != [50000, 100000, 150000, 150000]:
+		print("숙소 임대료 기준점이 다름 ", rents)
+		ok = false
+	for d in range(1, 31):
+		if DB.rent(d + 1) < DB.rent(d):
+			print("숙소 임대료가 줄어듦 ", d)
+			ok = false
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 4
+	Game.s["total"] = 200000
+	Game.end_day()
+	Game.end_day()      # 다시 열어도 두 번 빠지지 않음
+	if int(Game.s["total"]) != 200000 - DB.rent(4) or int(Game.s["day_rent"]) != DB.rent(4):
+		print("숙소 임대료 차감 오류 ", Game.s["total"])
+		ok = false
+	# 보수교육비 (방사선사 모드): 5일마다 50만 원, 내고 0원 이하면 종료
+	Game.mode = "radio"
+	for row in [[4, 600000, 600000, false], [5, 600000, 100000, false], [10, 500000, 0, true], [15, 300000, -200000, true]]:
+		Game.s = Game._blank()
+		Game.s["day"] = row[0]
+		Game.s["total"] = row[1]
+		Game.end_day()
+		if int(Game.s["total"]) != row[2] or bool(Game.s["broke"]) != row[3]:
+			print("보수교육비 오류 ", row, " → ", Game.s["total"], " ", Game.s["broke"])
+			ok = false
 	Game.mode = keep_mode
 	Game.s = keep_s
 	if seen_chars.size() != CharLib.tags().size():
@@ -830,6 +897,7 @@ func _shots() -> void:
 			vseed = 7000 + i
 			break
 	p = PatientGen.make(vseed, 11, DB.stage_of(11))
+	Game.s["day"] = 11
 	p["changed"] = true
 	for it in p["items"]:
 		it["removed"] = true
@@ -844,9 +912,31 @@ func _shots() -> void:
 	await _wait(0.4)
 	await _snap("23a_vendor_buttons")
 	w._on_vendor()
-	await _wait(DB.VENDOR_CALL_SEC + 0.5)
+	await _wait(0.9)
+	await _snap("23c_vendor_calling")
+	await _wait(DB.VENDOR_CALL_SEC - 0.4)
 	print("INPUT vendor call: called=", p["vendor"]["called"], " ok=", p["vendor"]["ok"], " btn=", w.board.vendor_btn.text)
 	await _snap("23b_vendor_answer")
+	# 1일차: 버튼 세 개, 이관과 장비회사 콜은 어둡게 잠겨 있고 눌러도 반응 없음
+	Game.s["day"] = 1
+	var p1 := _shot_patient(4260, 1, [["watch", "wrist_l"], ["necklace", "neck"]], "knee")
+	w.p = p1
+	w.busy = false
+	st.set_patient(p1)
+	w.board.set_patient(p1, DB.stage_of(1))
+	var pats0: int = int(Game.s["patients_total"])
+	w._on_refer()
+	w._on_vendor()
+	await _wait(0.5)
+	print("INPUT locked buttons day 1: refer_dark=", w.board.refer_btn.disabled, " vendor_dark=", w.board.vendor_btn.disabled,
+		" ignored=", not w.busy and w.board.vendor_btn.text == "장비회사 콜" and int(Game.s["patients_total"]) == pats0 and int(Game.s["unneeded"]) == 0)
+	await _snap("24a_day1_buttons")
+	Game.s["day"] = 7
+	w.board.set_patient(p1, DB.stage_of(7))
+	await _wait(0.3)
+	await _snap("24b_day7_buttons")
+	w.p = p
+	st.set_patient(p)
 	w.running = false
 	Game.s["day"] = 7
 	w.board.set_patient(p, DB.stage_of(7))
@@ -909,8 +999,11 @@ func _shots() -> void:
 	Game.s["log"] = [{"name": "서하윤", "kind": "destroyed", "missed": ["검사복 환복 안 함", "손목시계"], "delta": -18000}]
 	Game.s["day_income"] = 54000
 	Game.s["day_deduct"] = 18000
-	Game.s["total"] = 812000
+	Game.s["day"] = 7
+	Game.s["charged_day"] = 0
+	Game.s["total"] = 812000 + DB.rent(7)
 	Game.s["discipline"] = 3
+	Game._charge_day()
 	_payslip()
 	await _wait(0.5)
 	await _snap("19_payslip")
@@ -920,6 +1013,30 @@ func _shots() -> void:
 	await _wait(0.3)
 	print("INPUT bribe: ", could and paid and int(Game.s["discipline"]) == 2 and int(Game.s["total"]) == 512000 and not Game.can_bribe())
 	await _snap("19b_payslip_bribed")
+	# 방사선사 모드 일일 결산: 5일차 보수교육비, 내고 나서 0원 이하면 결과 화면으로
+	var keep_s2: Dictionary = Game.s
+	Game.mode = "radio"
+	Game.s = Game._blank()
+	Game.s["day"] = 5
+	Game.s["day_income"] = 396000
+	Game.s["day_deduct"] = 19800
+	Game.s["total"] = 1650000
+	Game._charge_day()
+	_payslip()
+	await _wait(0.4)
+	await _snap("19c_radio_fee")
+	Game.s = Game._blank()
+	Game.s["day"] = 10
+	Game.s["day_income"] = 198000
+	Game.s["day_deduct"] = 39600
+	Game.s["total"] = 420000
+	Game._charge_day()
+	_payslip(true)
+	await _wait(0.4)
+	print("INPUT radio fee broke: ", bool(Game.s["broke"]), " total=", Game.s["total"])
+	await _snap("19d_radio_broke")
+	Game.mode = "career"
+	Game.s = keep_s2
 	_briefing(1)
 	await _wait(0.4)
 	await _snap("20_briefing")
