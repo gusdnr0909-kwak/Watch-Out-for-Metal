@@ -7,9 +7,9 @@ extends Control
 signal docked_changed(is_docked: bool)
 
 const TEX := preload("res://assets/tools/magnifier.png")
-const LENS_C := Vector2(129.6, 132.3)   # 이미지 안 렌즈 중심 (prep_magnifier.py 출력)
+const LENS_C := Vector2(129.3, 133.4)   # 이미지 안 렌즈 중심 (prep_magnifier.py 출력)
 const LENS_R := 92.0                    # character_stage.LENS_R 과 같음
-const DOCK_SCALE := 0.36
+const DOCK_SCALE := 0.42
 const SNAP_GROW := 50.0
 
 var tray_rect := Rect2()     # 부모(근무 화면) 좌표
@@ -66,6 +66,7 @@ func _has_point(point: Vector2) -> bool:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var mb := event as InputEventMouseButton
+		var m: Vector2 = position + mb.position      # 부모(근무 화면) 좌표
 		if mb.pressed:
 			grab = mb.position / sc
 			dragging = true
@@ -76,23 +77,21 @@ func _gui_input(event: InputEvent) -> void:
 				texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 꺼낸 실물 크기는 도트 그대로
 				docked_changed.emit(false)
 			Sfx.play("tick", 0.8)
-			_follow()
+			_follow(m)
 			accept_event()
 		elif dragging:
 			dragging = false
-			var m := get_parent().get_local_mouse_position() as Vector2
 			var near := tray_rect.grow(SNAP_GROW)
 			if near.has_point(m) or near.has_point(lens_center()):
 				dock()
 				Sfx.play("tick", 1.4)
 			accept_event()
 	elif event is InputEventMouseMotion and dragging:
-		_follow()
+		_follow(position + (event as InputEventMouseMotion).position)
 		accept_event()
 
 
-func _follow() -> void:
-	var m := get_parent().get_local_mouse_position() as Vector2
+func _follow(m: Vector2) -> void:
 	var view := (get_parent() as Control).size
 	var p := m - grab * sc
 	# 렌즈 중심이 화면 밖으로 나가지 않게
@@ -103,4 +102,7 @@ func _follow() -> void:
 
 
 func _draw() -> void:
+	if docked:
+		# 책상 위에 놓인 그림자
+		draw_texture_rect(TEX, Rect2(Vector2(3, 4), size), false, Color(0.15, 0.1, 0.06, 0.22))
 	draw_texture_rect(TEX, Rect2(Vector2.ZERO, size), false)

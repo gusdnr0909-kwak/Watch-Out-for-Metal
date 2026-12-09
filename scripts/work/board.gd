@@ -21,76 +21,159 @@ var tab_buttons := {}
 var stamp: Label
 
 
+const FONT_SIZES := [16, 18, 22]          # 옵션의 글씨 크기 3단계: 작게 / 보통 / 크게
+const CLIPBOARD := Rect2(20, 24, 548, 540)
+const SHEET := Rect2(38, 78, 512, 468)
+
+var rule := "────────────────────────────"
+
+
 func _ready() -> void:
-	var desk := ColorRect.new()
-	desk.color = UI.DESK
-	UI.full(desk)
-	add_child(desk)
-	for i in 12:
-		var grain := ColorRect.new()
-		grain.color = Color(0, 0, 0, 0.04)
-		grain.position = Vector2(0, 30 + i * 56)
-		grain.size = Vector2(size.x if size.x > 0 else 640, 2)
-		grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		desk.add_child(grain)
-	var clip := UI.panel(self, Rect2(24, 16, 540, 540), UI.BOARD, UI.INK, 4)
-	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var clamp_r := UI.panel(self, Rect2(214, 8, 160, 26), Color("#9aa3ad"), UI.INK, 2)
-	clamp_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tabs_box = UI.hbox(self, 4)
-	tabs_box.position = Vector2(40, 40)
-	sheet = UI.panel(self, Rect2(38, 76, 512, 466), UI.PAPER, UI.INK, 2)
+	# 책상과 클립보드 판 (종이 아래에 깔리는 그림)
+	var under := Control.new()
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(under)
+	under.draw.connect(func(): _draw_under(under))
+	add_child(under)
+	tabs_box = UI.hbox(self, 3)
+	tabs_box.position = Vector2(46, 46)
+	sheet = Panel.new()
+	sheet.position = SHEET.position
+	sheet.size = SHEET.size
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color("#fbfbf7")
+	paper.border_color = Color("#a9b0ae")
+	paper.set_border_width_all(1)
+	paper.anti_aliasing = false
+	sheet.add_theme_stylebox_override("panel", paper)
+	add_child(sheet)
 	text = RichTextLabel.new()
 	text.bbcode_enabled = true
 	text.scroll_active = true
-	text.position = Vector2(18, 14)
-	text.size = Vector2(478, 440)
-	text.add_theme_font_size_override("normal_font_size", 18)
-	text.add_theme_font_size_override("bold_font_size", 18)
+	text.position = Vector2(20, 18)
+	text.size = Vector2(474, 436)
 	text.add_theme_font_override("normal_font", UI.font())
 	text.add_theme_font_override("bold_font", UI.bold())
 	text.add_theme_color_override("default_color", UI.INK)
-	text.add_theme_constant_override("line_separation", 6)
 	text.install_effect(flow)
 	sheet.add_child(text)
 	stamp = UI.label(sheet, "", 30, Color(0.85, 0.27, 0.23, 0.0), UI.bold())
 	stamp.position = Vector2(290, 360)
 	stamp.rotation = -0.2
-	# 촬영·협진 버튼은 보드판 바로 아래 (2026-12-05 사용자)
+	# 집게 (종이 위를 누르고 있음)
+	var over := Control.new()
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(over)
+	over.draw.connect(func(): _draw_clip(over))
+	add_child(over)
+	# 촬영·이관 버튼은 보드판 바로 아래 (2026-12-05 사용자)
 	scan_btn = UI.button(self, "촬영", "primary", 26)
-	UI.place(scan_btn, Vector2(24, 568), Vector2(264, 58))
+	UI.place(scan_btn, Vector2(20, 586), Vector2(268, 58))
 	scan_btn.pressed.connect(func(): scan_pressed.emit())
 	refer_btn = UI.button(self, "진료과로 이관", "danger", 26)
-	UI.place(refer_btn, Vector2(300, 568), Vector2(264, 58))
+	UI.place(refer_btn, Vector2(300, 586), Vector2(268, 58))
 	refer_btn.pressed.connect(func(): refer_pressed.emit())
-	# 보드판 오른쪽: 보관함과 도구 트레이
+	# 보드판 오른쪽 맨 위: 돋보기 자리 (2026-12-09 사용자)
 	var col_x := 588.0
-	var col_w := size.x - col_x - 20.0
-	tray_rect = Rect2(col_x, 236, col_w, 116)
-	var tray := Control.new()
-	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tray.position = tray_rect.position
-	tray.size = tray_rect.size
-	tray.draw.connect(func(): _draw_tray_placeholder(tray))
-	add_child(tray)
+	var col_w: float = (size.x if size.x > 0 else 780.0) - col_x - 20.0
+	tray_rect = Rect2(col_x, 24, col_w, 150)
+	apply_font()
 
 
-## 트레이 그림은 사용자가 만들어 줄 예정이라 빈 자리만 표시 (2026-12-05 사용자 지시)
-func _draw_tray_placeholder(c: Control) -> void:
-	var r := Rect2(Vector2.ZERO, c.size)
-	c.draw_rect(r, Color(0, 0, 0, 0.06))
-	var col := Color(UI.INK, 0.45)
-	var step := 8.0
-	var x := 0.0
-	while x < r.size.x:
-		c.draw_line(Vector2(x, 0), Vector2(min(x + 4, r.size.x), 0), col, 2.0)
-		c.draw_line(Vector2(x, r.size.y), Vector2(min(x + 4, r.size.x), r.size.y), col, 2.0)
-		x += step
-	var y := 0.0
-	while y < r.size.y:
-		c.draw_line(Vector2(0, y), Vector2(0, min(y + 4, r.size.y)), col, 2.0)
-		c.draw_line(Vector2(r.size.x, y), Vector2(r.size.x, min(y + 4, r.size.y)), col, 2.0)
-		y += step
+## 옵션에서 고른 글씨 크기를 차트에 적용
+func apply_font() -> void:
+	var fs: int = FONT_SIZES[clamp(int(Game.profile.get("font_size", 1)), 0, 2)]
+	text.add_theme_font_size_override("normal_font_size", fs)
+	text.add_theme_font_size_override("bold_font_size", fs)
+	text.add_theme_constant_override("line_separation", int(round(fs * 0.34)))
+	# 구분선은 종이 폭에 맞춰 길이를 정함
+	var w: float = UI.font().get_string_size("─", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	rule = "─".repeat(int(clamp(floor((text.size.x - 14.0) / max(1.0, w)), 8, 60)))
+	refresh()
+
+
+static func _rr(c: Control, r: Rect2, col: Color, k := 4.0) -> void:
+	# 모서리를 도트 계단으로 깎은 네모
+	c.draw_rect(Rect2(r.position.x + k, r.position.y, r.size.x - k * 2, r.size.y), col)
+	c.draw_rect(Rect2(r.position.x, r.position.y + k, r.size.x, r.size.y - k * 2), col)
+	c.draw_rect(Rect2(r.position.x + k * 0.5, r.position.y + k * 0.5, r.size.x - k, r.size.y - k), col)
+
+
+func _draw_under(c: Control) -> void:
+	var W := c.size.x
+	var H := c.size.y
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261209
+	# 책상: 창백한 나무 상판 (널 이음과 결)
+	c.draw_rect(Rect2(0, 0, W, H), Color("#cbc3b6"))
+	var plank := 0.0
+	var pi := 0
+	while plank < H:
+		var ph := 150.0 + (pi % 3) * 22.0
+		c.draw_rect(Rect2(0, plank, W, ph), Color(1, 1, 1, 0.035 * (pi % 2)))
+		c.draw_rect(Rect2(0, plank, W, 2), Color(0.25, 0.2, 0.15, 0.13))
+		c.draw_rect(Rect2(0, plank + 2, W, 1), Color(1, 1, 1, 0.18))
+		plank += ph
+		pi += 1
+	for i in 230:
+		var gx := rng.randf_range(-60, W)
+		var gy: float = floor(rng.randf_range(0, H))
+		var gl := rng.randf_range(24, 190)
+		var dark := rng.randf() < 0.72
+		var gcol := Color(0.3, 0.23, 0.16, rng.randf_range(0.03, 0.09)) if dark else Color(1, 1, 1, rng.randf_range(0.05, 0.12))
+		c.draw_rect(Rect2(gx, gy, gl, 1 if rng.randf() < 0.7 else 2), gcol)
+	# 돋보기 자리: 오래 놓여 생긴 옅은 자국만
+	_rr(c, tray_rect.grow(-6), Color(0.25, 0.2, 0.15, 0.05), 10.0)
+	# 클립보드: 그림자 → 판 두께 → 판
+	var cb := CLIPBOARD
+	_rr(c, Rect2(cb.position + Vector2(7, 9), cb.size), Color(0.16, 0.12, 0.08, 0.14), 8.0)
+	_rr(c, Rect2(cb.position + Vector2(3, 5), cb.size), Color(0.16, 0.12, 0.08, 0.2), 8.0)
+	_rr(c, cb, Color("#6f563a"), 8.0)
+	var top := Rect2(cb.position, cb.size - Vector2(0, 5))
+	_rr(c, top, Color("#ab8c63"), 8.0)
+	_rr(c, top.grow(-3), Color("#b8996f"), 6.0)
+	# 하드보드의 눌린 섬유 무늬
+	for i in 1500:
+		var fx: float = floor(rng.randf_range(top.position.x + 6, top.end.x - 10))
+		var fy: float = floor(rng.randf_range(top.position.y + 6, top.end.y - 8))
+		var lightf := rng.randf() < 0.45
+		var fcol := Color(1.0, 0.92, 0.78, rng.randf_range(0.05, 0.14)) if lightf else Color(0.28, 0.19, 0.1, rng.randf_range(0.05, 0.13))
+		c.draw_rect(Rect2(fx, fy, rng.randi_range(1, 4), 1), fcol)
+	c.draw_rect(Rect2(top.position.x + 8, top.position.y + 3, top.size.x - 16, 1), Color(1, 0.95, 0.85, 0.35))
+	c.draw_rect(Rect2(top.position.x + 3, top.position.y + 8, 1, top.size.y - 16), Color(1, 0.95, 0.85, 0.22))
+	# 종이 묶음: 맨 위 장 아래로 두 장이 살짝 어긋나 보임
+	var sh := SHEET
+	c.draw_rect(Rect2(sh.position + Vector2(4, 6), sh.size), Color(0.2, 0.14, 0.08, 0.22))
+	c.draw_rect(Rect2(sh.position + Vector2(5, 3), sh.size), Color("#dcdfd9"))
+	c.draw_rect(Rect2(sh.position + Vector2(-3, 2), sh.size), Color("#e9ebe6"))
+	c.draw_rect(Rect2(sh.position + Vector2(-3, 2), Vector2(sh.size.x, 1)), Color("#b4bab6"))
+	c.draw_rect(Rect2(sh.position + Vector2(2, 2), sh.size), Color("#f1f2ed"))
+
+
+func _draw_clip(c: Control) -> void:
+	# 종이에 드리운 집게 그림자
+	var cx: float = CLIPBOARD.get_center().x
+	c.draw_rect(Rect2(cx - 96, 48, 192, 5), Color(0.1, 0.1, 0.1, 0.13))
+	# 집게 몸통 (크롬): 테두리 → 어두운 아래 → 밝은 위 → 반사
+	var body := Rect2(cx - 100, 8, 200, 40)
+	_rr(c, Rect2(body.position + Vector2(2, 3), body.size), Color(0.1, 0.1, 0.1, 0.25), 6.0)
+	_rr(c, body, Color("#39444a"), 6.0)
+	_rr(c, body.grow(-2), Color("#8c979d"), 4.0)
+	_rr(c, Rect2(body.position + Vector2(2, 2), Vector2(body.size.x - 4, 24)), Color("#c9d1d5"), 4.0)
+	c.draw_rect(Rect2(body.position.x + 8, body.position.y + 5, body.size.x - 16, 5), Color("#eef2f3"))
+	c.draw_rect(Rect2(body.position.x + 8, body.position.y + 14, body.size.x - 16, 2), Color("#b3bcc1"))
+	c.draw_rect(Rect2(body.position.x + 6, body.end.y - 9, body.size.x - 12, 2), Color("#6f7a80"))
+	# 손잡이 고리
+	var ring := Rect2(cx - 34, 0, 68, 20)
+	_rr(c, ring, Color("#39444a"), 6.0)
+	_rr(c, ring.grow(-2), Color("#aab3b8"), 4.0)
+	_rr(c, Rect2(cx - 22, 6, 44, 10), Color("#39444a"), 4.0)
+	_rr(c, Rect2(cx - 20, 8, 40, 8), Color("#cbc3b6"), 2.0)
+	# 리벳
+	for rx in [body.position.x + 22, body.end.x - 22]:
+		c.draw_rect(Rect2(rx - 6, 24, 12, 12), Color("#39444a"))
+		c.draw_rect(Rect2(rx - 4, 26, 8, 8), Color("#dfe5e7"))
+		c.draw_rect(Rect2(rx - 1, 29, 5, 5), Color("#9aa5ab"))
 
 
 func set_patient(patient: Dictionary, st: int) -> void:
@@ -113,7 +196,7 @@ func set_patient(patient: Dictionary, st: int) -> void:
 
 func _tab_button(id: String, label: String) -> void:
 	var b := UI.button(tabs_box, label, "plain", 16)
-	b.custom_minimum_size = Vector2(0, 34)
+	b.custom_minimum_size = Vector2(0, 33)
 	b.pressed.connect(func():
 		tab = id
 		Sfx.play("page")
@@ -158,7 +241,22 @@ func _esc(s: String) -> String:
 func refresh() -> void:
 	for id in tab_buttons:
 		var b: Button = tab_buttons[id]
-		b.add_theme_stylebox_override("normal", UI.box(UI.PAPER if id == tab else UI.WALL2, UI.INK, 2, 0 if id == tab else 3))
+		var on: bool = id == tab
+		var sb := StyleBoxFlat.new()
+		# 서류 색인 탭: 고른 장은 종이색, 나머지는 서류철 색
+		sb.bg_color = Color("#fbfbf7") if on else Color("#e2d9bf")
+		sb.border_color = Color("#a9b0ae") if on else Color("#a3987a")
+		sb.set_border_width_all(1)
+		sb.border_width_bottom = 0
+		sb.corner_radius_top_left = 5
+		sb.corner_radius_top_right = 5
+		sb.anti_aliasing = false
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		sb.content_margin_top = 5 if on else 7
+		sb.content_margin_bottom = 5 if on else 3
+		for st_name in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st_name, sb)
 	if p.is_empty():
 		text.text = ""
 		return
@@ -180,13 +278,18 @@ func _row(k: String, v: String) -> String:
 
 
 func _chart() -> String:
-	var o := "MRI 검사 요청서                         No. %05d\n" % (int(p["seed"]) % 100000)
-	o += "────────────────────────────\n"
+	var o := "MRI 검사 요청서    No. %05d\n" % (int(p["seed"]) % 100000)
+	o += rule + "\n"
 	var sex := "여" if p["sex"] == "F" else "남"
 	if p.get("weird", false):
 		sex = "?"
-	o += _row("이름", "%s        성별/나이  %s / %s" % [p["name"], sex, str(p["age"]) if p["age"] else "??"])
-	o += _row("생년월일", "%s     키/몸무게  %dcm / %dkg" % [p["birth"], p["height"], p["weight"]])
+	# 글씨 크기가 바뀌어도 줄이 어긋나지 않게 표로 맞춤 (큰 글씨는 두 칸, 나머지는 네 칸)
+	var big: bool = int(Game.profile.get("font_size", 1)) >= 2
+	o += "[table=%d]" % (2 if big else 4)
+	for cell in ["이름", _esc(str(p["name"])), "성별/나이", "%s / %s" % [sex, str(p["age"]) if p["age"] else "??"],
+			"생년월일", str(p["birth"]), "키/몸무게", "%dcm / %dkg" % [p["height"], p["weight"]]]:
+		o += "[cell padding=0,0,14,5]%s[/cell]" % cell
+	o += "[/table]\n"
 	o += _row("직업", _imp(_esc(p.get("job", ""))) if not p.get("job_metal", false) else _esc(p.get("job", "")))
 	var exam: String = p["exam"] + " MRI"
 	if stage >= 6:
@@ -204,7 +307,7 @@ func _chart() -> String:
 
 
 func _quest() -> String:
-	var o := "사전 문진표 (환자 작성)\n────────────────────────────\n"
+	var o := "사전 문진표 (환자 작성)\n" + rule + "\n"
 	for q in p.get("quest", []):
 		var ans: String = q[1]
 		var line := "%s\n     %s 예   %s 아니오" % [q[0], "[■]" if ans == "예" else "[ ]", "[■]" if ans == "아니오" else "[ ]"]
@@ -224,15 +327,15 @@ func _cards() -> String:
 	if cards.is_empty():
 		var note: String = p.get("card_note", "")
 		if note == "":
-			return "이식물 카드\n────────────────────────────\n해당 없음 (제출 서류 없음)"
-		var o := "이식물 카드\n────────────────────────────\n" + note
+			return "이식물 카드\n" + rule + "\n해당 없음 (제출 서류 없음)"
+		var o := "이식물 카드\n" + rule + "\n" + note
 		return "[b][flow]%s[/flow][/b]" % o if glasses else o
 	var o := ""
 	for c in cards:
 		var bad: bool = c.get("flaw", "") != ""
 		var lines := [
 			"MR 이식물 카드                %s" % (c.get("watermark", "") if c.has("watermark") else ""),
-			"────────────────────────────",
+			"" + rule + "",
 			_row("이름", c["holder"]).strip_edges(),
 			_row("생년월일", c["birth"]).strip_edges(),
 			_row("기기", c["device"]).strip_edges(),
@@ -255,7 +358,7 @@ func _cards() -> String:
 func _labs() -> String:
 	var labs: Dictionary = p.get("labs", {})
 	var egfr: int = labs.get("egfr", 70 + int(p["seed"]) % 45)
-	var o := "혈액검사 결과지\n────────────────────────────\n"
+	var o := "혈액검사 결과지\n" + rule + "\n"
 	o += "검사일   2026-11-%02d\n\n" % (1 + int(p["seed"]) % 28)
 	var line := "eGFR     %d   mL/min/1.73㎡   (참고치 60 이상)" % egfr
 	if glasses and p.get("contrast", false) and egfr < 30:

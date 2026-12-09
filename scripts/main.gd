@@ -447,12 +447,53 @@ func _album() -> void:
 
 func _selftest() -> void:
 	var ok := true
-	for day in [1, 7, 13, 27, 31]:
-		for i in 30:
+	if CharLib.tags().is_empty():
+		print("캐릭터 세트가 없습니다")
+		ok = false
+	for tag in CharLib.tags():
+		var cs := CharLib.get_set(tag)
+		for o in ["body", "gown", "street"]:
+			for v in ["front", "back"]:
+				var im := CharLib.outfit_image(cs, o, v)
+				if im == null or im.is_empty():
+					print("그림 없음 ", tag, " ", o, " ", v)
+					ok = false
+	var n_items := 0
+	for day in [1, 3, 7, 13, 27, 31]:
+		for i in 40:
 			var p := PatientGen.make(day * 777 + i, day, DB.stage_of(day))
-			var b := VoxelBody.new(p)
-			if b.body_cells().is_empty():
+			var cs := CharLib.get_set(str(p["char"]))
+			if cs.is_empty():
 				ok = false
+				continue
+			for it in p["items"]:
+				n_items += 1
+				if it.get("hidden", false):
+					if int(p["age"]) < DB.DENTURE_MIN_AGE:
+						ok = false
+					continue
+				if it["kind"] == "layered" and not DB.LAYERED_ENABLED:
+					ok = false
+				if it["kind"] == "item" and not CharLib.has_acc(cs, it["id"], it["anchor"]):
+					print("액세서리 그림 없음 ", it["id"], " ", it["anchor"])
+					ok = false
+			# 일상복 그대로 촬영하면 무조건 전체 파괴
+			var j := PatientGen.judge_scan(p)
+			if j["ok"] or j["hits"][0]["destroy"] != "whole":
+				ok = false
+			p["changed"] = true
+			for it in p["items"]:
+				it["removed"] = true
+			if PatientGen.judge_scan(p)["ok"] == p["refer"]:
+				ok = false
+	if n_items == 0:
+		ok = false
+	var secs := []
+	for d in [1, 2, 3, 4, 5, 6, 7, 8, 9, 31]:
+		secs.append(int(DB.round_seconds(d)))
+	if secs != [180, 180, 240, 240, 300, 300, 360, 360, 420, 420]:
+		print("라운드 시간 ", secs)
+		ok = false
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
@@ -460,7 +501,6 @@ func _selftest() -> void:
 	get_tree().quit(0 if ok else 1)
 
 
-## 개발용: 남자 체형 5종 (평상복 앞/뒤, 검사복, 맨몸)
 func _snap(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
@@ -472,90 +512,298 @@ func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, true).timeout
 
 
+## 스크린샷용 환자: 물건을 직접 골라 붙임
+func _shot_patient(seed_value: int, day: int, ids: Array, exam := "") -> Dictionary:
+	var p := PatientGen.make(seed_value, day, DB.stage_of(day))
+	var cs := CharLib.get_set(str(p["char"]))
+	p["items"] = []
+	p["reasons"] = []
+	p["refer"] = false
+	for pair in ids:
+		for it in DB.ITEMS:
+			if it["id"] == pair[0] and CharLib.has_acc(cs, pair[0], pair[1]):
+				p["items"].append({"kind": "item", "id": it["id"], "name": it["name"], "anchor": pair[1], "layer": it["layer"],
+					"destroy": it["destroy"], "action": it["action"], "removed": false, "gown_only": it.get("gown_only", false)})
+	if exam != "":
+		for e in DB.EXAMS:
+			if e[1] == exam:
+				p["exam"] = e[0]
+				p["exam_anchor"] = e[1]
+				break
+	return p
+
+
 func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(shots_dir)
 	_title()
 	await _wait(0.6)
 	await _snap("01_title")
-	# 출근 모드 7일차
 	Game.mode = "career"
 	Game.s = Game._blank()
 	Game.s["day"] = 7
 	var w: Control = WorkScreen.new()
 	_show(w)
 	w.begin(true)
-	await _wait(2.6)
+	w.stage.scan_finished.disconnect(w._on_scan_done)
+	var st: Control = w.stage
+	var p := _shot_patient(4242, 7, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
+		["hairclaw", "hair_back"], ["navelpierce", "belly"], ["ring", "hand_r"], ["anklet", "ankle_r"], ["nicotine", "arm_upper_r"], ["pocketphone", "hip_l"]], "knee")
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(7))
+	st.walk_in(func(): w.busy = false)
+	await _wait(1.6)
 	await _snap("02_work_street")
-	w.stage.spinning = true
-	w.stage.yaw = 0.95
-	await _wait(0.2)
-	await _snap("02b_spin")
-	w.stage._end_spin()
-	await _wait(0.8)
-	w.stage.change_clothes()
-	w.board.set_scan_enabled(true)
-	w.stage.rotate_step(1)
-	await _wait(0.6)
-	await _snap("03_work_gown")
-	w.stage.zoom_in(w.stage.size * Vector2(0.5, 0.35))
-	await _wait(0.8)
-	# 돋보기를 실제로 끌어 와서 확인 (트레이 → 캐릭터 → 다시 트레이)
-	var from: Vector2 = w.mag.position + w.mag.size * Vector2(0.8, 0.5)
-	await _drag(from, w.stage.position + w.stage.size * Vector2(0.5, 0.5) + Vector2(260, 0))
-	print("MAG out: docked=", w.mag.docked, " lens_on=", w.stage.lens_on)
+	await _input_test(w)
+	p = _shot_patient(4242, 7, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
+		["hairclaw", "hair_back"], ["navelpierce", "belly"], ["ring", "hand_r"], ["anklet", "ankle_r"], ["nicotine", "arm_upper_r"], ["pocketphone", "hip_l"]], "knee")
+	w.p = p
+	st.set_patient(p)
+	w.busy = false
 	await _wait(0.3)
-	await _snap("04_zoom_lens")
-	var back: Vector2 = w.mag.position + Vector2(300, 132)
-	await _drag(back, w.mag.tray_rect.get_center())
-	print("MAG back: docked=", w.mag.docked, " lens_on=", w.stage.lens_on)
-	w.board.tab = "card"
-	w.board.refresh()
+	# 돌리는 중: 판의 두께가 보임
+	st.left_down = true
+	st.drag_mode = "spin"
+	for a in [[0.7, "03a_spin"], [1.25, "03b_spin"], [1.5, "03c_spin_edge"], [2.3, "03d_spin_back"]]:
+		st.yaw = a[0]
+		st.yaw_target = a[0]
+		await _wait(0.15)
+		await _snap(a[1])
+	st.left_down = false
+	st.drag_mode = ""
+	st.yaw_target = PI
+	await _wait(0.5)
+	await _snap("04_back_street")
+	st.rotate_step(1)
+	await _wait(0.5)
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	# 확대해도 돋보기 크기는 그대로
+	st._zoom_to(2.6, st.size * Vector2(0.5, 0.16))
+	await _wait(0.6)
+	await _snap("05_zoom_face")
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.6)
+	# 환복 섬광 (느리게 돌려 장면마다 찍음)
+	Engine.time_scale = 0.05
+	w._on_touched("change", -1)
+	for a in [[0.05, "06a_change_flash"], [0.10, "06b_change_bulge"], [0.24, "06c_change_wipe"], [0.34, "06d_change_wipe"]]:
+		while st.change_t >= 0.0 and st.change_t < a[0]:
+			await get_tree().process_frame
+		await _snap(a[1])
+	Engine.time_scale = 1.0
+	await _wait(0.8)
+	await _snap("07_gown")
+	# 돋보기: 렌즈 안은 신체 그림
+	w.mag.place_lens_at(st.position + st.size * Vector2(0.52, 0.42))
+	await _wait(0.3)
+	await _snap("08_lens_body")
+	st._zoom_to(2.2, st.size * Vector2(0.5, 0.42))
+	await _wait(0.6)
+	await _snap("08b_lens_zoomed")
+	st._zoom_to(1.0, st.size * 0.5)
+	w.mag.dock()
+	await _wait(0.6)
+	# 액세서리 떼기: 있던 쪽으로 커지며 사라짐
+	for i in p["items"].size():
+		if p["items"][i]["id"] in ["watch", "necklace"]:
+			w._on_touched("item", i)
+	await _wait(0.3)
+	await _snap("09a_remove_fly")
+	await _wait(0.4)
+	await _snap("09b_remove_fly")
+	await _wait(0.6)
+	# 안경 치트
 	Game.profile["glasses"] = true
 	w._toggle_glasses()
-	await _wait(1.0)
-	await _snap("05_glasses")
-	w._toggle_glasses()
-	# 검사실 파괴
-	var p: Dictionary = w.p
-	p["changed"] = true
-	if p["items"].is_empty():
-		p["items"].append({"kind": "item", "id": "watch", "name": "손목시계", "anchor": "wrist_r", "layer": "outer", "shape": "watch", "color": "#c9ced3", "destroy": "projectile", "action": "remove", "removed": false})
-	w.busy = true
-	w.scan.run(p)
 	await _wait(0.9)
-	await _snap("06a_scan_start")
-	await _wait(2.3)
-	await _snap("06_scan_destroy")
-	await _wait(3.0)
+	await _snap("10_glasses")
+	w._toggle_glasses()
+	# 글씨 크기 3단계
+	var keep := int(Game.profile.get("font_size", 1))
+	for i in 3:
+		Game.profile["font_size"] = i
+		w.board.apply_font()
+		await _wait(0.2)
+		await _snap("11_font_%d" % i)
+	Game.profile["font_size"] = keep
+	w.board.apply_font()
+	w._set_paused(true)
+	await _wait(0.2)
+	await _snap("11d_pause_menu")
+	w._set_paused(false)
+	# 촬영: 금속 하나를 놓침 (그 부위에 구멍)
+	for it in p["items"]:
+		it["removed"] = it["id"] != "ring"
+	st._compose()
+	await _scan_shots(w, "12_hole", [0.5, 1.2, 2.6, 4.2, 5.2, 6.4, 7.6])
+	# 촬영: 깨끗이 준비 (머리 검사 = 머리만 기계 안)
+	p = _shot_patient(4243, 7, [], "head")
+	p["changed"] = true
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(7))
+	await _wait(0.3)
+	await _scan_shots(w, "13_ok_head", [1.2, 3.0, 5.5])
+	# 촬영: 다리 검사 = 몸이 다 들어감
+	p = _shot_patient(4244, 7, [], "foot")
+	p["changed"] = true
+	w.p = p
+	st.set_patient(p)
+	await _wait(0.3)
+	await _scan_shots(w, "14_ok_foot", [3.5, 6.2])
+	# 촬영: 일상복 그대로 = 전체 박살
+	p = _shot_patient(4245, 7, [["watch", "wrist_l"]], "belly")
+	w.p = p
+	st.set_patient(p)
+	await _wait(0.3)
+	await _scan_shots(w, "15_whole", [1.2, 2.6, 3.0, 3.4, 4.2, 5.6])
+	# 화상과 폭발
+	p = _shot_patient(4246, 7, [["tattoo_arm", "forearm_r"], ["smartwatch", "wrist_l"]], "chest")
+	p["changed"] = true
+	w.p = p
+	st.set_patient(p)
+	await _wait(0.3)
+	await _scan_shots(w, "16_burn_explode", [3.4, 4.2, 5.4])
+	w._set_dim(false)
+	# 틀니: 50대 이상, 입이 꾸물거림
+	p = _shot_patient(4247, 7, [])
+	p["age"] = 67
+	p["changed"] = true
+	p["items"].append({"kind": "item", "id": "denture", "name": "틀니", "anchor": "lip", "layer": "outer", "destroy": "projectile", "action": "remove", "removed": false, "hidden": true})
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	st._zoom_to(3.4, st.size * Vector2(0.5, 0.17))
+	await _wait(0.7)
+	Engine.time_scale = 0.05
+	st.wiggle_t = 0.0
+	for a in [[0.04, "17a_denture_wiggle"], [0.10, "17b_denture_wiggle"]]:
+		while st.wiggle_t < a[0]:
+			await get_tree().process_frame
+		await _snap(a[1])
+	Engine.time_scale = 1.0
+	w._on_touched("item", 0)
+	await _wait(0.25)
+	await _snap("17c_denture_pop")
+	await _wait(1.0)
 	# 이상한 캐릭터
 	var wp := PatientGen.make(99, 12, DB.stage_of(12), true)
-	w.stage.set_patient(wp)
+	w.p = wp
+	st.set_patient(wp)
 	w.board.set_patient(wp, DB.stage_of(12))
 	await _wait(0.6)
-	await _snap("07_weird")
-	# 급여명세서
-	Game.s["log"] = [{"name": "김민수", "kind": "destroyed", "missed": ["손목시계"], "delta": -18000}]
+	await _snap("18_weird")
+	# 급여명세서, 브리핑, 매뉴얼
+	Game.s["log"] = [{"name": "서하윤", "kind": "destroyed", "missed": ["검사복 환복 안 함", "손목시계"], "delta": -18000}]
 	Game.s["day_income"] = 54000
 	Game.s["day_deduct"] = 18000
 	_payslip()
 	await _wait(0.5)
-	await _snap("08_payslip")
-	_story(DB.OPENING, "", true, func(): pass)
-	await _wait(1.6)
-	await _snap("09_opening")
-	_story(DB.ENDINGS["dumbworld"]["cuts"].slice(2), "엔딩 · 멍청이 월드에서 탈출", true, func(): pass)
-	await _wait(1.2)
-	await _snap("10_glasses_cut")
+	await _snap("19_payslip")
 	_briefing(1)
 	await _wait(0.4)
-	await _snap("11_briefing")
-	_briefing(0)
-	await _wait(0.4)
-	await _snap("12_radio_guide")
+	await _snap("20_briefing")
 	get_tree().quit()
 
 
+func _scan_shots(w: Control, name: String, times: Array) -> void:
+	w.busy = true
+	w.mag.dock()
+	w._set_dim(true)
+	w.stage.start_scan(PatientGen.judge_scan(w.p))
+	var t0 := 0.0
+	for i in times.size():
+		await _wait(times[i] - t0)
+		t0 = times[i]
+		await _snap("%s_%d" % [name, i])
+	var guard := 0
+	while w.stage.scan.active and w.stage.scan.phase != "end" and guard < 200:
+		guard += 1
+		await _wait(0.1)
+	w.stage.clear()
+
+
+func _tap(at: Vector2) -> void:
+	get_viewport().warp_mouse(at)
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		Input.parse_input_event(ev)
+		await _wait(0.04)
+
+
+## 실제 입력(클릭·더블클릭·끌기·휠·키)이 제대로 먹는지 확인
+func _input_test(w: Control) -> void:
+	var st: Control = w.stage
+	var p: Dictionary = w.p
+	var ok := true
+	# 1) 액세서리 클릭: 그림 위 = 빠짐, 살짝 옆(보정 범위 밖) = 안 빠짐
+	var wi := -1
+	for i in p["items"].size():
+		if p["items"][i]["id"] == "earring":
+			wi = i
+	var r: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "earring", "ear_r")["front"], "front")
+	await _tap(st.position + r.get_center() + Vector2(-r.size.x * 0.5 - 22.0, 0))
+	await _wait(0.5)
+	print("INPUT far click keeps item: ", not p["items"][wi]["removed"], "  touches=", p["touches"])
+	ok = ok and not p["items"][wi]["removed"]
+	await _tap(st.position + r.get_center())
+	await _wait(0.2)
+	print("INPUT click removes item: ", p["items"][wi]["removed"])
+	ok = ok and p["items"][wi]["removed"]
+	# 2) 더블클릭 = 환복
+	p["touches"] = 0
+	var body_at: Vector2 = st.position + st.size * Vector2(0.5, 0.5)
+	await _tap(body_at)
+	await _tap(body_at)
+	await _wait(0.8)
+	print("INPUT double click changes clothes: ", p["changed"], "  touches=", p["touches"])
+	ok = ok and p["changed"] and int(p["touches"]) == 0
+	# 3) 휠 확대, D 키 회전
+	var wh := InputEventMouseButton.new()
+	wh.button_index = MOUSE_BUTTON_WHEEL_UP
+	wh.pressed = true
+	wh.position = body_at
+	wh.global_position = body_at
+	Input.parse_input_event(wh)
+	var wh2 := wh.duplicate()
+	wh2.pressed = false
+	Input.parse_input_event(wh2)
+	await _wait(0.4)
+	print("INPUT wheel zoom: ", st.zoom)
+	ok = ok and st.zoom > 1.1
+	st._zoom_to(1.0, st.size * 0.5)
+	var key := InputEventKey.new()
+	key.keycode = KEY_D
+	key.pressed = true
+	Input.parse_input_event(key)
+	await _wait(0.5)
+	print("INPUT D key turns: ", st.facing)
+	ok = ok and st.facing == "back"
+	# 4) 옆으로 끌어 돌리기 (뒤 -> 앞)
+	await _drag(body_at + Vector2(-90, 0), body_at + Vector2(120, 10))
+	await _wait(0.6)
+	print("INPUT swipe turns: ", st.facing, " yaw=", snapped(st.yaw, 0.01))
+	# 5) 돋보기: 끌어 오면 렌즈 켜짐, 제자리 근처에 놓으면 붙음
+	var from: Vector2 = w.mag.position + w.mag.size * Vector2(0.85, 0.85)
+	await _drag(from, st.position + st.size * 0.5 + Vector2(150, 150))
+	await _wait(0.2)
+	print("INPUT magnifier out: docked=", w.mag.docked, " lens_on=", st.lens_on)
+	ok = ok and not w.mag.docked and st.lens_on
+	var handle: Vector2 = w.mag.position + Vector2(300, 240)
+	await _drag(handle, w.mag.tray_rect.get_center() + Vector2(30, 40))
+	await _wait(0.2)
+	print("INPUT magnifier snaps back: docked=", w.mag.docked)
+	ok = ok and w.mag.docked
+	print("INPUT TEST ", "OK" if ok else "FAIL")
+
+
 func _drag(a: Vector2, b: Vector2) -> void:
+	get_viewport().warp_mouse(a)
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = true
@@ -563,10 +811,14 @@ func _drag(a: Vector2, b: Vector2) -> void:
 	ev.global_position = a
 	Input.parse_input_event(ev)
 	await _wait(0.05)
+	var prev := a
 	for i in 8:
 		var mm := InputEventMouseMotion.new()
 		mm.position = a.lerp(b, (i + 1) / 8.0)
 		mm.global_position = mm.position
+		mm.relative = mm.position - prev
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		prev = mm.position
 		get_viewport().warp_mouse(mm.position)
 		Input.parse_input_event(mm)
 		await _wait(0.03)

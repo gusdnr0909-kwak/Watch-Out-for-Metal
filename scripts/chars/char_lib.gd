@@ -1,0 +1,132 @@
+class_name CharLib
+extends RefCounted
+## 캐릭터 그림 세트 보관소.
+## assets/characters/<번호_이름_나이>/ 폴더 하나가 캐릭터 한 명입니다 (tools/prep_character.py 가 만듭니다).
+## 새 캐릭터 그림을 받으면 도구만 다시 돌리면 되고, 게임 코드는 손대지 않습니다.
+## 환자는 캐릭터의 이름·나이·성별만 물려받고 나머지 차트 정보는 매번 새로 뽑습니다.
+
+const ROOT := "res://assets/characters/"
+
+static var _sets := {}        # tag -> Dictionary
+static var _tags: Array = []
+static var _img := {}         # 경로 -> Image
+static var _loaded := false
+
+
+static func _ensure() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var idx = _json(ROOT + "index.json")
+	if not (idx is Dictionary):
+		push_error("캐릭터 목록(index.json)을 읽지 못했습니다")
+		return
+	for tag in idx.get("characters", []):
+		var d = _json(ROOT + str(tag) + "/character.json")
+		if d is Dictionary:
+			d["dir"] = ROOT + str(tag) + "/"
+			_index_accessories(d)
+			_sets[tag] = d
+			_tags.append(tag)
+
+
+static func _json(path: String):
+	if not FileAccess.file_exists(path):
+		return null
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+## 액세서리를 "아이템:자리" 로 묶어 둡니다. {front: 항목, back: 항목}
+static func _index_accessories(d: Dictionary) -> void:
+	var by := {}
+	for a in d.get("accessories", []):
+		var key := "%s:%s" % [a["item"], a["anchor"]]
+		if not by.has(key):
+			by[key] = {}
+		by[key][a["view"]] = a
+	d["acc_by"] = by
+
+
+static func tags() -> Array:
+	_ensure()
+	return _tags
+
+
+static func get_set(tag: String) -> Dictionary:
+	_ensure()
+	return _sets.get(tag, {})
+
+
+## 시드로 캐릭터 한 명 고르기
+static func pick(rng: RandomNumberGenerator) -> Dictionary:
+	_ensure()
+	if _tags.is_empty():
+		return {}
+	return _sets[_tags[rng.randi_range(0, _tags.size() - 1)]]
+
+
+## 이 캐릭터 그림에 그 자리의 그 액세서리가 준비되어 있는지
+static func has_acc(cs: Dictionary, item: String, anchor: String) -> bool:
+	return cs.get("acc_by", {}).has("%s:%s" % [item, anchor])
+
+
+static func acc(cs: Dictionary, item: String, anchor: String) -> Dictionary:
+	return cs.get("acc_by", {}).get("%s:%s" % [item, anchor], {})
+
+
+## 그림 읽기 (가져오기 된 텍스처에서 원본 픽셀을 꺼냄). 한 번 읽은 그림은 보관합니다.
+static func image(path: String) -> Image:
+	if _img.has(path):
+		return _img[path]
+	var img: Image = null
+	if ResourceLoader.exists(path):
+		var t = load(path)
+		if t is Texture2D:
+			img = (t as Texture2D).get_image()
+	if img == null and FileAccess.file_exists(path):
+		img = Image.load_from_file(path)
+	if img == null:
+		push_error("그림을 읽지 못했습니다: " + path)
+		img = Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	if img.is_compressed():
+		img.decompress()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	_img[path] = img
+	return img
+
+
+## outfit: body / gown / street, view: front / back
+static func outfit_image(cs: Dictionary, outfit: String, view: String) -> Image:
+	return image(str(cs["dir"]) + str(cs["files"][outfit + "_" + view]))
+
+
+static func acc_image(cs: Dictionary, entry: Dictionary, outfit: String) -> Image:
+	var f: String = entry.get("file_" + outfit, entry["file"])
+	return image(str(cs["dir"]) + f)
+
+
+static func landmark(cs: Dictionary, view: String, key: String) -> Vector2:
+	var l: Dictionary = cs["landmarks"][view]
+	if l.has(key):
+		return Vector2(l[key][0], l[key][1])
+	return Vector2(l["cx"][0], (l["top"][1] + l["foot_bottom"][1]) * 0.5)
+
+
+## 발끝에서 정수리까지의 그림 높이(픽셀)
+static func figure_px(cs: Dictionary) -> float:
+	var l: Dictionary = cs["landmarks"]["front"]
+	return float(l["foot_bottom"][1]) - float(l["top"][1])
+
+
+## 자리(anchor) 이름 -> 발바닥에서 잰 높이 비율 (0 = 발, 1 = 정수리)
+static func anchor_height(cs: Dictionary, anchor: String) -> float:
+	var l: Dictionary = cs["landmarks"]["front"]
+	var key: String = {
+		"head_top": "head", "hair_back": "head", "hair_side_r": "head", "hair_side_l": "head",
+		"face": "eyes", "ear_back_r": "ear_r", "ear_back_l": "ear_l", "body": "belly",
+		"arm": "arm_upper_r", "hand": "wrist_r",
+	}.get(anchor, anchor)
+	if not l.has(key):
+		key = "belly"
+	return clamp((float(l["foot_bottom"][1]) - float(l[key][1])) / figure_px(cs), 0.0, 1.0)

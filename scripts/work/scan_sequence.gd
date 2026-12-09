@@ -1,0 +1,720 @@
+extends Control
+## 촬영 연출 (2026-12-09 사용자 지시).
+## 촬영을 누르면 환자는 그 자리에 그대로 있고, 뒤에 베드가 생긴 다음 MRI 기계가 위에서 내려옵니다.
+## 베드 상판이 환자를 싣고 보어 안으로 들어가 검사 부위가 기계 한가운데(보이지 않는 곳)에 오면 멈춥니다.
+## 놓친 금속이 있으면 그 부위에 구멍이 나거나 전체가 박살나고, 판 조각이 3D 로 구르며 떨어집니다.
+## 일상복 그대로 들어가면 무조건 전체 박살. Space 나 화면을 꾹 누르면 2.2배속.
+
+signal finished(judge: Dictionary)
+
+const MACHINE := preload("res://assets/mri/machine.png")
+const BED_BASE := preload("res://assets/mri/bed_base.png")
+const BED_TOP := preload("res://assets/mri/bed_top.png")
+
+const MACHINE_LEN := 230.0                       # 기계 길이 (cm): 키가 큰 환자도 다 들어가는 크기
+const MACHINE_PX := Vector2(994.0, 1423.0)
+const BORE_C := Vector2(497.0, 1205.0)           # 보어 입구 타원 중심 (기계 그림 px)
+const BORE_R := Vector2(300.0, 138.0)
+const CENTER_IN := 30.0                          # 검사 부위가 멈추는 곳: 보어 테두리 너머 보이지 않는 안쪽 (cm)
+const BED_TOP_W := 56.0
+const BED_BASE_W := 70.0
+const SPEED := 64.0                              # 베드 속도 (cm/s): 가장 멀리 들어가는 부위가 5초
+const MAX_IN_SEC := 5.0
+const FAST := 2.2
+const GRAV := 620.0
+
+var st: Control                                  # character_stage
+var active := false
+var phase := ""
+var judge := {}
+var t := 0.0
+var ph_t := 0.0
+var events: Array = []
+var machine: MeshInstance3D
+var bed_base: MeshInstance3D
+var bed_top: MeshInstance3D
+var mats: Array = []
+var arc_top := 0.0                               # 보어 위쪽 테두리의 높이 (cm, 월드)
+var arc := Vector4.ZERO
+var travel := 0.0
+var slide := 0.0
+var slide_len := 1.0
+var cam_from := Vector2.ZERO
+var cam_to := Vector2.ZERO
+var cam_goal := Vector2.ZERO                     # 사고가 나면 그 부위로 다가감
+var view_goal := 0.0
+var view_from := 0.0
+var view_to := 0.0
+var floor_y := 0.0
+var frags: Array = []
+var frag_root: Node3D
+var fmat := {}
+var shake := 0.0
+var alarm := false
+var alarm_beat := 0.0
+var knock_t := 0.0
+var fx: Array = []                               # 2D 효과 (섬광, 연기)
+var triggered := false
+var k_scale := 1.0
+
+
+func setup(stage: Control) -> void:
+	st = stage
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	set_process(true)
+
+
+func reset() -> void:
+	active = false
+	phase = ""
+	alarm = false
+	triggered = false
+	events.clear()
+	fx.clear()
+	for n in [machine, bed_base, bed_top, frag_root]:
+		if n and is_instance_valid(n):
+			n.queue_free()
+	for f in frags:
+		# 떨어져 나간 조각은 무대에 따로 붙어 있음
+		if is_instance_valid(f["node"]):
+			(f["node"] as Node).queue_free()
+	machine = null
+	bed_base = null
+	bed_top = null
+	frag_root = null
+	frags.clear()
+	mats.clear()
+	fmat.clear()
+	if st:
+		st.view_override = 0.0
+	Engine.time_scale = 1.0
+	queue_redraw()
+
+
+func _sprite(tex: Texture2D, w_cm: float, z: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	var h_cm := w_cm * tex.get_height() / float(tex.get_width())
+	q.size = Vector2(w_cm, h_cm)
+	mi.mesh = q
+	var m := BoardShaders.material(BoardShaders.SPRITE)
+	m.set_shader_parameter("tex", tex)
+	mi.material_override = m
+	mi.position.z = z
+	mi.set_meta("h", h_cm)
+	mats.append(m)
+	return mi
+
+
+# ------------------------------------------------------------------ 시작
+
+func run(j: Dictionary) -> void:
+	reset()
+	judge = j
+	active = true
+	t = 0.0
+	ph_t = 0.0
+	phase = "setup"
+	slide = 0.0
+	var H: float = st.height_cm
+	var mpc := MACHINE_PX.y / MACHINE_LEN                  # 기계 그림 px / cm
+	arc_top = H + 52.0
+	var machine_w := MACHINE_PX.x / mpc
+	machine = _sprite(MACHINE, machine_w, -9.0)
+	# 그림의 보어 위쪽 테두리가 arc_top 에 오게
+	var top_y := arc_top + (BORE_C.y - BORE_R.y) / mpc
+	machine.set_meta("rest_y", top_y - MACHINE_LEN * 0.5)
+	machine.position = Vector3((MACHINE_PX.x * 0.5 - BORE_C.x) / mpc, top_y - MACHINE_LEN * 0.5 + 420.0, -9.0)
+	st.world.add_child(machine)
+	arc = Vector4(0.0, arc_top - BORE_R.y / mpc, BORE_R.x / mpc, BORE_R.y / mpc)
+	# 받침: 보어 아래 테두리에 물려 있음
+	bed_base = _sprite(BED_BASE, BED_BASE_W, -6.0)
+	var base_h: float = bed_base.get_meta("h")
+	bed_base.position = Vector3(0, arc_top - 40.0 - base_h * 0.5, -6.0)
+	st.world.add_child(bed_base)
+	# 이동 상판: 환자와 함께 움직임 (머리맡이 위)
+	var top_w: float = max(BED_TOP_W, (H + 18.0) * BED_TOP.get_width() / float(BED_TOP.get_height()))
+	bed_top = _sprite(BED_TOP, top_w, -3.0)
+	var top_h: float = bed_top.get_meta("h")
+	bed_top.position = Vector3(0, H + 9.0 - top_h * 0.5, -3.0)
+	st.rig.add_child(bed_top)
+	for m in mats:
+		m.set_shader_parameter("alpha", 0.0)
+	# 검사 부위가 기계 한가운데에 오도록
+	# 머리 검사면 머리만 안으로 숨고 나머지는 밖에, 다리 검사면 몸이 다 들어감
+	var mid := arc_top + CENTER_IN
+	var ex: float = CharLib.anchor_height(st.cs, str(st.p.get("exam_anchor", "belly"))) * H
+	travel = max(40.0, mid - ex)
+	slide_len = clamp(travel / SPEED, 1.2, MAX_IN_SEC)
+	# 카메라: 발끝 아래부터 기계 몸통까지 한눈에
+	floor_y = -22.0
+	var top_view := arc_top + 184.0
+	var bottom_view := floor_y - 30.0
+	cam_from = st.center
+	view_from = st.view_cm / st.zoom
+	cam_to = Vector2(0, (bottom_view + top_view) * 0.5)
+	view_to = top_view - bottom_view
+	cam_goal = cam_to
+	view_goal = view_to
+	st.yaw_target = round(st.yaw_target / PI) * PI
+	st.zoom_target = st.zoom
+	st.anchor_on = false
+	Sfx.play("door", 0.8)
+	_at(0.75, func(): Sfx.play("stamp", 0.6, -2.0))
+	_at(0.8, func(): Sfx.play("whine", 0.7, -6.0))
+	_build_fragments()
+
+
+func _at(delay: float, f: Callable) -> void:
+	events.append([t + delay, f])
+	events.sort_custom(func(a, b): return a[0] < b[0])
+
+
+func _ease(k: float) -> float:
+	return k * k * (3.0 - 2.0 * k)
+
+
+func _process(delta: float) -> void:
+	if not active:
+		return
+	if st.frozen:
+		Engine.time_scale = 1.0
+		return
+	var hold := Input.is_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	Engine.time_scale = FAST if hold else 1.0
+	t += delta
+	ph_t += delta
+	while not events.is_empty() and t >= events[0][0]:
+		var ev: Array = events.pop_front()
+		(ev[1] as Callable).call()
+	match phase:
+		"setup":
+			# 카메라가 물러나고, 베드가 나타나고, 기계가 위에서 내려옴
+			var k: float = clamp(ph_t / 0.55, 0.0, 1.0)
+			var e := _ease(k)
+			st.center = cam_from.lerp(cam_to, e)
+			st.center_target = st.center
+			st.view_override = lerp(view_from, view_to, e)
+			for m in mats:
+				m.set_shader_parameter("alpha", clamp(ph_t / 0.35, 0.0, 1.0))
+			var mk: float = clamp((ph_t - 0.25) / 0.5, 0.0, 1.0)
+			var me := 1.0 - pow(1.0 - mk, 3.0)
+			machine.position.y = float(machine.get_meta("rest_y")) + 420.0 * (1.0 - me)
+			if mk >= 1.0 and shake < 0.01 and ph_t < 0.8:
+				shake = 0.35
+			if ph_t >= 0.95:
+				_start_slide()
+		"in":
+			var k2: float = clamp(ph_t / slide_len, 0.0, 1.0)
+			slide = travel * _ease(k2)
+			st.rig.position = Vector3(0, slide, 0)
+			if not triggered and not judge["hits"].is_empty() and _should_trigger(k2):
+				_trigger()
+			elif k2 >= 1.0:
+				_start_scan()
+		"scan":
+			knock_t -= delta
+			if knock_t <= 0:
+				knock_t = 0.36
+				Sfx.play("knock", 1.0, -4.0)
+				shake = max(shake, 0.08)
+	_update_frags(delta)
+	if alarm:
+		alarm_beat -= delta
+		if alarm_beat <= 0:
+			alarm_beat = 0.65
+			Sfx.play("alarm", 1.0, -6.0)
+		for m in mats:
+			m.set_shader_parameter("glow", 0.5 + 0.5 * sin(t * 12.0))
+	if phase != "setup":
+		cam_to = cam_to.lerp(cam_goal, min(1.0, delta * 7.0))
+		view_to = lerp(view_to, view_goal, min(1.0, delta * 7.0))
+		st.view_override = view_to
+	shake = max(0.0, shake - delta * 1.6)
+	if shake > 0.0:
+		var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 6.0
+		st.center = cam_to + off
+	elif phase != "setup":
+		st.center = cam_to
+	for f in fx:
+		f["t"] += delta
+	fx = fx.filter(func(f): return f["t"] < f["life"])
+	queue_redraw()
+
+
+func _start_slide() -> void:
+	phase = "in"
+	ph_t = 0.0
+	st.view_override = view_to
+	st.center = cam_to
+	_set_clip(true)
+
+
+## 보어 위쪽 테두리 너머로 들어간 부분은 보이지 않게
+func _set_clip(on: bool) -> void:
+	var all := [st.mat_front, st.mat_back]
+	for core in [st.core_front, st.core_back]:
+		if core:
+			all.append(core.get_meta("core_mat"))
+			all.append(core.get_meta("wall_mat"))
+	all.append(bed_top.material_override)
+	for k in fmat:
+		if str(k).begins_with("s_"):
+			all.append(fmat[k])
+	for m in all:
+		if m:
+			m.set_shader_parameter("clip_on", on)
+			m.set_shader_parameter("clip_arc", arc)
+			m.set_shader_parameter("tunnel_dark", 0.32)
+
+
+func _should_trigger(k: float) -> bool:
+	var h: Dictionary = judge["hits"][0]
+	if h["destroy"] == "medical":
+		return k >= 1.0
+	var y: float = st.height_cm * (0.72 if h["destroy"] == "whole" else CharLib.anchor_height(st.cs, str(h["anchor"])))
+	# 그 부위가 보어 입구에 다다르면 (끝까지 못 미치는 부위는 다 들어간 뒤에)
+	return y + slide >= arc_top - 62.0 or k >= 1.0
+
+
+func _start_scan() -> void:
+	phase = "scan"
+	ph_t = 0.0
+	knock_t = 0.0
+	if st.p.get("weird", false):
+		_at(0.5, func(): Sfx.play("glitch"))
+	_at(1.25, func():
+		phase = "done"
+		Sfx.play("beep"))
+	_at(1.6, _finish)
+
+
+func _finish() -> void:
+	if not active:
+		return
+	alarm = false
+	Engine.time_scale = 1.0
+	phase = "end"
+	finished.emit(judge)
+
+
+# ------------------------------------------------------------------ 사고
+
+func _trigger() -> void:
+	triggered = true
+	phase = "stopped"
+	ph_t = 0.0
+	var hits: Array = judge["hits"]
+	_to_fragments()
+	var first: Dictionary = hits[0]
+	if first["destroy"] != "whole" and first["destroy"] != "medical":
+		# 그 부위가 잘 보이게 다가감
+		var lp := _anchor_local(str(first["anchor"]))
+		if st.facing == "back":
+			lp.x = -lp.x
+		cam_goal = Vector2(lp.x * 0.5, lp.y + slide - 6.0)
+		view_goal = 200.0
+	var n: int = min(hits.size(), 4)
+	for i in n:
+		var h: Dictionary = hits[i]
+		_at(i * 0.38, func(): _destroy(h))
+	_at(0.45, func():
+		alarm = true
+		alarm_beat = 0.0)
+	_at(0.38 * n + 2.6, _finish)
+
+
+func _anchor_local(anchor: String) -> Vector2:
+	# 지금 보이는 면 기준 보드 좌표 (cm)
+	var v: String = st.facing
+	var key := anchor
+	if not st.cs["landmarks"][v].has(key):
+		key = {"head_top": "head", "face": "eyes", "body": "belly", "arm": "arm_upper_r", "hand": "wrist_r"}.get(anchor, "belly")
+	var lp: Vector2 = st._px_to_local(v, CharLib.landmark(st.cs, v, key))
+	return lp
+
+
+func _destroy(h: Dictionary) -> void:
+	var kind: String = h["destroy"]
+	shake = 1.0
+	if kind == "whole":
+		_break(Vector2(0, st.height_cm * 0.6), 1.0e6, "blast", 1.0)
+		Sfx.play("boom")
+		Sfx.play("clink", 0.7)
+		_flash(Vector2(0, st.height_cm * 0.6), 60.0, Color(1, 1, 1))
+		return
+	if kind == "medical":
+		for k in fmat:
+			(fmat[k] as ShaderMaterial).set_shader_parameter("pale", 0.75)
+		Sfx.play("buzz")
+		shake = 0.4
+		return
+	var c := _anchor_local(str(h["anchor"]))
+	match kind:
+		"projectile":
+			_break(c, 12.5, "magnet", 1.0)
+			Sfx.play("clink", 0.8)
+			Sfx.play("boom", 1.6, -6.0)
+			_flash(c, 16.0, Color(1, 1, 1))
+		"explode":
+			_break(c, 17.0, "blast", 1.5)
+			Sfx.play("boom")
+			_flash(c, 34.0, Color(1.0, 0.82, 0.45))
+			_smoke(c, 5)
+		"burn":
+			_scorch(c, 13.0)
+			Sfx.play("sizzle")
+			_flash(c, 14.0, Color(1.0, 0.6, 0.3))
+			_smoke(c, 7)
+
+
+func _flash(local: Vector2, r_cm: float, col: Color) -> void:
+	fx.append({"kind": "flash", "at": local, "r": r_cm, "col": col, "t": 0.0, "life": 0.28})
+
+
+func _smoke(local: Vector2, n: int) -> void:
+	for i in n:
+		fx.append({"kind": "smoke", "at": local + Vector2(randf_range(-6, 6), randf_range(-4, 6)), "r": randf_range(5, 10),
+			"col": Color(0.25, 0.25, 0.27), "t": -i * 0.08, "life": randf_range(0.9, 1.5), "vx": randf_range(-6, 6)})
+
+
+func _draw() -> void:
+	if not active:
+		return
+	var ppc: float = st._px_per_cm()
+	for f in fx:
+		var k: float = clamp(f["t"] / f["life"], 0.0, 1.0)
+		if f["t"] < 0.0:
+			continue
+		var lp: Vector2 = f["at"]
+		if st.facing == "back":
+			lp.x = -lp.x
+		var sp: Vector2 = st._world_to_screen(lp)
+		if f["kind"] == "flash":
+			draw_circle(sp, f["r"] * ppc * (0.5 + k), Color(f["col"], 0.85 * (1.0 - k)))
+		else:
+			sp += Vector2(f["vx"] * k, -42.0 * k) * ppc * 0.4
+			# 도트 연기: 네모 덩어리
+			var r: float = f["r"] * ppc * (0.5 + 0.7 * k)
+			draw_rect(Rect2(sp - Vector2(r, r) * 0.5, Vector2(r, r)).abs(), Color(f["col"], 0.55 * (1.0 - k)))
+	if alarm:
+		var a := 0.06 + 0.05 * sin(t * 12.0)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.15, 0.1, a))
+
+
+# ------------------------------------------------------------------ 판 조각 (3D)
+
+## 판을 조각으로 나눌 금을 미리 그어 둡니다. 맞는 부위 근처는 잘게, 나머지는 크게.
+func _build_fragments() -> void:
+	frag_root = Node3D.new()
+	st.pivot.add_child(frag_root)
+	frag_root.visible = false
+	var v: String = st.facing
+	var bb: Array = st.cs["landmarks"][v]["bbox"]
+	var a: Vector2 = st._px_to_local(v, Vector2(bb[0], bb[1]))
+	var b: Vector2 = st._px_to_local(v, Vector2(bb[2], bb[3]))
+	var rect := Rect2(Vector2(min(a.x, b.x), min(a.y, b.y)), (b - a).abs()).grow(1.0)
+	var hits: Array = judge["hits"]
+	var whole := false
+	var focus: Array = []
+	for i in min(hits.size(), 4):
+		var h: Dictionary = hits[i]
+		if h["destroy"] == "whole":
+			whole = true
+		elif h["destroy"] != "medical":
+			focus.append(_anchor_local(str(h["anchor"])))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(st.p.get("seed", 1)) + 77
+	var seeds: Array[Vector2] = []
+	var step := 10.0 if whole else 17.0
+	var y := rect.position.y + step * 0.5
+	var row := 0
+	while y < rect.end.y:
+		var x := rect.position.x + step * (0.5 if row % 2 == 0 else 1.0)
+		while x < rect.end.x:
+			seeds.append(Vector2(x, y) + Vector2(rng.randf_range(-0.35, 0.35), rng.randf_range(-0.35, 0.35)) * step)
+			x += step
+		y += step * 0.9
+		row += 1
+	for c in focus:
+		# 맞는 곳 둘레는 잘게 깨짐
+		seeds = seeds.filter(func(s): return (s as Vector2).distance_to(c) > 12.0)
+		for i in 16:
+			var ang := rng.randf() * TAU
+			var rr := sqrt(rng.randf()) * 15.0
+			seeds.append(c + Vector2(cos(ang), sin(ang)) * rr)
+	var sil: Image = st._silhouette(v, st.outfit())
+	_materials()
+	for i in seeds.size():
+		var poly := _cell(i, seeds, rect)
+		if poly.size() < 3:
+			continue
+		if not _touches(poly, sil, v):
+			continue
+		var node := _frag_mesh(poly, sil, v)
+		frag_root.add_child(node)
+		var cen := Vector2.ZERO
+		for q in poly:
+			cen += q
+		cen /= poly.size()
+		frags.append({"node": node, "c": cen, "mode": "static", "vel": Vector3.ZERO, "axis": Vector3.UP, "spin": 0.0, "burnt": false, "delay": 0.0})
+
+
+func _materials() -> void:
+	# s_ = 제자리에 남은 조각 (보어 안은 가려짐), d_ = 떨어져 나간 조각
+	for pre in ["s_", "d_"]:
+		var f := BoardShaders.material(BoardShaders.FACE)
+		f.set_shader_parameter("tex", st.tex["front_show"])
+		f.set_shader_parameter("mono", 1.0 if st.p.get("weird", false) else 0.0)
+		var bk := BoardShaders.material(BoardShaders.FACE)
+		bk.set_shader_parameter("tex", st.tex["back_show"])
+		bk.set_shader_parameter("mono", 1.0 if st.p.get("weird", false) else 0.0)
+		var core := BoardShaders.material(BoardShaders.CORE)
+		core.set_shader_parameter("tex", ImageTexture.create_from_image(st._silhouette(st.facing, st.outfit())))
+		core.set_shader_parameter("color", Vector3(0.93, 0.94, 0.94))
+		var wall := BoardShaders.material(BoardShaders.WALL)
+		fmat[pre + "front"] = f
+		fmat[pre + "back"] = bk
+		fmat[pre + "core"] = core
+		fmat[pre + "wall"] = wall
+	# 그을린 조각
+	for nm in ["front", "back"]:
+		var m: ShaderMaterial = (fmat["s_" + nm] as ShaderMaterial).duplicate()
+		m.set_shader_parameter("burn", 0.82)
+		fmat["s_burn_" + nm] = m
+
+
+## 보로노이 칸 하나: 큰 네모를 이웃 씨앗과의 수직이등분선으로 잘라 냄
+func _cell(i: int, seeds: Array[Vector2], rect: Rect2) -> PackedVector2Array:
+	var s := seeds[i]
+	var poly := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
+	var order := []
+	for j in seeds.size():
+		if j != i:
+			order.append([s.distance_squared_to(seeds[j]), j])
+	order.sort_custom(func(a, b): return a[0] < b[0])
+	for k in min(order.size(), 22):
+		var o := seeds[order[k][1]]
+		var mid := (s + o) * 0.5
+		var n := (o - s).normalized()
+		var out := PackedVector2Array()
+		var cnt := poly.size()
+		for q in cnt:
+			var a := poly[q]
+			var b := poly[(q + 1) % cnt]
+			var da := (a - mid).dot(n)
+			var db := (b - mid).dot(n)
+			if da <= 0.0:
+				out.append(a)
+			if (da < 0.0 and db > 0.0) or (da > 0.0 and db < 0.0):
+				out.append(a + (b - a) * (da / (da - db)))
+		poly = out
+		if poly.size() < 3:
+			break
+	return poly
+
+
+func _sil_at(sil: Image, v: String, lp: Vector2) -> bool:
+	var px: Vector2 = st._local_to_px(v, lp)
+	if px.x < 0 or px.y < 0 or px.x >= sil.get_width() or px.y >= sil.get_height():
+		return false
+	return sil.get_pixel(int(px.x), int(px.y)).a > 0.5
+
+
+func _touches(poly: PackedVector2Array, sil: Image, v: String) -> bool:
+	var cen := Vector2.ZERO
+	for q in poly:
+		cen += q
+	cen /= poly.size()
+	if _sil_at(sil, v, cen):
+		return true
+	for q in poly:
+		for f in [0.3, 0.6, 0.9]:
+			if _sil_at(sil, v, cen.lerp(q, f)):
+				return true
+	return false
+
+
+func _frag_mesh(poly: PackedVector2Array, sil: Image, v: String) -> MeshInstance3D:
+	var cen := Vector2.ZERO
+	for q in poly:
+		cen += q
+	cen /= poly.size()
+	var h: float = st.THICK * 0.5
+	var isz := Vector2(st.img_size)
+	var other := "back" if v == "front" else "front"
+	var mesh := ArrayMesh.new()
+	# 조각의 원점은 자기 중심 (구를 때 중심으로 돎)
+	# 0: 지금 보이는 면, 1: 반대 면, 2: 속, 3: 깨진 옆면
+	for surf in 3:
+		var sf := SurfaceTool.new()
+		sf.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var zs := [h] if surf == 0 else ([-h] if surf == 1 else [h * 0.55, 0.0, -h * 0.55])
+		for z in zs:
+			var n := poly.size()
+			for i in n:
+				var a := poly[i]
+				var b := poly[(i + 1) % n]
+				var fd := 1.0 if surf != 1 else -1.0
+				var tv: String = v if surf != 1 else other
+				# 보드 좌표: 뒷면이 보이는 상태라면 보드가 돌아 있으므로 조각의 z 도 그에 맞춤
+				var zz: float = z if v == "front" else -z
+				var fz: float = fd if v == "front" else -fd
+				st.add_tri(sf, Vector3(cen.x - cen.x, 0, zz), Vector3(a.x - cen.x, a.y - cen.y, zz), Vector3(b.x - cen.x, b.y - cen.y, zz),
+					_uv(tv, v, cen, isz), _uv(tv, v, a, isz), _uv(tv, v, b, isz), fz)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sf.commit_to_arrays())
+	var sw := SurfaceTool.new()
+	sw.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	var n2 := poly.size()
+	for i in n2:
+		var a := poly[i]
+		var b := poly[(i + 1) % n2]
+		var len := a.distance_to(b)
+		var parts: int = max(1, int(ceil(len / 2.0)))
+		for k in parts:
+			var p0 := a.lerp(b, float(k) / parts)
+			var p1 := a.lerp(b, float(k + 1) / parts)
+			if not _sil_at(sil, v, (p0 + p1) * 0.5):
+				continue
+			any = true
+			var shade: float = 0.80 + 0.12 * abs((b - a).normalized().x)
+			var col := Color(shade, shade + 0.01, shade + 0.015)
+			var q := [Vector3(p0.x - cen.x, p0.y - cen.y, h), Vector3(p1.x - cen.x, p1.y - cen.y, h), Vector3(p1.x - cen.x, p1.y - cen.y, -h), Vector3(p0.x - cen.x, p0.y - cen.y, -h)]
+			for idx in [0, 1, 2, 0, 2, 3]:
+				sw.set_color(col)
+				sw.add_vertex(q[idx])
+	if any:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sw.commit_to_arrays())
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = Vector3(cen.x, cen.y, 0)
+	_apply_mats(mi, "s_", false)
+	return mi
+
+
+## 조각 꼭짓점의 그림 좌표. tv = 그 면에 붙은 그림(앞/뒤), v = 조각을 자를 때 기준이 된 면
+func _uv(tv: String, v: String, lp: Vector2, isz: Vector2) -> Vector2:
+	var q := lp
+	if tv != v:
+		# 같은 보드의 반대 면: 보드 좌표는 그대로, 그림만 뒤집혀 붙어 있음
+		pass
+	return (st._local_to_px(tv, q) as Vector2) / isz
+
+
+func _apply_mats(mi: MeshInstance3D, pre: String, burnt: bool) -> void:
+	var v: String = st.facing
+	var other := "back" if v == "front" else "front"
+	var n := mi.mesh.get_surface_count()
+	var bpre := (pre + "burn_") if (burnt and pre == "s_") else pre
+	mi.set_surface_override_material(0, fmat[bpre + v])
+	mi.set_surface_override_material(1, fmat[bpre + other])
+	mi.set_surface_override_material(2, fmat[pre + "core"])
+	if n > 3:
+		mi.set_surface_override_material(3, fmat[pre + "wall"])
+
+
+## 통짜 보드를 조각 묶음으로 바꿉니다 (겉보기는 그대로)
+func _to_fragments() -> void:
+	if frag_root == null:
+		return
+	frag_root.visible = true
+	st.face_front.visible = false
+	st.face_back.visible = false
+	st.core_front.visible = false
+	st.core_back.visible = false
+	st.core_front = null
+	st.core_back = null
+	_set_clip(true)
+	for k in ["s_front", "s_back", "s_burn_front", "s_burn_back"]:
+		(fmat[k] as ShaderMaterial).set_shader_parameter("clip_on", true)
+		(fmat[k] as ShaderMaterial).set_shader_parameter("clip_arc", arc)
+		(fmat[k] as ShaderMaterial).set_shader_parameter("tunnel_dark", 0.32)
+
+
+## c 둘레 r 안의 조각을 떼어 날립니다. mode: magnet(기계 쪽으로 끌려감) / blast(사방으로)
+func _break(c: Vector2, r: float, mode: String, power: float) -> void:
+	for f in frags:
+		if f["mode"] != "static":
+			continue
+		var fc: Vector2 = f["c"]
+		var d := fc.distance_to(c)
+		if d > r:
+			continue
+		var node: MeshInstance3D = f["node"]
+		var gt := node.global_transform
+		frag_root.remove_child(node)
+		st.world.add_child(node)
+		node.global_transform = gt
+		_apply_mats(node, "d_", false)
+		var out := (fc - c)
+		if st.facing == "back":
+			out.x = -out.x
+		var dirv := out.normalized() if out.length() > 0.5 else Vector2(randf_range(-1, 1), randf_range(-1, 1)).normalized()
+		var sp := randf_range(70.0, 190.0) * power
+		var vel := Vector3(dirv.x * sp, dirv.y * sp * 0.8, randf_range(20.0, 110.0) * power)
+		if mode == "magnet":
+			vel.y += randf_range(140.0, 260.0)      # 자석이 낚아챔
+		elif r > 1000.0:
+			vel = Vector3(dirv.x * sp * 0.8 + randf_range(-40, 40), randf_range(-40.0, 260.0), randf_range(10.0, 120.0))
+			f["delay"] = clamp((st.height_cm - fc.y) / st.height_cm, 0.0, 1.0) * 0.22
+		f["vel"] = vel
+		f["axis"] = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-0.6, 0.6)).normalized()
+		f["spin"] = randf_range(4.0, 13.0) * (1.0 if randf() < 0.5 else -1.0)
+		f["mode"] = "fly"
+		f["rest_tilt"] = randf_range(-1.25, 1.25)
+		f["rest_face"] = randf() < 0.5
+
+
+## 화상: 그 둘레가 검게 그을리고 몇 조각이 떨어짐
+func _scorch(c: Vector2, r: float) -> void:
+	for f in frags:
+		if f["mode"] != "static":
+			continue
+		if (f["c"] as Vector2).distance_to(c) <= r:
+			f["burnt"] = true
+			_apply_mats(f["node"], "s_", true)
+	_break(c, r * 0.45, "blast", 0.5)
+
+
+func _update_frags(delta: float) -> void:
+	for f in frags:
+		var mode: String = f["mode"]
+		if mode == "static" or mode == "rest":
+			continue
+		if f["delay"] > 0.0:
+			f["delay"] -= delta
+			continue
+		var node: Node3D = f["node"]
+		if not is_instance_valid(node):
+			f["mode"] = "rest"
+			continue
+		var vel: Vector3 = f["vel"]
+		if mode == "fly":
+			vel.y -= GRAV * delta
+			vel.x *= 1.0 - 0.4 * delta
+			node.position += vel * delta
+			node.position.z = clamp(node.position.z, 4.0, 90.0)
+			node.rotate(f["axis"], f["spin"] * delta)
+			if node.position.y < floor_y + 5.0 and vel.y < 0.0:
+				node.position.y = floor_y + 5.0
+				if abs(vel.y) > 90.0:
+					vel.y = -vel.y * 0.3
+					vel.x *= 0.6
+					f["spin"] *= 0.55
+					Sfx.play("clink", randf_range(0.7, 1.3), -14.0)
+				else:
+					f["mode"] = "settle"
+					f["st"] = 0.0
+					f["from"] = node.quaternion
+					# 바닥에 쌓인 모양: 앞·뒤·옆이 저마다 보이게 기울어 눕음
+					var q := Quaternion(Vector3.UP, 0.0 if f["rest_face"] else PI) * Quaternion(Vector3.RIGHT, f["rest_tilt"]) * Quaternion(Vector3.FORWARD, randf_range(-PI, PI))
+					f["to"] = q
+			f["vel"] = vel
+		elif mode == "settle":
+			f["st"] += delta / 0.22
+			var k: float = min(1.0, f["st"])
+			node.quaternion = (f["from"] as Quaternion).slerp(f["to"], k)
+			if k >= 1.0:
+				f["mode"] = "rest"

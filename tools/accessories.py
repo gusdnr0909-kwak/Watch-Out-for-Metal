@@ -1,0 +1,879 @@
+"""액세서리 도트 그림 (prep_character.py 가 사용).
+
+그림은 캐릭터 그림의 도트 한 칸(art_px 픽셀)을 단위로 그립니다. 손목 굵기, 얼굴 폭, 눈 사이 거리,
+목 폭 같은 기준점 치수에 맞춰 그때그때 크기를 정하므로 어떤 캐릭터 그림에도 맞는 자리에 맞는 크기로 붙습니다.
+캐릭터 그림과 같은 짙은 외곽선을 자동으로 두릅니다 (문신·사슬처럼 가는 것은 제외).
+"""
+import math
+import os
+
+import numpy as np
+from PIL import Image
+
+PAL = {
+    "K": (46, 25, 32),          # 캐릭터 외곽선과 같은 색
+    # 은색 금속
+    "W": (255, 255, 255), "H": (238, 243, 247), "S": (196, 205, 214), "s": (140, 151, 164), "D": (90, 99, 114), "d": (58, 64, 78),
+    # 금색
+    "Y": (255, 240, 170), "G": (238, 192, 84), "g": (194, 140, 48), "o": (130, 88, 30),
+    # 검정 고무·플라스틱
+    "B": (60, 63, 74), "b": (40, 42, 51), "n": (24, 25, 31), "h": (96, 101, 116),
+    # 화면 청록
+    "C": (150, 244, 232), "c": (66, 196, 186), "t": (36, 128, 126),
+    # 빨강
+    "R": (222, 78, 78), "r": (156, 46, 56),
+    # 살색 계열 패치
+    "P": (240, 226, 204), "p": (216, 196, 166), "q": (178, 154, 124),
+    # 흰 패드
+    "E": (250, 250, 248), "e": (216, 222, 228),
+    # 분홍
+    "I": (246, 158, 180), "i": (204, 100, 132),
+    # 보라 (네일)
+    "V": (168, 126, 236), "v": (106, 74, 180), "L": (220, 198, 255),
+    # 나무·거북 무늬
+    "T": (168, 110, 70), "u": (116, 72, 44), "U": (204, 150, 102),
+    # 문신 잉크
+    "N": (40, 48, 60),
+    # 잇몸, 치아
+    "F": (238, 138, 146), "f": (198, 92, 106), "Z": (252, 250, 240), "z": (222, 216, 198),
+}
+
+
+class Pix:
+    """칸 단위 그림판. 좌표는 음수도 됩니다."""
+
+    def __init__(self):
+        self.c = {}
+        self.plain = set()      # 외곽선을 두르지 않는 칸
+
+    def set(self, x, y, col, outline=True):
+        k = (int(math.floor(x + 0.5)), int(math.floor(y + 0.5)))
+        self.c[k] = col
+        if outline:
+            self.plain.discard(k)
+        else:
+            self.plain.add(k)
+
+    def rect(self, x0, y0, x1, y1, col, outline=True):
+        for y in range(int(y0), int(y1) + 1):
+            for x in range(int(x0), int(x1) + 1):
+                self.set(x, y, col, outline)
+
+    def disc(self, cx, cy, r, col, outline=True):
+        for y in range(int(cy - r - 1), int(cy + r + 2)):
+            for x in range(int(cx - r - 1), int(cx + r + 2)):
+                if (x - cx) ** 2 + (y - cy) ** 2 <= r * r + 0.25:
+                    self.set(x, y, col, outline)
+
+    def ring(self, cx, cy, r, col, outline=True, thick=1.0):
+        for y in range(int(cy - r - 1), int(cy + r + 2)):
+            for x in range(int(cx - r - 1), int(cx + r + 2)):
+                d = math.hypot(x - cx, y - cy)
+                if r - thick + 0.4 < d <= r + 0.4:
+                    self.set(x, y, col, outline)
+
+    def line(self, x0, y0, x1, y1, col, outline=True):
+        n = int(max(abs(x1 - x0), abs(y1 - y0)))
+        for i in range(n + 1):
+            t = i / max(1, n)
+            self.set(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, col, outline)
+
+    def get(self, x, y):
+        return self.c.get((int(x), int(y)))
+
+    def render(self, P, outline=True):
+        """(그림, 원점 픽셀) 을 돌려줍니다. 원점 = 칸 (0,0) 의 왼쪽 위가 그림 안에서 놓인 픽셀."""
+        cells = dict(self.c)
+        if outline:
+            for (x, y) in self.c:
+                if (x, y) in self.plain:
+                    continue
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    q = (x + dx, y + dy)
+                    if q not in self.c:
+                        cells[q] = "K"
+        xs = [p[0] for p in cells]
+        ys = [p[1] for p in cells]
+        x0, y0 = min(xs), min(ys)
+        W, H = max(xs) - x0 + 1, max(ys) - y0 + 1
+        w_px, h_px = int(round(W * P)), int(round(H * P))
+        arr = np.zeros((h_px, w_px, 4), dtype=np.uint8)
+        for (x, y), col in cells.items():
+            rgba = PAL[col] if isinstance(col, str) else col
+            if len(rgba) == 3:
+                rgba = tuple(rgba) + (255,)
+            ax0, ax1 = int(round((x - x0) * P)), int(round((x - x0 + 1) * P))
+            ay0, ay1 = int(round((y - y0) * P)), int(round((y - y0 + 1) * P))
+            arr[ay0:ay1, ax0:ax1] = rgba
+        return Image.fromarray(arr), (-x0 * P, -y0 * P)
+
+
+# ================================================================ 손목·발목
+
+def _band_cols(w):
+    half = (w - 1) / 2.0
+    return [(x, abs(x - half) / max(1.0, half)) for x in range(w)]
+
+
+def watch(w, view):
+    """손목시계: 은색 링크 밴드 + 둥근 문자판. w = 손목 폭(칸)."""
+    p = Pix()
+    for x, e in _band_cols(w):
+        dark = e > 0.72
+        p.set(x, -1, "S" if not dark else "s")
+        p.set(x, 0, "s" if x % 2 else "S")
+        p.set(x, 1, "D" if dark else "s")
+        if x % 2 == 0 and not dark:
+            p.set(x, -1, "H")
+    cx = (w - 1) / 2.0
+    if view == "front":
+        r = max(2.6, min(3.4, w * 0.32))
+        p.disc(cx, 0, r, "s")
+        p.disc(cx, 0, r - 0.9, "E")
+        p.disc(cx - 0.2, -0.2, r - 1.6, "W")
+        p.set(cx, -r + 1.2, "D", False)                 # 12시 눈금
+        p.set(cx, 0, "d", False)
+        p.set(cx, -1, "d", False)                       # 분침
+        p.set(cx + 1, 0, "D", False)                    # 시침
+        p.set(cx - r + 0.4, -r + 1.2, "H")              # 테 하이라이트
+        p.set(cx + r + 0.7, 0, "s")                     # 용두
+    else:
+        p.rect(cx - 1, -1, cx + 1, 1, "D")              # 버클
+        p.set(cx, 0, "H")
+        p.set(cx - 1, -1, "s")
+    return p, (cx, 0)
+
+
+def smartwatch(w, view):
+    p = Pix()
+    for x, e in _band_cols(w):
+        p.set(x, -1, "h" if e < 0.5 else "B")
+        p.set(x, 0, "B")
+        p.set(x, 1, "b")
+    cx = (w - 1) / 2.0
+    if view == "front":
+        x0 = int(round(cx - 2.5))
+        p.rect(x0, -3, x0 + 5, 3, "b")
+        p.rect(x0 + 1, -4, x0 + 4, 4, "b")
+        p.rect(x0 + 1, -3, x0 + 4, 3, "t", False)
+        p.rect(x0 + 1, -3, x0 + 4, -1, "c", False)
+        p.set(x0 + 1, -3, "C", False)
+        p.set(x0 + 2, -3, "C", False)
+        p.set(x0 + 1, -2, "C", False)
+        p.set(x0 + 2, 1, "E", False)                    # 시각 숫자 느낌
+        p.set(x0 + 3, 1, "E", False)
+        p.set(x0 + 2, 2, "C", False)
+        p.set(x0 + 6, -1, "h")                          # 옆 버튼
+    else:
+        for x in range(1, w - 1, 2):
+            p.set(x, 0, "n", False)                     # 밴드 구멍
+        p.rect(cx - 1, -1, cx, 1, "h")
+    return p, (cx, 0)
+
+
+def bracelet(w, view):
+    """금속 팔찌: 굵은 금 사슬 + 작은 참."""
+    p = Pix()
+    for x, e in _band_cols(w):
+        p.set(x, 0, "Y" if x % 2 == 0 and e < 0.7 else "G")
+        p.set(x, 1, "g" if x % 2 == 0 else "o")
+    cx = (w - 1) / 2.0
+    if view == "front":
+        p.set(cx + 1, 2, "g")
+        p.disc(cx + 1, 3.4, 1.0, "G")
+        p.set(cx + 0.6, 3, "Y", False)
+    return p, (cx, 0.5)
+
+
+def rosary(w, view):
+    """묵주 팔찌: 나무 구슬 + 작은 은 십자가."""
+    p = Pix()
+    x = 0
+    i = 0
+    while x < w:
+        p.set(x, 0, "U" if i % 2 == 0 else "T")
+        p.set(x, 1, "T" if i % 2 == 0 else "u")
+        if x + 1 < w:
+            p.set(x + 1, 0, "T" if i % 2 == 0 else "u")
+            p.set(x + 1, 1, "u")
+        x += 2
+        i += 1
+    for x in range(1, w, 2):
+        p.set(x, -0.0, p.get(x, 0) or "T")
+    cx = int(round((w - 1) / 2.0))
+    if view == "front":
+        p.rect(cx, 2, cx, 6, "S")
+        p.rect(cx - 1, 3, cx + 1, 3, "S")
+        p.set(cx, 2, "H")
+        p.set(cx - 1, 3, "H")
+    return p, ((w - 1) / 2.0, 0.5)
+
+
+def medalert(w, view):
+    """의료 경고 팔찌: 은 사슬 + 빨간 별 표식 판."""
+    p = Pix()
+    for x, e in _band_cols(w):
+        p.set(x, 0, "H" if x % 2 == 0 else "s")
+        p.set(x, 1, "s" if x % 2 == 0 else "D")
+    cx = (w - 1) / 2.0
+    if view == "front":
+        x0 = int(round(cx - 2.5))
+        p.rect(x0, -2, x0 + 5, 3, "S")
+        p.rect(x0, -2, x0 + 5, -2, "H")
+        p.rect(x0, 3, x0 + 5, 3, "s")
+        p.rect(x0 + 2, -1, x0 + 3, 2, "R", False)
+        p.rect(x0 + 1, 0, x0 + 4, 1, "R", False)
+        p.set(x0 + 2, 0, "E", False)
+    return p, (cx, 0.5)
+
+
+def anklet(w, view):
+    """발찌: 가는 금 사슬 + 작은 방울."""
+    p = Pix()
+    for x, e in _band_cols(w):
+        dip = 1 if e < 0.45 else 0
+        p.set(x, dip, "Y" if x % 3 == 0 else "G", False)
+        p.set(x, dip + 1, "o", False)
+    cx = int(round((w - 1) / 2.0))
+    if view == "front":
+        p.disc(cx, 3.2, 1.0, "G")
+        p.set(cx, 3, "Y", False)
+    return p, ((w - 1) / 2.0, 0.5)
+
+
+# ================================================================ 손
+
+def ring(kind, hand_w):
+    """반지: 손가락 하나를 두른 띠. ring = 금 + 붉은 알, couplering = 은 민무늬."""
+    p = Pix()
+    w = max(3, int(round(hand_w * 0.34)))
+    hi, mid, lo = ("Y", "G", "g") if kind == "ring" else ("H", "S", "s")
+    for x in range(w):
+        p.set(x, 0, hi if x < w - 1 else mid)
+        p.set(x, 1, mid if x < w - 1 else lo)
+    if kind == "ring":
+        p.set(w // 2, -1, "R")
+        p.set(w // 2, 0, "r", False)
+    return p, ((w - 1) / 2.0, 0.5)
+
+
+def nails(hand_w, view):
+    """마그네틱 네일: 손끝에 줄지은 보랏빛 손톱."""
+    p = Pix()
+    n = 3
+    for i in range(n):
+        x = i * 2
+        p.set(x, 0, "L" if i == 0 else "V", False)
+        p.set(x, 1, "V" if i == 0 else "v", False)
+    return p, (n - 1, 0.5)
+
+
+# ================================================================ 목
+
+def necklace(neck_w, pendant, view):
+    """목걸이: 목 양옆에서 쇄골 가운데로 늘어지는 사슬. pendant = none / cross."""
+    p = Pix()
+    hi, mid, lo = ("Y", "G", "o") if pendant != "cross" else ("H", "S", "D")
+    if view == "back":
+        w = int(round(neck_w * 0.9))
+        for x in range(w):
+            e = abs(x - (w - 1) / 2.0) / max(1.0, (w - 1) / 2.0)
+            y = round(-1.6 * e * e)
+            p.set(x, y, mid if x % 2 == 0 else hi, False)
+            p.set(x, y + 1, lo, False)
+        cx = int(round((w - 1) / 2.0))
+        p.rect(cx - 1, 0, cx, 1, hi)                    # 잠금 고리
+        return p, ((w - 1) / 2.0, 0)
+    half = int(round(neck_w / 2.0)) + 1
+    depth = max(4, int(round(neck_w * 0.5)))
+    pts = []
+    for x in range(-half, half + 1):
+        e = x / float(half)
+        pts.append((x, int(round(depth * (1 - e * e)))))
+    for i, (x, y) in enumerate(pts):
+        p.set(x, y, mid if i % 2 == 0 else hi, False)
+        p.set(x, y + 1, lo, False)
+        if i > 0:
+            px_, py_ = pts[i - 1]
+            for yy in range(min(y, py_) + 1, max(y, py_)):
+                p.set(x if abs(x) > abs(px_) else px_, yy, mid, False)
+    by = depth + 1
+    if pendant == "cross":
+        p.rect(0, by + 1, 0, by + 5, "S")
+        p.rect(-1, by + 2, 1, by + 2, "S")
+        p.set(0, by + 1, "H")
+        p.set(-1, by + 2, "H")
+    else:
+        p.disc(0, by + 1.4, 1.2, "G")
+        p.set(0, by + 1, "Y", False)
+        p.set(0, by + 3, "g")
+    return p, (0, 0)
+
+
+# ================================================================ 귀
+
+def hoop(view):
+    """귀걸이: 귓불에 걸린 금 고리."""
+    p = Pix()
+    p.set(1, 0, "g")
+    p.set(2, 0, "g")
+    for (x, y, c) in ((1, 1, "Y"), (2, 1, "G"), (0, 2, "Y"), (3, 2, "G"), (0, 3, "G"), (3, 3, "g"), (1, 4, "G"), (2, 4, "g")):
+        p.set(x, y, c)
+    return p, (1.5, 0)
+
+
+def earcuff():
+    """이어커프: 귓바퀴를 감싼 은 띠."""
+    p = Pix()
+    p.rect(0, 0, 2, 0, "H")
+    p.rect(0, 1, 2, 1, "s")
+    p.set(0, 0, "W", False)
+    return p, (1, 0.5)
+
+
+def cartilage():
+    """연골 피어싱: 귀 위쪽의 은 구슬 둘."""
+    p = Pix()
+    p.set(0, 0, "H")
+    p.set(1, 2, "H")
+    return p, (0.5, 1)
+
+
+def hearing_aid(view, side_out):
+    """보청기: 귀 뒤에 거는 살색 본체 + 투명 관. side_out = 바깥쪽이 +1(화면 오른쪽) / -1."""
+    p = Pix()
+    s = side_out
+    if view == "front":
+        # 귀 위로 넘어오는 고리와 귓속으로 들어가는 관
+        p.set(0, 0, "p")
+        p.set(s, 0, "P")
+        p.set(s, 1, "p")
+        p.set(s, 2, "q")
+        p.set(0, 1, "e")
+        p.set(-s, 2, "e")
+        p.set(-s, 3, "E")
+        return p, (0, 1)
+    p.rect(0, 0, 1, 1, "P")
+    p.rect(0, 2, 1, 5, "p")
+    p.rect(0, 6, 1, 6, "q")
+    p.set(0 if s > 0 else 1, 0, "E", False)
+    p.set(0 if s < 0 else 1, 3, "q", False)
+    p.set(0 if s > 0 else 1, 4, "d", False)         # 버튼
+    return p, (0.5, 3)
+
+
+def motion_patch():
+    """멀미 패치: 귀 뒤의 작은 둥근 살색 패치."""
+    p = Pix()
+    p.disc(1.5, 1.5, 1.6, "P")
+    p.set(1, 1, "E", False)
+    p.set(2, 2, "p", False)
+    p.set(2, 3, "q", False)
+    p.set(3, 2, "q", False)
+    return p, (1.5, 1.5)
+
+
+# ================================================================ 얼굴
+
+def glasses(eye_dist, eye_w, face_w):
+    """금속테 안경: 눈 사이 거리에 맞춘 두 알 + 코걸이 + 관자놀이 다리."""
+    p = Pix()
+    lw = int(round(max(eye_w * 1.25, eye_dist * 0.62)))      # 알 하나 가로
+    lw = max(7, lw)
+    lh = max(6, int(round(lw * 0.72)))
+    cxl, cxr = -eye_dist / 2.0, eye_dist / 2.0
+    glass = (214, 236, 246, 70)
+    shine = (255, 255, 255, 150)
+    for cxe in (cxl, cxr):
+        x0 = int(round(cxe - lw / 2.0))
+        y0 = -int(round(lh * 0.45))
+        x1, y1 = x0 + lw - 1, y0 + lh - 1
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                corner = (x in (x0, x1)) and (y in (y0, y1))
+                if corner:
+                    continue
+                edge = x in (x0, x1) or y in (y0, y1)
+                inner_corner = (x in (x0 + 1, x1 - 1)) and (y in (y0 + 1, y1 - 1))
+                if edge or inner_corner:
+                    p.set(x, y, "D" if y > y0 else "s", False)
+                else:
+                    p.set(x, y, glass, False)
+        # 알 위 반사
+        p.set(x0 + 2, y0 + 2, shine, False)
+        p.set(x0 + 3, y0 + 2, shine, False)
+        p.set(x0 + 2, y0 + 3, shine, False)
+        p.set(x0 + 1, y0, "H", False)
+        p.set(x0 + 2, y0, "H", False)
+    # 코걸이
+    bx0 = int(round(cxl + lw / 2.0))
+    bx1 = int(round(cxr - lw / 2.0)) - 1
+    for x in range(bx0, bx1 + 1):
+        p.set(x, -int(round(lh * 0.18)), "D", False)
+    # 다리: 알 바깥에서 얼굴 가장자리까지
+    reach = int(round(face_w / 2.0))
+    for x in range(int(round(cxr + lw / 2.0)), reach + 1):
+        p.set(x, -int(round(lh * 0.2)), "D", False)
+    for x in range(-reach, int(round(cxl - lw / 2.0)) + 1):
+        p.set(x, -int(round(lh * 0.2)), "D", False)
+    return p, (0, 0)
+
+
+def lashes(eye_dist, eye_w):
+    """자석 속눈썹: 눈 위로 길게 뻗은 짙은 속눈썹 + 자석 띠의 은빛 점."""
+    p = Pix()
+    w = max(6, int(round(eye_w * 1.05)))
+    for sgn in (-1, 1):
+        cxe = sgn * eye_dist / 2.0
+        x0 = int(round(cxe - w / 2.0))
+        top = -int(round(max(3, eye_w * 0.36)))
+        for i in range(w):
+            x = x0 + i
+            p.set(x, top, "n", False)
+            if i % 2 == 0:
+                p.set(x, top - 1, "n", False)
+        # 바깥쪽으로 치켜 올라간 끝
+        ox = x0 + (w if sgn > 0 else -1)
+        p.set(ox, top - 1, "n", False)
+        p.set(ox + sgn, top - 2, "n", False)
+        p.set(x0 + w // 2, top, "S", False)
+        p.set(x0 + (1 if sgn < 0 else w - 2), top, "S", False)
+    return p, (0, 0)
+
+
+def stud_pair():
+    """눈썹 피어싱: 눈썹 끝 위아래의 은 구슬 둘."""
+    p = Pix()
+    p.set(0, 0, "H", False)
+    p.set(1, 0, "D", False)
+    p.set(0, 3, "S", False)
+    p.set(1, 3, "D", False)
+    return p, (0.5, 1.5)
+
+
+def nose_stud():
+    """코 피어싱: 콧방울의 은 구슬."""
+    p = Pix()
+    p.set(0, 0, "H", False)
+    p.set(1, 0, "s", False)
+    p.set(0, 1, "D", False)
+    p.set(1, 1, "D", False)
+    return p, (0.5, 0.5)
+
+
+def lip_ring():
+    """입술 피어싱: 아랫입술에 걸린 작은 은 고리."""
+    p = Pix()
+    p.set(1, 0, "H", False)
+    p.set(0, 1, "S", False)
+    p.set(2, 1, "s", False)
+    p.set(1, 2, "D", False)
+    return p, (1, 0.5)
+
+
+# ================================================================ 머리
+
+def headband(w):
+    """금속 머리띠: 머리 위를 넘는 은빛 아치."""
+    p = Pix()
+    w = int(round(w))
+    rise = max(3.0, w * 0.2)
+    for x in range(w):
+        e = (x - (w - 1) / 2.0) / ((w - 1) / 2.0)
+        y = round(-rise * (1 - e * e))
+        p.set(x, y, "H" if abs(e) < 0.55 else "S")
+        p.set(x, y + 1, "S" if abs(e) < 0.55 else "s")
+        if abs(e) > 0.6:
+            y2 = round(-rise * (1 - min(1.0, abs(e) + 2.0 / (w - 1)) ** 2))
+            for yy in range(y, y2 + 2):
+                p.set(x, yy, "s")
+    c = (w - 1) // 2
+    for dx in (-3, 0, 3):
+        p.set(c + dx, round(-rise * (1 - (dx / ((w - 1) / 2.0)) ** 2)), "W", False)
+    return p, ((w - 1) / 2.0, 0)
+
+
+def hairclaw():
+    """헤어집게: 뒤통수의 거북 무늬 집게."""
+    p = Pix()
+    p.rect(0, 2, 12, 4, "T")
+    p.rect(1, 1, 11, 1, "U")
+    p.rect(1, 5, 11, 5, "u")
+    for x in (2, 5, 8, 11):
+        p.set(x, 3, "u", False)
+        p.set(x - 1, 2, "U", False)
+    for x in range(0, 13, 2):                      # 이빨
+        p.set(x, 0, "T")
+        p.set(x, 6, "u")
+        p.set(x, 7, "u")
+    p.rect(5, 2, 7, 4, "u", False)                 # 가운데 스프링
+    p.set(6, 3, "S", False)
+    return p, (6, 3.5)
+
+
+def bobbypin():
+    """실핀: 머리카락 위의 가는 검은 핀."""
+    p = Pix()
+    for x in range(8):
+        p.set(x, 0, "h" if x in (1, 2) else "B", False)
+        if x > 0:
+            p.set(x, 1, "n", False)
+    p.set(8, 0, "S", False)
+    return p, (4, 0.5)
+
+
+def snapclip():
+    """똑딱핀: 분홍 세모 핀."""
+    p = Pix()
+    for x in range(8):
+        hgt = 1 if x < 2 or x > 6 else 2
+        for y in range(-hgt + 1, hgt):
+            p.set(x, y, "I")
+    for x in range(2, 6):
+        p.set(x, 0, "i", False)
+    p.set(1, 0, "W", False)
+    p.set(2, -1, "W", False)
+    p.set(7, 0, "i")
+    return p, (4, 0)
+
+
+# ================================================================ 몸
+
+def navel_pierce():
+    p = Pix()
+    p.set(0, 0, "H")
+    p.set(0, 1, "s", False)
+    p.set(0, 2, "s", False)
+    p.disc(0, 3.6, 1.0, "C")
+    p.set(0, 3, "W", False)
+    return p, (0, 1)
+
+
+def patch_square(n=6):
+    """니코틴 패치: 살색 네모 + 모서리 들뜸."""
+    p = Pix()
+    p.rect(0, 0, n - 1, n - 1, "P")
+    p.rect(1, n - 1, n - 1, n - 1, "p", False)
+    p.rect(n - 1, 1, n - 1, n - 1, "p", False)
+    p.set(0, 0, "E", False)
+    p.set(1, 0, "E", False)
+    p.set(0, 1, "E", False)
+    p.rect(2, 2, n - 3, 2, "q", False)
+    p.rect(2, 4, n - 4, 4, "q", False)
+    return p, ((n - 1) / 2.0, (n - 1) / 2.0)
+
+
+def patch_rect():
+    """진통제 패치: 투명한 직사각형 + 인쇄 줄."""
+    p = Pix()
+    p.rect(0, 0, 9, 6, "P")
+    p.rect(1, 1, 8, 5, "E", False)
+    p.rect(2, 2, 7, 2, "q", False)
+    p.rect(2, 4, 5, 4, "q", False)
+    p.rect(1, 6, 9, 6, "p", False)
+    p.set(8, 4, "R", False)
+    return p, (4.5, 3)
+
+
+def cgm():
+    """연속혈당측정기: 흰 원반 + 가운데 센서."""
+    p = Pix()
+    p.disc(3, 3, 3.3, "E")
+    p.disc(3, 3, 1.6, "e", False)
+    p.set(3, 3, "D", False)
+    p.set(1, 1, "W", False)
+    p.set(2, 1, "W", False)
+    p.set(4, 5, "e", False)
+    p.set(5, 4, "e", False)
+    return p, (3, 3)
+
+
+def insulin_pump():
+    """인슐린 펌프: 허리에 찬 본체 + 관 + 주입 세트."""
+    p = Pix()
+    p.rect(0, 0, 9, 5, "D")
+    p.rect(0, 0, 9, 0, "s")
+    p.rect(1, 1, 5, 4, "n", False)
+    p.rect(1, 1, 5, 2, "t", False)
+    p.set(2, 1, "C", False)
+    p.set(3, 3, "c", False)
+    p.set(7, 2, "H", False)
+    p.set(8, 2, "H", False)
+    p.set(7, 4, "R", False)
+    # 관
+    for i, (x, y) in enumerate([(10, 3), (11, 4), (12, 5), (12, 6), (11, 7), (10, 8), (9, 9)]):
+        p.set(x, y, "e" if i % 2 == 0 else "E", False)
+    p.disc(8, 10.5, 1.6, "E")
+    p.set(8, 10, "s", False)
+    return p, (5, 3)
+
+
+def ecg_pads(spread):
+    """심전도 패드: 가슴 위 흰 원반 셋 + 금속 똑딱이."""
+    p = Pix()
+    s = int(round(spread))
+    for (cx, cy) in ((-s, 0), (s, 0), (int(s * 1.1), int(s * 2.3))):
+        p.disc(cx, cy, 2.3, "E")
+        p.set(cx, cy, "s", False)
+        p.set(cx, cy - 1, "H", False)
+        p.set(cx - 1, cy + 2, "e", False)
+        p.set(cx + 1, cy + 2, "e", False)
+    return p, (0, 0)
+
+
+def mag_discs():
+    """자석 치료 패치: 살색 테이프 위 붉은 자석 알 셋."""
+    p = Pix()
+    for cx in (0, 7, 14):
+        p.disc(cx + 2, 2, 2.3, "P")
+        p.disc(cx + 2, 2, 1.0, "R", False)
+        p.set(cx + 2, 1, "I", False)
+        p.set(cx + 3, 3, "r", False)
+    return p, (9, 2)
+
+
+def phone():
+    """검사복 주머니 위로 삐져나온 휴대폰."""
+    p = Pix()
+    p.rect(0, 0, 6, 9, "b")
+    p.rect(1, 1, 5, 9, "n", False)
+    p.rect(1, 1, 5, 3, "d", False)
+    p.set(1, 1, "h", False)
+    p.set(2, 1, "h", False)
+    p.set(3, 0, "h", False)
+    p.set(5, 2, "t", False)
+    # 주머니 선 (아래쪽을 가림)
+    p.rect(-2, 7, 8, 7, "K", False)
+    p.rect(-2, 8, 8, 9, (150, 196, 190, 255), False)
+    return p, (3, 6)
+
+
+def tattoo(w, h_, seed):
+    """큰 검은 문신: 좌우 대칭 덩굴 무늬 (외곽선 없음)."""
+    p = Pix()
+    ink = (38, 46, 58, 235)
+    w, h_ = int(w), int(h_)
+    half = w // 2
+    for y in range(h_):
+        t = y / max(1, h_ - 1)
+        env = math.sin(math.pi * min(1.0, t * 1.08)) ** 0.7          # 위아래로 가늘어짐
+        reach = max(1, int(round(half * env)))
+        for x in range(reach + 1):
+            v = math.sin(x * 1.25 + y * 0.9 + seed) + math.cos(y * 0.62 - x * 0.5 + seed * 2.0)
+            if x == 0 or v > 0.05:
+                p.set(half + x, y, ink, False)
+                p.set(half - x, y, ink, False)
+    # 가운데 줄기와 빈 무늬
+    for y in range(2, h_ - 2, 4):
+        p.c.pop((half + 1, y), None)
+        p.c.pop((half - 1, y), None)
+    return p, (half, h_ / 2.0)
+
+
+def denture():
+    """틀니: 분홍 잇몸에 가지런한 위아래 치아."""
+    p = Pix()
+    W = 15
+    p.rect(1, 0, W - 2, 2, "F")
+    p.rect(0, 1, W - 1, 2, "F")
+    p.rect(2, 0, W - 3, 0, "I", False)
+    for x in range(1, W - 1):
+        p.set(x, 3, "Z")
+        p.set(x, 4, "Z")
+        p.set(x, 5, "z")
+    for x in range(2, W - 1, 2):
+        p.set(x, 4, "z", False)
+        p.set(x, 5, (188, 180, 160), False)
+    # 벌어진 입 사이
+    for x in range(2, W - 2):
+        p.set(x, 8, "z")
+        p.set(x, 9, "Z")
+        p.set(x, 10, "Z")
+    for x in range(3, W - 2, 2):
+        p.set(x, 9, "z", False)
+    p.rect(1, 11, W - 2, 12, "F")
+    p.rect(2, 13, W - 3, 13, "f")
+    p.rect(2, 12, W - 3, 12, "f", False)
+    # 양쪽 경첩 (잇몸 연결)
+    p.rect(0, 3, 0, 10, "f")
+    p.rect(W - 1, 3, W - 1, 10, "f")
+    p.set(0, 6, "F", False)
+    p.set(W - 1, 6, "F", False)
+    p.rect(1, 6, W - 2, 7, (96, 36, 48, 255), False)
+    return p, (7, 6.5)
+
+
+# ================================================================ 배치
+
+def _wd(L, key, P, default):
+    return L.get(key, [default * P, 0])[0] / P
+
+
+def specs(lms, P):
+    """(item_id, anchor, view, Pix, pivot, 기준 좌표, 외곽선 여부) 목록."""
+    out = []
+
+    def add(item, anchor, view, made, at=None, dx=0.0, dy=0.0, outline=True):
+        pz, pivot = made
+        L = lms[view]
+        key = at or anchor
+        if key not in L:
+            return
+        x, y = L[key][0] + dx * P, L[key][1] + dy * P
+        out.append((item, anchor, view, pz, pivot, (x, y), outline))
+
+    F = lms["front"]
+    face_w = F["face_w"][0] / P
+    eye_dist = abs(F["eye_l"][0] - F["eye_r"][0]) / P
+    eye_w = F.get("eye_w", [face_w * 0.2 * P, 0])[0] / P
+    for view in ("front", "back"):
+        L = lms[view]
+        cx = L["cx"][0]
+        for s in ("r", "l"):
+            # 화면에서 바깥쪽 방향 (+1 = 오른쪽)
+            out_dir = 1 if L["wrist_" + s][0] > cx else -1
+            ww = int(round(_wd(L, "wrist_w_" + s, P, 9)))
+            for item, fn in (("watch", watch), ("smartwatch", smartwatch), ("bracelet", bracelet), ("rosary", rosary), ("medalert", medalert)):
+                add(item, "wrist_" + s, view, fn(ww, view))
+            aw = int(round(_wd(L, "ankle_w_" + s, P, 12)))
+            add("anklet", "ankle_" + s, view, anklet(aw, view), outline=False)
+            hw = _wd(L, "hand_w_" + s, P, 9)
+            for item in ("ring", "couplering"):
+                add(item, "hand_" + s, view, ring(item, hw), at="finger_" + s, dy=-hw * 0.55)
+            add("magnail", "hand_" + s, view, nails(hw, view), at="finger_" + s, dy=-1.0, outline=False)
+            add("earring", "ear_" + s, view, hoop(view), dx=out_dir * 0.3, dy=0.5)
+            add("earcuff", "ear_" + s, view, earcuff(), dx=out_dir * 0.4, dy=-3.5)
+            add("cartilage", "ear_" + s, view, cartilage(), dx=out_dir * 0.2, dy=-4.5)
+            add("hearingaid", "ear_back_" + s, view, hearing_aid(view, out_dir), dx=out_dir * (0.4 if view == "front" else 1.6), dy=-1.0 if view == "front" else 1.0)
+            add("bobbypin", "hair_side_" + s, view, bobbypin(), outline=False)
+            add("snapclip", "hair_side_" + s, view, snapclip())
+            if view == "back":
+                add("motion", "ear_back_" + s, view, motion_patch(), dx=-out_dir * 3.2, dy=3.5)
+                add("cgm", "arm_upper_" + s, view, cgm())
+            else:
+                add("nicotine", "arm_upper_" + s, view, patch_square(6))
+                add("pocketphone", "hip_" + s, view, phone(), dx=-out_dir * 2.0, outline=True)
+            fw = _wd(L, "forearm_w_" + s, P, 10)
+            add("tattoo_arm", "forearm_" + s, view, tattoo(max(5, int(fw * 0.62)), 20, 7 if s == "r" else 11), outline=False)
+        hbw = _wd(L, "headband_w", P, 40)
+        add("headband", "head_top", view, headband(hbw * 0.96))
+        if view == "front":
+            add("glasses", "face", view, glasses(eye_dist, eye_w, face_w), at="eyes", outline=False)
+            add("maglash", "eyes", view, lashes(eye_dist, eye_w), outline=False)
+            add("nosepierce", "nose", view, nose_stud(), outline=False)
+            add("browpierce", "brow", view, stud_pair(), outline=False)
+            add("lippierce", "lip", view, lip_ring(), dx=2.0, dy=1.0, outline=False)
+            nw = _wd(L, "neck_w", P, 11)
+            add("necklace", "neck", view, necklace(nw, "none", view), dy=1.0, outline=False)
+            add("cross", "neck", view, necklace(nw, "cross", view), dy=1.0, outline=False)
+            add("navelpierce", "belly", view, navel_pierce())
+            add("insulinpump", "belly", view, insulin_pump(), dx=-12, dy=3)
+            sw = abs(L["shoulder_l"][0] - L["shoulder_r"][0]) / P
+            add("ecgpad", "chest", view, ecg_pads(sw * 0.17), dy=-sw * 0.17)
+        else:
+            nw = _wd(L, "neck_w", P, 11)
+            add("necklace", "neck", view, necklace(nw, "none", view), dy=0.5, outline=False)
+            add("cross", "neck", view, necklace(nw, "cross", view), dy=0.5, outline=False)
+            add("hairclaw", "hair_back", view, hairclaw())
+            add("fentanyl", "back_upper", view, patch_rect(), dx=-9)
+            add("magtherapy", "back_upper", view, mag_discs(), dy=-7)
+            add("tattoo_back", "back_upper", view, tattoo(27, 30, 5), dy=-2, outline=False)
+    return out
+
+
+def build_all(out_dir, lms, P, imgs, covers):
+    """액세서리를 구워 acc/ 에 저장하고 배치 정보를 돌려줍니다.
+
+    shows[옷] = "full"(다 보임) / "part"(옷에 일부 가림: 가려진 부분을 지운 그림 file_<옷> 사용) / "none"(옷 속)
+    """
+    acc_dir = os.path.join(out_dir, "acc")
+    os.makedirs(acc_dir, exist_ok=True)
+    for f in os.listdir(acc_dir):
+        if f.endswith(".png"):
+            os.remove(os.path.join(acc_dir, f))
+    placed = []
+    H, W = imgs[("body", "front")].shape[:2]
+    for item, anchor, view, pz, pivot, (ax, ay), outline in specs(lms, P):
+        im, org = pz.render(P, outline)
+        px = org[0] + (pivot[0] + 0.5) * P
+        py = org[1] + (pivot[1] + 0.5) * P
+        x, y = int(round(ax - px)), int(round(ay - py))
+        fn = "%s_%s_%s.png" % (item, anchor, view)
+        im.save(os.path.join(acc_dir, fn), optimize=True)
+        arr = np.array(im)
+        a = arr[:, :, 3] > 40
+        entry = {"item": item, "anchor": anchor, "view": view, "file": "acc/" + fn,
+                 "pos": [x, y], "size": [im.width, im.height], "shows": {}, "img": im}
+        # 그림 안에서 캐릭터 그림과 겹치는 영역
+        gx0, gy0 = max(0, x), max(0, y)
+        gx1, gy1 = min(W, x + im.width), min(H, y + im.height)
+        for outfit in ("street", "gown"):
+            if item == "pocketphone":
+                entry["shows"][outfit] = "full" if outfit == "gown" else "none"
+                continue
+            cov = np.zeros(a.shape, dtype=bool)
+            if gx1 > gx0 and gy1 > gy0:
+                cov[gy0 - y:gy1 - y, gx0 - x:gx1 - x] = covers[(outfit, view)][gy0:gy1, gx0:gx1]
+            n = int(a.sum())
+            vis = 1.0 - (float((a & cov).sum()) / n if n else 1.0)
+            if vis >= 0.88:
+                entry["shows"][outfit] = "full"
+            elif vis >= 0.15:
+                entry["shows"][outfit] = "part"
+                clip = arr.copy()
+                clip[cov] = 0
+                fn2 = fn.replace(".png", "_%s.png" % outfit)
+                Image.fromarray(clip).save(os.path.join(acc_dir, fn2), optimize=True)
+                entry["file_" + outfit] = "acc/" + fn2
+            else:
+                entry["shows"][outfit] = "none"
+        placed.append(entry)
+    im, org = denture()[0].render(P)
+    im.save(os.path.join(acc_dir, "denture.png"), optimize=True)
+    return placed
+
+
+def contact_sheet(path, P=6):
+    """모든 액세서리를 크게 늘어놓은 확인용 그림."""
+    items = [
+        ("watch F", watch(10, "front")), ("watch B", watch(10, "back")), ("smartwatch", smartwatch(10, "front")), ("smart B", smartwatch(10, "back")),
+        ("bracelet", bracelet(10, "front")), ("rosary", rosary(10, "front")), ("medalert", medalert(10, "front")), ("anklet", anklet(13, "front")),
+        ("ring", ring("ring", 9)), ("couple", ring("couplering", 9)), ("nails", nails(9, "front")),
+        ("necklace", necklace(11, "none", "front")), ("cross", necklace(11, "cross", "front")), ("neck B", necklace(11, "none", "back")),
+        ("hoop", hoop("front")), ("earcuff", earcuff()), ("cartilage", cartilage()), ("aid F", hearing_aid("front", 1)), ("aid B", hearing_aid("back", 1)), ("motion", motion_patch()),
+        ("glasses", glasses(18, 9, 34)), ("lashes", lashes(18, 9)), ("brow", stud_pair()), ("nose", nose_stud()), ("lip", lip_ring()),
+        ("headband", headband(44)), ("claw", hairclaw()), ("bobby", bobbypin()), ("snap", snapclip()),
+        ("navel", navel_pierce()), ("nicotine", patch_square(6)), ("fentanyl", patch_rect()), ("cgm", cgm()), ("pump", insulin_pump()),
+        ("ecg", ecg_pads(9)), ("magnet", mag_discs()), ("phone", phone()), ("tattoo arm", tattoo(6, 20, 7)), ("tattoo back", tattoo(27, 30, 5)), ("denture", denture()),
+    ]
+    from PIL import ImageDraw
+    tiles = []
+    for name, (pz, _) in items:
+        im, _o = pz.render(P, name not in ("tattoo arm", "tattoo back", "glasses", "lashes", "necklace", "cross", "neck B", "anklet", "bobby"))
+        t = Image.new("RGBA", (max(im.width + 16, 110), im.height + 30), (250, 205, 178, 255))
+        t.alpha_composite(im, ((t.width - im.width) // 2, 8))
+        ImageDraw.Draw(t).text((4, t.height - 14), name, fill=(40, 30, 30, 255))
+        tiles.append(t)
+    rows, row, x = [], [], 0
+    for t in tiles:
+        if x + t.width > 1500:
+            rows.append(row)
+            row, x = [], 0
+        row.append(t)
+        x += t.width + 6
+    rows.append(row)
+    Hs = [max(t.height for t in r) for r in rows]
+    sheet = Image.new("RGBA", (1500, sum(Hs) + 8 * len(rows)), (120, 128, 136, 255))
+    y = 4
+    for r, hh in zip(rows, Hs):
+        x = 4
+        for t in r:
+            sheet.paste(t, (x, y))
+            x += t.width + 6
+        y += hh + 8
+    sheet.save(path)
+
+
+if __name__ == "__main__":
+    import sys
+    contact_sheet(sys.argv[1])

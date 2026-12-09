@@ -46,7 +46,7 @@ AI 부정 시험으로 무자격자가 자격자로 둔갑한 디스토피아 �
 
 ## 개발용 점검
 
-- `godot --headless -- --selftest` : 날짜별 환자 생성과 복셀 몸, 엔딩 데이터 자체 점검 (`SELFTEST OK` 출력)
+- `godot --headless -- --selftest` : 날짜별 환자 생성, 캐릭터 그림·액세서리, 라운드 시간, 엔딩 데이터 자체 점검 (`SELFTEST OK` 출력)
 - `godot --rendering-driver opengl3 -- --shots=<폴더>` : 주요 화면 스크린샷 자동 촬영
 
 ## 구조
@@ -55,9 +55,9 @@ AI 부정 시험으로 무자격자가 자격자로 둔갑한 디스토피아 �
 | --- | --- |
 | `scripts/core/` | 게임 상태·저장·급여·엔딩 판정, 환자 생성, 칩튠 효과음 |
 | `scripts/data/db.gd` | 아이템·과거력·협진 정답표·매뉴얼·스토리 대사 데이터 |
-| `scripts/voxel/` | 복셀 캐릭터(얼굴·체형·복장·수염) 생성과 메시 |
-| `scripts/work/` | 근무 화면: 캐릭터 스테이지, 차트 보드판, HUD |
-| `scripts/scan/` | 검사실: MRI 기계, 테이블, 부위별 파괴 연출 |
+| `scripts/chars/` | 캐릭터 그림 세트 보관소 (`assets/characters/<번호_이름_나이>/`) |
+| `scripts/work/` | 근무 화면: 두께 있는 보드형 캐릭터 무대, 촬영 연출(베드·MRI 기계·판 파손), 차트 보드판, 돋보기, HUD |
+| `tools/prep_character.py` | 받은 캐릭터 그림 6장을 정리하고 기준점·액세서리를 자동으로 맞춰 붙이는 도구 |
 | `scripts/story/` | 도트 컷 그림과 레터박스 스토리 재생 |
 | `scripts/ranking/` | 랭킹 인터페이스와 로컬 저장 구현 (온라인 백엔드는 미정) |
 | `assets/brand/` | 아이콘 로고, 글자 로고, AI 글라스 도트 |

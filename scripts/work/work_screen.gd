@@ -12,7 +12,7 @@ const HUD_H := 52
 
 var stage: Control
 var board: Control
-var scan: Control
+var dim: Control                # 촬영 중 보드판·정보창을 덮는 그늘
 var hud: Control
 var l_day: Label
 var l_time: Label
@@ -49,6 +49,7 @@ func _ready() -> void:
 	stage.size = Vector2(STAGE_W, 668)
 	add_child(stage)
 	stage.touched.connect(_on_touched)
+	stage.scan_finished.connect(_on_scan_done)
 	board = preload("res://scripts/work/board.gd").new()
 	board.position = Vector2(STAGE_W, HUD_H)
 	board.size = Vector2(1280 - STAGE_W, 720 - HUD_H)
@@ -59,14 +60,24 @@ func _ready() -> void:
 	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
 	add_child(mag)
 	_build_hud()
+	# 촬영 중에는 보드판과 정보창이 그늘져 어두워짐 (2026-12-09 사용자)
+	dim = Control.new()
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(dim)
+	for r in [Rect2(0, 0, 1280, HUD_H), Rect2(STAGE_W, HUD_H, 1280 - STAGE_W, 720 - HUD_H)]:
+		var cr := ColorRect.new()
+		cr.color = Color(0.03, 0.05, 0.07, 0.72)
+		cr.position = r.position
+		cr.size = r.size
+		cr.mouse_filter = Control.MOUSE_FILTER_STOP
+		dim.add_child(cr)
+	dim.modulate.a = 0.0
+	dim.visible = false
+	add_child(dim)
 	toasts = UI.vbox(self, 4)
 	toasts.position = Vector2(100, 64)
 	toasts.size = Vector2(300, 10)
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scan = preload("res://scripts/scan/scan_room.gd").new()
-	UI.full(scan)
-	add_child(scan)
-	scan.finished.connect(_on_scan_done)
 	_build_pause()
 
 
@@ -91,13 +102,13 @@ func _build_hud() -> void:
 	pa.pressed.connect(func(): _set_paused(true))
 	# 안경집 (멍청이 월드 엔딩 뒤 해금: 확정)
 	glasses_btn = UI.button(self, "", "dark", 14)
-	UI.place(glasses_btn, Vector2(1080, 11), Vector2(94, 30))
+	UI.place(glasses_btn, Vector2(968, 11), Vector2(94, 30))
 	glasses_btn.text = "안경집"
 	glasses_btn.pressed.connect(_toggle_glasses)
 	glasses_btn.visible = false
 	glasses_anim = Control.new()
 	glasses_anim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glasses_anim.position = Vector2(1080, 41)
+	glasses_anim.position = Vector2(968, 41)
 	glasses_anim.size = Vector2(94, 90)
 	glasses_anim.draw.connect(_draw_glasses)
 	add_child(glasses_anim)
@@ -128,10 +139,10 @@ func _build_pause() -> void:
 	UI.full(pause_layer)
 	pause_layer.visible = false
 	add_child(pause_layer)
-	var box := UI.panel(pause_layer, Rect2(440, 170, 400, 380))
+	var box := UI.panel(pause_layer, Rect2(440, 140, 400, 440))
 	var v := UI.vbox(box, 12)
 	v.position = Vector2(40, 28)
-	v.size = Vector2(320, 330)
+	v.size = Vector2(320, 390)
 	var title := UI.label(v, "일시 정지", 26, UI.INK, UI.bold())
 	title.name = "Title"
 	var note := UI.label(v, "", 14, UI.MUTED, UI.small())
@@ -155,11 +166,36 @@ func _build_pause() -> void:
 		AudioServer.set_bus_volume_db(0, linear_to_db(max(0.001, v2)))
 		Game.save_profile())
 	vol_row.add_child(sl)
+	# 글씨 크기 3단계 (2026-12-09 사용자): 보드판 서류 글씨에 적용
+	var fs_row := UI.hbox(v, 6)
+	var fs_l := UI.label(fs_row, "글씨", 18)
+	fs_l.custom_minimum_size = Vector2(48, 0)
+	var fs_btns: Array = []
+	for i in 3:
+		var fb := UI.button(fs_row, ["작게", "보통", "크게"][i], "plain", [14, 17, 20][i])
+		fb.custom_minimum_size = Vector2(84, 40)
+		fs_btns.append(fb)
+	var mark := func():
+		var cur := int(Game.profile.get("font_size", 1))
+		for i in 3:
+			var on: bool = i == cur
+			(fs_btns[i] as Button).add_theme_stylebox_override("normal", UI.box(UI.TEAL if on else UI.PAPER, UI.INK, 2, 0 if on else 3))
+			(fs_btns[i] as Button).add_theme_color_override("font_color", Color.WHITE if on else UI.INK)
+	for i in 3:
+		var idx: int = i
+		(fs_btns[i] as Button).pressed.connect(func():
+			Game.profile["font_size"] = idx
+			Game.save_profile()
+			board.apply_font()
+			mark.call()
+			Sfx.play("page"))
+	mark.call()
 	var b3 := UI.button(v, "타이틀로", "danger", 20)
 	b3.pressed.connect(func():
 		_set_paused(false)
 		running = false
-		scan.visible = false
+		stage.clear()
+		_set_dim(false)
 		Engine.time_scale = 1.0
 		quit_to_title.emit())
 	manual_layer = preload("res://scripts/screens/manual_screen.gd").new()
@@ -197,7 +233,7 @@ func begin(fresh: bool) -> void:
 	time_left = float(Game.s["time_left"])
 	if time_left <= 0:
 		time_left = Game.round_seconds()
-	scan.clear_debris()
+	_set_dim(false)
 	glasses_btn.visible = bool(Game.profile.get("glasses", false)) and Game.mode == "career"   # 방사선사 모드에는 안경집 없음 (확정)
 	glasses_on = false
 	glasses_t = -1.0
@@ -226,7 +262,7 @@ func _next() -> void:
 	board.set_patient(p, Game.stage())
 	basket = 0
 	board.set_basket(0)
-	board.set_scan_enabled(p.get("weird", false), "먼저 환복")
+	board.set_scan_enabled(true)   # 일상복 그대로도 촬영은 눌림: 대신 통째로 박살 (2026-12-09 사용자)
 	busy = true
 	Sfx.play("steps")
 	stage.walk_in(func():
@@ -247,7 +283,6 @@ func _on_touched(kind: String, index: int) -> void:
 			if not p.get("changed", false):
 				stage.change_clothes()
 				Sfx.play("gown")
-				board.set_scan_enabled(true)
 				toast("검사복으로 환복", UI.TEAL_D)
 		"item":
 			var it: Dictionary = p["items"][index]
@@ -289,14 +324,23 @@ func _on_touched(kind: String, index: int) -> void:
 			save_flash = 1.0
 
 
+func _set_dim(on: bool) -> void:
+	if dim == null:
+		return
+	dim.visible = true
+	var tw := dim.create_tween()
+	tw.tween_property(dim, "modulate:a", 1.0 if on else 0.0, 0.3 if on else 0.2)
+	if not on:
+		tw.tween_callback(func(): dim.visible = false)
+
+
 func _on_scan() -> void:
 	if busy or paused or not running:
 		return
-	if not p.get("changed", false) and not p.get("weird", false):
-		return
 	busy = true
-	stage.lens_on = false
-	scan.run(p)
+	mag.dock()
+	_set_dim(true)
+	stage.start_scan(PatientGen.judge_scan(p))
 
 
 func _on_scan_done(judge: Dictionary) -> void:
@@ -305,11 +349,17 @@ func _on_scan_done(judge: Dictionary) -> void:
 		kind = "weird"
 	var r: Dictionary = Game.finish_patient(kind, p)
 	if kind == "destroyed":
-		toast("%s  신체 파괴 · 징계" % Game.won(int(r["delta"])), UI.RED_D, 3.0)
+		var what := "신체 파괴"
+		if not judge["hits"].is_empty() and judge["hits"][0]["destroy"] == "whole":
+			what = "일상복 그대로 촬영 · 전신 파괴"
+		elif judge.get("medical", false):
+			what = "의료 사고"
+		toast("%s  %s · 징계" % [Game.won(int(r["delta"])), what], UI.RED_D, 3.0)
 	elif kind == "ok":
 		toast("+%s  촬영 완료" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
 		Sfx.play("coin_up")
 	stage.clear()
+	_set_dim(false)
 	_after(r)
 
 
@@ -412,7 +462,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_set_paused(not pause_layer.visible)
 			get_viewport().set_input_as_handled()
 			return
-		if paused or busy or scan.visible:
+		if paused or busy or stage.scan.active:
 			return
 		match k.keycode:
 			KEY_A, KEY_LEFT:
@@ -443,12 +493,13 @@ func _process(delta: float) -> void:
 	if not running:
 		return
 	stage.enabled = not paused and not busy
-	if not paused and not busy and not scan.visible:
+	stage.frozen = paused and Game.mode != "radio"     # 출근 모드는 일시 정지 중 촬영 연출도 멈춤
+	if not paused and not busy and not stage.scan.active:
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 			stage.pan(delta * 0.9)
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 			stage.pan(-delta * 0.9)
-	var clock_runs := not scan.visible and (not paused or Game.mode == "radio")
+	var clock_runs: bool = not stage.scan.active and (not paused or Game.mode == "radio")
 	if clock_runs:
 		time_left -= delta
 		_save_tick += delta
@@ -458,7 +509,7 @@ func _process(delta: float) -> void:
 			_refresh_hud()
 		if time_left <= 0 and not busy:
 			_end_day()
-		elif time_left <= 0 and busy and not scan.visible:
+		elif time_left <= 0 and busy and not stage.scan.active:
 			# 걸어 나가는 중이면 그 환자가 끝난 뒤 _next 에서 하루를 마칩니다
 			pass
 

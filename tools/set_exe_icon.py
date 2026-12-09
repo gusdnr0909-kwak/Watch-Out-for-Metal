@@ -47,10 +47,15 @@ def sections(b):
 
 
 def rva_to_off(secs, rva):
+    # The embedded game data ("pck" section) has a tiny virtual size but a huge raw size,
+    # so its raw range can overlap later sections. Pick the section that starts closest below the address.
+    best = None
     for va, size, raw in secs:
-        if va <= rva < va + size:
-            return raw + rva - va
-    raise ValueError("rva %x outside sections" % rva)
+        if va <= rva < va + size and (best is None or va > best[0]):
+            best = (va, raw)
+    if best is None:
+        raise ValueError("rva %x outside sections" % rva)
+    return best[1] + rva - best[0]
 
 
 def walk(b, base, off, depth, path, out):
