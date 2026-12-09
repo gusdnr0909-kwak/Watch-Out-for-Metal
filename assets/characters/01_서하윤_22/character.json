@@ -150,6 +150,14 @@
     62.0,
     0.0
    ],
+   "neck_side_r": [
+    239.8,
+    434.5
+   ],
+   "neck_side_l": [
+    278.2,
+    434.5
+   ],
    "shoulder_y": [
     257.0,
     479.0
@@ -274,12 +282,28 @@
     61.0,
     0.0
    ],
+   "calf_r": [
+    192.5,
+    1230.5
+   ],
+   "calf_w_r": [
+    119.0,
+    0.0
+   ],
    "ankle_l": [
     308.0,
     1436.0
    ],
    "ankle_w_l": [
     60.0,
+    0.0
+   ],
+   "calf_l": [
+    320.5,
+    1230.5
+   ],
+   "calf_w_l": [
+    117.0,
     0.0
    ],
    "chest": [
@@ -454,6 +478,14 @@
     55.0,
     0.0
    ],
+   "neck_side_l": [
+    238.4,
+    434.5
+   ],
+   "neck_side_r": [
+    272.6,
+    434.5
+   ],
    "shoulder_y": [
     255.0,
     492.0
@@ -578,12 +610,28 @@
     58.0,
     0.0
    ],
+   "calf_l": [
+    192.5,
+    1231.5
+   ],
+   "calf_w_l": [
+    115.0,
+    0.0
+   ],
    "ankle_r": [
     307.0,
     1440.0
    ],
    "ankle_w_r": [
     58.0,
+    0.0
+   ],
+   "calf_r": [
+    319.5,
+    1231.5
+   ],
+   "calf_w_r": [
+    115.0,
     0.0
    ],
    "chest": [
@@ -946,6 +994,42 @@
    }
   },
   {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_r",
+   "view": "front",
+   "file": "acc/tattoo_tribal_arm_upper_r_front.png",
+   "pos": [
+    118,
+    554
+   ],
+   "size": [
+    28,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_rose",
+   "anchor": "neck_side_r",
+   "view": "front",
+   "file": "acc/tattoo_rose_neck_side_r_front.png",
+   "pos": [
+    227,
+    412
+   ],
+   "size": [
+    44,
+    66
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "tattoo_arm",
    "anchor": "forearm_r",
    "view": "front",
@@ -1270,6 +1354,42 @@
    }
   },
   {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_l",
+   "view": "front",
+   "file": "acc/tattoo_tribal_arm_upper_l_front.png",
+   "pos": [
+    367,
+    577
+   ],
+   "size": [
+    28,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_rose",
+   "anchor": "neck_side_l",
+   "view": "front",
+   "file": "acc/tattoo_rose_neck_side_l_front.png",
+   "pos": [
+    247,
+    412
+   ],
+   "size": [
+    44,
+    66
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "tattoo_arm",
    "anchor": "forearm_l",
    "view": "front",
@@ -1483,6 +1603,24 @@
    "size": [
     154,
     165
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_swallow",
+   "anchor": "chest",
+   "view": "front",
+   "file": "acc/tattoo_swallow_chest_front.png",
+   "pos": [
+    145,
+    455
+   ],
+   "size": [
+    192,
+    55
    ],
    "shows": {
     "street": "none",
@@ -1789,6 +1927,42 @@
    "size": [
     50,
     50
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_r",
+   "view": "back",
+   "file": "acc/tattoo_tribal_arm_upper_r_back.png",
+   "pos": [
+    348,
+    572
+   ],
+   "size": [
+    33,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_snake",
+   "anchor": "calf_r",
+   "view": "back",
+   "file": "acc/tattoo_snake_calf_r_back.png",
+   "pos": [
+    300,
+    1163
+   ],
+   "size": [
+    38,
+    132
    ],
    "shows": {
     "street": "none",
@@ -2113,6 +2287,42 @@
    "size": [
     50,
     50
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_l",
+   "view": "back",
+   "file": "acc/tattoo_tribal_arm_upper_l_back.png",
+   "pos": [
+    124,
+    572
+   ],
+   "size": [
+    38,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_snake",
+   "anchor": "calf_l",
+   "view": "back",
+   "file": "acc/tattoo_snake_calf_l_back.png",
+   "pos": [
+    173,
+    1163
+   ],
+   "size": [
+    38,
+    132
    ],
    "shows": {
     "street": "none",

@@ -103,6 +103,18 @@
    "warn": false
   },
   {
+   "key": "tattoo_tribal@arm_upper_r@front",
+   "note": "paint 맞춤 +1,+0 (98%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_rose@neck_side_r@front",
+   "note": "paint 맞춤 +5,+15 (84%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "tattoo_arm@forearm_r@front",
    "note": "paint 맞춤 +1,+0 (97%)",
    "off_body": 0.0,
@@ -211,6 +223,18 @@
    "warn": false
   },
   {
+   "key": "tattoo_tribal@arm_upper_l@front",
+   "note": "paint 맞춤 +0,+0 (98%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_rose@neck_side_l@front",
+   "note": "paint 맞춤 -5,+15 (85%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "tattoo_arm@forearm_l@front",
    "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
@@ -279,6 +303,12 @@
   {
    "key": "ecgpad@chest@front",
    "note": "skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_swallow@chest@front",
+   "note": "paint 맞춤 -2,+13 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -381,6 +411,18 @@
   {
    "key": "cgm@arm_upper_r@back",
    "note": "skin 맞춤 +0,+0 (85%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_tribal@arm_upper_r@back",
+   "note": "paint 맞춤 +0,+0 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_snake@calf_r@back",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -489,6 +531,18 @@
   {
    "key": "cgm@arm_upper_l@back",
    "note": "skin 맞춤 +0,+1 (85%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_tribal@arm_upper_l@back",
+   "note": "paint 맞춤 +5,+8 (93%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_snake@calf_l@back",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },

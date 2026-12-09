@@ -548,6 +548,9 @@ def detect(a, view, ref=None):
     L["neck"] = [neck_x, neck_base]
     L["neck_mid"] = [neck_x, neck_y]
     L["neck_w"] = [neck_w, 0]
+    # 목 옆 (장미 문신 자리): 목 가운데 높이, 목 폭의 바깥쪽
+    L["neck_side_sl"] = [neck_x - neck_w * 0.31, neck_y + (neck_base - neck_y) * 0.25]
+    L["neck_side_sr"] = [neck_x + neck_w * 0.31, neck_y + (neck_base - neck_y) * 0.25]
 
     # ---- 어깨: 목 아래에서 실루엣이 거의 다 넓어진 첫 줄
     ymax = neck_base + int(h * 0.14)
@@ -693,6 +696,18 @@ def detect(a, view, ref=None):
         wq, ay, q = best
         L["ankle_s" + side] = [(q[0] + q[1]) / 2.0, ay]
         L["ankle_w_s" + side] = [wq, 0]
+        # 종아리: 무릎과 발목 사이에서 다리가 가장 두꺼운 줄 (종아리 문신 자리, 2026-12-10)
+        kn = top + h * 0.735
+        bestc = None
+        for yy in range(int(kn + (ay - kn) * 0.18), int(kn + (ay - kn) * 0.6), 2):
+            sp = leg_spans(yy)
+            qq = sp[0] if side == "l" else sp[-1]
+            if bestc is None or qq[1] - qq[0] > bestc[0]:
+                bestc = (qq[1] - qq[0], yy, qq)
+        if bestc:
+            cw, cy, qq = bestc
+            L["calf_s" + side] = [(qq[0] + qq[1]) / 2.0, cy + h * 0.02]
+            L["calf_w_s" + side] = [cw, 0]
 
     # ---- 몸통
     crotch = top + h * 0.535

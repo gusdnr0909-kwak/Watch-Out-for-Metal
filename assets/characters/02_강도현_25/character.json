@@ -150,6 +150,14 @@
     97.0,
     0.0
    ],
+   "neck_side_r": [
+    273.4,
+    352.2
+   ],
+   "neck_side_l": [
+    333.6,
+    352.2
+   ],
    "shoulder_y": [
     305.0,
     425.0
@@ -274,12 +282,28 @@
     68.0,
     0.0
    ],
+   "calf_r": [
+    221.0,
+    1226.5
+   ],
+   "calf_w_r": [
+    130.0,
+    0.0
+   ],
    "ankle_l": [
     384.5,
     1414.0
    ],
    "ankle_w_l": [
     67.0,
+    0.0
+   ],
+   "calf_l": [
+    389.5,
+    1226.5
+   ],
+   "calf_w_l": [
+    129.0,
     0.0
    ],
    "chest": [
@@ -454,6 +478,14 @@
     137.0,
     0.0
    ],
+   "neck_side_l": [
+    262.0,
+    352.2
+   ],
+   "neck_side_r": [
+    347.0,
+    352.2
+   ],
    "shoulder_y": [
     303.5,
     400.0
@@ -578,12 +610,28 @@
     67.0,
     0.0
    ],
+   "calf_l": [
+    220.0,
+    1229.5
+   ],
+   "calf_w_l": [
+    136.0,
+    0.0
+   ],
    "ankle_r": [
     383.5,
     1430.0
    ],
    "ankle_w_r": [
     67.0,
+    0.0
+   ],
+   "calf_r": [
+    388.5,
+    1229.5
+   ],
+   "calf_w_r": [
+    135.0,
     0.0
    ],
    "chest": [
@@ -928,6 +976,43 @@
    }
   },
   {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_r",
+   "view": "front",
+   "file": "acc/tattoo_tribal_arm_upper_r_front.png",
+   "pos": [
+    95,
+    512
+   ],
+   "size": [
+    77,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_rose",
+   "anchor": "neck_side_r",
+   "view": "front",
+   "file": "acc/tattoo_rose_neck_side_r_front.png",
+   "pos": [
+    256,
+    331
+   ],
+   "size": [
+    44,
+    66
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/tattoo_rose_neck_side_r_front_street.png"
+  },
+  {
    "item": "tattoo_arm",
    "anchor": "forearm_r",
    "view": "front",
@@ -1234,6 +1319,43 @@
    }
   },
   {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_l",
+   "view": "front",
+   "file": "acc/tattoo_tribal_arm_upper_l_front.png",
+   "pos": [
+    431,
+    514
+   ],
+   "size": [
+    77,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_rose",
+   "anchor": "neck_side_l",
+   "view": "front",
+   "file": "acc/tattoo_rose_neck_side_l_front.png",
+   "pos": [
+    307,
+    331
+   ],
+   "size": [
+    44,
+    66
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/tattoo_rose_neck_side_l_front_street.png"
+  },
+  {
    "item": "tattoo_arm",
    "anchor": "forearm_l",
    "view": "front",
@@ -1443,6 +1565,24 @@
    "size": [
     198,
     214
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_swallow",
+   "anchor": "chest",
+   "view": "front",
+   "file": "acc/tattoo_swallow_chest_front.png",
+   "pos": [
+    176,
+    388
+   ],
+   "size": [
+    258,
+    55
    ],
    "shows": {
     "street": "none",
@@ -1731,6 +1871,42 @@
    "size": [
     50,
     50
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_r",
+   "view": "back",
+   "file": "acc/tattoo_tribal_arm_upper_r_back.png",
+   "pos": [
+    436,
+    504
+   ],
+   "size": [
+    72,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_snake",
+   "anchor": "calf_r",
+   "view": "back",
+   "file": "acc/tattoo_snake_calf_r_back.png",
+   "pos": [
+    369,
+    1161
+   ],
+   "size": [
+    38,
+    132
    ],
    "shows": {
     "street": "none",
@@ -2037,6 +2213,42 @@
    "size": [
     50,
     50
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_l",
+   "view": "back",
+   "file": "acc/tattoo_tribal_arm_upper_l_back.png",
+   "pos": [
+    98,
+    509
+   ],
+   "size": [
+    72,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_snake",
+   "anchor": "calf_l",
+   "view": "back",
+   "file": "acc/tattoo_snake_calf_l_back.png",
+   "pos": [
+    201,
+    1161
+   ],
+   "size": [
+    38,
+    132
    ],
    "shows": {
     "street": "none",

@@ -877,6 +877,56 @@ func _shots() -> void:
 		st._compose()
 		await _wait(0.3)
 		await _snap("21_cast_%s_gown" % str(tag).substr(0, 2))
+	# 새 문신 4종 (2026-12-10): 캐릭터마다 검사복 위로 보이는 것은 바로 누르고, 검사복 속은 돋보기로
+	var tat_items := [["tattoo_tribal", "arm_upper_r"], ["tattoo_swallow", "chest"], ["tattoo_snake", "calf_l"], ["tattoo_rose", "neck_side_r"]]
+	var tat_ok := true
+	for tag in CharLib.tags():
+		var cs_t := CharLib.get_set(str(tag))
+		if int(cs_t.get("age", 30)) < 19:
+			continue      # 문신은 19세부터라 어린이에게는 나오지 않음
+		p = _shot_patient(5002, 7, tat_items, "knee", tag)
+		if p["items"].size() != 4:
+			print("문신이 다 안 붙음 ", tag, " ", p["items"].size())
+			tat_ok = false
+		p["changed"] = true
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(7))
+		await _wait(0.4)
+		var sw_acc = CharLib.acc(st.cs, "tattoo_swallow", "chest")
+		if sw_acc:
+			var r2: Rect2 = st._item_screen_rect(sw_acc["front"], "front")
+			w.mag.place_lens_at(st.position + r2.get_center())
+		await _wait(0.3)
+		await _snap("25_tattoo_%s_front" % str(tag).substr(0, 2))
+		# 장미(목, 검사복 밖)는 바로 눌러 찬 물수건
+		var ri := -1
+		for i in p["items"].size():
+			if p["items"][i]["id"] == "tattoo_rose":
+				ri = i
+		var rose_acc = CharLib.acc(st.cs, "tattoo_rose", "neck_side_r")
+		if ri >= 0 and rose_acc:
+			w.mag.dock()
+			await _wait(0.2)
+			var rr: Rect2 = st._item_screen_rect(rose_acc["front"], "front")
+			await _tap(st.position + rr.get_center())
+			await _wait(0.4)
+			if not p["items"][ri]["removed"]:
+				print("장미 문신이 안 눌림 ", tag)
+				tat_ok = false
+		st.rotate_step(1)
+		await _wait(0.9)
+		var sn_acc = CharLib.acc(st.cs, "tattoo_snake", "calf_l")
+		if sn_acc and sn_acc.has("back"):
+			var r3: Rect2 = st._item_screen_rect(sn_acc["back"], "back")
+			w.mag.place_lens_at(st.position + r3.get_center())
+		await _wait(0.3)
+		await _snap("25_tattoo_%s_back" % str(tag).substr(0, 2))
+		w.mag.dock()
+		st.rotate_step(-1)
+		await _wait(0.9)
+	print("INPUT tattoos: ", tat_ok)
 	# 가장 큰 체형과 가장 작은 체형이 기계에 들어가는 모습
 	for tag in CharLib.tags():
 		if not (str(tag).begins_with("61") or str(tag).begins_with("14")):

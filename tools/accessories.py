@@ -680,6 +680,122 @@ def tattoo(w, h_, seed):
     return p, (half, h_ / 2.0)
 
 
+INK = (38, 46, 58, 235)
+INK_RED = (168, 38, 50, 235)
+INK_RED_L = (204, 70, 74, 235)
+INK_GREEN = (40, 82, 62, 235)
+
+
+def tribal(w, seed=0):
+    """위팔을 두르는 트라이벌 띠: 위아래로 갈고리처럼 뻗는 검은 가시 (외곽선 없음)."""
+    p = Pix()
+    w = max(5, int(w))
+    for x in range(w):
+        p.rect(x, 4, x, 6, INK, False)
+        ph = (x + seed) % 6
+        up = [0, 1, 3, 4, 2, 0][ph]          # 한쪽으로 휘어 올라가는 가시
+        dn = [3, 2, 0, 0, 1, 2][(ph + 3) % 6]
+        for k in range(1, up + 1):
+            p.set(x, 4 - k, INK, False)
+        for k in range(1, dn + 1):
+            p.set(x, 6 + k, INK, False)
+    # 띠 가운데 빈 홈 (덩어리처럼 안 보이게)
+    for x in range(1, w - 1, 3):
+        p.c.pop((x, 5), None)
+    return p, (w / 2.0, 5)
+
+
+# 제비 실루엣 (왼쪽을 봄, 칸 좌표): 부리 → 머리 → 위 날개(뒤로 젖힘) → 꼬리 위 갈래 → 홈 → 아래 갈래 → 아래 날개 → 배
+SWALLOW_POLY = [(0, 5.6), (1.6, 4.5), (3.6, 4.2), (6.0, 4.4), (12.6, 0.0), (9.6, 5.0), (12.4, 5.6),
+                (17.0, 3.8), (14.0, 6.6), (17.0, 9.4), (12.0, 7.6), (9.4, 7.4), (12.0, 11.6), (6.0, 7.6),
+                (3.4, 7.4), (1.6, 6.6)]
+
+
+def _poly_cells(poly, w, h, k=8, fill=0.42):
+    """다각형을 칸 단위로 찍음 (칸 넓이의 fill 이상 덮이면 칠함)."""
+    from PIL import Image, ImageDraw
+    im = Image.new("L", (w * k, h * k), 0)
+    ImageDraw.Draw(im).polygon([(x * k, y * k) for x, y in poly], fill=255)
+    a = np.asarray(im, dtype=np.float32).reshape(h, k, w, k).mean(axis=(1, 3)) / 255.0
+    return a >= fill
+
+
+def _stamp(p, rows, x0, y0, mirror=False, cols=None):
+    cols = cols or {"K": INK, "R": INK_RED, "r": INK_RED_L, "G": INK_GREEN}
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch in cols:
+                p.set(x0 - x if mirror else x0 + x, y0 + y, cols[ch], False)
+
+
+def swallows(span):
+    """가슴 위쪽 양옆에 마주 보는 제비 두 마리 (전통 세일러 문신, 외곽선 없음)."""
+    p = Pix()
+    cells = _poly_cells(SWALLOW_POLY, 18, 12)
+    gap = max(2, int(round(span / 2.0 - 17)))
+    for y in range(cells.shape[0]):
+        for x in range(cells.shape[1]):
+            if not cells[y, x]:
+                continue
+            col = INK_RED if (x in (2, 3) and y in (6, 7)) else INK       # 붉은 목
+            p.set(gap + x, y, col, False)
+            p.set(-gap - x, y, col, False)
+    for sx in (gap + 2, -gap - 2):
+        p.c.pop((sx, 5), None)                                           # 눈
+    return p, (0, 6)
+
+
+def snake(h_=22):
+    """종아리를 감아 오르는 뱀: 초록 비늘 몸통, 붉은 눈과 갈라진 혀 (외곽선 없음)."""
+    p = Pix()
+    G2 = (70, 120, 84, 235)
+    body = []
+    for i in range(int(h_ * 3)):
+        y = 5 + i / 3.0
+        if y > h_:
+            break
+        x = 4.0 + 2.6 * math.sin((y - 5) * 2 * math.pi / 11.0)
+        r = 1.25 if y < h_ - 5 else 1.25 * (h_ - y) / 5.0 + 0.3     # 꼬리는 가늘게
+        body.append((x, y, r))
+    for x, y, r in body:
+        p.disc(x, y, r, INK, False)
+    for x, y, r in body[::4]:
+        if r > 0.9:
+            p.set(x, y, G2 if int(y) % 2 else INK_GREEN, False)          # 등 비늘
+    # 머리 (마름모), 눈, 혀
+    hx = 4.0
+    for dy, half in ((1, 1), (2, 2), (3, 2), (4, 1.5)):
+        for dx in range(-int(half), int(half) + 1):
+            p.set(hx + dx, dy, INK, False)
+    p.set(hx - 1, 2, INK_RED, False)
+    p.set(hx + 1, 2, INK_RED, False)
+    p.set(hx, 0, INK_RED, False)
+    p.set(hx - 1, -1, INK_RED, False)
+    p.set(hx + 1, -1, INK_RED, False)
+    return p, (4, h_ / 2.0)
+
+
+def rose(mirror=False):
+    """목 옆의 작은 장미: 붉은 꽃잎 소용돌이, 검은 줄기와 초록 잎 (외곽선 없음)."""
+    p = Pix()
+    rows = [
+        "..KRRK..",
+        ".KRrrRK.",
+        "KRrKKrRK",
+        "KRKrrKRK",
+        "KRrKRrRK",
+        ".KRRRRK.",
+        "..KKKK..",
+        "...K..GG",
+        "GG.K.GG.",
+        ".GGK....",
+        "...K....",
+        "...K....",
+    ]
+    _stamp(p, rows, 7 if mirror else 0, 0, mirror=mirror)
+    return p, (3.5, 6)
+
+
 def denture():
     """틀니: 분홍 잇몸에 가지런한 위아래 치아."""
     p = Pix()
@@ -723,6 +839,7 @@ FIT = {
     "nicotine": "skin", "cgm": "skin", "fentanyl": "skin", "magtherapy": "skin", "ecgpad": "skin",
     "motion": "skin", "insulinpump": "skin",
     "tattoo_arm": "paint", "tattoo_back": "paint",
+    "tattoo_tribal": "paint", "tattoo_swallow": "paint", "tattoo_snake": "paint", "tattoo_rose": "paint",
     "bobbypin": "hair", "snapclip": "hair", "hairclaw": "hair",
     "magnail": "nail",       # 손끝 살 위로 조금만 밀어 올림 (손이 주먹·뾰족한 모양이어도 허공에 뜨지 않게)
 }
@@ -817,6 +934,13 @@ def specs(lms, P):
                 uw = _wd(L, "arm_upper_w_" + s, P, 7)
                 add("nicotine", "arm_upper_" + s, view, patch_square(max(3, min(6, int(uw - 0.6)))))
                 add("pocketphone", "hip_" + s, view, phone(), outline=True)
+            uw2 = _wd(L, "arm_upper_w_" + s, P, 7)
+            add("tattoo_tribal", "arm_upper_" + s, view, tribal(max(5, int(uw2 * 0.92)), 0 if s == "r" else 3), dy=-1.5, outline=False)
+            if view == "back":
+                cw = _wd(L, "calf_w_" + s, P, 12)
+                add("tattoo_snake", "calf_" + s, view, snake(), outline=False)
+            else:
+                add("tattoo_rose", "neck_side_" + s, view, rose(mirror=(out_dir < 0)), outline=False)
             fw = _wd(L, "forearm_w_" + s, P, 10)
             add("tattoo_arm", "forearm_" + s, view, tattoo(max(4, int(fw * 0.8)), 20, 7 if s == "r" else 11), outline=False)
         hbw = _wd(L, "headband_w", P, 40)
@@ -835,6 +959,9 @@ def specs(lms, P):
             sw = abs(L["shoulder_l"][0] - L["shoulder_r"][0]) / P
             spread = min(sw * 0.17, 15.0)
             add("ecgpad", "chest", view, ecg_pads(spread), dy=-spread)
+            # 제비는 쇄골 아래 (목과 가슴 기준점 사이 42%), 가슴이 낮은 체형에서도 젖꼭지 위로 오지 않게
+            sy_ = (L["neck"][1] + (L["chest"][1] - L["neck"][1]) * 0.42 - L["chest"][1]) / P
+            add("tattoo_swallow", "chest", view, swallows(sw * 0.62), dy=sy_, outline=False)
         else:
             nw = _wd(L, "neck_w", P, 11)
             add("necklace", "neck", view, necklace(nw, "none", view), dy=0.5, outline=False)
@@ -996,12 +1123,12 @@ def contact_sheet(path, P=6):
         ("glasses", glasses(18, 9, 34)), ("lashes", lashes(18, 9)), ("brow", stud_pair()), ("nose", nose_stud()), ("lip", lip_ring()),
         ("headband", headband(44)), ("claw", hairclaw()), ("bobby", bobbypin()), ("snap", snapclip()),
         ("navel", navel_pierce()), ("nicotine", patch_square(6)), ("fentanyl", patch_rect()), ("cgm", cgm()), ("pump", insulin_pump()),
-        ("ecg", ecg_pads(9)), ("magnet", mag_discs()), ("phone", phone()), ("tattoo arm", tattoo(6, 20, 7)), ("tattoo back", tattoo(27, 30, 5)), ("denture", denture()),
+        ("ecg", ecg_pads(9)), ("magnet", mag_discs()), ("phone", phone()), ("tattoo arm", tattoo(6, 20, 7)), ("tattoo back", tattoo(27, 30, 5)), ("tribal", tribal(11)), ("swallow", swallows(40)), ("snake", snake()), ("rose", rose()), ("denture", denture()),
     ]
     from PIL import ImageDraw
     tiles = []
     for name, (pz, _) in items:
-        im, _o = pz.render(P, name not in ("tattoo arm", "tattoo back", "glasses", "lashes", "necklace", "cross", "neck B", "anklet", "bobby"))
+        im, _o = pz.render(P, name not in ("tattoo arm", "tattoo back", "tribal", "swallow", "snake", "rose", "glasses", "lashes", "necklace", "cross", "neck B", "anklet", "bobby"))
         t = Image.new("RGBA", (max(im.width + 16, 110), im.height + 30), (250, 205, 178, 255))
         t.alpha_composite(im, ((t.width - im.width) // 2, 8))
         ImageDraw.Draw(t).text((4, t.height - 14), name, fill=(40, 30, 30, 255))
