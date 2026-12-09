@@ -459,13 +459,34 @@ func _selftest() -> void:
 					print("그림 없음 ", tag, " ", o, " ", v)
 					ok = false
 	var n_items := 0
+	var seen_chars := {}
+	var year_rx := RegEx.new()
+	year_rx.compile("(19|20)\\d\\d년")
 	for day in [1, 3, 7, 13, 27, 31]:
-		for i in 40:
+		for i in 150:
 			var p := PatientGen.make(day * 777 + i, day, DB.stage_of(day))
 			var cs := CharLib.get_set(str(p["char"]))
 			if cs.is_empty():
 				ok = false
 				continue
+			seen_chars[p["char"]] = true
+			# 나이 규칙: 태어나기 전 연도, 나이에 안 맞는 물건·직업이 없어야 함
+			var age: int = p["age"]
+			for line in p["history"]:
+				for m in year_rx.search_all(str(line)):
+					if int(m.get_string().substr(0, 4)) < 2026 - age:
+						print("태어나기 전 과거력 ", p["name"], " ", age, " ", line)
+						ok = false
+			for it in p["items"]:
+				for d in DB.ITEMS:
+					if d["id"] == it["id"] and age < int(d.get("min_age", 0)):
+						print("나이에 안 맞는 물건 ", p["name"], " ", it["id"])
+						ok = false
+			if age < 19 and (p.get("job_metal", false) or not ("학생" in str(p["job"]) or p["job"] == "미취학")):
+				print("나이에 안 맞는 직업 ", p["name"], " ", p["job"])
+				ok = false
+			if age < 19 and p.get("preg", "no") != "no":
+				ok = false
 			for it in p["items"]:
 				n_items += 1
 				if it.get("hidden", false):
@@ -487,6 +508,9 @@ func _selftest() -> void:
 			if PatientGen.judge_scan(p)["ok"] == p["refer"]:
 				ok = false
 	if n_items == 0:
+		ok = false
+	if seen_chars.size() != CharLib.tags().size():
+		print("한 번도 안 나온 캐릭터가 있음 ", seen_chars.size(), "/", CharLib.tags().size())
 		ok = false
 	var secs := []
 	for d in [1, 2, 3, 4, 5, 6, 7, 8, 9, 31]:
@@ -513,8 +537,8 @@ func _wait(sec: float) -> void:
 
 
 ## 스크린샷용 환자: 물건을 직접 골라 붙임
-func _shot_patient(seed_value: int, day: int, ids: Array, exam := "") -> Dictionary:
-	var p := PatientGen.make(seed_value, day, DB.stage_of(day))
+func _shot_patient(seed_value: int, day: int, ids: Array, exam := "", char_tag := "") -> Dictionary:
+	var p := PatientGen.make(seed_value, day, DB.stage_of(day), false, char_tag)
 	var cs := CharLib.get_set(str(p["char"]))
 	p["items"] = []
 	p["reasons"] = []
@@ -547,7 +571,7 @@ func _shots() -> void:
 	w.stage.scan_finished.disconnect(w._on_scan_done)
 	var st: Control = w.stage
 	var p := _shot_patient(4242, 7, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
-		["hairclaw", "hair_back"], ["navelpierce", "belly"], ["ring", "hand_r"], ["anklet", "ankle_r"], ["nicotine", "arm_upper_r"], ["pocketphone", "hip_l"]], "knee")
+		["hairclaw", "hair_back"], ["navelpierce", "belly"], ["ring", "hand_r"], ["anklet", "ankle_r"], ["nicotine", "arm_upper_r"], ["pocketphone", "hip_l"]], "knee", str(CharLib.tags()[0]))
 	w.p = p
 	st.set_patient(p)
 	w.board.set_patient(p, DB.stage_of(7))
@@ -556,7 +580,7 @@ func _shots() -> void:
 	await _snap("02_work_street")
 	await _input_test(w)
 	p = _shot_patient(4242, 7, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
-		["hairclaw", "hair_back"], ["navelpierce", "belly"], ["ring", "hand_r"], ["anklet", "ankle_r"], ["nicotine", "arm_upper_r"], ["pocketphone", "hip_l"]], "knee")
+		["hairclaw", "hair_back"], ["navelpierce", "belly"], ["ring", "hand_r"], ["anklet", "ankle_r"], ["nicotine", "arm_upper_r"], ["pocketphone", "hip_l"]], "knee", str(CharLib.tags()[0]))
 	w.p = p
 	st.set_patient(p)
 	w.busy = false
@@ -693,6 +717,32 @@ func _shots() -> void:
 	await _wait(0.25)
 	await _snap("17c_denture_pop")
 	await _wait(1.0)
+	# 캐릭터 전원: 일상복·검사복 모습과 차트
+	var cast_items := [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"], ["ring", "hand_r"],
+		["anklet", "ankle_r"], ["bracelet", "wrist_r"], ["headband", "head_top"], ["pocketphone", "hip_l"]]
+	for tag in CharLib.tags():
+		p = _shot_patient(5000, 7, cast_items, "knee", tag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(7))
+		await _wait(0.5)
+		await _snap("21_cast_%s_street" % str(tag).substr(0, 2))
+		p["changed"] = true
+		st._compose()
+		await _wait(0.3)
+		await _snap("21_cast_%s_gown" % str(tag).substr(0, 2))
+	# 가장 큰 체형과 가장 작은 체형이 기계에 들어가는 모습
+	for tag in CharLib.tags():
+		if not (str(tag).begins_with("61") or str(tag).begins_with("14")):
+			continue
+		p = _shot_patient(5001, 7, [], "belly", tag)
+		p["changed"] = true
+		w.p = p
+		st.set_patient(p)
+		await _wait(0.3)
+		await _scan_shots(w, "22_scan_%s" % str(tag).substr(0, 2), [1.4, 3.2, 5.0])
+	w._set_dim(false)
 	# 이상한 캐릭터
 	var wp := PatientGen.make(99, 12, DB.stage_of(12), true)
 	w.p = wp

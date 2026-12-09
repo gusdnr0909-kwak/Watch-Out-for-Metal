@@ -16,7 +16,7 @@ const VIEW_CM_MIN := 187.0     # 확대 1배일 때 화면 세로에 담기는 �
 const ZOOM_MAX := 3.0          # 최소는 기본 화면(1배), 최대는 얼굴이 화면 절반쯤 차는 정도 (2026-12-10 사용자)
 const TOL_MOUSE := 4.0         # 액세서리 클릭 보정 (화면 px). 마우스는 그림을 눌러야 함
 const TOL_TOUCH := 15.0        # 터치는 조금 더 너그럽게
-const DOUBLE_SEC := 0.3
+const DOUBLE_SEC := 0.6          # 환복 더블클릭 간격 (2026-12-10 사용자: 0.3초 더 여유)
 const CORE_LAYERS := 7
 
 var vp: SubViewport

@@ -247,7 +247,7 @@ def anklet(w, view):
 def ring(kind, finger_w):
     """반지: 손가락 하나를 두른 띠 (손가락 폭 + 외곽선). ring = 금 + 붉은 알, couplering = 은 민무늬."""
     p = Pix()
-    w = max(3, int(round(finger_w + 1.4)))
+    w = max(3, min(6, int(round(finger_w + 1.4))))
     hi, mid, lo = ("Y", "G", "g") if kind == "ring" else ("H", "S", "s")
     for x in range(w):
         p.set(x, 0, hi if x < w - 1 else mid)
@@ -724,8 +724,14 @@ FIT = {
     "motion": "skin", "insulinpump": "skin",
     "tattoo_arm": "paint", "tattoo_back": "paint",
     "bobbypin": "hair", "snapclip": "hair", "hairclaw": "hair",
+    "magnail": "nail",       # 손끝 살 위로 조금만 밀어 올림 (손이 주먹·뾰족한 모양이어도 허공에 뜨지 않게)
 }
-SNAP_CELLS = {"skin": 5, "paint": 3, "hair": 4}          # 밀어 맞출 수 있는 최대 거리(칸)
+FIT_MIN_ITEM = {"ecgpad": 0.4, "motion": 0.5}          # 여러 조각이거나 자리가 좁은 물건은 기준을 낮춤
+# on_skin = 밀지는 않지만 살이 드러난 곳이어야 함 (뒷목 목걸이·귀 뒤 물건이 긴 머리 위에 뜨지 않게)
+FIT_BACK = {"necklace": "on_skin", "cross": "on_skin"}
+SNAP_CELLS = {"skin": 5, "paint": 3, "hair": 4, "on_skin": 0, "nail": 3}   # 밀어 맞출 수 있는 최대 거리(칸)
+FIT_MIN = {"skin": 0.62, "paint": 0.5, "hair": 0.6, "on_skin": 0.3, "nail": 0.6}   # 이만큼도 못 올라가면 그 자리는 비움
+TORSO_HIDE_BELOW = 0.75    # 배·가슴·등의 물건은 옷 틈으로 조각만 비치면 옷 속으로 침
 HIDE_BELOW = 0.42                                         # 옷 밖으로 이만큼도 안 보이면 옷 속에 있는 것으로 침
 
 
@@ -775,7 +781,7 @@ def specs(lms, P):
         if key not in L:
             return
         x, y = L[key][0] + dx * P, L[key][1] + dy * P
-        out.append((item, anchor, view, pz, pivot, (x, y), outline, fit or FIT.get(item)))
+        out.append((item, anchor, view, pz, pivot, (x, y), outline, fit or FIT.get(item) or (FIT_BACK.get(item) if view == "back" else None)))
 
     F = lms["front"]
     face_w = F["face_w"][0] / P
@@ -827,7 +833,8 @@ def specs(lms, P):
             add("navelpierce", "belly", view, navel_pierce())
             add("insulinpump", "belly", view, insulin_pump(), dx=-12, dy=3)
             sw = abs(L["shoulder_l"][0] - L["shoulder_r"][0]) / P
-            add("ecgpad", "chest", view, ecg_pads(sw * 0.17), dy=-sw * 0.17)
+            spread = min(sw * 0.17, 15.0)
+            add("ecgpad", "chest", view, ecg_pads(spread), dy=-spread)
         else:
             nw = _wd(L, "neck_w", P, 11)
             add("necklace", "neck", view, necklace(nw, "none", view), dy=0.5, outline=False)
@@ -844,7 +851,11 @@ OFF_BODY_WARN = {"earring": 0.7, "hearingaid": 0.6, "earcuff": 0.6, "cartilage":
                  "watch": 0.5, "smartwatch": 0.5, "bracelet": 0.5, "rosary": 0.5, "medalert": 0.5, "anklet": 0.5}
 
 
-def build_all(out_dir, lms, P, imgs, covers, overrides=None):
+# 원래 몸 밖으로 늘어지는 물건: 옷 입은 그림에서 허공에 있어도 정상
+DANGLING = ("earring",)
+
+
+def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None):
     """액세서리를 구워 acc/ 에 저장하고 배치 정보를 돌려줍니다.
 
     shows[옷] = "full"(다 보임) / "part"(옷에 일부 가림: 가려진 부분을 지운 그림 file_<옷> 사용) / "none"(옷 속)
@@ -856,17 +867,22 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None):
             os.remove(os.path.join(acc_dir, f))
     placed = []
     H, W = imgs[("body", "front")].shape[:2]
-    skin = {v: skin_of(imgs[("body", v)]) for v in ("front", "back")}
+    skin_fn = skin_fn or skin_of
+    skin = {v: skin_fn(imgs[("body", v)]) for v in ("front", "back")}
     # 외곽선 바로 옆 살은 빼고 맞춤 (패치가 윤곽선에 걸치지 않게)
     skin_in = {v: ndimage.binary_erosion(skin[v], iterations=max(1, int(P * 0.4))) for v in skin}
     hair = {}
     for v in ("front", "back"):
         st = imgs[("street", v)]
-        hm = (st[:, :, 3] > 0) & ~skin_of(st)
+        hm = (st[:, :, 3] > 0) & ~skin_fn(st)
         chin = int(lms[v].get("chin", lms[v]["neck"])[1])
         hm[chin:] = False
         hair[v] = ndimage.binary_erosion(hm, iterations=max(1, int(P * 0.3)))
     report = []
+    skipped = []
+    pose_drop = set()
+    outfit_fig = {(o, v): imgs[(o, v)][:, :, 3] > 0 for o in ("street", "gown") for v in ("front", "back")}
+    outfit_skin = {(o, v): skin_fn(imgs[(o, v)]) for o in ("street", "gown") for v in ("front", "back")}
     for item, anchor, view, pz, pivot, (ax, ay), outline, fit in specs(lms, P):
         im, org = pz.render(P, outline)
         px = org[0] + (pivot[0] + 0.5) * P
@@ -876,10 +892,14 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None):
         a = arr[:, :, 3] > 40
         note = ""
         if fit:
-            target = hair[view] if fit == "hair" else skin_in[view]
+            target = hair[view] if fit == "hair" else (skin[view] if fit in ("on_skin", "nail") else skin_in[view])
             dx, dy, on = snap_to(a, target, x, y, int(round(SNAP_CELLS[fit] * P)))
             x, y = x + dx, y + dy
             note = "%s 맞춤 %+d,%+d (%.0f%%)" % (fit, dx, dy, on * 100)
+            if on < FIT_MIN_ITEM.get(item, FIT_MIN.get(fit, 0.0)):
+                # 붙일 자리가 없음 (긴 머리가 등을 덮었거나 팔이 너무 가늚): 이 캐릭터의 이 자리에는 그 물건이 안 나옴
+                skipped.append({"key": "%s@%s@%s" % (item, anchor, view), "note": note + " → 자리 없음"})
+                continue
             if fit == "paint":
                 gx0, gy0 = max(0, x), max(0, y)
                 gx1, gy1 = min(W, x + im.width), min(H, y + im.height)
@@ -907,6 +927,7 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None):
             sil = (imgs[("body", view)][:, :, 3] > 0) | (imgs[("street", view)][:, :, 3] > 0)
             on_body[gy0 - y:gy1 - y, gx0 - x:gx1 - x] = sil[gy0:gy1, gx0:gx1]
         off = 1.0 - (float((a & on_body).sum()) / n if n else 0.0)
+        floats = ""
         for outfit in ("street", "gown"):
             if item == "pocketphone":
                 entry["shows"][outfit] = "full" if outfit == "gown" else "none"
@@ -915,9 +936,23 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None):
             if gx1 > gx0 and gy1 > gy0:
                 cov[gy0 - y:gy1 - y, gx0 - x:gx1 - x] = covers[(outfit, view)][gy0:gy1, gx0:gx1]
             vis = 1.0 - (float((a & cov).sum()) / n if n else 1.0)
+            # 옷 입은 그림에서 손·팔 자세가 신체 그림과 다르면 물건이 허공에 뜸 → 그 자리는 비움
+            if vis >= HIDE_BELOW and gx1 > gx0 and gy1 > gy0:
+                seen = a & ~cov
+                fig = np.zeros(a.shape, dtype=bool)
+                fig[gy0 - y:gy1 - y, gx0 - x:gx1 - x] = outfit_fig[(outfit, view)][gy0:gy1, gx0:gx1]
+                air = 1.0 - float((seen & fig).sum()) / max(1.0, float(seen.sum()))
+                if item not in DANGLING and air > OFF_BODY_WARN.get(item, 0.34) + 0.12:
+                    floats = "%s 그림에서 %.0f%% 가 허공" % ({"street": "일상복", "gown": "검사복"}[outfit], air * 100)
+                elif fit == "nail":
+                    sk = np.zeros(a.shape, dtype=bool)
+                    sk[gy0 - y:gy1 - y, gx0 - x:gx1 - x] = outfit_skin[(outfit, view)][gy0:gy1, gx0:gx1]
+                    on_sk = float((seen & sk).sum()) / max(1.0, float(seen.sum()))
+                    if on_sk < 0.25:
+                        floats = "%s 그림에서 손끝에 %.0f%% 만 걸침" % ({"street": "일상복", "gown": "검사복"}[outfit], on_sk * 100)
             if vis >= 0.88:
                 entry["shows"][outfit] = "full"
-            elif vis >= HIDE_BELOW:
+            elif vis >= (TORSO_HIDE_BELOW if anchor in ("belly", "chest", "back_upper") else HIDE_BELOW):
                 entry["shows"][outfit] = "part"
                 clip = arr.copy()
                 clip[cov] = 0
@@ -926,10 +961,25 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None):
                 entry["file_" + outfit] = "acc/" + fn2
             else:
                 entry["shows"][outfit] = "none"
+        if floats:
+            for f in [entry["file"]] + [entry[k] for k in ("file_street", "file_gown") if k in entry]:
+                os.remove(os.path.join(out_dir, f))
+            skipped.append({"key": "%s@%s@%s" % (item, anchor, view), "note": (note + " " + floats).strip() + " → 자세가 달라 자리 없음"})
+            pose_drop.add((item, anchor))
+            continue
         report.append({"key": "%s@%s@%s" % (item, anchor, view), "note": note.strip(), "off_body": round(off, 2),
                        "warn": off > OFF_BODY_WARN.get(item, 0.34)})
         placed.append(entry)
+    # 한쪽 면에서 자세가 안 맞아 뺀 물건은 반대쪽 면에서도 뺌 (앞에서는 안 보이고 뒤에서만 보이는 물건이 되지 않게)
+    for e in [e for e in placed if (e["item"], e["anchor"]) in pose_drop]:
+        placed.remove(e)
+        for f in [e["file"]] + [e[k] for k in ("file_street", "file_gown") if k in e]:
+            os.remove(os.path.join(out_dir, f))
+        key = "%s@%s@%s" % (e["item"], e["anchor"], e["view"])
+        report[:] = [r for r in report if r["key"] != key]
+        skipped.append({"key": key, "note": "반대쪽 면에서 자세가 달라 함께 비움"})
     build_all.report = report
+    build_all.skipped = skipped
     im, org = denture()[0].render(P)
     im.save(os.path.join(acc_dir, "denture.png"), optimize=True)
     return placed

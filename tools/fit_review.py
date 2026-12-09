@@ -35,7 +35,7 @@ def item_names():
         src = open(path, encoding="utf-8").read()
     except OSError:
         return {}
-    return dict(re.findall(r'"id": "(\w+)", "name": "([^"]+)"', src))
+    return dict(re.findall(r'"id": "(\w+)",(?: "min_age": \d+,)? "name": "([^"]+)"', src))
 
 
 def group_of(anchor):

@@ -11,9 +11,9 @@ const MACHINE := preload("res://assets/mri/machine.png")
 const BED_BASE := preload("res://assets/mri/bed_base.png")
 const BED_TOP := preload("res://assets/mri/bed_top.png")
 
-const MACHINE_LEN := 230.0                       # 기계 길이 (cm): 키가 큰 환자도 다 들어가는 크기
-const MACHINE_PX := Vector2(994.0, 1423.0)
-const BORE_C := Vector2(497.0, 1205.0)           # 보어 입구 타원 중심 (기계 그림 px)
+const MACHINE_LEN := 245.0                       # 기계 길이 (cm): 2026-12-10 사용자가 더 길게 그린 그림(1516px)에 맞춤, 1cm = 6.19px 그대로
+const MACHINE_PX := Vector2(994.0, 1516.0)
+const BORE_C := Vector2(497.0, 1283.0)           # 보어 입구 타원 중심 (기계 그림 px)
 const BORE_R := Vector2(300.0, 138.0)
 const CENTER_IN := 30.0                          # 검사 부위가 멈추는 곳: 보어 테두리 너머 보이지 않는 안쪽 (cm)
 const BED_TOP_W := 56.0

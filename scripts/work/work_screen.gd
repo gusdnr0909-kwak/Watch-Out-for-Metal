@@ -312,16 +312,19 @@ func _on_touched(kind: String, index: int) -> void:
 			toast("%s %s" % [it["name"], verb], UI.MUTED, 1.6)
 		"wrong":
 			var r: Dictionary = Game.wrong_touch(p)
+			var kid: bool = int(p.get("age", 30)) < 14
+			var lines: Array = DB.TOUCH_LINES_CHILD if kid else DB.TOUCH_LINES
+			var angry: Array = DB.ANGRY_LINES_CHILD if kid else DB.ANGRY_LINES
 			Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 3)
 			Sfx.play("buzz", 1.4, -6.0)
 			if r.get("left", false):
 				busy = true
-				stage.say(DB.ANGRY_LINES[randi() % DB.ANGRY_LINES.size()], 2.2)
+				stage.say(angry[randi() % angry.size()], 2.2)
 				toast("%s  환자 퇴장 · 징계" % Game.won(-int(round(Game.pay_unit() * 0.5))), UI.RED_D, 2.5)
 				_refresh_hud()
 				stage.walk_out(true, func(): _after(r))
 			else:
-				stage.say(DB.TOUCH_LINES[randi() % DB.TOUCH_LINES.size()], 1.6)
+				stage.say(lines[randi() % lines.size()], 1.6)
 				toast("%s  잘못된 터치" % Game.won(int(r["delta"])), UI.RED, 1.8)
 				_refresh_hud()
 		"weird":

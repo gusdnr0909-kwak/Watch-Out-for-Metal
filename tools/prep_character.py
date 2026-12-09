@@ -2,6 +2,8 @@
 """캐릭터 그림 세트 준비 도구.
 
 사용자가 주는 캐릭터 그림 6장(신체·검사복·일상복 × 정면·후면)을 게임이 바로 쓰는 형태로 정리합니다.
+여러 명을 한꺼번에 넣을 때는 이 도구를 직접 부르지 말고 tools/add_characters.py <폴더> 를 쓰세요
+(파일 이름으로 캐릭터를 묶고, 이름을 붙이고, 점검표와 보고서까지 만듭니다).
 
   python3 tools/prep_character.py <그림 폴더> --id 01 --name 서하윤 --sex F --age 22
 
@@ -53,8 +55,26 @@ def classify(path):
     return o, v
 
 
+def tidy_mask(m, passes=3):
+    """누끼 테두리 다듬기: 한 픽셀짜리 돌기(가시)와 한 픽셀짜리 패임을 없앱니다. 도트의 모서리(직각)는 그대로 둡니다."""
+    m = m.copy()
+    for _ in range(passes):
+        up, dn = np.roll(m, 1, 0), np.roll(m, -1, 0)
+        lf, rt = np.roll(m, 1, 1), np.roll(m, -1, 1)
+        spur = m & ((~up & ~dn) | (~lf & ~rt))
+        m2 = m & ~spur
+        up, dn = np.roll(m2, 1, 0), np.roll(m2, -1, 0)
+        lf, rt = np.roll(m2, 1, 1), np.roll(m2, -1, 1)
+        notch = ~m2 & ((up & dn) | (lf & rt))
+        m2 = m2 | notch
+        if (m2 == m).all():
+            break
+        m = m2
+    return m
+
+
 def load_clean(path):
-    """알파를 0/255 로 정리하고 가장 큰 덩어리만 남깁니다 (가장자리 잡티 제거)."""
+    """알파를 0/255 로 정리하고 가장 큰 덩어리만 남긴 뒤 테두리를 다듬습니다 (가장자리 잡티·가시 제거)."""
     a = np.array(Image.open(path).convert("RGBA"))
     m = a[:, :, 3] >= 128
     lab, k = ndimage.label(m)
@@ -62,27 +82,84 @@ def load_clean(path):
         sizes = ndimage.sum(m, lab, range(1, k + 1))
         m = lab == (int(np.argmax(sizes)) + 1)
     m = ndimage.binary_fill_holes(m) & (a[:, :, 3] >= 128) | m
-    a[:, :, 3] = np.where(m, 255, 0)
-    a[~m, :3] = 0
+    m2 = tidy_mask(m)
+    lab, k = ndimage.label(m2)
+    if k > 1:
+        sizes = ndimage.sum(m2, lab, range(1, k + 1))
+        m2 = lab == (int(np.argmax(sizes)) + 1)
+    # 새로 메운 픽셀과, 원래 반투명이던 가장자리 픽셀은 가장 가까운 불투명 픽셀 색으로 (배경색이 섞인 테두리 방지)
+    solid = m2 & m & (a[:, :, 3] >= 235)
+    if solid.any():
+        idx = ndimage.distance_transform_edt(~solid, return_distances=False, return_indices=True)
+        fix = m2 & ~solid
+        a[fix, :3] = a[idx[0][fix], idx[1][fix], :3]
+    a[:, :, 3] = np.where(m2, 255, 0)
+    a[~m2, :3] = 0
     return a
 
 
 # ---------------------------------------------------------------- 색 판별
+
+# 캐릭터마다 피부색이 다르므로 신체 그림에서 살색을 배워서 씁니다 (set_tone).
+TONE = {"h": 20.0, "s": 0.38, "v": 1.0, "dark": 95.0}
+ART_PX = 5.5          # 그림 도트 한 칸의 크기(px). 받는 그림이 모두 같은 틀(941x1672)이라 고정.
+CM_PER_PX = 0.107     # 그 틀에서 1px 이 몇 cm 인지 (성인 여성 1525px = 약 163cm)
+
+
+def _hsv(a):
+    rgb = a[:, :, :3].astype(float) / 255.0
+    mx, mn = rgb.max(axis=2), rgb.min(axis=2)
+    d = mx - mn
+    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    h = np.zeros(mx.shape)
+    nz = d > 1e-6
+    rm = nz & (mx == r)
+    gm = nz & (mx == g) & ~rm
+    bm = nz & ~rm & ~gm
+    h[rm] = ((g - b)[rm] / d[rm]) % 6.0
+    h[gm] = (b - r)[gm] / d[gm] + 2.0
+    h[bm] = (r - g)[bm] / d[bm] + 4.0
+    h *= 60.0
+    sat = np.where(mx > 1e-6, d / np.maximum(mx, 1e-6), 0.0)
+    return h, sat, mx
+
+
+def set_tone(body):
+    """신체 그림(정면)의 팔다리·몸통에서 가장 흔한 따뜻한 색 = 기본 살색. 그늘·하이라이트 범위도 여기서 정합니다."""
+    al = body[:, :, 3] > 0
+    ys = np.where(al.any(axis=1))[0]
+    top, bot = int(ys.min()), int(ys.max())
+    y0 = top + int((bot - top) * 0.22)
+    h, sat, v = _hsv(body)
+    warm = al & ((h < 40) | (h > 350)) & (sat > 0.2) & (sat < 0.8) & (v > 0.5)
+    warm[:y0] = False
+    if warm.sum() < 500:
+        return
+    reg = body[warm][:, :3].astype(int) // 8
+    key = reg[:, 0] * 4096 + reg[:, 1] * 64 + reg[:, 2]
+    u, c = np.unique(key, return_counts=True)
+    k = int(u[np.argmax(c)])
+    base = np.array([[[(k // 4096) * 8 + 4, ((k // 64) % 64) * 8 + 4, (k % 64) * 8 + 4, 255]]], dtype=np.uint8)
+    bh, bs, bv = _hsv(base)
+    TONE["h"], TONE["s"], TONE["v"] = float(bh[0, 0]), float(bs[0, 0]), float(bv[0, 0])
+    base_lum = float(base[0, 0, :3].astype(int).sum()) / 3.0
+    TONE["dark"] = float(min(95.0, max(60.0, base_lum * 0.42)))
+
 
 def lum(a):
     return a[:, :, :3].astype(int).sum(axis=2) / 3.0
 
 
 def skin_mask(a):
-    """밝은 살색 + 그늘진 살색."""
-    rgb = a[:, :, :3].astype(int)
-    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
-    sk = (r > 170) & (r - b > 35) & (r >= g) & (g >= b - 5) & (g > 110)
-    return sk & (a[:, :, 3] > 0)
+    """그 캐릭터의 살색: 기본색 + 그늘 + 하이라이트. 머리카락·속옷·외곽선·입술은 빠집니다."""
+    h, sat, v = _hsv(a)
+    dh = np.abs(((h - TONE["h"] + 180.0) % 360.0) - 180.0)
+    sk = (dh < 13.0) & (sat > TONE["s"] - 0.17) & (sat < TONE["s"] + 0.19) & (v > TONE["v"] * 0.66) & (v > 0.4)
+    return sk & (a[:, :, 3] > 0) & (lum(a) > TONE["dark"])
 
 
 def dark_mask(a):
-    return (lum(a) < 95) & (a[:, :, 3] > 0)
+    return (lum(a) < TONE["dark"]) & (a[:, :, 3] > 0)
 
 
 def spans(row):
@@ -107,7 +184,40 @@ def _central_span(mask_row, cx, half):
     return (s[0] + x0, s[1] + x0)
 
 
-def detect(a, view):
+def _face_component(sk, cx, top, h):
+    """얼굴 살색 덩어리: 머리 쪽에 있고 가로 중심에 걸친 가장 큰 살색 덩어리 (몸통과는 턱선으로 떨어져 있음)."""
+    lab, k = ndimage.label(sk)
+    if k == 0:
+        return None
+    cands = []
+    objs = ndimage.find_objects(lab)
+    for i, sl in enumerate(objs, start=1):
+        if sl is None:
+            continue
+        y0, y1, x0, x1 = sl[0].start, sl[0].stop, sl[1].start, sl[1].stop
+        if y1 > top + h * 0.42 or not (x0 < cx < x1):
+            continue
+        area = int((lab[sl] == i).sum())
+        if area < (h * 0.03) ** 2:
+            continue
+        cands.append((y0, area, i))
+    if not cands:
+        return None
+    # 가장 위쪽 덩어리들 가운데 가장 큰 것 (목·가슴 살 덩어리가 더 커도 얼굴을 고름)
+    t0 = min(c[0] for c in cands)
+    best = max((c for c in cands if c[0] <= t0 + h * 0.05), key=lambda c: c[1])
+    return lab == best[2]
+
+
+def _span_at(mask_row, cx, tol=3):
+    """cx 를 지나는 연속 구간 (없으면 None)."""
+    for s0, s1 in spans(mask_row):
+        if s0 - tol <= cx <= s1 + tol:
+            return (s0, s1)
+    return None
+
+
+def detect(a, view, ref=None):
     """신체 그림 한 장에서 기준점을 찾습니다. 좌우는 화면 기준(sl/sr)으로 찾은 뒤 캐릭터 기준(l/r)으로 바꿉니다."""
     H, W = a.shape[:2]
     m = a[:, :, 3] > 0
@@ -130,68 +240,141 @@ def detect(a, view):
     mids = [sum(edge(y)) / 2 for y in range(top + int(h * 0.3), top + int(h * 0.5))]
     cx = float(np.median(mids))
 
-    # ---- 목: 머리(가장 넓은 줄) 아래에서 가장 좁아지는 구간
-    if view == "front":
-        prof = {}
-        for y in range(top, top + int(h * 0.36)):
-            s = _central_span(sk[y], cx, h * 0.12)
-            prof[y] = (s[1] - s[0], s) if s else (0, None)
-        y_cheek = max(range(top, top + int(h * 0.24)), key=lambda y: prof[y][0])
-        w_cheek = prof[y_cheek][0]
-    else:
-        prof = {y: (sil_w(y), edge(y)) for y in range(top, top + int(h * 0.36))}
-        y_cheek = max(range(top, top + int(h * 0.2)), key=lambda y: prof[y][0])
-        w_cheek = prof[y_cheek][0]
-    rows = []
-    for y in range(y_cheek, top + int(h * 0.36)):
-        w = prof[y][0]
-        if w > w_cheek * 1.25 and rows:
-            break
-        rows.append((w, y))
-    # 턱선: 볼 아래에서 처음으로 가운데를 가로지르는 어두운 외곽선 (정면)
-    chin_line = None
-    if view == "front":
-        for w, y in rows:
-            if y > y_cheek + w_cheek * 0.2 and dk[y, int(cx - h * 0.006):int(cx + h * 0.006)].mean() > 0.6:
-                chin_line = y
-            elif chin_line is not None:
-                break
-    if chin_line is not None:
-        below = [r for r in rows if r[1] > chin_line + h * 0.003]
-        w0 = float(np.median([r[0] for r in below[:max(3, int(h * 0.012))]])) if below else 0
-        neck_rows = []
-        for r in below:
-            if not (w0 * 0.5 < r[0] < w0 * 1.45):
-                break
-            neck_rows.append(r)
-    else:
-        pos = [r for r in rows if r[0] > w_cheek * 0.2]
-        wmin = min(r[0] for r in pos)
-        neck_rows = [r for r in pos if r[0] <= wmin * 1.2]
-    if not neck_rows:
-        neck_rows = rows[-3:]
-    neck_w = float(np.median([r[0] for r in neck_rows]))
-    neck_rows = [r for r in neck_rows if r[0] <= neck_w * 1.35]
-    neck_y = int(np.median([r[1] for r in neck_rows]))
-    neck_base = int(max(r[1] for r in neck_rows))
-    if view == "front":
-        ns = prof[neck_y][1] or (int(cx - neck_w / 2), int(cx + neck_w / 2))
-    else:
-        ns = _central_span(sk[neck_y], cx, h * 0.1) or prof[neck_y][1]
-    neck_w = ns[1] - ns[0]
-    neck_x = (ns[0] + ns[1]) / 2
-
-    # ---- 턱
-    chin_y = int(min(r[1] for r in neck_rows)) - int(h * 0.004)
-    if chin_line is not None:
+    # ---- 머리·목
+    face = _face_component(sk, cx, top, h) if view == "front" else None
+    face_span = None
+    if face is not None:
+        # 정면: 얼굴 살색 덩어리(턱선·머리카락으로 둘러싸인 곳)를 기준으로 턱과 목을 찾음 → 키·체형·머리 크기와 무관
+        fy, fx = np.where(face)
+        f_top, f_bot = int(fy.min()), int(fy.max())
+        rows_w = {}
+        for y in range(int(f_top + (f_bot - f_top) * 0.45), int(f_top + (f_bot - f_top) * 0.82) + 1):
+            xs_ = np.where(face[y])[0]
+            if len(xs_):
+                rows_w[y] = (int(xs_.max() - xs_.min()), (int(xs_.min()), int(xs_.max())))
+        y_cheek = max(rows_w, key=lambda y: rows_w[y][0])
+        w_cheek, face_span = rows_w[y_cheek]
+        chin_line = f_bot + 1
         chin_y = chin_line
-    head_h = chin_y - top
+        # 목: 턱선 바로 아래 살색 줄들
+        cand = []
+        y = chin_line
+        lim = min(H - 1, chin_line + int(w_cheek * 0.9))
+        while y < lim:
+            sp = _span_at(sk[y], cx)
+            if sp and sp[1] - sp[0] > w_cheek * 0.2:
+                cand.append((sp[1] - sp[0], y, sp))
+            elif cand:
+                break
+            y += 1
+        n0 = max(3, int(w_cheek * 0.06))
+        if cand:
+            w0 = float(np.median([c[0] for c in cand[:n0]]))
+            if w0 > w_cheek * 1.5:
+                # 목이 드러나지 않는 체형(턱 밑이 바로 가슴): 턱 바로 아래를 목으로
+                neck_rows = [(w_cheek * 0.85, c[1], (cx - w_cheek * 0.425, cx + w_cheek * 0.425)) for c in cand[:n0 * 2]]
+            else:
+                neck_rows = []
+                for c in cand:
+                    if not (w0 * 0.5 < c[0] < w0 * 1.45) or len(neck_rows) > w_cheek * 0.55:
+                        break
+                    neck_rows.append(c)
+        else:
+            neck_rows = [(w_cheek * 0.6, chin_line + 2 + i, (cx - w_cheek * 0.3, cx + w_cheek * 0.3)) for i in range(n0)]
+        neck_w = float(np.median([r[0] for r in neck_rows]))
+        mid_row = neck_rows[len(neck_rows) // 2]
+        neck_y = int(mid_row[1])
+        neck_base = int(max(r[1] for r in neck_rows))
+        ns = mid_row[2]
+        neck_w = ns[1] - ns[0]
+        neck_x = (ns[0] + ns[1]) / 2.0
+        head_h = chin_y - top
+    elif view == "back" and ref is not None:
+        # 후면: 정면과 같은 틀이므로 턱·목 높이는 정면에서 가져옴 (뒷머리에 가려 안 보여도 됨)
+        chin_y = int(ref["chin"][1])
+        neck_y = int(ref["neck_mid"][1])
+        neck_base = int(ref["neck"][1])
+        rw = float(ref["neck_w"][0])
+        ns = _central_span(sk[neck_y], cx, h * 0.14)
+        if not ns or not (rw * 0.5 < ns[1] - ns[0] < rw * 1.7):
+            ns = (cx - rw / 2.0, cx + rw / 2.0)
+        neck_w = ns[1] - ns[0]
+        neck_x = (ns[0] + ns[1]) / 2.0
+        head_h = chin_y - top
+        y_cheek = int(ref["face_l"][1])
+    else:
+        # ---- 목: 머리(가장 넓은 줄) 아래에서 가장 좁아지는 구간
+        if view == "front":
+            prof = {}
+            for y in range(top, top + int(h * 0.36)):
+                s = _central_span(sk[y], cx, h * 0.12)
+                prof[y] = (s[1] - s[0], s) if s else (0, None)
+            y_cheek = max(range(top, top + int(h * 0.24)), key=lambda y: prof[y][0])
+            w_cheek = prof[y_cheek][0]
+        else:
+            prof = {y: (sil_w(y), edge(y)) for y in range(top, top + int(h * 0.36))}
+            y_cheek = max(range(top, top + int(h * 0.2)), key=lambda y: prof[y][0])
+            w_cheek = prof[y_cheek][0]
+        rows = []
+        for y in range(y_cheek, top + int(h * 0.36)):
+            w = prof[y][0]
+            if w > w_cheek * 1.25 and rows:
+                break
+            rows.append((w, y))
+        # 턱선: 볼 아래에서 처음으로 가운데를 가로지르는 어두운 외곽선 (정면)
+        chin_line = None
+        if view == "front":
+            for w, y in rows:
+                if y > y_cheek + w_cheek * 0.2 and dk[y, int(cx - h * 0.006):int(cx + h * 0.006)].mean() > 0.6:
+                    chin_line = y
+                elif chin_line is not None:
+                    break
+        if chin_line is not None:
+            below = [r for r in rows if r[1] > chin_line + h * 0.003]
+            w0 = float(np.median([r[0] for r in below[:max(3, int(h * 0.012))]])) if below else 0
+            neck_rows = []
+            for r in below:
+                if not (w0 * 0.5 < r[0] < w0 * 1.45):
+                    break
+                neck_rows.append(r)
+        else:
+            pos = [r for r in rows if r[0] > w_cheek * 0.2]
+            wmin = min(r[0] for r in pos)
+            neck_rows = [r for r in pos if r[0] <= wmin * 1.2]
+        if not neck_rows:
+            neck_rows = rows[-3:]
+        neck_w = float(np.median([r[0] for r in neck_rows]))
+        neck_rows = [r for r in neck_rows if r[0] <= neck_w * 1.35]
+        neck_y = int(np.median([r[1] for r in neck_rows]))
+        neck_base = int(max(r[1] for r in neck_rows))
+        if view == "front":
+            ns = prof[neck_y][1] or (int(cx - neck_w / 2), int(cx + neck_w / 2))
+        else:
+            ns = _central_span(sk[neck_y], cx, h * 0.1) or prof[neck_y][1]
+        neck_w = ns[1] - ns[0]
+        neck_x = (ns[0] + ns[1]) / 2
+
+        # ---- 턱
+        chin_y = int(min(r[1] for r in neck_rows)) - int(h * 0.004)
+        if chin_line is not None:
+            chin_y = chin_line
+        head_h = chin_y - top
 
     # ---- 얼굴 (정면): 살색이 아닌 덩어리 가운데 머리카락과 떨어진 것 = 눈, 눈썹, 입
-    face_l, face_r = prof[y_cheek][1] if view == "front" else (int(cx - h * 0.05), int(cx + h * 0.05))
+    if face_span is not None:
+        face_l, face_r = face_span
+    elif view == "front":
+        face_l, face_r = prof[y_cheek][1]
+    elif ref is not None:
+        hw = float(ref["face_w"][0]) / 2.0
+        face_l, face_r = int(cx - hw), int(cx + hw)
+    else:
+        face_l, face_r = int(cx - h * 0.05), int(cx + h * 0.05)
     face_w = face_r - face_l
     face_cx = (face_l + face_r) / 2
     eye_y = int(chin_y - face_w * 0.62)
+    if view == "back" and ref is not None:
+        eye_y = int(ref["eyes"][1])
     eye_xl, eye_xr = face_cx - face_w * 0.24, face_cx + face_w * 0.24
     mouth = [face_cx, chin_y - face_w * 0.16, face_w * 0.09]
     eye_w = face_w * 0.2
@@ -253,7 +436,13 @@ def detect(a, view):
             eye_y = (w_l[3] + w_l[4] + w_r[3] + w_r[4]) / 4.0
             eye_w = ((w_l[2] - w_l[1]) + (w_r[2] - w_r[1])) / 2.0
             eye_h = ((w_l[4] - w_l[3]) + (w_r[4] - w_r[3])) / 2.0
-        c = [f for f in feats if abs(f["x"] - face_cx) < face_w * 0.14 and f["y"] > eye_y + (chin_y - eye_y) * 0.45]
+        # 입: 눈 아래로 눈 사이 거리의 0.45~1.3배 내려온 곳, 가운데에 있는 가로로 긴 덩어리
+        ed = max(eye_xr - eye_xl, face_w * 0.3)
+        c = [f for f in feats if abs(f["x"] - face_cx) < face_w * 0.16
+             and eye_y + ed * 0.45 < f["y"] < min(chin_y, eye_y + ed * 1.3)
+             and (f["x1"] - f["x0"]) >= (f["y1"] - f["y0"])]
+        if not c:
+            c = [f for f in feats if abs(f["x"] - face_cx) < face_w * 0.14 and f["y"] > eye_y + (chin_y - eye_y) * 0.45]
         if c:
             f = max(c, key=lambda f: f["area"])
             mouth = [f["x"], f["y"], (f["x1"] - f["x0"]) / 2.0 + 1]
@@ -292,13 +481,14 @@ def detect(a, view):
     # ---- 귀: 눈~입 높이에서 가장 바깥쪽 살색 덩어리
     def ear(side):
         ya, yb = int(eye_y - (mouth_y - eye_y) * 0.35), int(mouth_y + (chin_y - mouth_y) * 0.3)
-        if view == "back":
+        if view == "back" and ref is None:
             ya, yb = int(top + head_h * 0.5), int(chin_y)
         reg = sk[ya:yb].copy()
         if view == "back":
             reg[:, int(neck_x - neck_w * 0.6):int(neck_x + neck_w * 0.6)] = False
-        reg[:, :max(0, int(cx - h * 0.13))] = False
-        reg[:, int(cx + h * 0.13):] = False
+        reach = max(face_w * 0.95, h * 0.07)
+        reg[:, :max(0, int(cx - reach))] = False
+        reg[:, int(cx + reach):] = False
         if side == "l":
             reg[:, int(cx):] = False
         else:
@@ -373,7 +563,7 @@ def detect(a, view):
     L["shoulder_sr"] = [shr, sh_y]
 
     # ---- 팔: 바깥 윤곽에서 안쪽으로, 외곽선을 지나 살색이 끝날 때까지
-    cell = h / 277.0                 # 그림 도트 한 칸 (대략)
+    cell = ART_PX                    # 그림 도트 한 칸
 
     def arm_parts(y, side):
         """바깥 윤곽에서 안쪽으로: (바깥 외곽선 시작, 살 시작, 살 끝, 안쪽 외곽선 끝). 화면 왼쪽 → 오른쪽 순서로 돌려줌."""
@@ -390,7 +580,7 @@ def detect(a, view):
             n += 1
         s0 = x
         n = 0
-        while 0 <= x < W and row_m[x] and not row_d[x] and n < h * 0.075:
+        while 0 <= x < W and row_m[x] and not row_d[x] and n < h * 0.13:
             x += step
             n += 1
         s1 = x - step
@@ -511,7 +701,7 @@ def detect(a, view):
     L["spine"] = [cx, sh_y + (crotch - sh_y) * 0.62]
     navel = [cx, sh_y + (crotch - sh_y) * 0.68]
     if view == "front":
-        y0, y1 = int(sh_y + (crotch - sh_y) * 0.5), int(sh_y + (crotch - sh_y) * 0.85)
+        y0, y1 = int(sh_y + (crotch - sh_y) * 0.5), int(sh_y + (crotch - sh_y) * 1.02)
         x0, x1 = int(cx - h * 0.02), int(cx + h * 0.02)
         box = (~sk[y0:y1, x0:x1]) & m[y0:y1, x0:x1]
         lab, k = ndimage.label(box)
@@ -562,10 +752,44 @@ def detect(a, view):
 # ---------------------------------------------------------------- 옷이 가린 곳
 
 def cover_mask(outfit, body, neck_y):
-    """옷이 몸을 가린 픽셀. 살색이 아니고, 턱 아래이며, 신체 그림과 색이 다른 곳."""
+    """옷이 몸을 가린 픽셀 (턱 아래).
+
+    1. 살색이 아니고 신체 그림과 색이 다른 곳 (기본)
+    2. 신체 그림의 속옷과 색이 비슷한 어두운 옷: 색은 같아도 옷 (머리카락·외곽선은 제외)
+    3. 살색과 비슷한 옷(크림색 셔츠 등): 신체 그림에서 그 자리가 속옷이거나 색 차이가 큰 넓은 면
+    """
     al = outfit[:, :, 3] > 0
-    diff = np.abs(outfit[:, :, :3].astype(int) - body[:, :, :3].astype(int)).sum(axis=2) > 60
-    cov = al & ~skin_mask(outfit) & (diff | (body[:, :, 3] == 0))
+    bo = body[:, :, 3] > 0
+    d = np.abs(outfit[:, :, :3].astype(int) - body[:, :, :3].astype(int)).sum(axis=2)
+    so, sb = skin_mask(outfit), skin_mask(body)
+    cov = al & ~so & ((d > 60) | ~bo)
+    # 2. 두 그림에서 색이 같은 살 아닌 면: 턱 위(머리)와 이어지면 머리카락, 아니면 속옷 위에 겹친 옷
+    same = al & bo & ~so & (d <= 60)
+    core = ndimage.binary_erosion(same, iterations=6)
+    lab, n = ndimage.label(core)
+    if n:
+        sizes = ndimage.sum(core, lab, range(1, n + 1))
+        # 팔·다리 외곽선 조각(가늘고 작음)은 빼고, 넓은 면만 속옷 위 옷으로 봄
+        under = [i + 1 for i, sl in enumerate(ndimage.find_objects(lab))
+                 if sl[0].start >= int(neck_y) and sizes[i] >= 200
+                 and min(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start) >= 8]
+        cov |= ndimage.binary_dilation(np.isin(lab, under), iterations=8) & same
+    # 3. 살색 옷: 신체 그림에서 속옷인 자리이거나, 살과 색이 다르면서 다른 옷에 둘러싸인 면
+    #    (맨팔의 명암이 조금 다른 것은 옷이 아니므로 둘레를 봄)
+    cand = ndimage.binary_opening(so & bo & ((sb & (d > 60)) | (~sb & ~dark_mask(body))), iterations=2)
+    lab, n = ndimage.label(cand)
+    for i, sl in enumerate(ndimage.find_objects(lab)):
+        y0, y1 = max(0, sl[0].start - 6), min(al.shape[0], sl[0].stop + 6)
+        x0, x1 = max(0, sl[1].start - 6), min(al.shape[1], sl[1].stop + 6)
+        comp = lab[y0:y1, x0:x1] == i + 1
+        if comp.sum() < 400:
+            continue
+        ring = ndimage.binary_dilation(comp, iterations=5) & ~comp
+        if float((ring & cov[y0:y1, x0:x1]).sum()) >= 0.5 * float(ring.sum()):
+            cov[y0:y1, x0:x1] |= comp
+    # 맨살 바로 옆의 어두운 줄은 팔·다리 외곽선 (옷 입은 그림의 팔 위치가 신체 그림과 조금 달라도 옷으로 치지 않음)
+    bare = ndimage.binary_opening(so & ~cov, iterations=2)       # 살색 옷으로 판정된 면은 맨살이 아님
+    cov &= ~(dark_mask(outfit) & ndimage.binary_dilation(bare, iterations=int(round(ART_PX * 1.5))))
     cov[:int(neck_y)] = False
     cov = ndimage.binary_opening(cov, iterations=5)     # 외곽선처럼 가는 것은 옷으로 보지 않음
     cov = ndimage.binary_closing(cov, iterations=5)
@@ -617,6 +841,8 @@ def main():
     ap.add_argument("--age", required=True, type=int)
     ap.add_argument("--out", default=None)
     ap.add_argument("--keep-source", default=None, help="원본을 새 이름으로 복사해 둘 폴더")
+    ap.add_argument("--height", type=int, nargs=2, default=None, help="차트 키 범위(cm) 직접 지정")
+    ap.add_argument("--bmi", type=float, default=None, help="차트 체질량지수 기준 직접 지정")
     ap.add_argument("--debug", default=None)
     ap.add_argument("--review", default=None, help="액세서리 맞춤 점검표(확대 컷 모음) PNG 를 여기에 저장")
     args = ap.parse_args()
@@ -667,7 +893,10 @@ def main():
             if os.path.abspath(srcs[(o, v)]) != os.path.abspath(dst):
                 shutil.copyfile(srcs[(o, v)], dst)
 
-    lms = {v: detect(imgs[("body", v)], v) for v in VIEWS.values()}
+    set_tone(imgs[("body", "front")])
+    lms = {"front": detect(imgs[("body", "front")], "front")}
+    # 후면은 정면에서 찾은 턱·목·눈 높이를 이어받음 (화면 기준 좌표 그대로)
+    lms["back"] = detect(imgs[("body", "back")], "back", ref=lms["front"])
     ov_path = os.path.join(out_dir, "landmarks_override.json")
     acc_ov = {}
     if os.path.exists(ov_path):
@@ -678,7 +907,19 @@ def main():
         # "accessories": {"glasses@face@front": [dx, dy]} = 그 액세서리만 그림 픽셀 단위로 더 밀기
         acc_ov = ov.get("accessories", {})
     h = lms["front"]["foot_bottom"][1] - lms["front"]["top"][1]
-    art_px = float(lms["front"].get("art_px", [h / 277.0])[0])
+    art_px = float(lms["front"].get("art_px", [ART_PX])[0])
+    # 키·체형: 그림 크기에서 어림 (같은 틀이라 캐릭터끼리 키 차이가 그대로 살아남)
+    fig_cm = h * CM_PER_PX * (1.07 if args.sex == "M" and args.age >= 15 else 1.0)
+    height_range = [int(round(fig_cm - 4)), int(round(fig_cm + 4))]
+    if args.height:
+        height_range = [args.height[0], args.height[1]]
+    area = float((imgs[("body", "front")][:, :, 3] > 0).sum()) / (h * h)
+    bmi = 20.0 * (area / 0.166) ** 1.25
+    if args.age < 13:
+        bmi *= 0.82
+    bmi = float(min(45.0, max(15.0, bmi)))
+    if args.bmi:
+        bmi = args.bmi
 
     # 옷이 가린 곳
     covers = {}
@@ -689,11 +930,13 @@ def main():
         covers[(o, v)] = cov
         Image.fromarray(np.where(cov, 255, 0).astype(np.uint8)).save(os.path.join(out_dir, fname(o, v).replace(".png", "_cover.png")), optimize=True)
 
-    placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov)
+    placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask)
     meta = {
         "id": args.id, "name": args.name, "sex": args.sex, "age": args.age, "tag": tag,
         "size": [int(imgs[("body", "front")].shape[1]), int(imgs[("body", "front")].shape[0])],
         "art_px": round(art_px, 2),
+        "height_range": height_range, "bmi": round(bmi, 1),
+        "tone": {k: round(v, 3) for k, v in TONE.items()},
         "files": {o + "_" + v: fname(o, v) for (o, v) in imgs},
         "landmarks": lms,
         "accessories": [{k: v for k, v in acc.items() if k not in ("img", "demo")} for acc in placed],
@@ -706,14 +949,17 @@ def main():
     if args.debug:
         debug_png(imgs, lms, placed, args.debug)
     rep = getattr(ACC.build_all, "report", [])
-    json.dump(rep, open(os.path.join(out_dir, "fit_report.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump({"placed": rep, "skipped": getattr(ACC.build_all, "skipped", [])},
+              open(os.path.join(out_dir, "fit_report.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    for r in getattr(ACC.build_all, "skipped", []):
+        print("  - 비움:", r["key"], r["note"])
     for r in rep:
         if r["warn"]:
             print("  ! 확인 필요:", r["key"], "몸 밖 %.0f%%" % (r["off_body"] * 100), r["note"])
     if args.review:
         import subprocess
         subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fit_review.py"), out_dir, args.review])
-    print("OK", out_dir, meta["size"], "art_px", meta["art_px"], "accessories", len(placed))
+    print("OK", out_dir, meta["size"], "키", height_range, "bmi", meta["bmi"], "tone", meta["tone"], "accessories", len(placed))
 
 
 if __name__ == "__main__":

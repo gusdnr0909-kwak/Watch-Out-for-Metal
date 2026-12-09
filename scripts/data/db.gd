@@ -79,6 +79,7 @@ const PART_NAME := {
 # action: remove(빼기) / peel(떼기) / cool(찬 물수건)
 # destroy: projectile / explode / burn
 # shape: watch band ring chain pendant stud hoop glasses headband clip pin device patch disc tattoo phone lashes
+# min_age: 이 나이부터만 나옴 (어린이에게 문신·니코틴 패치·피어싱이 붙지 않도록. Claude 판단, 사용자 확인 전)
 const ITEMS := [
 	{"id": "watch", "name": "손목시계", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "watch", "color": "#c9ced3", "destroy": "projectile", "action": "remove"},
 	{"id": "smartwatch", "name": "스마트워치", "stage": 0, "layer": "outer", "anchors": ["wrist_l", "wrist_r"], "shape": "watch", "color": "#2b2f36", "destroy": "explode", "action": "remove"},
@@ -86,35 +87,35 @@ const ITEMS := [
 	{"id": "rosary", "name": "묵주 팔찌", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "band", "color": "#9aa3ad", "destroy": "projectile", "action": "remove"},
 	{"id": "medalert", "name": "의료 경고 팔찌", "stage": 0, "layer": "outer", "anchors": ["wrist_l", "wrist_r"], "shape": "band", "color": "#d6dde2", "destroy": "projectile", "action": "remove"},
 	{"id": "ring", "name": "반지", "stage": 0, "layer": "outer", "anchors": ["hand_r", "hand_l"], "shape": "ring", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
-	{"id": "couplering", "name": "커플링", "stage": 0, "layer": "outer", "anchors": ["hand_l", "hand_r"], "shape": "ring", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
+	{"id": "couplering", "min_age": 15, "name": "커플링", "stage": 0, "layer": "outer", "anchors": ["hand_l", "hand_r"], "shape": "ring", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
 	{"id": "necklace", "name": "목걸이", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "chain", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
 	{"id": "cross", "name": "십자가 목걸이", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "pendant", "color": "#cfd5da", "destroy": "projectile", "action": "remove"},
-	{"id": "earring", "name": "귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "hoop", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
-	{"id": "earcuff", "name": "이어커프", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
+	{"id": "earring", "min_age": 13, "name": "귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "hoop", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
+	{"id": "earcuff", "min_age": 13, "name": "이어커프", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
 	{"id": "glasses", "name": "금속테 안경", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#8c949c", "destroy": "projectile", "action": "remove"},
 	{"id": "headband", "name": "금속 머리띠", "stage": 0, "layer": "outer", "anchors": ["head_top"], "shape": "headband", "color": "#b8bec4", "destroy": "projectile", "action": "remove"},
 	{"id": "hairclaw", "name": "헤어집게", "stage": 0, "layer": "outer", "anchors": ["hair_back"], "shape": "clip", "color": "#7b6a5a", "destroy": "projectile", "action": "remove"},
-	{"id": "anklet", "name": "발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_r", "ankle_l"], "shape": "band", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
+	{"id": "anklet", "min_age": 13, "name": "발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_r", "ankle_l"], "shape": "band", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
 	{"id": "bobbypin", "name": "실핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_r", "hair_side_l", "hair_back"], "shape": "pin", "color": "#3a3330", "destroy": "projectile", "action": "remove"},
 	{"id": "snapclip", "name": "똑딱핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_l", "hair_side_r"], "shape": "pin", "color": "#e07a8a", "destroy": "projectile", "action": "remove"},
-	{"id": "nosepierce", "name": "코 피어싱", "stage": 1, "layer": "outer", "anchors": ["nose"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
-	{"id": "browpierce", "name": "눈썹 피어싱", "stage": 1, "layer": "outer", "anchors": ["brow"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
-	{"id": "lippierce", "name": "입술 피어싱", "stage": 1, "layer": "outer", "anchors": ["lip"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
-	{"id": "cartilage", "name": "연골 피어싱", "stage": 1, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "stud", "color": "#c7ccd1", "destroy": "projectile", "action": "remove"},
+	{"id": "nosepierce", "min_age": 15, "name": "코 피어싱", "stage": 1, "layer": "outer", "anchors": ["nose"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "browpierce", "min_age": 15, "name": "눈썹 피어싱", "stage": 1, "layer": "outer", "anchors": ["brow"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "lippierce", "min_age": 15, "name": "입술 피어싱", "stage": 1, "layer": "outer", "anchors": ["lip"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "cartilage", "min_age": 15, "name": "연골 피어싱", "stage": 1, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "stud", "color": "#c7ccd1", "destroy": "projectile", "action": "remove"},
 	{"id": "hearingaid", "name": "보청기", "stage": 1, "layer": "outer", "anchors": ["ear_back_r", "ear_back_l"], "shape": "device", "color": "#d8c3a5", "destroy": "explode", "action": "remove"},
-	{"id": "magnail", "name": "마그네틱 네일", "stage": 1, "layer": "outer", "anchors": ["hand_r", "hand_l"], "shape": "stud", "color": "#7a5ccf", "destroy": "projectile", "action": "remove"},
+	{"id": "magnail", "min_age": 13, "name": "마그네틱 네일", "stage": 1, "layer": "outer", "anchors": ["hand_r", "hand_l"], "shape": "stud", "color": "#7a5ccf", "destroy": "projectile", "action": "remove"},
 	{"id": "pocketphone", "name": "검사복 주머니 속 휴대폰", "stage": 1, "layer": "outer", "anchors": ["hip_r", "hip_l"], "shape": "phone", "color": "#22262b", "destroy": "explode", "action": "remove", "gown_only": true},
-	{"id": "navelpierce", "name": "배꼽 피어싱", "stage": 1, "layer": "under", "anchors": ["belly"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
-	{"id": "nicotine", "name": "니코틴 패치", "stage": 2, "layer": "under", "anchors": ["arm_upper_r", "arm_upper_l"], "shape": "patch", "color": "#e6d2b5", "destroy": "burn", "action": "peel"},
-	{"id": "fentanyl", "name": "진통제(펜타닐) 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "patch", "color": "#eadfcf", "destroy": "burn", "action": "peel"},
+	{"id": "navelpierce", "min_age": 15, "name": "배꼽 피어싱", "stage": 1, "layer": "under", "anchors": ["belly"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "nicotine", "min_age": 19, "name": "니코틴 패치", "stage": 2, "layer": "under", "anchors": ["arm_upper_r", "arm_upper_l"], "shape": "patch", "color": "#e6d2b5", "destroy": "burn", "action": "peel"},
+	{"id": "fentanyl", "min_age": 19, "name": "진통제(펜타닐) 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "patch", "color": "#eadfcf", "destroy": "burn", "action": "peel"},
 	{"id": "motion", "name": "멀미 패치", "stage": 2, "layer": "outer", "anchors": ["ear_back_r", "ear_back_l"], "shape": "disc", "color": "#efe4d2", "destroy": "burn", "action": "peel"},
 	{"id": "cgm", "name": "연속혈당측정기", "stage": 2, "layer": "under", "anchors": ["arm_upper_l", "arm_upper_r"], "shape": "disc", "color": "#f2f4f5", "destroy": "burn", "action": "peel"},
 	{"id": "insulinpump", "name": "인슐린 펌프", "stage": 2, "layer": "under", "anchors": ["belly"], "shape": "device", "color": "#5a6470", "destroy": "explode", "action": "peel"},
 	{"id": "ecgpad", "name": "심전도 패드", "stage": 2, "layer": "under", "anchors": ["chest"], "shape": "disc", "color": "#f4f6f7", "destroy": "burn", "action": "peel"},
-	{"id": "maglash", "name": "자석 속눈썹", "stage": 2, "layer": "outer", "anchors": ["eyes"], "shape": "lashes", "color": "#141414", "destroy": "projectile", "action": "remove"},
-	{"id": "magtherapy", "name": "자석 치료 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "disc", "color": "#c0444a", "destroy": "burn", "action": "peel"},
-	{"id": "tattoo_arm", "name": "팔의 대형 검은 문신", "stage": 2, "layer": "outer", "anchors": ["forearm_r", "forearm_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
-	{"id": "tattoo_back", "name": "등의 대형 검은 문신", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "maglash", "min_age": 15, "name": "자석 속눈썹", "stage": 2, "layer": "outer", "anchors": ["eyes"], "shape": "lashes", "color": "#141414", "destroy": "projectile", "action": "remove"},
+	{"id": "magtherapy", "min_age": 15, "name": "자석 치료 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "disc", "color": "#c0444a", "destroy": "burn", "action": "peel"},
+	{"id": "tattoo_arm", "min_age": 19, "name": "팔의 대형 검은 문신", "stage": 2, "layer": "outer", "anchors": ["forearm_r", "forearm_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_back", "min_age": 19, "name": "등의 대형 검은 문신", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
 ]
 
 
@@ -131,33 +132,34 @@ const LAYERED := [
 # ------------------------------------------------------------------ 몸속 이식물 / 숨은 위험 (차트로만 확인)
 # kind: passive(전기 없음) / active(전기) / foreign(파편) / condition(몸 상태)
 # card: 카드 확인 대상인지. refer: 카드와 무관하게 늘 협진인지.
+# age: [최소, 최대] 그 시술·사고를 겪었을 때의 나이. 차트의 연도는 이 범위 안에서만 나옵니다 (태어나기 전 수술 방지)
 const IMPLANTS := [
-	{"id": "hip", "name": "인공 고관절", "stage": 3, "kind": "passive", "anchor": "thigh", "line": "%d년 인공 고관절 치환술 (%s)", "model": "AXIS-H%d", "card": true},
-	{"id": "knee", "name": "인공 무릎 관절", "stage": 3, "kind": "passive", "anchor": "knee", "line": "%d년 인공 무릎 관절 수술 (%s)", "model": "KNEO-%d", "card": true},
-	{"id": "spine", "name": "척추 나사·막대", "stage": 3, "kind": "passive", "anchor": "spine", "line": "%d년 요추 유합술 (나사 고정)", "model": "SPN-%d", "card": true},
-	{"id": "plate", "name": "골절 금속판", "stage": 3, "kind": "passive", "anchor": "forearm_r", "line": "%d년 팔 골절 금속판 고정", "model": "PLT-%d", "card": true},
-	{"id": "stent", "name": "관상동맥 스텐트", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 심장 혈관 스텐트 시술", "model": "CORO-%d", "card": true},
-	{"id": "valve", "name": "인공 심장판막", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 심장판막 치환술", "model": "VALV-%d", "card": true},
-	{"id": "iud", "name": "구리 자궁내 장치", "stage": 3, "kind": "passive", "anchor": "belly", "line": "%d년 자궁내 장치(구리) 삽입", "model": "CU-%d", "card": true, "sex": "F"},
-	{"id": "ivcfilter", "name": "하대정맥 필터", "stage": 3, "kind": "passive", "anchor": "belly", "line": "%d년 하대정맥 필터 삽입", "model": "IVC-%d", "card": true},
-	{"id": "port", "name": "항암 정맥 포트", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 정맥 포트 삽입 (항암)", "model": "PORT-%d", "card": true},
-	{"id": "expander", "name": "자석 포트 조직 확장기", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 유방 재건 조직 확장기 삽입", "model": "EXP-%d", "card": true, "force_label": "MR Unsafe", "sex": "F"},
-	{"id": "overseas", "name": "기록 없는 해외 수술 금속", "stage": 3, "kind": "passive", "anchor": "thigh", "line": "%d년 해외에서 다리 수술 (기록 없음, 금속 들어감)", "model": "", "card": false, "refer": true},
-	{"id": "oldclip", "name": "구형 뇌동맥류 클립", "stage": 4, "kind": "passive", "anchor": "head", "line": "%d년 뇌동맥류 클립 결찰술", "model": "모델 불명", "card": true, "force_label": "확인 불가"},
-	{"id": "pacemaker", "name": "심장박동기", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 심장박동기 삽입", "model": "PM-%d", "card": true, "refer": true},
-	{"id": "icd", "name": "삽입형 제세동기", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 삽입형 제세동기(ICD) 시술", "model": "ICD-%d", "card": true, "refer": true},
-	{"id": "leads", "name": "몸속에 남은 리드선", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 박동기 제거, 리드선은 남겨둠", "model": "", "card": false, "refer": true},
-	{"id": "cochlear", "name": "인공와우", "stage": 4, "kind": "active", "anchor": "ear_r", "line": "%d년 인공와우 이식", "model": "CI-%d", "card": true, "refer": true},
-	{"id": "dbs", "name": "뇌심부자극기", "stage": 4, "kind": "active", "anchor": "head", "line": "%d년 파킨슨병 뇌심부자극술", "model": "DBS-%d", "card": true, "refer": true},
-	{"id": "scs", "name": "척수자극기", "stage": 4, "kind": "active", "anchor": "spine", "line": "%d년 척수자극기 삽입 (만성 통증)", "model": "SCS-%d", "card": true, "refer": true},
-	{"id": "vns", "name": "미주신경자극기", "stage": 4, "kind": "active", "anchor": "neck", "line": "%d년 미주신경자극기 삽입 (뇌전증)", "model": "VNS-%d", "card": true, "refer": true},
-	{"id": "pump", "name": "체내 약물 주입 펌프", "stage": 4, "kind": "active", "anchor": "belly", "line": "%d년 체내 약물 주입 펌프 이식", "model": "IDP-%d", "card": true, "refer": true},
-	{"id": "shunt", "name": "프로그래밍형 VP 션트", "stage": 4, "kind": "active", "anchor": "head", "line": "%d년 뇌수두증 션트 수술 (압력 조절형)", "model": "VPS-%d", "card": true, "refer": true},
-	{"id": "eyemetal", "name": "눈 속 금속 파편 의심", "stage": 5, "kind": "foreign", "anchor": "eyes", "line": "%d년 작업 중 눈에 쇳가루 튐, 응급실 세척", "refer": true, "job": "eye"},
-	{"id": "bullet", "name": "총상 파편", "stage": 5, "kind": "foreign", "anchor": "thigh", "line": "%d년 총상 (파편 일부 제거 못 함)", "refer": true},
-	{"id": "shrapnel", "name": "폭발 사고 파편", "stage": 5, "kind": "foreign", "anchor": "forearm_l", "line": "%d년 폭발 사고, 팔에 금속 파편", "refer": true},
-	{"id": "buckshot", "name": "산탄 파편", "stage": 5, "kind": "foreign", "anchor": "back_upper", "line": "%d년 사냥 중 산탄 사고", "refer": true},
-	{"id": "army", "name": "군 복무 중 파편상", "stage": 5, "kind": "foreign", "anchor": "thigh", "line": "%d년 군 복무 중 파편상 (다리)", "refer": true},
+	{"id": "hip", "age": [45, 99], "name": "인공 고관절", "stage": 3, "kind": "passive", "anchor": "thigh", "line": "%d년 인공 고관절 치환술 (%s)", "model": "AXIS-H%d", "card": true},
+	{"id": "knee", "age": [45, 99], "name": "인공 무릎 관절", "stage": 3, "kind": "passive", "anchor": "knee", "line": "%d년 인공 무릎 관절 수술 (%s)", "model": "KNEO-%d", "card": true},
+	{"id": "spine", "age": [30, 99], "name": "척추 나사·막대", "stage": 3, "kind": "passive", "anchor": "spine", "line": "%d년 요추 유합술 (나사 고정)", "model": "SPN-%d", "card": true},
+	{"id": "plate", "age": [6, 99], "name": "골절 금속판", "stage": 3, "kind": "passive", "anchor": "forearm_r", "line": "%d년 팔 골절 금속판 고정", "model": "PLT-%d", "card": true},
+	{"id": "stent", "age": [40, 99], "name": "관상동맥 스텐트", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 심장 혈관 스텐트 시술", "model": "CORO-%d", "card": true},
+	{"id": "valve", "age": [30, 99], "name": "인공 심장판막", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 심장판막 치환술", "model": "VALV-%d", "card": true},
+	{"id": "iud", "age": [20, 50], "name": "구리 자궁내 장치", "stage": 3, "kind": "passive", "anchor": "belly", "line": "%d년 자궁내 장치(구리) 삽입", "model": "CU-%d", "card": true, "sex": "F"},
+	{"id": "ivcfilter", "age": [30, 99], "name": "하대정맥 필터", "stage": 3, "kind": "passive", "anchor": "belly", "line": "%d년 하대정맥 필터 삽입", "model": "IVC-%d", "card": true},
+	{"id": "port", "age": [5, 99], "name": "항암 정맥 포트", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 정맥 포트 삽입 (항암)", "model": "PORT-%d", "card": true},
+	{"id": "expander", "age": [28, 99], "name": "자석 포트 조직 확장기", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 유방 재건 조직 확장기 삽입", "model": "EXP-%d", "card": true, "force_label": "MR Unsafe", "sex": "F"},
+	{"id": "overseas", "age": [19, 99], "name": "기록 없는 해외 수술 금속", "stage": 3, "kind": "passive", "anchor": "thigh", "line": "%d년 해외에서 다리 수술 (기록 없음, 금속 들어감)", "model": "", "card": false, "refer": true},
+	{"id": "oldclip", "age": [30, 99], "name": "구형 뇌동맥류 클립", "stage": 4, "kind": "passive", "anchor": "head", "line": "%d년 뇌동맥류 클립 결찰술", "model": "모델 불명", "card": true, "force_label": "확인 불가"},
+	{"id": "pacemaker", "age": [5, 99], "name": "심장박동기", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 심장박동기 삽입", "model": "PM-%d", "card": true, "refer": true},
+	{"id": "icd", "age": [15, 99], "name": "삽입형 제세동기", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 삽입형 제세동기(ICD) 시술", "model": "ICD-%d", "card": true, "refer": true},
+	{"id": "leads", "age": [10, 99], "name": "몸속에 남은 리드선", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 박동기 제거, 리드선은 남겨둠", "model": "", "card": false, "refer": true},
+	{"id": "cochlear", "age": [2, 99], "name": "인공와우", "stage": 4, "kind": "active", "anchor": "ear_r", "line": "%d년 인공와우 이식", "model": "CI-%d", "card": true, "refer": true},
+	{"id": "dbs", "age": [45, 99], "name": "뇌심부자극기", "stage": 4, "kind": "active", "anchor": "head", "line": "%d년 파킨슨병 뇌심부자극술", "model": "DBS-%d", "card": true, "refer": true},
+	{"id": "scs", "age": [30, 99], "name": "척수자극기", "stage": 4, "kind": "active", "anchor": "spine", "line": "%d년 척수자극기 삽입 (만성 통증)", "model": "SCS-%d", "card": true, "refer": true},
+	{"id": "vns", "age": [6, 99], "name": "미주신경자극기", "stage": 4, "kind": "active", "anchor": "neck", "line": "%d년 미주신경자극기 삽입 (뇌전증)", "model": "VNS-%d", "card": true, "refer": true},
+	{"id": "pump", "age": [19, 99], "name": "체내 약물 주입 펌프", "stage": 4, "kind": "active", "anchor": "belly", "line": "%d년 체내 약물 주입 펌프 이식", "model": "IDP-%d", "card": true, "refer": true},
+	{"id": "shunt", "age": [1, 99], "name": "프로그래밍형 VP 션트", "stage": 4, "kind": "active", "anchor": "head", "line": "%d년 뇌수두증 션트 수술 (압력 조절형)", "model": "VPS-%d", "card": true, "refer": true},
+	{"id": "eyemetal", "age": [19, 99], "name": "눈 속 금속 파편 의심", "stage": 5, "kind": "foreign", "anchor": "eyes", "line": "%d년 작업 중 눈에 쇳가루 튐, 응급실 세척", "refer": true, "job": "eye"},
+	{"id": "bullet", "age": [19, 99], "name": "총상 파편", "stage": 5, "kind": "foreign", "anchor": "thigh", "line": "%d년 총상 (파편 일부 제거 못 함)", "refer": true},
+	{"id": "shrapnel", "age": [19, 99], "name": "폭발 사고 파편", "stage": 5, "kind": "foreign", "anchor": "forearm_l", "line": "%d년 폭발 사고, 팔에 금속 파편", "refer": true},
+	{"id": "buckshot", "age": [19, 99], "name": "산탄 파편", "stage": 5, "kind": "foreign", "anchor": "back_upper", "line": "%d년 사냥 중 산탄 사고", "refer": true},
+	{"id": "army", "age": [19, 30], "name": "군 복무 중 파편상", "stage": 5, "kind": "foreign", "anchor": "thigh", "line": "%d년 군 복무 중 파편상 (다리)", "refer": true},
 ]
 
 ## 몸 상태 위험 (19일차~). refer는 조건부: contrast 오더일 때만 등
@@ -182,6 +184,18 @@ const DECOYS := [
 	"예전에 MRI 촬영함 (문제 없었음)", "고혈압 약 복용", "당뇨 약 복용 (먹는 약)", "%d년 손목 터널 증후군 수술 (금속 없음)",
 ]
 
+## 과거력이 일어났을 때의 나이 범위 [최소, 최대]. 글에 이 낱말이 들어 있으면 적용 (없으면 3살부터 아무 때나).
+## 연도가 없는 줄은 지금 나이로 봅니다. 8살 환자에게 "제왕절개"나 "보톡스"가 적히지 않게 하는 용도.
+const DECOY_AGE := {
+	"제왕절개": [22, 44], "라식": [20, 45], "라섹": [20, 45], "쌍꺼풀": [17, 60], "사랑니": [17, 40], "치아 미백": [19, 70],
+	"스케일링": [12, 99], "레진": [6, 99], "무릎 주사": [30, 99], "디스크 주사": [25, 99], "도수 치료": [15, 99],
+	"한방 침": [15, 99], "부항": [19, 99], "치질": [25, 99], "용종": [35, 99], "보톡스": [22, 75], "필러": [22, 70],
+	"철분 주사": [12, 99], "피어싱 구멍": [15, 99], "치아 교정": [12, 40], "갑상선": [15, 99], "녹내장": [40, 99],
+	"백내장": [50, 99], "금니": [25, 99], "비중격": [17, 60], "반영구": [19, 99], "수면 내시경": [20, 99],
+	"고혈압": [35, 99], "당뇨 약": [35, 99], "손목 터널": [30, 99],
+}
+const DECOY_SEX := {"제왕절개": "F"}
+
 ## 금속처럼 들리지만 괜찮은 직업 (미끼)
 const JOBS_DECOY := ["철공소 경리", "철물점 운영", "보석 판매 직원", "고철 수집상 사무직", "자석 장난감 디자이너"]
 ## 눈 금속 이력이 따라올 수 있는 직업 (직업만으로는 촬영 가능: 제안)
@@ -192,13 +206,30 @@ const JOBS_PLAIN := [
 	"헬스 트레이너", "편의점 점장", "군인", "약사", "회계사", "웹툰 작가",
 ]
 
+## 나이에 따라 고르는 직업. [최소, 최대] 나이에만 나옴 (없는 직업은 20~67살)
+const JOB_AGE := {"대학생": [19, 29], "군인": [20, 55], "은퇴": [60, 120], "주부": [25, 120], "농부": [25, 120], "택시 기사": [25, 75], "카페 운영": [25, 75]}
+const JOBS_SENIOR := ["은퇴", "은퇴", "은퇴 (전 교사)", "은퇴 (전 공무원)", "주부", "농부", "아파트 경비원", "경로당 총무"]
+static func school_job(age: int) -> String:
+	if age < 7:
+		return "미취학"
+	if age <= 12:
+		return "초등학생 (%d학년)" % (age - 6)
+	if age <= 15:
+		return "중학생"
+	return "고등학생"
+
+
+## 어린이 환자를 잘못 눌렀을 때 (어른용 대사는 쓰지 않음)
+const TOUCH_LINES_CHILD := ["간지러워요!", "깜짝이야!", "거기 아니에요!", "하지 마세요!", "으앙!", "엄마한테 이를 거예요!"]
+const ANGRY_LINES_CHILD := ["엄마아아!", "집에 갈래요!", "선생님 미워요!"]
+
 const SURNAMES := ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "전", "고", "문", "양"]
 const GIVEN_M := ["민준", "서준", "도윤", "예준", "시우", "하준", "지호", "준서", "건우", "현우", "우진", "선우", "정훈", "성민", "동현", "영호", "상철", "재석", "태식", "병철", "광수", "진혁", "승현", "철수"]
 const GIVEN_F := ["서연", "서윤", "지우", "하은", "민서", "지유", "윤서", "채원", "수아", "지민", "은정", "미경", "영희", "순자", "혜진", "수빈", "다은", "나연", "경자", "정숙", "유진", "소희", "보람", "아름"]
 
 const EXAMS := [
 	["뇌", "head"], ["경추", "neck"], ["요추", "spine"], ["무릎", "knee"], ["어깨", "arm"], ["복부", "belly"],
-	["골반", "thigh"], ["손목", "hand"], ["발목", "foot"], ["심장", "chest"], ["유방", "chest", "F"], ["전립선", "belly", "M"],
+	["골반", "thigh"], ["손목", "hand"], ["발목", "foot"], ["심장", "chest"], ["유방", "chest", "F", 30], ["전립선", "belly", "M", 45],
 ]
 
 # ------------------------------------------------------------------ 잘못된 터치 (확정 7개 + 제안 추가)
@@ -218,7 +249,7 @@ const WEIRD_LINES := [
 # ------------------------------------------------------------------ 아침 브리핑 (강화일, 내용은 제안)
 const BRIEFINGS := {
 	1: {"who": "사수 선배 방사선사", "title": "첫 출근", "line": "이 자석은 꺼지는 날이 없어. 밤에도, 주말에도. 그러니까 문 넘는 건 전부 의심해.",
-		"points": ["환자를 빠르게 두 번 누르면 검사복으로 갈아입혀요. 일상복 그대로 넣으면 통째로 박살납니다", "A/D나 옆으로 끌어서 돌리고, 휠(두 손가락)로 확대. 금속은 눌러서 빼기", "트레이의 돋보기를 끌어다 대면 검사복 속이 보여요. 다 쓰면 트레이 근처에 두면 제자리로", "다 됐으면 [촬영], 혼자 판단 못 하겠으면 [진료과로 이관]으로 처방한 진료과에 확인 넘기기", "엉뚱한 곳을 누르면 급여 패널티. 두 번이면 환자가 화나서 나갑니다"]},
+		"points": ["환자를 빠르게 두 번 누르면 검사복으로 갈아입혀요. 일상복 그대로 넣으면 통째로 박살납니다", "A/D나 옆으로 끌어서 돌리고, 휠(두 손가락)로 확대. 확대했을 땐 W/S로 위아래 이동. 금속은 눌러서 빼기", "트레이의 돋보기를 끌어다 대면 검사복 속이 보여요. 다 쓰면 트레이 근처에 두면 제자리로", "다 됐으면 [촬영], 혼자 판단 못 하겠으면 [진료과로 이관]으로 처방한 진료과에 확인 넘기기", "엉뚱한 곳을 누르면 급여 패널티. 두 번이면 환자가 화나서 나갑니다"]},
 	3: {"who": "사수 선배 방사선사", "title": "환복으로 안 사라지는 것", "line": "옷 갈아입었다고 끝 아니야. 머리 속, 귀 뒤, 입. 그리고 검사복 안쪽. 첫날 준 돋보기, 오늘부터 진짜 쓸 일 생길 거야.",
 		"points": ["실핀, 피어싱, 보청기는 확대해서 찾기", "검사복 안쪽은 돋보기로: 렌즈를 댄 채 왼쪽 클릭으로 안쪽 물건 제거", "검사복 주머니와 배꼽도 꼭 확인하기"]},
 	5: {"who": "접수 문진 간호사", "title": "문진표와 피부에 붙은 것", "line": "환자분이 '없어요' 체크해도 믿지 마세요. 팔 걷어 보면 꼭 하나씩 붙어 있어요.",
@@ -248,7 +279,7 @@ const MANUAL := [
 	{"stage": 0, "title": "보이는 금속", "where": "손목, 손가락, 목, 귀, 얼굴, 머리, 발목", "how": "눌러서 뺍니다. 돌려 보고(A/D) 확대해서(휠) 찾기", "miss": "자석에 끌려가 그 부위가 뜯겨 나감"},
 	{"stage": 0, "title": "검사복 환복", "where": "환자 몸", "how": "빠르게 두 번 누르면(더블클릭·두 번 터치) 검사복으로 갈아입힘", "miss": "일상복 그대로 촬영하면 전신이 박살남"},
 	{"stage": 0, "title": "잘못된 터치", "where": "물건이 없는 몸, 검사복", "how": "누르지 않기. 1회 급여 패널티, 2회면 환자 퇴장 + 징계", "miss": "징계 10회면 감옥"},
-	{"stage": 0, "title": "조작", "where": "캐릭터 화면, 검사실", "how": "A/D·옆으로 끌기로 돌리기, 휠·두 손가락으로 확대. 촬영 중 Space나 화면을 꾹 누르면 빨리 감기", "miss": "-"},
+	{"stage": 0, "title": "조작", "where": "캐릭터 화면, 검사실", "how": "A/D·옆으로 끌기로 돌리기, 휠·두 손가락으로 확대. 확대한 상태에서는 W/S로 위아래 이동. 촬영 중 Space나 화면을 꾹 누르면 빨리 감기", "miss": "-"},
 	{"stage": 0, "title": "촬영과 이관", "where": "보드판 아래 버튼", "how": "환복하고 금속을 다 뺐으면 [촬영]. 혼자 판단할 수 없으면 [진료과로 이관]: 처방한 진료과에 확인 요청", "miss": "필요 없는 이관은 1.2배 차감"},
 	{"stage": 0, "title": "돋보기", "where": "검사복 안쪽", "how": "트레이에서 끌어 옮기고, 렌즈 안을 왼쪽 클릭. 트레이 근처에 놓으면 제자리로. 무료", "miss": "검사복 속 물건이 그대로 들어감"},
 	{"stage": 1, "title": "숨은 금속", "where": "머리카락 속, 귀 뒤, 코·눈썹·입술, 검사복 주머니, 배꼽", "how": "확대해서 찾고 빼기", "miss": "부위 파괴"},

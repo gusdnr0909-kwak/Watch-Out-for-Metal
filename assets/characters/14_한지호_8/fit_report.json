@@ -1,0 +1,545 @@
+{
+ "placed": [
+  {
+   "key": "watch@wrist_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartwatch@wrist_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bracelet@wrist_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "rosary@wrist_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "medalert@wrist_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet@ankle_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "ring@hand_r@front",
+   "note": "",
+   "off_body": 0.02,
+   "warn": false
+  },
+  {
+   "key": "couplering@hand_r@front",
+   "note": "",
+   "off_body": 0.02,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_r@front",
+   "note": "nail 맞춤 -7,-14 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring@ear_r@front",
+   "note": "",
+   "off_body": 0.56,
+   "warn": false
+  },
+  {
+   "key": "earcuff@ear_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "cartilage@ear_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hearingaid@ear_back_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bobbypin@hair_side_r@front",
+   "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "snapclip@hair_side_r@front",
+   "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "nicotine@arm_upper_r@front",
+   "note": "skin 맞춤 +4,-13 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "pocketphone@hip_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_arm@forearm_r@front",
+   "note": "paint 맞춤 +1,+0 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "watch@wrist_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartwatch@wrist_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bracelet@wrist_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "rosary@wrist_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "medalert@wrist_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet@ankle_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "ring@hand_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "couplering@hand_l@front",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_l@front",
+   "note": "nail 맞춤 +8,-13 (96%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring@ear_l@front",
+   "note": "",
+   "off_body": 0.57,
+   "warn": false
+  },
+  {
+   "key": "earcuff@ear_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "cartilage@ear_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hearingaid@ear_back_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bobbypin@hair_side_l@front",
+   "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "snapclip@hair_side_l@front",
+   "note": "hair 맞춤 +0,+0 (98%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "nicotine@arm_upper_l@front",
+   "note": "skin 맞춤 +2,-6 (95%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "pocketphone@hip_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_arm@forearm_l@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "headband@head_top@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "glasses@face@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "maglash@eyes@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "nosepierce@nose@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "browpierce@brow@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "lippierce@lip@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "necklace@neck@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "cross@neck@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "navelpierce@belly@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "insulinpump@belly@front",
+   "note": "skin 맞춤 +22,-17 (90%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "ecgpad@chest@front",
+   "note": "skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "watch@wrist_r@back",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "smartwatch@wrist_r@back",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "bracelet@wrist_r@back",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "rosary@wrist_r@back",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "medalert@wrist_r@back",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "anklet@ankle_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "ring@hand_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "couplering@hand_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_r@back",
+   "note": "nail 맞춤 +0,-3 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring@ear_r@back",
+   "note": "",
+   "off_body": 0.6,
+   "warn": false
+  },
+  {
+   "key": "earcuff@ear_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "cartilage@ear_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hearingaid@ear_back_r@back",
+   "note": "",
+   "off_body": 0.15,
+   "warn": false
+  },
+  {
+   "key": "bobbypin@hair_side_r@back",
+   "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "snapclip@hair_side_r@back",
+   "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "motion@ear_back_r@back",
+   "note": "skin 맞춤 +8,+1 (61%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "cgm@arm_upper_r@back",
+   "note": "skin 맞춤 +0,+0 (85%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_arm@forearm_r@back",
+   "note": "paint 맞춤 +0,+0 (99%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "watch@wrist_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartwatch@wrist_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bracelet@wrist_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "rosary@wrist_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "medalert@wrist_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet@ankle_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "ring@hand_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "couplering@hand_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_l@back",
+   "note": "nail 맞춤 +0,-3 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring@ear_l@back",
+   "note": "",
+   "off_body": 0.58,
+   "warn": false
+  },
+  {
+   "key": "earcuff@ear_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "cartilage@ear_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hearingaid@ear_back_l@back",
+   "note": "",
+   "off_body": 0.13,
+   "warn": false
+  },
+  {
+   "key": "bobbypin@hair_side_l@back",
+   "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "snapclip@hair_side_l@back",
+   "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "motion@ear_back_l@back",
+   "note": "skin 맞춤 -5,+1 (59%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "cgm@arm_upper_l@back",
+   "note": "skin 맞춤 +0,+1 (85%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_arm@forearm_l@back",
+   "note": "paint 맞춤 +0,+0 (98%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "headband@head_top@back",
+   "note": "",
+   "off_body": 0.03,
+   "warn": false
+  },
+  {
+   "key": "necklace@neck@back",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "cross@neck@back",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hairclaw@hair_back@back",
+   "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "fentanyl@back_upper@back",
+   "note": "skin 맞춤 +12,-5 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magtherapy@back_upper@back",
+   "note": "skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_back@back_upper@back",
+   "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  }
+ ],
+ "skipped": []
+}
