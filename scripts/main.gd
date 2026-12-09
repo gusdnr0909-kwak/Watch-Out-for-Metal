@@ -700,6 +700,45 @@ func _shots() -> void:
 	w.board.set_patient(wp, DB.stage_of(12))
 	await _wait(0.6)
 	await _snap("18_weird")
+	# 촬영 뒤 다음 환자: 화면이 기본 배율로 돌아오고 확대가 먹어야 함. 뒤돌아 있어도 정면으로 눕는지도 확인
+	p = _shot_patient(4250, 7, [], "knee")
+	p["changed"] = true
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(7))
+	w.stage.scan_finished.connect(w._on_scan_done)
+	Game.s["in_patient"] = true
+	w.running = true
+	w.paused = false
+	w.busy = false
+	w.time_left = 200.0
+	st.rotate_step(1)
+	await _wait(0.5)
+	var was_back: bool = st.facing == "back"
+	w._on_scan()
+	await _wait(0.8)
+	print("INPUT scan lies face-up: ", was_back and st.facing == "front", "  (was_back=", was_back, " facing=", st.facing, ")")
+	await _snap("18b_scan_from_back")
+	Engine.time_scale = 3.0
+	var guard := 0.0
+	while st.scan.active and guard < 40.0:
+		await get_tree().process_frame
+		guard += get_process_delta_time()
+	Engine.time_scale = 1.0
+	await _wait(2.2)
+	print("INPUT next patient default view: ", st.shown and st.view_override == 0.0 and is_equal_approx(st.zoom, 1.0),
+		"  (override=", st.view_override, " zoom=", st.zoom, " view=", snapped(st._cur_view_cm(), 0.1), ")")
+	await _snap("18c_next_patient_default")
+	w.busy = false
+	st._zoom_to(0.4, st.size * 0.5)
+	await _wait(0.3)
+	var zmin: float = st.zoom
+	st._zoom_to(99.0, st.size * Vector2(0.5, 0.2))
+	await _wait(0.6)
+	print("INPUT zoom limits: min=", zmin, " max=", st.zoom, "  ok=", is_equal_approx(zmin, 1.0) and is_equal_approx(st.zoom, 3.0))
+	await _snap("18d_zoom_max")
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.4)
 	# 운영자 모드: 하루 스킵 버튼 → 바로 근무 종료
 	var skipped := [false]
 	w.day_over.connect(func(): skipped[0] = true)

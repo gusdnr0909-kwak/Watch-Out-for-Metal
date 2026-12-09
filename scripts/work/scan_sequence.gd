@@ -157,7 +157,9 @@ func run(j: Dictionary) -> void:
 	view_to = top_view - bottom_view
 	cam_goal = cam_to
 	view_goal = view_to
-	st.yaw_target = round(st.yaw_target / PI) * PI
+	# 뒤를 보고 있었어도 정면으로 돌아 눕습니다 (2026-12-10 사용자)
+	st.yaw_target = round(st.yaw / TAU) * TAU
+	st.yaw_vel = 0.0
 	st.zoom_target = st.zoom
 	st.anchor_on = false
 	Sfx.play("door", 0.8)
@@ -188,6 +190,9 @@ func _process(delta: float) -> void:
 	while not events.is_empty() and t >= events[0][0]:
 		var ev: Array = events.pop_front()
 		(ev[1] as Callable).call()
+	if not active:
+		# 방금 끝남(_finish → 무대 정리): 아래에서 카메라를 다시 건드리면 다음 환자 화면이 축소된 채 굳음
+		return
 	match phase:
 		"setup":
 			# 카메라가 물러나고, 베드가 나타나고, 기계가 위에서 내려옴
@@ -327,7 +332,7 @@ func _trigger() -> void:
 
 func _anchor_local(anchor: String) -> Vector2:
 	# 지금 보이는 면 기준 보드 좌표 (cm)
-	var v: String = st.facing
+	var v := "front"            # 기계에는 항상 정면(천장을 보고)으로 눕습니다
 	var key := anchor
 	if not st.cs["landmarks"][v].has(key):
 		key = {"head_top": "head", "face": "eyes", "body": "belly", "arm": "arm_upper_r", "hand": "wrist_r"}.get(anchor, "belly")
@@ -410,7 +415,7 @@ func _build_fragments() -> void:
 	frag_root = Node3D.new()
 	st.pivot.add_child(frag_root)
 	frag_root.visible = false
-	var v: String = st.facing
+	var v := "front"            # 기계에는 항상 정면(천장을 보고)으로 눕습니다
 	var bb: Array = st.cs["landmarks"][v]["bbox"]
 	var a: Vector2 = st._px_to_local(v, Vector2(bb[0], bb[1]))
 	var b: Vector2 = st._px_to_local(v, Vector2(bb[2], bb[3]))
@@ -471,7 +476,7 @@ func _materials() -> void:
 		bk.set_shader_parameter("tex", st.tex["back_show"])
 		bk.set_shader_parameter("mono", 1.0 if st.p.get("weird", false) else 0.0)
 		var core := BoardShaders.material(BoardShaders.CORE)
-		core.set_shader_parameter("tex", ImageTexture.create_from_image(st._silhouette(st.facing, st.outfit())))
+		core.set_shader_parameter("tex", ImageTexture.create_from_image(st._silhouette("front", st.outfit())))
 		core.set_shader_parameter("color", Vector3(0.93, 0.94, 0.94))
 		var wall := BoardShaders.material(BoardShaders.WALL)
 		fmat[pre + "front"] = f
@@ -604,7 +609,7 @@ func _uv(tv: String, v: String, lp: Vector2, isz: Vector2) -> Vector2:
 
 
 func _apply_mats(mi: MeshInstance3D, pre: String, burnt: bool) -> void:
-	var v: String = st.facing
+	var v := "front"            # 기계에는 항상 정면(천장을 보고)으로 눕습니다
 	var other := "back" if v == "front" else "front"
 	var n := mi.mesh.get_surface_count()
 	var bpre := (pre + "burn_") if (burnt and pre == "s_") else pre
