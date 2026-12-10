@@ -44,6 +44,8 @@ var save_flash := 0.0
 var glasses_on := false
 var glasses_t := -1.0
 var t := 0.0
+var idle_t := 0.0     # 환자가 기다린 시간: 오래 아무것도 안 하면 한마디 (대사용)
+const IDLE_SEC := 25.0
 var _save_tick := 0.0
 
 
@@ -281,6 +283,7 @@ func _next() -> void:
 		_end_day()
 		return
 	p = Game.next_patient()
+	idle_t = 0.0
 	save_flash = 1.0
 	Sfx.play("save", 1.0, -8.0)
 	stage.set_patient(p)
@@ -298,19 +301,24 @@ func _next() -> void:
 		if p.get("weird", false):
 			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 3.0)
 		else:
-			stage.say(["안녕하세요.", "잘 부탁드려요.", "오래 걸리나요?", "여기 맞죠?", "추워요..."][randi() % 5], 1.6))
+			stage.say(DB.line_for("enter", p), 2.0))
 	_refresh_hud()
 
 
 func _on_touched(kind: String, index: int) -> void:
 	if busy or paused or not running:
 		return
+	idle_t = 0.0
 	match kind:
 		"change":
 			if not p.get("changed", false):
 				stage.change_clothes()
 				Sfx.play("gown")
 				toast("검사복으로 환복", UI.TEAL_D)
+				var who := p
+				get_tree().create_timer(0.6).timeout.connect(func():
+					if who == p and randf() < 0.7:
+						stage.say(DB.line_for("change", p), 1.8))
 		"item":
 			var it: Dictionary = p["items"][index]
 			if it["removed"]:
@@ -331,21 +339,20 @@ func _on_touched(kind: String, index: int) -> void:
 			if it["kind"] == "layered":
 				verb = "벗김"
 			toast("%s %s" % [it["name"], verb], UI.MUTED, 1.6)
+			if randf() < 0.45:
+				stage.say(DB.line_for("item", p), 1.6)
 		"wrong":
 			var r: Dictionary = Game.wrong_touch(p)
-			var kid: bool = int(p.get("age", 30)) < 14
-			var lines: Array = DB.TOUCH_LINES_CHILD if kid else DB.TOUCH_LINES
-			var angry: Array = DB.ANGRY_LINES_CHILD if kid else DB.ANGRY_LINES
 			Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 3)
 			Sfx.play("buzz", 1.4, -6.0)
 			if r.get("left", false):
 				busy = true
-				stage.say(angry[randi() % angry.size()], 2.2)
+				stage.say(DB.line_for("angry", p), 2.2)
 				toast("%s  환자 퇴장 · 징계" % Game.won(-int(round(Game.pay_unit() * 0.5))), UI.RED_D, 2.5)
 				_refresh_hud()
 				stage.walk_out(true, func(): _after(r))
 			else:
-				stage.say(lines[randi() % lines.size()], 1.6)
+				stage.say(DB.line_for("wrong", p), 1.6)
 				toast("%s  잘못된 터치" % Game.won(int(r["delta"])), UI.RED, 1.8)
 				_refresh_hud()
 		"weird":
@@ -540,6 +547,8 @@ func _on_refer() -> void:
 		kind = "weird"
 	var r: Dictionary = Game.finish_patient(kind, p)
 	board.show_stamp("진료과로 이관")
+	if not p.get("weird", false):
+		stage.say(DB.line_for("refer", p), 1.6)
 	if kind == "refer_ok":
 		toast("+%s  진료과로 이관" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
 		Sfx.play("coin_up")
@@ -686,6 +695,11 @@ func _process(delta: float) -> void:
 	if not running:
 		return
 	stage.enabled = not paused and not busy
+	if not paused and not busy and not stage.scan.active and not p.is_empty() and not p.get("weird", false):
+		idle_t += delta
+		if idle_t > IDLE_SEC:
+			idle_t = 0.0
+			stage.say(DB.line_for("idle", p), 1.8)
 	stage.frozen = paused and Game.mode != "radio"     # 출근 모드는 일시 정지 중 촬영 연출도 멈춤
 	if not paused and not busy and not stage.scan.active:
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):

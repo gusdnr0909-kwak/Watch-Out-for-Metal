@@ -707,6 +707,47 @@ func _selftest() -> void:
 			cast_ok = false
 	print("cast steps ", cast_ok, " pool sizes ", CharLib.cast_pool(15).size(), "/", CharLib.cast_pool(35).size(), "/", CharLib.cast_pool(85).size(), "/", CharLib.cast_pool(99).size())
 	ok = ok and cast_ok
+	# 대사: 나이대·성별마다 상황별 대사가 나오고, 어린이에게는 어른용 잘못된 터치 대사가 안 나옴
+	var lines_ok := true
+	for age in [8, 16, 25, 45, 70]:
+		for sx in ["F", "M"]:
+			for kind in ["enter", "change", "item", "wrong", "angry", "refer", "idle"]:
+				if DB.line_for(kind, {"age": age, "sex": sx}) == "":
+					print("대사 없음 ", kind, " ", age, sx)
+					lines_ok = false
+	for i in 200:
+		var kl := DB.line_for("wrong", {"age": 8, "sex": "F"})
+		if kl in DB.TOUCH_LINES and not kl in DB.TOUCH_LINES_CHILD:
+			print("어린이에게 어른 대사 ", kl)
+			lines_ok = false
+			break
+	var n_lines := 0
+	for kind in DB.LINES:
+		for g in DB.LINES[kind]:
+			n_lines += DB.LINES[kind][g].size()
+	print("lines ", lines_ok, " count ", n_lines)
+	# 의수: 한쪽 팔 없는 캐릭터(37)에게만, 절반 넘게
+	var pt := CharLib.tag_of("37")
+	var with_p := 0
+	var tot_p := 0
+	var other_p := 0
+	for i in 400:
+		var pp := PatientGen.make(60000 + i, 20, DB.stage_of(20), false, pt)
+		if pp.get("clean", false):
+			continue
+		tot_p += 1
+		for it in pp["items"]:
+			if it["id"] == "prosthesis":
+				with_p += 1
+		var op := PatientGen.make(61000 + i, 20, DB.stage_of(20))
+		for it in op["items"]:
+			if it["id"] == "prosthesis" and str(op["char"]) != pt:
+				other_p += 1
+	var prate: float = float(with_p) / maxf(1.0, float(tot_p))
+	print("prosthesis rate ", snappedf(prate, 0.01), " others ", other_p)
+	if prate < 0.45 or prate > 0.65 or other_p > 0:
+		ok = false
+	ok = ok and lines_ok
 	var secs := []
 	for d in [1, 2, 3, 4, 5, 6, 7, 8, 9, 31]:
 		secs.append(int(DB.round_seconds(d)))
@@ -744,7 +785,7 @@ func _shot_patient(seed_value: int, day: int, ids: Array, exam := "", char_tag :
 	p["reasons"] = []
 	p["refer"] = false
 	for pair in ids:
-		for it in DB.ITEMS:
+		for it in DB.ITEMS + [DB.PROSTHESIS]:
 			if it["id"] == pair[0] and CharLib.has_acc(cs, pair[0], pair[1]):
 				p["items"].append({"kind": "item", "id": it["id"], "name": it["name"], "anchor": pair[1], "layer": it["layer"],
 					"destroy": it["destroy"], "action": it["action"], "removed": false, "gown_only": it.get("gown_only", false)})
@@ -1026,6 +1067,28 @@ func _shots() -> void:
 				print("눌러도 안 빠짐 ", tag, " ", it["id"])
 				acc_ok = false
 	print("INPUT choker glasses pin: ", acc_ok)
+	# 의수 (2026-12-10): 한쪽 팔 없는 캐릭터. 일상복·검사복에서 보이고, 누르면 빠짐
+	var pro_ok := false
+	var ptag := CharLib.tag_of("37")
+	if ptag != "" and CharLib.has_acc(CharLib.get_set(ptag), "prosthesis", "arm_stump"):
+		p = _shot_patient(5004, 7, [["prosthesis", "arm_stump"]], "knee", ptag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(7))
+		await _wait(0.5)
+		await _snap("29a_prosthesis_street")
+		p["changed"] = true
+		st._compose()
+		await _wait(0.3)
+		await _snap("29b_prosthesis_gown")
+		var pac = CharLib.acc(st.cs, "prosthesis", "arm_stump")
+		var pr: Rect2 = st._item_screen_rect(pac["front"], "front")
+		await _tap(st.position + pr.get_center() + Vector2(0, pr.size.y * 0.15))
+		await _wait(0.4)
+		pro_ok = p["items"].size() == 1 and p["items"][0]["removed"]
+		await _snap("29c_prosthesis_removed")
+	print("INPUT prosthesis: ", pro_ok)
 	# 가장 큰 체형과 가장 작은 체형이 기계에 들어가는 모습
 	for tag in CharLib.tags():
 		if not (str(tag).begins_with("61") or str(tag).begins_with("14")):

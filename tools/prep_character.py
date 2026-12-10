@@ -914,6 +914,7 @@ def main():
     lms["back"] = detect(imgs[("body", "back")], "back", ref=lms["front"])
     ov_path = os.path.join(out_dir, "landmarks_override.json")
     acc_ov = {}
+    want_prosthesis = False
     if os.path.exists(ov_path):
         ov = json.load(open(ov_path, encoding="utf-8"))
         for v in ov:
@@ -921,6 +922,8 @@ def main():
                 lms[v].update(ov[v])
         # "accessories": {"glasses@face@front": [dx, dy]} = 그 액세서리만 그림 픽셀 단위로 더 밀기
         acc_ov = ov.get("accessories", {})
+        # "prosthesis": true = 한쪽 팔이 없는 캐릭터. 반대쪽 팔을 뒤집은 의수를 액세서리로 구움 (tools/prosthesis.py)
+        want_prosthesis = bool(ov.get("prosthesis", False))
     h = lms["front"]["foot_bottom"][1] - lms["front"]["top"][1]
     art_px = float(lms["front"].get("art_px", [ART_PX])[0])
     # 키·체형: 그림 크기에서 어림 (같은 틀이라 캐릭터끼리 키 차이가 그대로 살아남)
@@ -946,6 +949,11 @@ def main():
         Image.fromarray(np.where(cov, 255, 0).astype(np.uint8)).save(os.path.join(out_dir, fname(o, v).replace(".png", "_cover.png")), optimize=True)
 
     placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask)
+    if want_prosthesis:
+        import prosthesis
+        pe = prosthesis.build(out_dir, imgs)
+        placed += pe
+        print("  의수:", ", ".join("%s %s" % (e["view"], e["shows"]) for e in pe) or "팔 없는 쪽을 못 찾음")
     meta = {
         "id": args.id, "name": args.name, "sex": args.sex, "age": args.age, "tag": tag,
         "size": [int(imgs[("body", "front")].shape[1]), int(imgs[("body", "front")].shape[0])],

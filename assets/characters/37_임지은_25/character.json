@@ -2451,6 +2451,46 @@
     "street": "full",
     "gown": "full"
    }
+  },
+  {
+   "item": "prosthesis",
+   "anchor": "arm_stump",
+   "view": "front",
+   "pos": [
+    327,
+    538
+   ],
+   "size": [
+    118,
+    450
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "part"
+   },
+   "file": "acc/prosthesis_arm_stump_front.png",
+   "file_street": "acc/prosthesis_arm_stump_front_street.png",
+   "file_gown": "acc/prosthesis_arm_stump_front_gown.png"
+  },
+  {
+   "item": "prosthesis",
+   "anchor": "arm_stump",
+   "view": "back",
+   "pos": [
+    34,
+    543
+   ],
+   "size": [
+    110,
+    452
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "part"
+   },
+   "file": "acc/prosthesis_arm_stump_back.png",
+   "file_street": "acc/prosthesis_arm_stump_back_street.png",
+   "file_gown": "acc/prosthesis_arm_stump_back_gown.png"
   }
  ]
 }

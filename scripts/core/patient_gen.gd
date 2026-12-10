@@ -165,6 +165,13 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 			"destroy": "projectile", "action": "remove", "removed": false, "hidden": true})
 		used["lip"] = true
 		n = max(1, n - 1)
+	# 의수: 그림에 의수가 준비된 캐릭터(한쪽 팔 없음)만
+	if CharLib.has_acc(cs, "prosthesis", "arm_stump") and rng.randf() < DB.PROSTHESIS_CHANCE:
+		var pr: Dictionary = DB.PROSTHESIS
+		p["items"].append({"kind": "item", "id": pr["id"], "name": pr["name"], "anchor": "arm_stump", "layer": pr["layer"],
+			"destroy": pr["destroy"], "action": pr["action"], "removed": false})
+		used["arm_stump"] = true
+		n = max(1, n - 1)
 	var pool := []
 	for it in DB.ITEMS:
 		if int(it["stage"]) <= stage and int(p["age"]) >= int(it.get("min_age", 0)):
