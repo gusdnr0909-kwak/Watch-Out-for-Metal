@@ -32,6 +32,9 @@ var core_back: Node3D
 var mat_front: ShaderMaterial
 var mat_back: ShaderMaterial
 var overlay: Control
+var glow_layer: Control          # 안경: 물건 모양을 따라 흐르는 청록 윤곽 (셰이더)
+var _glow_pool: Array[TextureRect] = []
+var _glow_tex := {}
 var bubble: PanelContainer
 var bubble_label: Label
 var bubble_time := 0.0
@@ -136,6 +139,10 @@ func _ready() -> void:
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.full(view)
 	add_child(view)
+	glow_layer = Control.new()
+	glow_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(glow_layer)
+	add_child(glow_layer)
 	overlay = Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.full(overlay)
@@ -968,6 +975,7 @@ func _process(delta: float) -> void:
 		overlay.queue_redraw()
 	elif glasses:
 		overlay.queue_redraw()
+	_update_glow()
 	if bubble.visible:
 		bubble_time -= delta
 		if bubble_time <= 0:
@@ -1053,38 +1061,138 @@ func _draw_overlay() -> void:
 		var a: float = 1.0 - smoothstep(0.55, 1.0, k)
 		var sz := tx.get_size() * sc
 		overlay.draw_texture_rect(tx, Rect2(pos - sz * 0.5, sz), false, Color(1, 1, 1, a))
-	if not glasses or not shown or p.get("weird", false) or abs(sin(yaw)) > 0.05 or scan.active:
-		return
-	var rects: Array[Rect2] = []
+	# 안경: 입안의 틀니처럼 그림이 없는 것만 모서리 괄호로 (나머지는 glow_layer 가 모양 그대로 윤곽)
+	for r in _glow_brackets():
+		_bracket_rect(r.grow(5))
+
+
+## 안경을 꼈을 때 빛낼 것들: [{tex, rect}] (그림 모양 그대로 윤곽)
+func _glow_targets() -> Array:
+	var out := []
+	if not glasses or not shown or p.is_empty() or p.get("weird", false) or abs(sin(yaw)) > 0.05 or scan.active:
+		return out
 	if not p.get("changed", false):
-		var l: Dictionary = cs["landmarks"][facing]
-		var bb: Array = l["bbox"]
-		var p0 := px_to_screen(facing, Vector2(bb[0], bb[1]))
-		var p1 := px_to_screen(facing, Vector2(bb[2], bb[3]))
-		rects.append(Rect2(Vector2(min(p0.x, p1.x), min(p0.y, p1.y)), (p1 - p0).abs()))
+		# 아직 일상복: 사람 전체 윤곽이 빛남 (환복이 먼저라는 뜻)
+		var path := str(cs["dir"]) + str(cs["files"]["street_" + facing])
+		var img := CharLib.image(path)
+		if img:
+			var p0 := px_to_screen(facing, Vector2.ZERO)
+			var p1 := px_to_screen(facing, Vector2(img.get_width(), img.get_height()))
+			out.append({"key": path, "img": img, "rect": Rect2(Vector2(min(p0.x, p1.x), min(p0.y, p1.y)), (p1 - p0).abs())})
 	var items: Array = p.get("items", [])
-	for i in items.size():
-		var it: Dictionary = items[i]
-		if it.get("removed", false) or it.get("kind", "item") != "item":
-			continue
-		if it.get("hidden", false):
-			if facing == "front":
-				var c := px_to_screen("front", CharLib.landmark(cs, "front", "lip"))
-				rects.append(Rect2(c - Vector2(14, 9), Vector2(28, 18)))
+	for it in items:
+		if it.get("removed", false) or it.get("kind", "item") != "item" or it.get("hidden", false):
 			continue
 		if it.get("gown_only", false) and not p.get("changed", false):
 			continue
 		var pair := CharLib.acc(cs, str(it["id"]), str(it["anchor"]))
 		if pair.has(facing):
-			rects.append(_item_screen_rect(pair[facing], facing))
-	var dash := 6.0
-	var off := fmod(t * 30.0, dash * 2)
-	for r in rects:
-		if r.size.x <= 0:
+			var e: Dictionary = pair[facing]
+			var path2 := str(cs["dir"]) + str(e["file"])
+			out.append({"key": path2, "img": CharLib.image(path2), "rect": _item_screen_rect(e, facing)})
+	return out
+
+
+func _glow_brackets() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if not glasses or not shown or p.is_empty() or p.get("weird", false) or abs(sin(yaw)) > 0.05 or scan.active or facing != "front":
+		return rects
+	for it in p.get("items", []):
+		if it.get("hidden", false) and not it.get("removed", false):
+			var c := px_to_screen("front", CharLib.landmark(cs, "front", "lip"))
+			rects.append(Rect2(c - Vector2(14, 9), Vector2(28, 18)))
+	return rects
+
+
+const GLOW_SHADER := """
+shader_type canvas_item;
+uniform vec2 pad = vec2(0.1);
+uniform vec2 rsize = vec2(100.0);
+uniform float tm = 0.0;
+uniform float r1 = 2.5;
+uniform float r2 = 7.0;
+float a_at(sampler2D tx, vec2 uv) {
+	vec2 u = (uv - pad) / (vec2(1.0) - 2.0 * pad);
+	if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 0.0;
+	return step(0.3, texture(tx, u).a);
+}
+float ring(sampler2D tx, vec2 uv, float r) {
+	float m = 0.0;
+	for (int i = 0; i < 16; i++) {
+		float ang = float(i) * 0.3927;
+		m = max(m, a_at(tx, uv + vec2(cos(ang), sin(ang)) * r / rsize));
+	}
+	return m;
+}
+void fragment() {
+	float a = a_at(TEXTURE, UV);
+	float o1 = ring(TEXTURE, UV, r1) * (1.0 - a);
+	float o2 = max(ring(TEXTURE, UV, r2), ring(TEXTURE, UV, r2 * 0.6)) * (1.0 - a) * (1.0 - o1);
+	vec2 sp = UV * rsize;
+	float ph = fract(tm * 0.9 - (sp.x + sp.y) * 0.012);
+	float k = 0.5 + 0.5 * sin(ph * 6.2832);
+	vec3 c = mix(vec3(0.07, 0.66, 0.62), vec3(0.62, 1.0, 0.95), k);
+	// 대각선으로 지나가는 반짝임
+	float sw = fract(tm * 0.45);
+	float band = 1.0 - smoothstep(0.0, 0.06, abs((UV.x + UV.y) * 0.5 - (sw * 1.6 - 0.3)));
+	vec3 oc = mix(c, vec3(1.0), band * 0.85);
+	float pulse = 0.55 + 0.45 * sin(tm * 4.0);
+	float alpha = o1 * 0.95 + o2 * 0.32 * pulse + a * (0.10 + band * 0.45);
+	COLOR = vec4(oc, alpha);
+}
+"""
+var _glow_shader: Shader
+
+
+func _update_glow() -> void:
+	var targets := _glow_targets()
+	if _glow_shader == null and not targets.is_empty():
+		_glow_shader = Shader.new()
+		_glow_shader.code = GLOW_SHADER
+	while _glow_pool.size() < targets.size():
+		var tr := TextureRect.new()
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		var mat := ShaderMaterial.new()
+		mat.shader = _glow_shader
+		tr.material = mat
+		glow_layer.add_child(tr)
+		_glow_pool.append(tr)
+	for i in _glow_pool.size():
+		var tr: TextureRect = _glow_pool[i]
+		if i >= targets.size():
+			tr.visible = false
 			continue
-		var rr := r.grow(4)
-		overlay.draw_rect(rr, Color(0.18, 0.88, 0.78, 0.18 + 0.1 * sin(t * 5.0)), true)
-		_dashed_rect(rr, dash, off)
+		var g: Dictionary = targets[i]
+		var key := str(g["key"])
+		if not _glow_tex.has(key) and g["img"] != null:
+			_glow_tex[key] = ImageTexture.create_from_image(g["img"])
+		var r: Rect2 = g["rect"]
+		if r.size.x <= 1.0 or not _glow_tex.has(key):
+			tr.visible = false
+			continue
+		var m := 10.0
+		var big := r.grow(m)
+		tr.texture = _glow_tex[key]
+		tr.position = big.position
+		tr.size = big.size
+		tr.visible = true
+		var mat: ShaderMaterial = tr.material
+		mat.set_shader_parameter("pad", Vector2(m / big.size.x, m / big.size.y))
+		mat.set_shader_parameter("rsize", big.size)
+		mat.set_shader_parameter("tm", t)
+
+
+func _bracket_rect(r: Rect2) -> void:
+	var k := 0.5 + 0.5 * sin(t * 5.0)
+	var c := Color("#13a89e").lerp(Color("#e8fffb"), k)
+	var L: float = min(10.0, r.size.x * 0.4)
+	for corner in [[r.position, 1, 1], [Vector2(r.end.x, r.position.y), -1, 1], [r.end, -1, -1], [Vector2(r.position.x, r.end.y), 1, -1]]:
+		var q: Vector2 = corner[0]
+		overlay.draw_line(q, q + Vector2(L * corner[1], 0), c, 3.0)
+		overlay.draw_line(q, q + Vector2(0, L * corner[2]), c, 3.0)
+	overlay.draw_rect(r, Color(0.18, 0.88, 0.78, 0.12 + 0.08 * k), true)
 
 
 func _dashed_rect(r: Rect2, dash: float, off: float) -> void:

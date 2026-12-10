@@ -908,6 +908,18 @@ func _shots() -> void:
 	w._toggle_glasses()
 	await _wait(0.9)
 	await _snap("10_glasses")
+	await _wait(0.45)
+	await _snap("10a_glasses_frame2")
+	# 아직 일상복인 환자: 사람 윤곽 전체가 빛남
+	var gp := _shot_patient(4243, 11, [["watch", "wrist_l"], ["earring", "ear_r"], ["necklace", "neck"]], "knee")
+	w.p = gp
+	st.set_patient(gp)
+	w.board.set_patient(gp, DB.stage_of(11))
+	await _wait(1.2)
+	await _snap("10b_glasses_street")
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(7))
 	w._toggle_glasses()
 	# 글씨 크기 3단계
 	var keep := int(Game.profile.get("font_size", 1))
@@ -1156,12 +1168,12 @@ func _shots() -> void:
 	w.board.set_glasses(true)
 	await _wait(0.3)
 	var sb: StyleBoxFlat = w.board.scan_btn.get_theme_stylebox("normal")
-	var scan_glow: bool = sb.border_width_left >= 5
+	var scan_glow: bool = sb.border_width_left >= 4 and w.board.scan_btn in w.board.glow_btns
 	await _snap("23d_glasses_scan_glow")
 	w.board.set_glasses(false)
 	await _wait(0.1)
 	var sb2: StyleBoxFlat = w.board.scan_btn.get_theme_stylebox("normal")
-	print("INPUT glasses scan glow: ", scan_glow and sb2.border_width_left < 5)
+	print("INPUT glasses scan glow: ", scan_glow and sb2.border_width_left < 4 and w.board.glow_btns.is_empty())
 	# 1일차: 버튼 세 개, 이관과 장비회사 콜은 어둡게 잠겨 있고 눌러도 반응 없음
 	Game.s["day"] = 1
 	var p1 := _shot_patient(4260, 1, [["watch", "wrist_l"], ["necklace", "neck"]], "knee")
@@ -1231,7 +1243,7 @@ func _shots() -> void:
 	w.board.set_glasses(true)
 	await _wait(0.3)
 	var rb: StyleBoxFlat = w.board.refer_btn.get_theme_stylebox("normal")
-	print("INPUT glasses weird refer glow: ", rb.border_width_left >= 5)
+	print("INPUT glasses weird refer glow: ", rb.border_width_left >= 4 and w.board.refer_btn in w.board.glow_btns)
 	await _snap("27c_weird_glasses")
 	w.board.set_glasses(false)
 	await _wait(1.5)

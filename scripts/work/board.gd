@@ -9,6 +9,8 @@ var p: Dictionary = {}
 var stage := 0
 var tab := "chart"
 var glasses := false
+var btn_fx: Control
+var glow_btns: Array[Button] = []
 var tabs_box: HBoxContainer
 var sheet: Panel
 var text: RichTextLabel
@@ -81,6 +83,12 @@ func _ready() -> void:
 	vendor_btn = UI.button(self, VENDOR_TEXT, "dark", 22)
 	vendor_btn.pressed.connect(func(): vendor_pressed.emit())
 	_layout_buttons()
+	# 안경: 빛나는 버튼 둘레를 도는 빛줄기 (버튼 위에 그림)
+	btn_fx = Control.new()
+	btn_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(btn_fx)
+	btn_fx.draw.connect(_draw_btn_fx)
+	add_child(btn_fx)
 	# 돋보기 자리: 보드판 왼쪽 위 = 화면 가운데 (2026-12-10 사용자. 이전엔 보드판 오른쪽 맨 위)
 	tray_rect = Rect2(20, 24, TRAY_W, 150)
 	apply_font()
@@ -411,32 +419,72 @@ func _labs() -> String:
 
 func _process(delta: float) -> void:
 	t += delta
-	# 안경: 장비회사 확인이 필요한데 아직 안 했으면 콜 버튼이, 확인이 끝났으면 정답 버튼이 흐름
+	# 안경: 장비회사 확인이 필요한데 아직 안 했으면 콜 버튼이, 확인이 끝났으면 정답 버튼이 빛남
 	var v: Dictionary = p.get("vendor", {})
 	var must_call: bool = glasses and v.get("need", false) and not v.get("called", false)
+	var want: Array[Button] = []
 	if must_call:
-		var kv := 0.5 + 0.5 * sin(t * 5.0)
-		var cv := Color("#13a89e").lerp(Color("#9ffff1"), kv)
-		vendor_btn.add_theme_stylebox_override("normal", UI.box(UI.INK, cv, 5, 3))
-		vendor_btn.add_theme_stylebox_override("hover", UI.box(UI.INK.lightened(0.1), cv, 5, 3))
-	else:
-		vendor_btn.add_theme_stylebox_override("normal", UI.box(UI.INK, UI.INK, 2, 3))
-		vendor_btn.add_theme_stylebox_override("hover", UI.box(UI.INK.lightened(0.15), UI.INK, 2, 3))
-	# 이상한 캐릭터도 정답은 이관뿐이라 안경을 끼면 이관 버튼이 흐름 (2026-12-10 사용자)
+		want.append(vendor_btn)
+	# 이상한 캐릭터도 정답은 이관뿐이라 안경을 끼면 이관 버튼이 빛남 (2026-12-10 사용자)
 	if glasses and (p.get("refer", false) or p.get("weird", false)) and not must_call:
-		var k := 0.5 + 0.5 * sin(t * 5.0)
-		var col := Color("#13a89e").lerp(Color("#9ffff1"), k)
-		refer_btn.add_theme_stylebox_override("normal", UI.box(UI.PAPER, col, 5, 3))
-		refer_btn.add_theme_stylebox_override("hover", UI.box(UI.PAPER.lightened(0.1), col, 5, 3))
-	else:
-		refer_btn.add_theme_stylebox_override("normal", UI.box(UI.PAPER, UI.RED, 2, 3))
-		refer_btn.add_theme_stylebox_override("hover", UI.box(UI.PAPER.lightened(0.15), UI.RED, 2, 3))
-	# 장비회사가 "촬영 가능"이라고 한 뒤엔 촬영 버튼이 흐름 (2026-12-10 사용자). 촬영 버튼 바탕이 청록이라 테두리는 밝은 민트~흰색.
+		want.append(refer_btn)
+	# 장비회사가 "촬영 가능"이라고 한 뒤엔 촬영 버튼이 빛남 (2026-12-10 사용자)
 	if glasses and v.get("called", false) and v.get("ok", false) and not p.get("refer", false):
-		var ks := 0.5 + 0.5 * sin(t * 5.0)
-		var cs := Color("#5fe8d8").lerp(Color("#f2fffd"), ks)
-		scan_btn.add_theme_stylebox_override("normal", UI.box(UI.TEAL, cs, 5, 3))
-		scan_btn.add_theme_stylebox_override("hover", UI.box(UI.TEAL.lightened(0.15), cs, 5, 3))
-	else:
-		scan_btn.add_theme_stylebox_override("normal", UI.box(UI.TEAL, UI.INK, 2, 3))
-		scan_btn.add_theme_stylebox_override("hover", UI.box(UI.TEAL.lightened(0.15), UI.INK, 2, 3))
+		want.append(scan_btn)
+	var k := 0.5 + 0.5 * sin(t * 5.0)
+	var cv := Color("#13a89e").lerp(Color("#9ffff1"), k)
+	var specs := [[vendor_btn, UI.INK, UI.INK], [refer_btn, UI.PAPER, UI.RED], [scan_btn, UI.TEAL, UI.INK]]
+	for sp in specs:
+		var b: Button = sp[0]
+		var on := b in want
+		var border: Color = sp[2]
+		if on:
+			border = Color("#9ffff1").lerp(Color.WHITE, k) if b == scan_btn else cv
+		b.add_theme_stylebox_override("normal", UI.box(sp[1], border, 4 if on else 2, 3))
+		b.add_theme_stylebox_override("hover", UI.box((sp[1] as Color).lightened(0.12), border, 4 if on else 2, 3))
+	glow_btns = want
+	if btn_fx:
+		btn_fx.queue_redraw()
+
+
+## 빛나는 버튼: 바깥으로 번지는 청록 빛 + 둘레를 도는 밝은 빛줄기(꼬리 있음)
+func _draw_btn_fx() -> void:
+	for b in glow_btns:
+		if not b.visible:
+			continue
+		var r := Rect2(b.position, b.size)
+		var pulse := 0.5 + 0.5 * sin(t * 4.0)
+		for i in 4:
+			var g := r.grow(2.0 + i * 2.5)
+			btn_fx.draw_rect(g, Color(0.2, 0.95, 0.85, (0.42 - i * 0.09) * (0.6 + 0.4 * pulse)), false, 2.5)
+		var per := 2.0 * (r.size.x + r.size.y)
+		var head := fmod(t * 260.0, per)
+		_comet(r, per, head, 30, 4.5, 1.0)
+		_comet(r, per, fmod(head + per * 0.5, per), 16, 3.0, 0.7)   # 반대쪽에서 도는 두 번째 빛줄기
+
+
+## 둘레를 따라 이어진 빛줄기: 머리는 흰빛, 꼬리로 갈수록 가늘고 청록으로
+func _comet(r: Rect2, per: float, head: float, n: int, w0: float, a0: float) -> void:
+	var prev := _perimeter(r, head)
+	for j in range(1, n):
+		var q := _perimeter(r, fposmod(head - j * 3.0, per))
+		var f := float(j) / float(n)
+		var col := Color("#ffffff").lerp(Color("#9ffff1"), min(1.0, f * 3.0)).lerp(Color("#13a89e"), f)
+		btn_fx.draw_line(prev, q, Color(col, a0 * (1.0 - f)), max(1.0, w0 * (1.0 - f)))
+		prev = q
+	btn_fx.draw_circle(_perimeter(r, head), w0 * 0.75, Color(1, 1, 1, a0))
+
+
+func _perimeter(r: Rect2, d: float) -> Vector2:
+	var w := r.size.x
+	var h := r.size.y
+	if d < w:
+		return r.position + Vector2(d, 0)
+	d -= w
+	if d < h:
+		return r.position + Vector2(w, d)
+	d -= h
+	if d < w:
+		return r.position + Vector2(w - d, h)
+	d -= w
+	return r.position + Vector2(0, h - d)
