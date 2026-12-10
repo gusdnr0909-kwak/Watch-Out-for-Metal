@@ -69,32 +69,37 @@ func _title() -> void:
 	var b1 := UI.button(v, career_txt, "primary", 22)
 	b1.custom_minimum_size = Vector2(340, 54)
 	b1.pressed.connect(_start_career)
+	# 저장이 있을 때만: 이어하기 바로 아래 작은 버튼 (2026-12-10 사용자: 오른쪽 아래에선 면책 글과 겹침)
+	if Game.has_career():
+		var nb := UI.button(v, "출근 모드 처음부터", "plain", 13)
+		nb.custom_minimum_size = Vector2(340, 28)
+		nb.pressed.connect(func(): _confirm("저장된 출근 기록을 지우고 1일차부터 시작할까요?", func():
+			Game.delete_career()
+			_start_career()))
 	var b2 := UI.button(v, "방사선사 모드", "plain", 22)
 	b2.custom_minimum_size = Vector2(340, 54)
 	b2.pressed.connect(_start_radio)
 	var b3 := UI.button(v, "랭킹", "plain", 20)
 	b3.custom_minimum_size = Vector2(340, 46)
 	b3.pressed.connect(_ranking)
-	var row := UI.hbox(v, 10)
-	var b4 := UI.button(row, "엔딩 기록", "plain", 16)
-	b4.custom_minimum_size = Vector2(110, 38)
+	var row := UI.hbox(v, 8)
+	var b4 := UI.button(row, "엔딩 기록", "plain", 15)
+	b4.custom_minimum_size = Vector2(86, 38)
 	b4.pressed.connect(_album)
-	var b5 := UI.button(row, "전체 화면", "plain", 16)
-	b5.custom_minimum_size = Vector2(110, 38)
+	# 크레딧 (2026-12-10 사용자: 메인에서도 보이게)
+	var b7 := UI.button(row, "크레딧", "plain", 15)
+	b7.custom_minimum_size = Vector2(72, 38)
+	b7.pressed.connect(_credits.bind(""))
+	var b5 := UI.button(row, "전체 화면", "plain", 15)
+	b5.custom_minimum_size = Vector2(88, 38)
 	b5.pressed.connect(func():
 		var fs := DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fs else DisplayServer.WINDOW_MODE_WINDOWED)
 		Game.profile["fullscreen"] = fs
 		Game.save_profile())
-	var b6 := UI.button(row, "종료", "danger", 16)
-	b6.custom_minimum_size = Vector2(100, 38)
+	var b6 := UI.button(row, "종료", "danger", 15)
+	b6.custom_minimum_size = Vector2(70, 38)
 	b6.pressed.connect(func(): get_tree().quit())
-	if Game.has_career():
-		var nb := UI.button(c, "출근 모드 처음부터", "plain", 13)
-		UI.place(nb, Vector2(1080, 640), Vector2(180, 30))
-		nb.pressed.connect(func(): _confirm("저장된 출근 기록을 지우고 1일차부터 시작할까요?", func():
-			Game.delete_career()
-			_start_career()))
 	var disc := UI.label(c, DB.DISCLAIMER, 13, UI.MUTED, UI.small())
 	disc.position = Vector2(140, 664)
 	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -300,7 +305,7 @@ func _payslip(quiet := false) -> void:
 	if not quiet:
 		Sfx.play("stamp")
 	var ending := Game.after_day_end() if Game.mode == "career" else ""
-	# 원장 뇌물: 다음 출근 전, 30만 원에 징계 1회 삭제. 하루 한 번 (2026-12-10 사용자)
+	# 원장 뇌물: 다음 출근 전, 돈을 내고 징계 1회 삭제. 하루 한 번 (2026-12-10 사용자)
 	if Game.mode == "career" and ending == "":
 		var used: bool = int(s.get("bribe_day", 0)) == int(s["day"])
 		var bribe := UI.button(box, "뇌물 완료" if used else "원장 뇌물  -%s" % Game.won(DB.BRIBE_COST), "danger", 18)
@@ -439,7 +444,8 @@ func _credits(id: String) -> void:
 	# 세로형 작은 창 (2026-12-10 사용자: 창은 작게, 캐릭터 위·글 아래, 캐릭터와 글 사이 넉넉히)
 	const W := 540.0
 	var box := UI.panel(c, Rect2((1280.0 - W) * 0.5, 48, W, 624), Color.WHITE)
-	var t := UI.label(box, DB.ENDINGS[id]["title"], 22, UI.INK, UI.bold())
+	# id 가 "" 이면 메인 화면의 크레딧 버튼에서 연 것
+	var t := UI.label(box, DB.ENDINGS[id]["title"] if id != "" else "만든 사람들", 22, UI.INK, UI.bold())
 	t.position = Vector2(0, 16)
 	t.size = Vector2(W, 30)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -496,7 +502,7 @@ func _credits(id: String) -> void:
 	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	disc.custom_minimum_size = Vector2(360, 0)
 	disc.size = Vector2(360, 60)
-	var ok := UI.button(box, "타이틀로", "primary", 16)
+	var ok := UI.button(box, "타이틀로" if id != "" else "돌아가기", "primary", 16)
 	UI.place(ok, Vector2(W - 124, 568), Vector2(96, 36))
 	ok.pressed.connect(_title)
 
@@ -686,7 +692,7 @@ func _selftest() -> void:
 	Game.s["bribe_day"] = 5
 	var b_twice: bool = Game.can_bribe()
 	Game.s["bribe_day"] = 4
-	Game.s["total"] = 299999
+	Game.s["total"] = DB.BRIBE_COST - 1
 	var b_poor: bool = Game.can_bribe()
 	Game.s["total"] = 700000
 	Game.s["discipline"] = 0
@@ -694,9 +700,9 @@ func _selftest() -> void:
 	if not b_ok or b_twice or b_poor or b_clean:
 		print("원장 뇌물 조건 ", b_ok, b_twice, b_poor, b_clean)
 		ok = false
-	# 숙소 임대료 (출근 모드, 2026-12-10 사용자): 1일차 5만, 10일차 10만, 30일차 15만, 계속 오르거나 같음
+	# 숙소 임대료 (출근 모드): 1일차·10일차·30일차 기준점, 31일차는 30일차와 같음, 계속 오르거나 같음
 	var rents := [DB.rent(1), DB.rent(10), DB.rent(30), DB.rent(31)]
-	if rents != [50000, 100000, 150000, 150000]:
+	if rents != [DB.RENT_1, DB.RENT_10, DB.RENT_30, DB.RENT_30]:
 		print("숙소 임대료 기준점이 다름 ", rents)
 		ok = false
 	for d in range(1, 31):
@@ -1419,7 +1425,7 @@ func _shots() -> void:
 	var paid: bool = Game.bribe()
 	_payslip(true)
 	await _wait(0.3)
-	print("INPUT bribe: ", could and paid and int(Game.s["discipline"]) == 2 and int(Game.s["total"]) == 512000 and not Game.can_bribe())
+	print("INPUT bribe: ", could and paid and int(Game.s["discipline"]) == 2 and int(Game.s["total"]) == 812000 - DB.BRIBE_COST and not Game.can_bribe())
 	await _snap("19b_payslip_bribed")
 	# 방사선사 모드 일일 결산: 5일차 보수교육비, 내고 나서 0원 이하면 결과 화면으로
 	var keep_s2: Dictionary = Game.s
@@ -1498,6 +1504,14 @@ func _shots() -> void:
 	var solo: bool = absf(credit_dolls[0].yaw - TAU) < 0.05 and absf(credit_dolls[1].yaw - PI) < 0.05
 	await _snap("31d_credits_drag_one")
 	print("INPUT credits turn: ad_both=", both_back, " drag_one=", solo, " (", snappedf(credit_dolls[0].yaw, 0.01), "/", snappedf(credit_dolls[1].yaw, 0.01), ")")
+	# 메인 화면: 크레딧 버튼, "출근 모드 처음부터" 는 이어하기 바로 아래 (2026-12-10 사용자)
+	Game.save_career()
+	_title()
+	await _wait(0.5)
+	await _snap("31e_title_buttons")
+	_credits("")
+	await _wait(0.6)
+	await _snap("31f_credits_from_title")
 	get_tree().quit()
 
 

@@ -285,7 +285,7 @@ func _charge_day() -> void:
 		s["broke"] = int(s["total"]) <= 0
 
 
-## 원장 뇌물: 다음 출근 전, 30만 원에 징계 1회 삭제. 하루 한 번 (2026-12-10 사용자)
+## 원장 뇌물: 다음 출근 전, DB.BRIBE_COST 원에 징계 1회 삭제. 하루 한 번 (2026-12-10 사용자)
 func can_bribe() -> bool:
 	return mode == "career" and int(s["discipline"]) >= 1 and int(s["total"]) >= DB.BRIBE_COST \
 		and int(s.get("bribe_day", 0)) != int(s["day"])
@@ -330,15 +330,15 @@ func after_day_end() -> String:
 func _salary_ending() -> String:
 	var t: int = s["total"]
 	var pen: int = s["penalties"]
-	if t >= 5000000 and pen == 0:
+	if t >= DB.END_HOME and pen == 0:
 		return "home"
-	if t >= 5000000:
+	if t >= DB.END_HOME:
 		return "luxury"
-	if t >= 3500000 and pen <= 10:
+	if t >= DB.END_PROMO and pen <= 10:
 		return "promo"
-	if t >= 1500000 and pen <= 10:
+	if t >= DB.END_DECENT and pen <= 10:
 		return "decent"
-	if t >= 1500000:
+	if t >= DB.END_DECENT:
 		return "mom"
 	return "fired"
 
