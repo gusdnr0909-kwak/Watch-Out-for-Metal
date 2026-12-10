@@ -504,7 +504,8 @@ func _vendor_answer(who: Dictionary) -> void:
 	else:
 		p["vendor_none"] = true
 		board.set_vendor_result("콜: 해당 없음")
-		_phone_say("장비회사: " + DB.VENDOR_NONE_LINES[randi() % DB.VENDOR_NONE_LINES.size()], UI.MUTED)
+		var pool: Array = DB.VENDOR_NONE_LINES.get(str(p.get("vendor_ctx", "none")), DB.VENDOR_NONE_LINES["none"])
+		_phone_say("장비회사: " + str(pool[randi() % pool.size()]), UI.MUTED)
 		_phone_down(3.0)
 		Sfx.play("buzz", 1.2, -8.0)
 

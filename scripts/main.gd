@@ -747,6 +747,25 @@ func _selftest() -> void:
 	print("prosthesis rate ", snappedf(prate, 0.01), " others ", other_p)
 	if prate < 0.45 or prate > 0.65 or other_p > 0:
 		ok = false
+	# 장비회사 대사: 기기마다 가능 4줄+·불가 3줄+, 콜 불필요 상황 5종이 실제로 나옴
+	var v_ok := true
+	var v_n := 0
+	for dev in DB.VENDOR_LINES:
+		var vl: Dictionary = DB.VENDOR_LINES[dev]
+		v_n += vl["ok"].size() + vl["no"].size()
+		if vl["ok"].size() < 4 or vl["no"].size() < 3:
+			v_ok = false
+	var ctx_seen := {}
+	for i in 1500:
+		var vp := PatientGen.make(70000 + i, 31, DB.stage_of(31))
+		if not vp["vendor"]["need"]:
+			ctx_seen[str(vp.get("vendor_ctx", "none"))] = true
+	for k in DB.VENDOR_NONE_LINES:
+		v_n += DB.VENDOR_NONE_LINES[k].size()
+		if not ctx_seen.has(k):
+			v_ok = false
+	print("vendor lines ", v_ok, " count ", v_n, " ctx ", ctx_seen.keys())
+	ok = ok and v_ok
 	ok = ok and lines_ok
 	var secs := []
 	for d in [1, 2, 3, 4, 5, 6, 7, 8, 9, 31]:

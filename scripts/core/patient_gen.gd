@@ -303,6 +303,7 @@ static func _passive_pool(p: Dictionary, stage: int) -> Array:
 
 
 static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, refer: bool, fake := false) -> void:
+	_vctx(p, "passive")
 	var pool := _passive_pool(p, stage)
 	var safe_pool := []
 	for imp in pool:
@@ -405,10 +406,19 @@ static func _add_active(p: Dictionary, rng: RandomNumberGenerator) -> void:
 		if not ok:
 			_add_reason(p, line, imp["anchor"], "explode", "장비회사 확인: 촬영 불가")
 		return
+	_vctx(p, "unsafe" if imp.get("card", false) else "leads")
 	_add_reason(p, line, imp["anchor"], "explode", "전기 이식기기")
 
 
+## 콜이 필요 없는 환자에게 장비회사가 할 말의 상황 (전기기기 > 이식물 > 파편 순으로 우선)
+static func _vctx(p: Dictionary, k: String) -> void:
+	var rank := {"none": 0, "foreign": 1, "passive": 2, "leads": 3, "unsafe": 3}
+	if int(rank.get(k, 0)) > int(rank.get(str(p.get("vendor_ctx", "none")), 0)):
+		p["vendor_ctx"] = k
+
+
 static func _add_foreign(p: Dictionary, rng: RandomNumberGenerator) -> void:
+	_vctx(p, "foreign")
 	var pool := []
 	for imp in DB.IMPLANTS:
 		if imp["kind"] == "foreign" and _fits_age(p, imp):
