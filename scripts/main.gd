@@ -1018,10 +1018,13 @@ func _shots() -> void:
 	await _snap("23a_vendor_buttons")
 	w._on_vendor()
 	await _wait(0.9)
+	var phone_up: bool = w.phone.visible and w.phone.position.y < 720.0 - w.phone.size.y * 0.5
 	await _snap("23c_vendor_calling")
 	await _wait(DB.VENDOR_CALL_SEC - 0.4)
 	print("INPUT vendor call: called=", p["vendor"]["called"], " ok=", p["vendor"]["ok"], " btn=", w.board.vendor_btn.text)
 	await _snap("23b_vendor_answer")
+	await _wait(3.0)
+	print("INPUT vendor phone: up_while_calling=", phone_up, " gone_after=", not w.phone.visible)
 	# 1일차: 버튼 세 개, 이관과 장비회사 콜은 어둡게 잠겨 있고 눌러도 반응 없음
 	Game.s["day"] = 1
 	var p1 := _shot_patient(4260, 1, [["watch", "wrist_l"], ["necklace", "neck"]], "knee")

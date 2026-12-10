@@ -28,6 +28,10 @@ var toasts: VBoxContainer
 var pause_layer: Control
 var manual_layer: Control
 var mag: Control   # 돋보기 도구 (트레이에서 끌어 씀)
+var phone: TextureRect     # 장비회사 콜: 사용자가 준 스마트폰(통화 중) 그림이 아래에서 올라옴
+var phone_ring := -1.0     # 신호가 가는 동안(초). 이 동안 폰이 진동
+var phone_tw: Tween
+const PHONE_TEX := preload("res://assets/tools/phone_call.png")
 
 var p := {}
 var basket := 0
@@ -61,6 +65,14 @@ func _ready() -> void:
 	mag = preload("res://scripts/work/magnifier.gd").new()
 	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
 	add_child(mag)
+	phone = TextureRect.new()
+	phone.texture = PHONE_TEX
+	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phone.size = PHONE_TEX.get_size()
+	phone.pivot_offset = phone.size * 0.5
+	phone.position = _phone_pos(false)
+	phone.visible = false
+	add_child(phone)
 	_build_hud()
 	# 촬영 중에는 보드판과 정보창이 그늘져 어두워짐 (2026-12-09 사용자)
 	dim = Control.new()
@@ -259,6 +271,7 @@ func begin(fresh: bool) -> void:
 
 func _next() -> void:
 	stage.clear()
+	_phone_down()
 	if time_left <= 0:
 		_end_day()
 		return
@@ -378,15 +391,51 @@ func _on_vendor() -> void:
 		return
 	busy = true
 	board.set_vendor_result("통화 중…")
+	_phone_up()
 	for i in 3:
 		get_tree().create_timer(0.1 + i * 0.7).timeout.connect(func(): Sfx.play("tick", 1.6, -4.0))
 	get_tree().create_timer(DB.VENDOR_CALL_SEC).timeout.connect(_vendor_answer.bind(p))
+
+
+## 폰 자리: 캐릭터와 보드판 사이(돋보기 아래) 가운데 칸의 아래쪽. 숨을 때는 화면 밖 아래
+func _phone_pos(shown: bool) -> Vector2:
+	var left := float(STAGE_W)
+	var right: float = board.position.x + board.CLIPBOARD.position.x
+	var x := left + (right - left - phone.size.x) * 0.5
+	return Vector2(x, 720.0 - phone.size.y - 14.0 if shown else 732.0)
+
+
+func _phone_up() -> void:
+	if phone_tw:
+		phone_tw.kill()
+	phone.visible = true
+	phone.rotation = 0.0
+	phone.modulate = Color.WHITE
+	phone.position = _phone_pos(false)
+	phone_ring = 0.0
+	phone_tw = phone.create_tween()
+	phone_tw.tween_property(phone, "position", _phone_pos(true), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _phone_down(after := 0.0) -> void:
+	phone_ring = -1.0
+	if phone == null or not phone.visible:
+		return
+	if phone_tw:
+		phone_tw.kill()
+	phone.rotation = 0.0
+	phone_tw = phone.create_tween()
+	phone_tw.tween_interval(after)
+	phone_tw.tween_property(phone, "position", _phone_pos(false), 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	phone_tw.tween_callback(func(): phone.visible = false)
 
 
 func _vendor_answer(who: Dictionary) -> void:
 	if who != p or not running:
 		return          # 통화 중에 근무가 끝났거나 환자가 바뀜
 	busy = false
+	phone_ring = -1.0
+	_phone_down(2.2)
 	var v: Dictionary = p.get("vendor", {})
 	if v.get("need", false):
 		v["called"] = true
@@ -474,6 +523,7 @@ func _skip_day() -> void:
 
 
 func _end_day(wait: float = 1.4) -> void:
+	_phone_down()
 	running = false
 	busy = true
 	if skip_btn:
@@ -573,6 +623,12 @@ func _process(delta: float) -> void:
 		else:
 			save_icon.text = "▣"
 			save_icon.add_theme_color_override("font_color", UI.TEAL_D if save_flash > 0 else UI.MUTED)
+	if phone_ring >= 0.0:
+		# 신호음에 맞춰 부르르 (0.1·0.8·1.5초에 한 번씩 0.35초)
+		phone_ring += delta
+		var ph := fmod(phone_ring - 0.1, 0.7)
+		var buzz := phone_ring > 0.1 and ph < 0.35
+		phone.rotation = sin(phone_ring * 70.0) * 0.045 if buzz else 0.0
 	if not running:
 		return
 	stage.enabled = not paused and not busy
