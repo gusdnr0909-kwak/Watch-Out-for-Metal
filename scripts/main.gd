@@ -305,9 +305,9 @@ func _payslip(quiet := false) -> void:
 	if not quiet:
 		Sfx.play("stamp")
 	var ending := Game.after_day_end() if Game.mode == "career" else ""
-	# 원장 뇌물: 다음 출근 전, 돈을 내고 징계 1회 삭제. 하루 한 번 (2026-12-10 사용자)
+	# 원장 뇌물: 다음 출근 전, 돈을 내고 징계 1회 삭제. 하루 횟수는 DB.BRIBE_PER_DAY (2026-12-10 사용자)
 	if Game.mode == "career" and ending == "":
-		var used: bool = int(s.get("bribe_day", 0)) == int(s["day"])
+		var used: bool = Game.bribe_limit_hit()
 		var bribe := UI.button(box, "뇌물 완료" if used else "원장 뇌물  -%s" % Game.won(DB.BRIBE_COST), "danger", 18)
 		UI.place(bribe, Vector2(200, 594), Vector2(240, 44))
 		bribe.disabled = not Game.can_bribe()
@@ -690,7 +690,9 @@ func _selftest() -> void:
 	Game.s["discipline"] = 2
 	var b_ok: bool = Game.can_bribe()
 	Game.s["bribe_day"] = 5
-	var b_twice: bool = Game.can_bribe()
+	Game.s["bribe_n"] = 1
+	# 하루 횟수 제한이 있으면 두 번째는 막힘, 무제한이면 열림
+	var b_twice: bool = Game.can_bribe() != (DB.BRIBE_PER_DAY <= 0 or DB.BRIBE_PER_DAY > 1)
 	Game.s["bribe_day"] = 4
 	Game.s["total"] = DB.BRIBE_COST - 1
 	var b_poor: bool = Game.can_bribe()
@@ -1425,7 +1427,7 @@ func _shots() -> void:
 	var paid: bool = Game.bribe()
 	_payslip(true)
 	await _wait(0.3)
-	print("INPUT bribe: ", could and paid and int(Game.s["discipline"]) == 2 and int(Game.s["total"]) == 812000 - DB.BRIBE_COST and not Game.can_bribe())
+	print("INPUT bribe: ", could and paid and int(Game.s["discipline"]) == 2 and int(Game.s["total"]) == 812000 - DB.BRIBE_COST and Game.can_bribe() == not Game.bribe_limit_hit())
 	await _snap("19b_payslip_bribed")
 	# 방사선사 모드 일일 결산: 5일차 보수교육비, 내고 나서 0원 이하면 결과 화면으로
 	var keep_s2: Dictionary = Game.s

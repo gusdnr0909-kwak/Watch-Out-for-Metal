@@ -285,19 +285,28 @@ func _charge_day() -> void:
 		s["broke"] = int(s["total"]) <= 0
 
 
-## 원장 뇌물: 다음 출근 전, DB.BRIBE_COST 원에 징계 1회 삭제. 하루 한 번 (2026-12-10 사용자)
+## 원장 뇌물: 다음 출근 전, DB.BRIBE_COST 원에 징계 1회 삭제. 하루 횟수는 DB.BRIBE_PER_DAY (0 = 무제한)
+func bribes_today() -> int:
+	return int(s.get("bribe_n", 0)) if int(s.get("bribe_day", 0)) == int(s["day"]) else 0
+
+
+func bribe_limit_hit() -> bool:
+	return DB.BRIBE_PER_DAY > 0 and bribes_today() >= DB.BRIBE_PER_DAY
+
+
 func can_bribe() -> bool:
-	return mode == "career" and int(s["discipline"]) >= 1 and int(s["total"]) >= DB.BRIBE_COST \
-		and int(s.get("bribe_day", 0)) != int(s["day"])
+	return mode == "career" and int(s["discipline"]) >= 1 and int(s["total"]) >= DB.BRIBE_COST and not bribe_limit_hit()
 
 
 func bribe() -> bool:
 	if not can_bribe():
 		return false
+	var n := bribes_today()
 	s["total"] = int(s["total"]) - DB.BRIBE_COST
 	s["discipline"] = int(s["discipline"]) - 1
 	s["bribes"] = int(s.get("bribes", 0)) + 1
 	s["bribe_day"] = int(s["day"])
+	s["bribe_n"] = n + 1
 	save_career()
 	return true
 
