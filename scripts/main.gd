@@ -1152,6 +1152,16 @@ func _shots() -> void:
 	await _snap("23b_vendor_answer")
 	await _wait(5.2)
 	print("INPUT vendor phone: up_while_calling=", phone_up, " bubble_by_phone=", bub_near, " gone_after=", not w.phone.visible and not w.phone_bubble.visible)
+	# 안경: 콜 "촬영 가능" 뒤엔 촬영 버튼 테두리가 흐름
+	w.board.set_glasses(true)
+	await _wait(0.3)
+	var sb: StyleBoxFlat = w.board.scan_btn.get_theme_stylebox("normal")
+	var scan_glow: bool = sb.border_width_left >= 5
+	await _snap("23d_glasses_scan_glow")
+	w.board.set_glasses(false)
+	await _wait(0.1)
+	var sb2: StyleBoxFlat = w.board.scan_btn.get_theme_stylebox("normal")
+	print("INPUT glasses scan glow: ", scan_glow and sb2.border_width_left < 5)
 	# 1일차: 버튼 세 개, 이관과 장비회사 콜은 어둡게 잠겨 있고 눌러도 반응 없음
 	Game.s["day"] = 1
 	var p1 := _shot_patient(4260, 1, [["watch", "wrist_l"], ["necklace", "neck"]], "knee")
@@ -1218,6 +1228,12 @@ func _shots() -> void:
 	print("INPUT weird refuse: art=", str(st.cs.get("tag", "")) == CharLib.WEIRD_TAG, " weird=", wp2.get("weird", false),
 		" scan_locked=", w.board.scan_btn.disabled, " refer_open=", not w.board.refer_btn.disabled,
 		" red=", red_on and red_again," (", red_on, "/", red_again, ")", " still_street=", not wp2.get("changed", false) and st.outfit() == "street")
+	w.board.set_glasses(true)
+	await _wait(0.3)
+	var rb: StyleBoxFlat = w.board.refer_btn.get_theme_stylebox("normal")
+	print("INPUT glasses weird refer glow: ", rb.border_width_left >= 5)
+	await _snap("27c_weird_glasses")
+	w.board.set_glasses(false)
 	await _wait(1.5)
 	w.running = keep_run
 	# 촬영 뒤 다음 환자: 화면이 기본 배율로 돌아오고 확대가 먹어야 함. 뒤돌아 있어도 정면으로 눕는지도 확인

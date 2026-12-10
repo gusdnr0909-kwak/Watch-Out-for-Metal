@@ -54,6 +54,24 @@ def _close(a, b, t=40):
     return (np.abs(a[:, :, :3].astype(int) - b[:, :, :3].astype(int)).sum(2) < t) & (a[:, :, 3] > 0) & (b[:, :, 3] > 0)
 
 
+def _skin_like(img, skin, tol=36):
+    """팔 피부색(팔레트)에 가깝거나, 갈색 계열 어두운 윤곽선(빨강 >= 파랑)인 픽셀."""
+    rgb = img[:, :, :3].astype(int)
+    h, w, _ = rgb.shape
+    flat = rgb.reshape(-1, 3)
+    ok = np.zeros(len(flat), bool)
+    a = img[:, :, 3].reshape(-1) > 0
+    idx = np.where(a)[0]
+    if len(skin):
+        for i in range(0, len(idx), 20000):
+            part = flat[idx[i:i + 20000]]
+            d = np.abs(part[:, None, :] - skin[None, :, :]).sum(2).min(1)
+            ok[idx[i:i + 20000]] = d < tol
+    ok &= (flat[:, 0] - flat[:, 2]) > 55          # 크림색 꽃무늬 같은 옷 무늬는 피부가 아님
+    dark = (flat.sum(1) < 200) & (flat[:, 0] >= flat[:, 2]) & a
+    return (ok | dark).reshape(h, w)
+
+
 def _seam(arr, mask):
     """각 세로줄의 맨 윗부분(남은 팔·소매와 만나는 곳)에 이음새."""
     ys, xs = np.where(mask)
@@ -82,10 +100,14 @@ def build(out_dir, imgs, tag_note=""):
         if arm is None:
             continue
         ys, xs = np.where(arm)
-        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+        # 손가락이 엉덩이·치마 쪽으로 감겨 들어가는 몫까지 (좌우 여유 40)
+        x0, x1, y0, y1 = max(0, xs.min() - 40), min(arm.shape[1], xs.max() + 41), ys.min(), ys.max() + 1
         entry = {"item": "prosthesis", "anchor": "arm_stump", "view": v, "pos": [int(x0), int(y0)],
                  "size": [int(x1 - x0), int(y1 - y0)], "shows": {}}
         fm = fl[:, :, 3] > 0
+        shift = mirror_axis(imgs[("body", v)][:, :, 3] > 0)
+        cols = fl[arm][:, :3].astype(int)
+        skin = np.unique(cols[cols.sum(1) > 330], axis=0)
         box = np.zeros_like(arm)
         box[max(0, y0 - 60):y1, x0:x1] = True
         for o in ("body", "street", "gown"):
@@ -112,10 +134,20 @@ def build(out_dir, imgs, tag_note=""):
                 else:
                     cut[y0:] = False
                 keep |= ndimage.binary_dilation(arm, iterations=2) & fm & ~cut
-            vis = keep
+            else:
+                cut = np.zeros_like(keep)
+            # 손가락: 반대쪽 손은 엉덩이·치마 '앞'에 있어서 몸 윤곽과 겹친 부분이 위에서 빠짐 (2026-12-10 사용자: 손가락이 안 보임).
+            # 그 옷 그림 자체를 뒤집어, 팔 둘레에서 피부색·갈색 윤곽선인 곳을 그대로 가져옴.
+            src = np.roll(out[:, ::-1], shift, axis=1)
+            ring = ndimage.binary_dilation(arm, iterations=30) & (src[:, :, 3] > 0) & ~cut & box
+            hand = ring & _skin_like(src, skin)
+            lab, k = ndimage.label(hand | keep)
+            hand &= np.isin(lab, np.unique(lab[keep & arm])) & (lab > 0)
+            vis = keep | hand
+            pix = np.where(hand[:, :, None], src, fl)
             arr = np.zeros((y1 - y0, x1 - x0, 4), np.uint8)
             sub = vis[y0:y1, x0:x1]
-            arr[sub] = fl[y0:y1, x0:x1][sub]
+            arr[sub] = pix[y0:y1, x0:x1][sub]
             _seam(arr, sub)
             fn = "prosthesis_arm_stump_%s%s.png" % (v, "" if o == "body" else "_" + o)
             Image.fromarray(arr).save(os.path.join(acc_dir, fn), optimize=True)

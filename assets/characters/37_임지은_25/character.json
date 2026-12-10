@@ -2457,11 +2457,11 @@
    "anchor": "arm_stump",
    "view": "front",
    "pos": [
-    327,
+    287,
     538
    ],
    "size": [
-    118,
+    188,
     450
    ],
    "shows": {
@@ -2477,11 +2477,11 @@
    "anchor": "arm_stump",
    "view": "back",
    "pos": [
-    34,
+    0,
     543
    ],
    "size": [
-    110,
+    184,
     452
    ],
    "shows": {

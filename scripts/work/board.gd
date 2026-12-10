@@ -422,7 +422,8 @@ func _process(delta: float) -> void:
 	else:
 		vendor_btn.add_theme_stylebox_override("normal", UI.box(UI.INK, UI.INK, 2, 3))
 		vendor_btn.add_theme_stylebox_override("hover", UI.box(UI.INK.lightened(0.15), UI.INK, 2, 3))
-	if glasses and p.get("refer", false) and not must_call:
+	# 이상한 캐릭터도 정답은 이관뿐이라 안경을 끼면 이관 버튼이 흐름 (2026-12-10 사용자)
+	if glasses and (p.get("refer", false) or p.get("weird", false)) and not must_call:
 		var k := 0.5 + 0.5 * sin(t * 5.0)
 		var col := Color("#13a89e").lerp(Color("#9ffff1"), k)
 		refer_btn.add_theme_stylebox_override("normal", UI.box(UI.PAPER, col, 5, 3))
@@ -430,3 +431,12 @@ func _process(delta: float) -> void:
 	else:
 		refer_btn.add_theme_stylebox_override("normal", UI.box(UI.PAPER, UI.RED, 2, 3))
 		refer_btn.add_theme_stylebox_override("hover", UI.box(UI.PAPER.lightened(0.15), UI.RED, 2, 3))
+	# 장비회사가 "촬영 가능"이라고 한 뒤엔 촬영 버튼이 흐름 (2026-12-10 사용자). 촬영 버튼 바탕이 청록이라 테두리는 밝은 민트~흰색.
+	if glasses and v.get("called", false) and v.get("ok", false) and not p.get("refer", false):
+		var ks := 0.5 + 0.5 * sin(t * 5.0)
+		var cs := Color("#5fe8d8").lerp(Color("#f2fffd"), ks)
+		scan_btn.add_theme_stylebox_override("normal", UI.box(UI.TEAL, cs, 5, 3))
+		scan_btn.add_theme_stylebox_override("hover", UI.box(UI.TEAL.lightened(0.15), cs, 5, 3))
+	else:
+		scan_btn.add_theme_stylebox_override("normal", UI.box(UI.TEAL, UI.INK, 2, 3))
+		scan_btn.add_theme_stylebox_override("hover", UI.box(UI.TEAL.lightened(0.15), UI.INK, 2, 3))
