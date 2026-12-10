@@ -966,8 +966,13 @@ func _shots() -> void:
 	await _wait(0.6)
 	# 안경 치트
 	Game.profile["glasses"] = true
+	w.glasses_btn.visible = true
+	await _wait(0.2)
+	await _snap("10_glasses_case_closed")
 	w._toggle_glasses()
-	await _wait(0.9)
+	await _wait(0.18)
+	await _snap("10_glasses_case_opening")
+	await _wait(0.7)
 	await _snap("10_glasses")
 	await _wait(0.45)
 	await _snap("10a_glasses_frame2")
