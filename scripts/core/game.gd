@@ -169,7 +169,7 @@ func next_patient() -> Dictionary:
 	var idx: int = s["patient_index"]
 	var seed_value := hash(str(s["day_seed"]) + ":" + str(idx))
 	var weird: bool = (idx == int(s["weird_at"]))
-	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird)
+	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird, "", DB.cast_size(int(s["day"]), mode == "radio"))
 	s["patient_index"] = idx + 1
 	s["cur_seed"] = seed_value
 	s["cur_weird"] = weird

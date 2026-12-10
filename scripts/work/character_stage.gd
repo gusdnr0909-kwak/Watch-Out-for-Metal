@@ -76,6 +76,7 @@ var pinch_z0 := 1.0
 var pan_down := false
 var pending_click := -1.0       # 환복 전 몸 클릭: 두 번째 클릭을 기다리는 시간
 var pending_pos := Vector2.ZERO
+var step_i := 0                # 걸음 소리 박자
 var refuse_t := -1.0            # 이상한 캐릭터가 환복을 거부하며 붉게 반짝이는 중 (경과 초)
 const REFUSE_SEC := 1.3
 var last_change_ms := -100000
@@ -202,6 +203,8 @@ func set_patient(patient: Dictionary) -> void:
 	walk = 0.0
 	walk_dir = 0.0
 	walk_done = Callable()
+	if rig:
+		rig.rotation.z = 0.0
 	flyers.clear()
 	_build_board()
 	_compose()
@@ -829,7 +832,7 @@ func walk_in(done: Callable) -> void:
 		return
 	walk = -1.0
 	walk_target = 0.0
-	walk_dir = 1.8
+	walk_dir = 1.05      # 왼쪽에서 걸어 들어옴 (약 1초, 2026-12-10 사용자: 입장이 보이게)
 	walk_done = done
 
 
@@ -838,7 +841,7 @@ func walk_out(angry: bool, done: Callable) -> void:
 		done.call()
 		return
 	walk_target = -1.05 if angry else 1.05
-	walk_dir = -2.4 if angry else 1.5
+	walk_dir = -1.9 if angry else 1.2   # 화나면 왼쪽(돌아감)으로 빠르게, 촬영·이관은 오른쪽으로 퇴장
 	walk_done = done
 	yaw_target = round(yaw_target / TAU) * TAU
 	zoom_target = 1.0
@@ -915,13 +918,24 @@ func _process(delta: float) -> void:
 			center = center.lerp(center_target, min(1.0, delta * 16.0))
 	# 걸어 들어오고 나가기
 	if walk_dir != 0.0:
-		walk += walk_dir * delta
+		# 들어올 때는 도착 직전에 살짝 느려지며 멈춤
+		var slow := 1.0
+		if walk_target == 0.0:
+			slow = clampf(abs(walk_target - walk) * 4.0, 0.3, 1.0)
+		walk += walk_dir * delta * slow
 		var arrived := (walk_dir > 0 and walk >= walk_target) or (walk_dir < 0 and walk <= walk_target)
-		bob = abs(sin(t * 14.0)) * 2.2
+		var stride := t * 10.0
+		bob = abs(sin(stride)) * 3.2
+		rig.rotation.z = sin(stride) * 0.035
+		if int(stride / PI) != step_i:
+			step_i = int(stride / PI)
+			if not scan.active:
+				Sfx.play("steps", 1.0 + randf() * 0.15, -9.0)
 		if arrived:
 			walk = walk_target
 			walk_dir = 0.0
 			bob = 0.0
+			rig.rotation.z = 0.0
 			if walk_done.is_valid():
 				var cb := walk_done
 				walk_done = Callable()

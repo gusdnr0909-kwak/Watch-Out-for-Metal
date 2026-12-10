@@ -676,6 +676,37 @@ func _selftest() -> void:
 	if seen_chars.size() != CharLib.tags().size():
 		print("한 번도 안 나온 캐릭터가 있음 ", seen_chars.size(), "/", CharLib.tags().size())
 		ok = false
+	# 등장 캐릭터 수: 출근 모드 1~6일 15명, 7~13일 35명, 14~21일 50명, 22~26일 65명, 27일~ 85명, 방사선사 모드 전부
+	var cast_ok := true
+	for row in [[1, 15], [6, 15], [7, 35], [13, 35], [14, 50], [21, 50], [22, 65], [26, 65], [27, 85], [31, 85]]:
+		if DB.cast_size(int(row[0])) != int(row[1]):
+			cast_ok = false
+	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 99:
+		cast_ok = false
+	var order_set := {}
+	for cid in DB.CAST_ORDER:
+		order_set[cid] = true
+	if order_set.size() != DB.CAST_ORDER.size():
+		print("등장 순서표에 같은 번호가 두 번")
+		cast_ok = false
+	for row in [[1, false], [7, false], [14, false], [22, false], [27, false], [3, true]]:
+		var n := DB.cast_size(int(row[0]), bool(row[1]))
+		var allowed := {}
+		for t in CharLib.cast_pool(n):
+			allowed[t] = true
+		var seen := {}
+		for i in n * 40:
+			var cp := PatientGen.make(80000 + int(row[0]) * 1000 + i, int(row[0]), 8 if row[1] else DB.stage_of(int(row[0])), false, "", n)
+			seen[str(cp["char"])] = true
+			if not allowed.has(str(cp["char"])):
+				print("그날 나오면 안 되는 캐릭터 ", row, " ", cp["char"])
+				cast_ok = false
+				break
+		if seen.size() != allowed.size():
+			print("그날 나와야 할 캐릭터가 덜 나옴 ", row, " ", seen.size(), "/", allowed.size())
+			cast_ok = false
+	print("cast steps ", cast_ok, " pool sizes ", CharLib.cast_pool(15).size(), "/", CharLib.cast_pool(35).size(), "/", CharLib.cast_pool(85).size(), "/", CharLib.cast_pool(99).size())
+	ok = ok and cast_ok
 	var secs := []
 	for d in [1, 2, 3, 4, 5, 6, 7, 8, 9, 31]:
 		secs.append(int(DB.round_seconds(d)))
@@ -687,6 +718,11 @@ func _selftest() -> void:
 			ok = false
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 캐릭터별 스크린샷은 첫 15명(1일차부터 나오는 얼굴, 원래 7명 포함)만. 99명 전부 찍으면 테스트가 너무 길어짐
+func _shot_cast() -> Array:
+	return CharLib.cast_pool(DB.cast_size(1))
 
 
 func _snap(name: String) -> void:
@@ -884,7 +920,7 @@ func _shots() -> void:
 	# 캐릭터 전원: 일상복·검사복 모습과 차트
 	var cast_items := [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"], ["ring", "hand_r"],
 		["anklet", "ankle_r"], ["bracelet", "wrist_r"], ["headband", "head_top"], ["pocketphone", "hip_l"]]
-	for tag in CharLib.tags():
+	for tag in _shot_cast():
 		p = _shot_patient(5000, 7, cast_items, "knee", tag)
 		w.p = p
 		w.busy = false
@@ -899,13 +935,17 @@ func _shots() -> void:
 	# 새 문신 4종 (2026-12-10): 캐릭터마다 검사복 위로 보이는 것은 바로 누르고, 검사복 속은 돋보기로
 	var tat_items := [["tattoo_tribal", "arm_upper_r"], ["tattoo_swallow", "chest"], ["tattoo_snake", "calf_l"], ["tattoo_rose", "neck_side_r"]]
 	var tat_ok := true
-	for tag in CharLib.tags():
+	for tag in _shot_cast():
 		var cs_t := CharLib.get_set(str(tag))
 		if int(cs_t.get("age", 30)) < 19:
 			continue      # 문신은 19세부터라 어린이에게는 나오지 않음
 		p = _shot_patient(5002, 7, tat_items, "knee", tag)
-		if p["items"].size() != 4:
-			print("문신이 다 안 붙음 ", tag, " ", p["items"].size())
+		var tat_room := 0     # 그림에 자리가 있는 문신 수 (자리 없는 곳은 도구가 비워 둠)
+		for ti2 in tat_items:
+			if CharLib.has_acc(cs_t, ti2[0], ti2[1]):
+				tat_room += 1
+		if p["items"].size() != tat_room or tat_room < 2:
+			print("문신이 다 안 붙음 ", tag, " ", p["items"].size(), "/", tat_room)
 			tat_ok = false
 		p["changed"] = true
 		w.p = p
@@ -950,7 +990,7 @@ func _shots() -> void:
 	var acc_ok := true
 	var styles := ["glasses_round", "glasses_horn", "glasses_aviator"]
 	var ti := 0
-	for tag in CharLib.tags():
+	for tag in _shot_cast():
 		var cs_a := CharLib.get_set(str(tag))
 		var want := [[styles[ti % 3], "face"], ["pearlpin", "hair_side_r"]]
 		if int(cs_a.get("age", 30)) >= 13:
@@ -966,6 +1006,10 @@ func _shots() -> void:
 		w.board.set_patient(p, DB.stage_of(7))
 		await _wait(0.4)
 		await _snap("26_acc_%s" % str(tag).substr(0, 2))
+		# 옷(스카프·목도리 등)에 가린 초커도 있으니 검사복으로 갈아입힌 뒤 누름
+		p["changed"] = true
+		st._compose()
+		await _wait(0.3)
 		for i in p["items"].size():
 			var it: Dictionary = p["items"][i]
 			var ac = CharLib.acc(st.cs, str(it["id"]), str(it["anchor"]))
@@ -1022,9 +1066,10 @@ func _shots() -> void:
 	await _snap("23c_vendor_calling")
 	await _wait(DB.VENDOR_CALL_SEC - 0.4)
 	print("INPUT vendor call: called=", p["vendor"]["called"], " ok=", p["vendor"]["ok"], " btn=", w.board.vendor_btn.text)
+	var bub_near: bool = w.phone_bubble.visible and w.phone_bubble.get_global_rect().end.y <= w.phone.position.y and absf(w.phone_bubble.get_global_rect().get_center().x - (w.phone.position.x + w.phone.size.x * 0.5)) < 200.0
 	await _snap("23b_vendor_answer")
-	await _wait(3.0)
-	print("INPUT vendor phone: up_while_calling=", phone_up, " gone_after=", not w.phone.visible)
+	await _wait(5.2)
+	print("INPUT vendor phone: up_while_calling=", phone_up, " bubble_by_phone=", bub_near, " gone_after=", not w.phone.visible and not w.phone_bubble.visible)
 	# 1일차: 버튼 세 개, 이관과 장비회사 콜은 어둡게 잠겨 있고 눌러도 반응 없음
 	Game.s["day"] = 1
 	var p1 := _shot_patient(4260, 1, [["watch", "wrist_l"], ["necklace", "neck"]], "knee")
@@ -1066,6 +1111,8 @@ func _shots() -> void:
 	for c in w.toasts.get_children():
 		c.queue_free()
 	w._next()
+	await _wait(0.45)
+	await _snap("28_walk_in")
 	var g2 := 0
 	while w.busy and g2 < 80:
 		g2 += 1

@@ -1,0 +1,2592 @@
+{
+ "id": "35",
+ "name": "곽가은",
+ "sex": "F",
+ "age": 34,
+ "tag": "35_곽가은_34",
+ "size": [
+  490,
+  1544
+ ],
+ "art_px": 5.5,
+ "height_range": [
+  155,
+  163
+ ],
+ "bmi": 21.4,
+ "tone": {
+  "h": 20.0,
+  "s": 0.381,
+  "v": 0.988,
+  "dark": 83.44
+ },
+ "files": {
+  "gown_front": "35_곽가은_34_검사복_정면.png",
+  "gown_back": "35_곽가은_34_검사복_후면.png",
+  "body_front": "35_곽가은_34_신체_정면.png",
+  "body_back": "35_곽가은_34_신체_후면.png",
+  "street_front": "35_곽가은_34_일상복_정면.png",
+  "street_back": "35_곽가은_34_일상복_후면.png"
+ },
+ "landmarks": {
+  "front": {
+   "top": [
+    242.0,
+    28.0
+   ],
+   "foot_bottom": [
+    242.0,
+    1515.0
+   ],
+   "head": [
+    242.0,
+    163.5
+   ],
+   "head_top": [
+    241.5,
+    125.0
+   ],
+   "headband_w": [
+    233.0,
+    0.0
+   ],
+   "head_w": [
+    223.0,
+    0.0
+   ],
+   "hair_back": [
+    242.0,
+    82.2
+   ],
+   "hair_side_r": [
+    154.5,
+    153.0
+   ],
+   "hair_side_l": [
+    329.9,
+    153.0
+   ],
+   "face": [
+    243.0,
+    205.5
+   ],
+   "eyes": [
+    243.0,
+    205.5
+   ],
+   "eye_r": [
+    201.0,
+    205.5
+   ],
+   "eye_l": [
+    285.0,
+    205.5
+   ],
+   "eye_w": [
+    43.0,
+    0.0
+   ],
+   "eye_h": [
+    19.0,
+    0.0
+   ],
+   "brow": [
+    297.4,
+    169.0
+   ],
+   "nose": [
+    249.9,
+    244.5
+   ],
+   "lip": [
+    237.0,
+    264.5
+   ],
+   "mouth_w": [
+    14.5,
+    0.0
+   ],
+   "face_w": [
+    153.0,
+    0.0
+   ],
+   "face_l": [
+    166.0,
+    205.5
+   ],
+   "face_r": [
+    319.0,
+    205.5
+   ],
+   "chin": [
+    242.5,
+    299.0
+   ],
+   "ear_r": [
+    149.4,
+    232.0
+   ],
+   "ear_l": [
+    334.6,
+    232.0
+   ],
+   "ear_back_r": [
+    145.7,
+    202.8
+   ],
+   "ear_back_l": [
+    338.3,
+    202.8
+   ],
+   "neck": [
+    242.5,
+    340.0
+   ],
+   "neck_mid": [
+    242.5,
+    325.0
+   ],
+   "neck_w": [
+    69.0,
+    0.0
+   ],
+   "neck_side_r": [
+    221.1,
+    328.8
+   ],
+   "neck_side_l": [
+    263.9,
+    328.8
+   ],
+   "shoulder_y": [
+    242.0,
+    385.0
+   ],
+   "shoulder_r": [
+    70.0,
+    385.0
+   ],
+   "shoulder_l": [
+    414.0,
+    385.0
+   ],
+   "wrist_r": [
+    69.0,
+    813.0
+   ],
+   "wrist_w_r": [
+    43.0,
+    0.0
+   ],
+   "hand_r": [
+    80.5,
+    880.4
+   ],
+   "hand_w_r": [
+    49.0,
+    0.0
+   ],
+   "hand_tip_r": [
+    80.5,
+    931.0
+   ],
+   "nail_r": [
+    90.5,
+    913.2
+   ],
+   "nail_w_r": [
+    29.0,
+    0.0
+   ],
+   "finger_r": [
+    97.5,
+    880.4
+   ],
+   "finger_w_r": [
+    15.0,
+    0.0
+   ],
+   "arm_upper_r": [
+    115.5,
+    513.4
+   ],
+   "arm_upper_w_r": [
+    41.0,
+    0.0
+   ],
+   "forearm_r": [
+    84.5,
+    701.7
+   ],
+   "forearm_w_r": [
+    43.0,
+    0.0
+   ],
+   "wrist_l": [
+    415.5,
+    787.0
+   ],
+   "wrist_w_l": [
+    42.0,
+    0.0
+   ],
+   "hand_l": [
+    404.5,
+    880.4
+   ],
+   "hand_w_l": [
+    51.0,
+    0.0
+   ],
+   "hand_tip_l": [
+    404.5,
+    931.0
+   ],
+   "nail_l": [
+    394.5,
+    913.2
+   ],
+   "nail_w_l": [
+    31.0,
+    0.0
+   ],
+   "finger_l": [
+    387.5,
+    880.4
+   ],
+   "finger_w_l": [
+    17.0,
+    0.0
+   ],
+   "arm_upper_l": [
+    374.0,
+    505.6
+   ],
+   "arm_upper_w_l": [
+    32.0,
+    0.0
+   ],
+   "forearm_l": [
+    393.5,
+    682.5
+   ],
+   "forearm_w_l": [
+    53.0,
+    0.0
+   ],
+   "ankle_r": [
+    188.0,
+    1395.0
+   ],
+   "ankle_w_r": [
+    64.0,
+    0.0
+   ],
+   "calf_r": [
+    174.5,
+    1199.7
+   ],
+   "calf_w_r": [
+    125.0,
+    0.0
+   ],
+   "ankle_l": [
+    298.5,
+    1395.0
+   ],
+   "ankle_w_l": [
+    65.0,
+    0.0
+   ],
+   "calf_l": [
+    310.5,
+    1199.7
+   ],
+   "calf_w_l": [
+    125.0,
+    0.0
+   ],
+   "chest": [
+    242.0,
+    459.6
+   ],
+   "back_upper": [
+    242.0,
+    472.7
+   ],
+   "spine": [
+    242.0,
+    656.9
+   ],
+   "belly": [
+    243.2,
+    644.5
+   ],
+   "hip_w": [
+    286.0,
+    0.0
+   ],
+   "hip_r": [
+    147.6,
+    771.5
+   ],
+   "hip_l": [
+    336.4,
+    771.5
+   ],
+   "thigh": [
+    135.5,
+    949.9
+   ],
+   "knee": [
+    135.5,
+    1120.9
+   ],
+   "foot": [
+    242.0,
+    1485.3
+   ],
+   "bbox": [
+    29.0,
+    28.0,
+    456.0,
+    1515.0
+   ],
+   "cx": [
+    242.0,
+    0.0
+   ]
+  },
+  "back": {
+   "top": [
+    242.5,
+    28.0
+   ],
+   "foot_bottom": [
+    242.5,
+    1515.0
+   ],
+   "head": [
+    242.5,
+    163.5
+   ],
+   "head_top": [
+    241.0,
+    141.0
+   ],
+   "headband_w": [
+    234.0,
+    0.0
+   ],
+   "head_w": [
+    214.0,
+    0.0
+   ],
+   "hair_back": [
+    242.5,
+    168.9
+   ],
+   "hair_side_l": [
+    174.9,
+    177.0
+   ],
+   "hair_side_r": [
+    307.1,
+    177.0
+   ],
+   "face": [
+    242.5,
+    205.0
+   ],
+   "eyes": [
+    242.5,
+    205.0
+   ],
+   "eye_l": [
+    205.8,
+    205.0
+   ],
+   "eye_r": [
+    279.2,
+    205.0
+   ],
+   "eye_w": [
+    30.6,
+    0.0
+   ],
+   "eye_h": [
+    21.4,
+    0.0
+   ],
+   "brow": [
+    285.3,
+    165.2
+   ],
+   "nose": [
+    249.4,
+    250.9
+   ],
+   "lip": [
+    242.5,
+    274.5
+   ],
+   "mouth_w": [
+    13.8,
+    0.0
+   ],
+   "face_w": [
+    153.0,
+    0.0
+   ],
+   "face_l": [
+    166.0,
+    205.0
+   ],
+   "face_r": [
+    319.0,
+    205.0
+   ],
+   "chin": [
+    242.5,
+    299.0
+   ],
+   "ear_l": [
+    153.4,
+    241.8
+   ],
+   "ear_r": [
+    328.6,
+    241.8
+   ],
+   "ear_back_l": [
+    149.7,
+    211.9
+   ],
+   "ear_back_r": [
+    332.3,
+    211.9
+   ],
+   "neck": [
+    242.5,
+    340.0
+   ],
+   "neck_mid": [
+    242.5,
+    325.0
+   ],
+   "neck_w": [
+    69.0,
+    0.0
+   ],
+   "neck_side_l": [
+    221.1,
+    328.8
+   ],
+   "neck_side_r": [
+    263.9,
+    328.8
+   ],
+   "shoulder_y": [
+    242.5,
+    386.0
+   ],
+   "shoulder_l": [
+    71.0,
+    386.0
+   ],
+   "shoulder_r": [
+    414.0,
+    386.0
+   ],
+   "wrist_l": [
+    70.5,
+    792.0
+   ],
+   "wrist_w_l": [
+    36.0,
+    0.0
+   ],
+   "hand_l": [
+    67.0,
+    880.4
+   ],
+   "hand_w_l": [
+    50.0,
+    0.0
+   ],
+   "hand_tip_l": [
+    67.0,
+    931.0
+   ],
+   "nail_l": [
+    82.5,
+    913.2
+   ],
+   "nail_w_l": [
+    31.0,
+    0.0
+   ],
+   "finger_l": [
+    55.0,
+    880.4
+   ],
+   "finger_w_l": [
+    26.0,
+    0.0
+   ],
+   "arm_upper_l": [
+    117.5,
+    507.8
+   ],
+   "arm_upper_w_l": [
+    49.0,
+    0.0
+   ],
+   "forearm_l": [
+    92.0,
+    686.4
+   ],
+   "forearm_w_l": [
+    50.0,
+    0.0
+   ],
+   "wrist_r": [
+    415.5,
+    793.0
+   ],
+   "wrist_w_r": [
+    36.0,
+    0.0
+   ],
+   "hand_r": [
+    419.0,
+    880.4
+   ],
+   "hand_w_r": [
+    50.0,
+    0.0
+   ],
+   "hand_tip_r": [
+    419.0,
+    931.0
+   ],
+   "nail_r": [
+    403.5,
+    913.2
+   ],
+   "nail_w_r": [
+    31.0,
+    0.0
+   ],
+   "finger_r": [
+    400.5,
+    880.4
+   ],
+   "finger_w_r": [
+    13.0,
+    0.0
+   ],
+   "arm_upper_r": [
+    367.0,
+    508.1
+   ],
+   "arm_upper_w_r": [
+    48.0,
+    0.0
+   ],
+   "forearm_r": [
+    393.5,
+    687.2
+   ],
+   "forearm_w_r": [
+    49.0,
+    0.0
+   ],
+   "ankle_l": [
+    192.0,
+    1425.0
+   ],
+   "ankle_w_l": [
+    62.0,
+    0.0
+   ],
+   "calf_l": [
+    181.0,
+    1204.7
+   ],
+   "calf_w_l": [
+    116.0,
+    0.0
+   ],
+   "ankle_r": [
+    294.0,
+    1426.0
+   ],
+   "ankle_w_r": [
+    62.0,
+    0.0
+   ],
+   "calf_r": [
+    305.0,
+    1204.7
+   ],
+   "calf_w_r": [
+    116.0,
+    0.0
+   ],
+   "chest": [
+    242.5,
+    460.4
+   ],
+   "back_upper": [
+    242.5,
+    473.5
+   ],
+   "spine": [
+    242.5,
+    657.3
+   ],
+   "belly": [
+    242.5,
+    683.5
+   ],
+   "hip_w": [
+    120.0,
+    0.0
+   ],
+   "hip_l": [
+    202.9,
+    771.5
+   ],
+   "hip_r": [
+    282.1,
+    771.5
+   ],
+   "thigh": [
+    135.8,
+    949.9
+   ],
+   "knee": [
+    135.8,
+    1120.9
+   ],
+   "foot": [
+    242.5,
+    1485.3
+   ],
+   "bbox": [
+    29.0,
+    28.0,
+    457.0,
+    1515.0
+   ],
+   "cx": [
+    242.5,
+    0.0
+   ]
+  }
+ },
+ "accessories": [
+  {
+   "item": "watch",
+   "anchor": "wrist_r",
+   "view": "front",
+   "file": "acc/watch_wrist_r_front.png",
+   "pos": [
+    42,
+    794
+   ],
+   "size": [
+    55,
+    38
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/watch_wrist_r_front_street.png"
+  },
+  {
+   "item": "smartwatch",
+   "anchor": "wrist_r",
+   "view": "front",
+   "file": "acc/smartwatch_wrist_r_front.png",
+   "pos": [
+    42,
+    783
+   ],
+   "size": [
+    55,
+    60
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/smartwatch_wrist_r_front_street.png"
+  },
+  {
+   "item": "bracelet",
+   "anchor": "wrist_r",
+   "view": "front",
+   "file": "acc/bracelet_wrist_r_front.png",
+   "pos": [
+    42,
+    802
+   ],
+   "size": [
+    55,
+    38
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/bracelet_wrist_r_front_street.png"
+  },
+  {
+   "item": "rosary",
+   "anchor": "wrist_r",
+   "view": "front",
+   "file": "acc/rosary_wrist_r_front.png",
+   "pos": [
+    42,
+    802
+   ],
+   "size": [
+    55,
+    50
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/rosary_wrist_r_front_street.png"
+  },
+  {
+   "item": "medalert",
+   "anchor": "wrist_r",
+   "view": "front",
+   "file": "acc/medalert_wrist_r_front.png",
+   "pos": [
+    42,
+    791
+   ],
+   "size": [
+    55,
+    44
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/medalert_wrist_r_front_street.png"
+  },
+  {
+   "item": "anklet",
+   "anchor": "ankle_r",
+   "view": "front",
+   "file": "acc/anklet_ankle_r_front.png",
+   "pos": [
+    155,
+    1390
+   ],
+   "size": [
+    66,
+    28
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "ring",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/ring_hand_r_front.png",
+   "pos": [
+    81,
+    864
+   ],
+   "size": [
+    33,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "couplering",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/couplering_hand_r_front.png",
+   "pos": [
+    81,
+    869
+   ],
+   "size": [
+    33,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "magnail",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/magnail_hand_r_front.png",
+   "pos": [
+    77,
+    908
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_ear_r_front.png",
+   "pos": [
+    131,
+    226
+   ],
+   "size": [
+    33,
+    38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earcuff",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earcuff_ear_r_front.png",
+   "pos": [
+    133,
+    202
+   ],
+   "size": [
+    28,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "cartilage",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/cartilage_ear_r_front.png",
+   "pos": [
+    137,
+    194
+   ],
+   "size": [
+    22,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "hearingaid",
+   "anchor": "ear_back_r",
+   "view": "front",
+   "file": "acc/hearingaid_ear_back_r_front.png",
+   "pos": [
+    130,
+    184
+   ],
+   "size": [
+    28,
+    33
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "bobbypin",
+   "anchor": "hair_side_r",
+   "view": "front",
+   "file": "acc/bobbypin_hair_side_r_front.png",
+   "pos": [
+    127,
+    140
+   ],
+   "size": [
+    50,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "snapclip",
+   "anchor": "hair_side_r",
+   "view": "front",
+   "file": "acc/snapclip_hair_side_r_front.png",
+   "pos": [
+    122,
+    129
+   ],
+   "size": [
+    55,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pearlpin",
+   "anchor": "hair_side_r",
+   "view": "front",
+   "file": "acc/pearlpin_hair_side_r_front.png",
+   "pos": [
+    126,
+    121
+   ],
+   "size": [
+    60,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "nicotine",
+   "anchor": "arm_upper_r",
+   "view": "front",
+   "file": "acc/nicotine_arm_upper_r_front.png",
+   "pos": [
+    97,
+    507
+   ],
+   "size": [
+    44,
+    44
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "pocketphone",
+   "anchor": "hip_r",
+   "view": "front",
+   "file": "acc/pocketphone_hip_r_front.png",
+   "pos": [
+    117,
+    730
+   ],
+   "size": [
+    60,
+    60
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_r",
+   "view": "front",
+   "file": "acc/tattoo_tribal_arm_upper_r_front.png",
+   "pos": [
+    97,
+    478
+   ],
+   "size": [
+    33,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_rose",
+   "anchor": "neck_side_r",
+   "view": "front",
+   "file": "acc/tattoo_rose_neck_side_r_front.png",
+   "pos": [
+    208,
+    306
+   ],
+   "size": [
+    44,
+    66
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/tattoo_rose_neck_side_r_front_street.png"
+  },
+  {
+   "item": "tattoo_arm",
+   "anchor": "forearm_r",
+   "view": "front",
+   "file": "acc/tattoo_arm_forearm_r_front.png",
+   "pos": [
+    65,
+    644
+   ],
+   "size": [
+    38,
+    110
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "watch",
+   "anchor": "wrist_l",
+   "view": "front",
+   "file": "acc/watch_wrist_l_front.png",
+   "pos": [
+    388,
+    768
+   ],
+   "size": [
+    55,
+    38
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "smartwatch",
+   "anchor": "wrist_l",
+   "view": "front",
+   "file": "acc/smartwatch_wrist_l_front.png",
+   "pos": [
+    388,
+    757
+   ],
+   "size": [
+    55,
+    60
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "bracelet",
+   "anchor": "wrist_l",
+   "view": "front",
+   "file": "acc/bracelet_wrist_l_front.png",
+   "pos": [
+    388,
+    776
+   ],
+   "size": [
+    55,
+    38
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "rosary",
+   "anchor": "wrist_l",
+   "view": "front",
+   "file": "acc/rosary_wrist_l_front.png",
+   "pos": [
+    388,
+    776
+   ],
+   "size": [
+    55,
+    50
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "medalert",
+   "anchor": "wrist_l",
+   "view": "front",
+   "file": "acc/medalert_wrist_l_front.png",
+   "pos": [
+    388,
+    765
+   ],
+   "size": [
+    55,
+    44
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "anklet",
+   "anchor": "ankle_l",
+   "view": "front",
+   "file": "acc/anklet_ankle_l_front.png",
+   "pos": [
+    266,
+    1390
+   ],
+   "size": [
+    66,
+    28
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "ring",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/ring_hand_l_front.png",
+   "pos": [
+    371,
+    864
+   ],
+   "size": [
+    33,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "couplering",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/couplering_hand_l_front.png",
+   "pos": [
+    371,
+    869
+   ],
+   "size": [
+    33,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "magnail",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/magnail_hand_l_front.png",
+   "pos": [
+    381,
+    908
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_ear_l_front.png",
+   "pos": [
+    320,
+    226
+   ],
+   "size": [
+    33,
+    38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earcuff",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earcuff_ear_l_front.png",
+   "pos": [
+    323,
+    202
+   ],
+   "size": [
+    28,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "cartilage",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/cartilage_ear_l_front.png",
+   "pos": [
+    325,
+    194
+   ],
+   "size": [
+    22,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "hearingaid",
+   "anchor": "ear_back_l",
+   "view": "front",
+   "file": "acc/hearingaid_ear_back_l_front.png",
+   "pos": [
+    327,
+    184
+   ],
+   "size": [
+    28,
+    33
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "bobbypin",
+   "anchor": "hair_side_l",
+   "view": "front",
+   "file": "acc/bobbypin_hair_side_l_front.png",
+   "pos": [
+    308,
+    140
+   ],
+   "size": [
+    50,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "snapclip",
+   "anchor": "hair_side_l",
+   "view": "front",
+   "file": "acc/snapclip_hair_side_l_front.png",
+   "pos": [
+    307,
+    129
+   ],
+   "size": [
+    55,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pearlpin",
+   "anchor": "hair_side_l",
+   "view": "front",
+   "file": "acc/pearlpin_hair_side_l_front.png",
+   "pos": [
+    303,
+    121
+   ],
+   "size": [
+    60,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "nicotine",
+   "anchor": "arm_upper_l",
+   "view": "front",
+   "file": "acc/nicotine_arm_upper_l_front.png",
+   "pos": [
+    355,
+    491
+   ],
+   "size": [
+    38,
+    38
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "pocketphone",
+   "anchor": "hip_l",
+   "view": "front",
+   "file": "acc/pocketphone_hip_l_front.png",
+   "pos": [
+    306,
+    730
+   ],
+   "size": [
+    60,
+    60
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_l",
+   "view": "front",
+   "file": "acc/tattoo_tribal_arm_upper_l_front.png",
+   "pos": [
+    361,
+    467
+   ],
+   "size": [
+    28,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_rose",
+   "anchor": "neck_side_l",
+   "view": "front",
+   "file": "acc/tattoo_rose_neck_side_l_front.png",
+   "pos": [
+    233,
+    306
+   ],
+   "size": [
+    44,
+    66
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/tattoo_rose_neck_side_l_front_street.png"
+  },
+  {
+   "item": "tattoo_arm",
+   "anchor": "forearm_l",
+   "view": "front",
+   "file": "acc/tattoo_arm_forearm_l_front.png",
+   "pos": [
+    374,
+    625
+   ],
+   "size": [
+    38,
+    110
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "headband",
+   "anchor": "head_top",
+   "view": "front",
+   "file": "acc/headband_head_top_front.png",
+   "pos": [
+    123,
+    73
+   ],
+   "size": [
+    236,
+    66
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "glasses",
+   "anchor": "face",
+   "view": "front",
+   "file": "acc/glasses_face_front.png",
+   "pos": [
+    163,
+    181
+   ],
+   "size": [
+    160,
+    44
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "glasses_round",
+   "anchor": "face",
+   "view": "front",
+   "file": "acc/glasses_round_face_front.png",
+   "pos": [
+    163,
+    170
+   ],
+   "size": [
+    160,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "glasses_horn",
+   "anchor": "face",
+   "view": "front",
+   "file": "acc/glasses_horn_face_front.png",
+   "pos": [
+    163,
+    181
+   ],
+   "size": [
+    160,
+    44
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "glasses_aviator",
+   "anchor": "face",
+   "view": "front",
+   "file": "acc/glasses_aviator_face_front.png",
+   "pos": [
+    163,
+    181
+   ],
+   "size": [
+    160,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "maglash",
+   "anchor": "eyes",
+   "view": "front",
+   "file": "acc/maglash_eyes_front.png",
+   "pos": [
+    163,
+    175
+   ],
+   "size": [
+    160,
+    16
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "nosepierce",
+   "anchor": "nose",
+   "view": "front",
+   "file": "acc/nosepierce_nose_front.png",
+   "pos": [
+    244,
+    239
+   ],
+   "size": [
+    11,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "browpierce",
+   "anchor": "brow",
+   "view": "front",
+   "file": "acc/browpierce_brow_front.png",
+   "pos": [
+    292,
+    158
+   ],
+   "size": [
+    11,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "lippierce",
+   "anchor": "lip",
+   "view": "front",
+   "file": "acc/lippierce_lip_front.png",
+   "pos": [
+    240,
+    264
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "necklace",
+   "anchor": "neck",
+   "view": "front",
+   "file": "acc/necklace_neck_front.png",
+   "pos": [
+    201,
+    343
+   ],
+   "size": [
+    82,
+    60
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "choker",
+   "anchor": "neck",
+   "view": "front",
+   "file": "acc/choker_neck_front.png",
+   "pos": [
+    215,
+    317
+   ],
+   "size": [
+    55,
+    38
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/choker_neck_front_street.png"
+  },
+  {
+   "item": "cross",
+   "anchor": "neck",
+   "view": "front",
+   "file": "acc/cross_neck_front.png",
+   "pos": [
+    201,
+    343
+   ],
+   "size": [
+    82,
+    72
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "navelpierce",
+   "anchor": "belly",
+   "view": "front",
+   "file": "acc/navelpierce_belly_front.png",
+   "pos": [
+    229,
+    631
+   ],
+   "size": [
+    28,
+    38
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "insulinpump",
+   "anchor": "belly",
+   "view": "front",
+   "file": "acc/insulinpump_belly_front.png",
+   "pos": [
+    149,
+    641
+   ],
+   "size": [
+    77,
+    82
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "ecgpad",
+   "anchor": "chest",
+   "view": "front",
+   "file": "acc/ecgpad_chest_front.png",
+   "pos": [
+    157,
+    409
+   ],
+   "size": [
+    165,
+    176
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_swallow",
+   "anchor": "chest",
+   "view": "front",
+   "file": "acc/tattoo_swallow_chest_front.png",
+   "pos": [
+    136,
+    372
+   ],
+   "size": [
+    192,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "watch",
+   "anchor": "wrist_r",
+   "view": "back",
+   "file": "acc/watch_wrist_r_back.png",
+   "pos": [
+    391,
+    779
+   ],
+   "size": [
+    50,
+    28
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "smartwatch",
+   "anchor": "wrist_r",
+   "view": "back",
+   "file": "acc/smartwatch_wrist_r_back.png",
+   "pos": [
+    391,
+    779
+   ],
+   "size": [
+    50,
+    28
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "bracelet",
+   "anchor": "wrist_r",
+   "view": "back",
+   "file": "acc/bracelet_wrist_r_back.png",
+   "pos": [
+    391,
+    782
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "rosary",
+   "anchor": "wrist_r",
+   "view": "back",
+   "file": "acc/rosary_wrist_r_back.png",
+   "pos": [
+    391,
+    782
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "medalert",
+   "anchor": "wrist_r",
+   "view": "back",
+   "file": "acc/medalert_wrist_r_back.png",
+   "pos": [
+    391,
+    782
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "anklet",
+   "anchor": "ankle_r",
+   "view": "back",
+   "file": "acc/anklet_ankle_r_back.png",
+   "pos": [
+    264,
+    1420
+   ],
+   "size": [
+    60,
+    16
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "ring",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/ring_hand_r_back.png",
+   "pos": [
+    384,
+    864
+   ],
+   "size": [
+    33,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "part"
+   },
+   "file_gown": "acc/ring_hand_r_back_gown.png"
+  },
+  {
+   "item": "couplering",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/couplering_hand_r_back.png",
+   "pos": [
+    384,
+    869
+   ],
+   "size": [
+    33,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "part"
+   },
+   "file_gown": "acc/couplering_hand_r_back_gown.png"
+  },
+  {
+   "item": "magnail",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/magnail_hand_r_back.png",
+   "pos": [
+    392,
+    908
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_ear_r_back.png",
+   "pos": [
+    314,
+    236
+   ],
+   "size": [
+    33,
+    38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earcuff",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earcuff_ear_r_back.png",
+   "pos": [
+    317,
+    212
+   ],
+   "size": [
+    28,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "cartilage",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/cartilage_ear_r_back.png",
+   "pos": [
+    319,
+    203
+   ],
+   "size": [
+    22,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "hearingaid",
+   "anchor": "ear_back_r",
+   "view": "back",
+   "file": "acc/hearingaid_ear_back_r_back.png",
+   "pos": [
+    330,
+    193
+   ],
+   "size": [
+    22,
+    50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "bobbypin",
+   "anchor": "hair_side_r",
+   "view": "back",
+   "file": "acc/bobbypin_hair_side_r_back.png",
+   "pos": [
+    282,
+    172
+   ],
+   "size": [
+    50,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "snapclip",
+   "anchor": "hair_side_r",
+   "view": "back",
+   "file": "acc/snapclip_hair_side_r_back.png",
+   "pos": [
+    277,
+    163
+   ],
+   "size": [
+    55,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pearlpin",
+   "anchor": "hair_side_r",
+   "view": "back",
+   "file": "acc/pearlpin_hair_side_r_back.png",
+   "pos": [
+    277,
+    166
+   ],
+   "size": [
+    60,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "cgm",
+   "anchor": "arm_upper_r",
+   "view": "back",
+   "file": "acc/cgm_arm_upper_r_back.png",
+   "pos": [
+    342,
+    483
+   ],
+   "size": [
+    50,
+    50
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_r",
+   "view": "back",
+   "file": "acc/tattoo_tribal_arm_upper_r_back.png",
+   "pos": [
+    343,
+    470
+   ],
+   "size": [
+    44,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_snake",
+   "anchor": "calf_r",
+   "view": "back",
+   "file": "acc/tattoo_snake_calf_r_back.png",
+   "pos": [
+    286,
+    1136
+   ],
+   "size": [
+    38,
+    132
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_arm",
+   "anchor": "forearm_r",
+   "view": "back",
+   "file": "acc/tattoo_arm_forearm_r_back.png",
+   "pos": [
+    374,
+    629
+   ],
+   "size": [
+    38,
+    110
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "part"
+   },
+   "file_gown": "acc/tattoo_arm_forearm_r_back_gown.png"
+  },
+  {
+   "item": "watch",
+   "anchor": "wrist_l",
+   "view": "back",
+   "file": "acc/watch_wrist_l_back.png",
+   "pos": [
+    46,
+    778
+   ],
+   "size": [
+    50,
+    28
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "smartwatch",
+   "anchor": "wrist_l",
+   "view": "back",
+   "file": "acc/smartwatch_wrist_l_back.png",
+   "pos": [
+    46,
+    778
+   ],
+   "size": [
+    50,
+    28
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "bracelet",
+   "anchor": "wrist_l",
+   "view": "back",
+   "file": "acc/bracelet_wrist_l_back.png",
+   "pos": [
+    46,
+    781
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "rosary",
+   "anchor": "wrist_l",
+   "view": "back",
+   "file": "acc/rosary_wrist_l_back.png",
+   "pos": [
+    46,
+    781
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "medalert",
+   "anchor": "wrist_l",
+   "view": "back",
+   "file": "acc/medalert_wrist_l_back.png",
+   "pos": [
+    46,
+    781
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "anklet",
+   "anchor": "ankle_l",
+   "view": "back",
+   "file": "acc/anklet_ankle_l_back.png",
+   "pos": [
+    162,
+    1420
+   ],
+   "size": [
+    60,
+    16
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "ring",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/ring_hand_l_back.png",
+   "pos": [
+    33,
+    864
+   ],
+   "size": [
+    44,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "couplering",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/couplering_hand_l_back.png",
+   "pos": [
+    33,
+    869
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "magnail",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/magnail_hand_l_back.png",
+   "pos": [
+    68,
+    908
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_ear_l_back.png",
+   "pos": [
+    135,
+    236
+   ],
+   "size": [
+    33,
+    38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earcuff",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earcuff_ear_l_back.png",
+   "pos": [
+    137,
+    212
+   ],
+   "size": [
+    28,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "cartilage",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/cartilage_ear_l_back.png",
+   "pos": [
+    141,
+    203
+   ],
+   "size": [
+    22,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "hearingaid",
+   "anchor": "ear_back_l",
+   "view": "back",
+   "file": "acc/hearingaid_ear_back_l_back.png",
+   "pos": [
+    130,
+    193
+   ],
+   "size": [
+    22,
+    50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "bobbypin",
+   "anchor": "hair_side_l",
+   "view": "back",
+   "file": "acc/bobbypin_hair_side_l_back.png",
+   "pos": [
+    150,
+    172
+   ],
+   "size": [
+    50,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "snapclip",
+   "anchor": "hair_side_l",
+   "view": "back",
+   "file": "acc/snapclip_hair_side_l_back.png",
+   "pos": [
+    145,
+    163
+   ],
+   "size": [
+    55,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pearlpin",
+   "anchor": "hair_side_l",
+   "view": "back",
+   "file": "acc/pearlpin_hair_side_l_back.png",
+   "pos": [
+    145,
+    166
+   ],
+   "size": [
+    60,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "cgm",
+   "anchor": "arm_upper_l",
+   "view": "back",
+   "file": "acc/cgm_arm_upper_l_back.png",
+   "pos": [
+    93,
+    483
+   ],
+   "size": [
+    50,
+    50
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_tribal",
+   "anchor": "arm_upper_l",
+   "view": "back",
+   "file": "acc/tattoo_tribal_arm_upper_l_back.png",
+   "pos": [
+    96,
+    469
+   ],
+   "size": [
+    44,
+    55
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_snake",
+   "anchor": "calf_l",
+   "view": "back",
+   "file": "acc/tattoo_snake_calf_l_back.png",
+   "pos": [
+    162,
+    1136
+   ],
+   "size": [
+    38,
+    132
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_arm",
+   "anchor": "forearm_l",
+   "view": "back",
+   "file": "acc/tattoo_arm_forearm_l_back.png",
+   "pos": [
+    73,
+    629
+   ],
+   "size": [
+    38,
+    110
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "headband",
+   "anchor": "head_top",
+   "view": "back",
+   "file": "acc/headband_head_top_back.png",
+   "pos": [
+    123,
+    89
+   ],
+   "size": [
+    236,
+    66
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "necklace",
+   "anchor": "neck",
+   "view": "back",
+   "file": "acc/necklace_neck_back.png",
+   "pos": [
+    212,
+    329
+   ],
+   "size": [
+    60,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "cross",
+   "anchor": "neck",
+   "view": "back",
+   "file": "acc/cross_neck_back.png",
+   "pos": [
+    212,
+    329
+   ],
+   "size": [
+    60,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "hairclaw",
+   "anchor": "hair_back",
+   "view": "back",
+   "file": "acc/hairclaw_hair_back_back.png",
+   "pos": [
+    201,
+    141
+   ],
+   "size": [
+    82,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "fentanyl",
+   "anchor": "back_upper",
+   "view": "back",
+   "file": "acc/fentanyl_back_upper_back.png",
+   "pos": [
+    186,
+    439
+   ],
+   "size": [
+    66,
+    50
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "magtherapy",
+   "anchor": "back_upper",
+   "view": "back",
+   "file": "acc/magtherapy_back_upper_back.png",
+   "pos": [
+    185,
+    416
+   ],
+   "size": [
+    116,
+    38
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_back",
+   "anchor": "back_upper",
+   "view": "back",
+   "file": "acc/tattoo_back_back_upper_back.png",
+   "pos": [
+    168,
+    361
+   ],
+   "size": [
+    148,
+    165
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  }
+ ]
+}

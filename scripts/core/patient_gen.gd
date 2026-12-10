@@ -7,7 +7,8 @@ const SIDES := {"r": "우", "l": "좌"}
 
 
 ## char_tag 를 주면 그 캐릭터로 고정 (점검·스크린샷용)
-static func make(seed_value: int, day: int, stage: int, weird := false, char_tag := "") -> Dictionary:
+## cast: 그날 나올 수 있는 캐릭터 수 (DB.cast_size). -1 이면 전부
+static func make(seed_value: int, day: int, stage: int, weird := false, char_tag := "", cast := -1) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var p := {
@@ -18,7 +19,7 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		"vendor": {"need": false, "ok": false, "called": false, "say": ""},
 	}
 	# 이상한 캐릭터는 사용자가 준 후드 쓴 그림(특별 세트)으로만 나옵니다.
-	_appearance(p, rng, CharLib.WEIRD_TAG if weird else char_tag)
+	_appearance(p, rng, CharLib.WEIRD_TAG if weird else char_tag, cast)
 	if weird:
 		_weird(p, rng)
 		return p
@@ -53,10 +54,10 @@ static func _pick(arr: Array, rng: RandomNumberGenerator):
 
 # ------------------------------------------------------------------ 외모
 
-static func _appearance(p: Dictionary, rng: RandomNumberGenerator, char_tag := "") -> void:
+static func _appearance(p: Dictionary, rng: RandomNumberGenerator, char_tag := "", cast := -1) -> void:
 	# 환자 그림은 캐릭터 세트(assets/characters)에서 고릅니다.
 	# 캐릭터의 이름·나이·성별만 물려받고, 나머지 차트 정보는 매번 새로 뽑습니다.
-	var cs := CharLib.pick(rng)
+	var cs := CharLib.pick(rng, cast)
 	if char_tag != "" and not CharLib.get_set(char_tag).is_empty():
 		cs = CharLib.get_set(char_tag)
 	p["char"] = str(cs.get("tag", ""))

@@ -53,14 +53,14 @@ RX = re.compile(r"^(\d{1,3})_([^_]+)_(\d{1,3})_(%s)_(%s)(?:[ _\-]*\(?(\d+)\)?)?\
 
 SURNAMES = ["김", "김", "김", "이", "이", "박", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "전", "고", "문", "양", "손", "배", "백", "허", "남", "심", "노", "하", "곽", "성", "차", "주", "우", "구", "민", "진", "나", "엄", "원", "천", "방", "공"]
 GIVEN = {
-    ("M", 0): ["지호", "서준", "하준", "도윤", "시우", "은우", "예준", "주원", "이준", "건우", "유준", "선우", "로운", "지안", "하람", "태오"],
-    ("F", 0): ["서아", "지안", "하린", "서윤", "지유", "아린", "수아", "예린", "다은", "채원", "나은", "소율", "하은", "유나", "시아", "지아"],
-    ("M", 20): ["도현", "민재", "현우", "지훈", "성민", "준영", "태윤", "승현", "동욱", "재원", "민규", "우진", "정우", "세훈", "진혁", "상우"],
-    ("F", 20): ["하윤", "세아", "지민", "수빈", "유진", "예지", "소연", "다인", "혜원", "민서", "지은", "보람", "나연", "아름", "가영", "채린"],
-    ("M", 40): ["태식", "상훈", "정호", "영수", "성호", "재석", "동현", "기철", "창민", "병훈", "용준", "경수", "진수", "철민", "형석", "남규"],
-    ("F", 40): ["미란", "은정", "미경", "현주", "지영", "경희", "선영", "혜진", "수정", "은숙", "미숙", "정아", "희정", "윤희", "명희", "소영"],
-    ("M", 60): ["영호", "상철", "병철", "광수", "종수", "만식", "영식", "정수", "갑수", "덕배", "춘식", "봉수", "기태", "성태", "용식", "판석"],
-    ("F", 60): ["순례", "영희", "순자", "경자", "정숙", "말순", "옥순", "춘자", "영자", "복순", "금순", "정자", "명자", "점순", "분이", "막례"],
+    ("M", 0): ["지호", "서준", "하준", "도윤", "시우", "은우", "예준", "주원", "이준", "건우", "유준", "선우", "로운", "지안", "하람", "태오", "시윤", "준서", "민준", "우주", "도하", "이안"],
+    ("F", 0): ["서아", "지안", "하린", "서윤", "지유", "아린", "수아", "예린", "다은", "채원", "나은", "소율", "하은", "유나", "시아", "지아", "서연", "윤서", "다온", "채아", "로아", "이서"],
+    ("M", 20): ["도현", "민재", "현우", "지훈", "성민", "준영", "태윤", "승현", "동욱", "재원", "민규", "우진", "정우", "세훈", "진혁", "상우", "준호", "현석", "태민", "지성", "승우", "영민", "준혁", "동훈", "성훈", "재현", "민혁", "한결", "규현", "석진"],
+    ("F", 20): ["하윤", "세아", "지민", "수빈", "유진", "예지", "소연", "다인", "혜원", "민서", "지은", "보람", "나연", "아름", "가영", "채린", "수진", "지현", "은비", "서현", "예원", "민지", "하나", "유리", "다솜", "슬기", "주희", "연우", "가은", "소희"],
+    ("M", 40): ["태식", "상훈", "정호", "영수", "성호", "재석", "동현", "기철", "창민", "병훈", "용준", "경수", "진수", "철민", "형석", "남규", "대호", "명수", "승철", "종민", "인호", "현철", "봉길", "재훈", "석호", "광민"],
+    ("F", 40): ["미란", "은정", "미경", "현주", "지영", "경희", "선영", "혜진", "수정", "은숙", "미숙", "정아", "희정", "윤희", "명희", "소영", "숙희", "영미", "미정", "인숙", "현숙", "은주", "경숙", "혜숙", "선희", "미화"],
+    ("M", 60): ["영호", "상철", "병철", "광수", "종수", "만식", "영식", "정수", "갑수", "덕배", "춘식", "봉수", "기태", "성태", "용식", "판석", "칠복", "태호", "만수", "삼식", "길수", "상만"],
+    ("F", 60): ["순례", "영희", "순자", "경자", "정숙", "말순", "옥순", "춘자", "영자", "복순", "금순", "정자", "명자", "점순", "분이", "막례", "순덕", "말자", "봉순", "길례", "옥자", "순임"],
 }
 
 
@@ -82,9 +82,21 @@ def load_roster():
     return r
 
 
-def save_roster(r):
+def save_roster(r, only=None):
+    """only 를 주면 그 번호만 디스크의 기록에 합쳐 씀 (여러 개를 --only 로 나눠 동시에 돌려도 서로 덮어쓰지 않게)."""
+    import fcntl
     os.makedirs(SOURCE, exist_ok=True)
-    json.dump(dict(sorted(r.items())), open(ROSTER, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    with open(ROSTER + ".lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        cur = json.load(open(ROSTER, encoding="utf-8")) if (only is not None and os.path.exists(ROSTER)) else {}
+        if only is None:
+            cur = r
+        else:
+            for k in only:
+                cur[k] = r[k]
+        tmp = ROSTER + ".tmp"
+        json.dump(dict(sorted(cur.items())), open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        os.replace(tmp, ROSTER)
 
 
 def make_name(cid, sex, age, roster):
@@ -267,7 +279,7 @@ def main():
         res.update(height=info["height_range"], bmi=info["bmi"], acc=len(info["accessories"]))
         res["status"] = "적용" if not res["warn"] else "적용 (확인 필요 %d)" % len(res["warn"])
         roster[cid] = {"name": name, "sex": sex, "age": age, "built": dg}
-        save_roster(roster)
+        save_roster(roster, [cid])
         done_tags.append(tag)
 
     if done_tags:
@@ -281,6 +293,10 @@ def main():
                 if f.endswith(".import") and not os.path.exists(os.path.join(base, f[:-7])):
                     os.remove(os.path.join(base, f))
         subprocess.run(["godot", "--headless", "--import"], cwd=ROOT, capture_output=True, text=True, timeout=1200)
+        # 옷 그림은 손실 압축으로 (용량: 한 명 약 3MB → 0.3MB). 설정이 바뀐 게 있으면 한 번 더 가져오기
+        cs = subprocess.run([sys.executable, os.path.join(HERE, "char_import_settings.py")], capture_output=True, text=True)
+        if "바꾼 설정: 0" not in cs.stdout:
+            subprocess.run(["godot", "--headless", "--import"], cwd=ROOT, capture_output=True, text=True, timeout=1200)
         st = subprocess.run(["godot", "--headless", "--", "--selftest"], cwd=ROOT, capture_output=True, text=True, timeout=600)
         lines = [ln for ln in st.stdout.splitlines() if ln.startswith("SELFTEST") or "없음" in ln or "안 맞는" in ln or "태어나기 전" in ln]
         godot = "\n".join(lines) or "selftest 결과를 읽지 못했습니다"

@@ -31,6 +31,7 @@ var mag: Control   # 돋보기 도구 (트레이에서 끌어 씀)
 var phone: TextureRect     # 장비회사 콜: 사용자가 준 스마트폰(통화 중) 그림이 아래에서 올라옴
 var phone_ring := -1.0     # 신호가 가는 동안(초). 이 동안 폰이 진동
 var phone_tw: Tween
+var phone_bubble: Label   # 장비회사 직원 말: 폰 바로 위 말풍선 (2026-12-10 사용자)
 const PHONE_TEX := preload("res://assets/tools/phone_call.png")
 
 var p := {}
@@ -73,6 +74,10 @@ func _ready() -> void:
 	phone.position = _phone_pos(false)
 	phone.visible = false
 	add_child(phone)
+	phone_bubble = UI.label(null, "", 17, UI.INK)
+	phone_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phone_bubble.visible = false
+	add_child(phone_bubble)
 	_build_hud()
 	# 촬영 중에는 보드판과 정보창이 그늘져 어두워짐 (2026-12-09 사용자)
 	dim = Control.new()
@@ -405,6 +410,46 @@ func _phone_pos(shown: bool) -> Vector2:
 	return Vector2(x, 720.0 - phone.size.y - 14.0 if shown else 732.0)
 
 
+## 폰 위 말풍선. 폰이 올라와 있는 동안만 보임
+func _phone_say(text: String, col: Color) -> void:
+	phone_bubble.text = _wrap(text, 22)
+	phone_bubble.add_theme_color_override("font_color", UI.INK)
+	var bg := UI.box(Color.WHITE, col, 3, 2)
+	bg.content_margin_left = 10
+	bg.content_margin_right = 10
+	bg.content_margin_top = 6
+	bg.content_margin_bottom = 6
+	phone_bubble.add_theme_stylebox_override("normal", bg)
+	phone_bubble.size = Vector2.ZERO
+	phone_bubble.reset_size()
+	phone_bubble.visible = true
+	_place_phone_bubble()
+
+
+## 띄어쓰기 기준으로 한 줄 n 글자 안쪽에서 줄바꿈
+func _wrap(text: String, n: int) -> String:
+	var out := []
+	var line := ""
+	for word in text.split(" "):
+		if line != "" and (line + " " + word).length() > n:
+			out.append(line)
+			line = word
+		else:
+			line = word if line == "" else line + " " + word
+	if line != "":
+		out.append(line)
+	return "\n".join(out)
+
+
+func _place_phone_bubble() -> void:
+	if not phone_bubble.visible:
+		return
+	var sz := phone_bubble.size
+	var x: float = phone.position.x + phone.size.x * 0.5 - sz.x * 0.5
+	x = clampf(x, float(STAGE_W) - 60.0, 1276.0 - sz.x)
+	phone_bubble.position = Vector2(x, phone.position.y - sz.y - 10.0)
+
+
 func _phone_up() -> void:
 	if phone_tw:
 		phone_tw.kill()
@@ -414,19 +459,24 @@ func _phone_up() -> void:
 	phone.position = _phone_pos(false)
 	phone_ring = 0.0
 	phone_tw = phone.create_tween()
-	phone_tw.tween_property(phone, "position", _phone_pos(true), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	phone_tw.tween_property(phone, "position", _phone_pos(true), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	phone_bubble.visible = false
+	phone_tw.tween_callback(func(): _phone_say("뚜르르…", UI.MUTED))
 
 
 func _phone_down(after := 0.0) -> void:
 	phone_ring = -1.0
 	if phone == null or not phone.visible:
 		return
+	if after <= 0.0:
+		phone_bubble.visible = false
 	if phone_tw:
 		phone_tw.kill()
 	phone.rotation = 0.0
 	phone_tw = phone.create_tween()
 	phone_tw.tween_interval(after)
-	phone_tw.tween_property(phone, "position", _phone_pos(false), 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	phone_tw.tween_callback(func(): phone_bubble.visible = false)
+	phone_tw.tween_property(phone, "position", _phone_pos(false), 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	phone_tw.tween_callback(func(): phone.visible = false)
 
 
@@ -435,18 +485,20 @@ func _vendor_answer(who: Dictionary) -> void:
 		return          # 통화 중에 근무가 끝났거나 환자가 바뀜
 	busy = false
 	phone_ring = -1.0
-	_phone_down(2.2)
+	phone.rotation = 0.0
 	var v: Dictionary = p.get("vendor", {})
 	if v.get("need", false):
 		v["called"] = true
 		var ok: bool = v.get("ok", false)
 		board.set_vendor_result("콜: 촬영 가능" if ok else "콜: 촬영 불가")
-		toast("장비회사: " + str(v.get("say", "")), UI.TEAL_D if ok else UI.RED_D, 4.5)
+		_phone_say("장비회사: " + str(v.get("say", "")), UI.TEAL_D if ok else UI.RED_D)
+		_phone_down(4.5)
 		Sfx.play("page")
 	else:
 		p["vendor_none"] = true
 		board.set_vendor_result("콜: 해당 없음")
-		toast("장비회사: " + DB.VENDOR_NONE_LINES[randi() % DB.VENDOR_NONE_LINES.size()], UI.MUTED, 3.0)
+		_phone_say("장비회사: " + DB.VENDOR_NONE_LINES[randi() % DB.VENDOR_NONE_LINES.size()], UI.MUTED)
+		_phone_down(3.0)
 		Sfx.play("buzz", 1.2, -8.0)
 
 
@@ -623,6 +675,8 @@ func _process(delta: float) -> void:
 		else:
 			save_icon.text = "▣"
 			save_icon.add_theme_color_override("font_color", UI.TEAL_D if save_flash > 0 else UI.MUTED)
+	if phone.visible:
+		_place_phone_bubble()
 	if phone_ring >= 0.0:
 		# 신호음에 맞춰 부르르 (0.1·0.8·1.5초에 한 번씩 0.35초)
 		phone_ring += delta

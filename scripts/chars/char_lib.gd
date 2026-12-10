@@ -66,12 +66,41 @@ static func get_set(tag: String) -> Dictionary:
 	return _sets.get(tag, {})
 
 
-## 시드로 캐릭터 한 명 고르기
-static func pick(rng: RandomNumberGenerator) -> Dictionary:
+## 시드로 캐릭터 한 명 고르기. cast > 0 이면 DB.CAST_ORDER 앞에서 cast 명 안에서만 고름 (그날 나올 수 있는 얼굴들)
+static func pick(rng: RandomNumberGenerator, cast := -1) -> Dictionary:
 	_ensure()
-	if _tags.is_empty():
+	var pool := cast_pool(cast)
+	if pool.is_empty():
 		return {}
-	return _sets[_tags[rng.randi_range(0, _tags.size() - 1)]]
+	return _sets[pool[rng.randi_range(0, pool.size() - 1)]]
+
+
+## 번호 -> 태그 ("01" -> "01_서하윤_22")
+static func tag_of(cid: String) -> String:
+	_ensure()
+	for t in _tags:
+		if str(t).begins_with(cid + "_"):
+			return str(t)
+	return ""
+
+
+static var _pools := {}
+
+static func cast_pool(cast := -1) -> Array:
+	_ensure()
+	if cast <= 0:
+		return _tags
+	if _pools.has(cast):
+		return _pools[cast]
+	var pool := []
+	for i in mini(cast, DB.CAST_ORDER.size()):
+		var t := tag_of(str(DB.CAST_ORDER[i]))
+		if t != "":
+			pool.append(t)
+	if pool.is_empty():
+		pool = _tags      # 순서표에 있는 캐릭터가 아직 하나도 없으면 전부에서
+	_pools[cast] = pool
+	return pool
 
 
 ## 이 캐릭터 그림에 그 자리의 그 액세서리가 준비되어 있는지
