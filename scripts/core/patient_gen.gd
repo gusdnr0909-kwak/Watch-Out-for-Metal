@@ -162,7 +162,7 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 	var n := rng.randi_range(c[0], c[1])
 	var used := {}
 	# 틀니: 50대 이상만. 그림에도 차트에도 없고, 입이 3초마다 꾸물거립니다 (2026-12-09 사용자)
-	if int(p["age"]) >= DB.DENTURE_MIN_AGE and rng.randf() < DB.DENTURE_CHANCE:
+	if stage >= DB.DENTURE_STAGE and int(p["age"]) >= DB.DENTURE_MIN_AGE and rng.randf() < DB.DENTURE_CHANCE:
 		p["items"].append({"kind": "item", "id": "denture", "name": "틀니", "anchor": "lip", "layer": "outer",
 			"destroy": "projectile", "action": "remove", "removed": false, "hidden": true})
 		used["lip"] = true
@@ -322,7 +322,6 @@ static func _passive_pool(p: Dictionary, stage: int) -> Array:
 
 
 static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, refer: bool, fake := false) -> void:
-	_vctx(p, "passive")
 	var pool := _passive_pool(p, stage)
 	var safe_pool := []
 	for imp in pool:
@@ -357,6 +356,12 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 				has_card = false
 	if imp.get("refer", false):
 		has_card = false
+	# 장비회사가 콜에서 이 이식물을 이름으로 언급 (첫 번째 수동 이식물 기준)
+	if str(p.get("vendor_ctx", "none")) != "passive" and _vrank(p, "passive"):
+		p["vendor_dev"] = imp["name"]
+		p["vendor_dev_id"] = imp["id"]
+		p["vendor_card"] = has_card
+	_vctx(p, "passive")
 	var card := {}
 	if has_card:
 		card = {"holder": p["name"], "birth": p["birth"], "device": imp["name"], "model": model, "label": label,
@@ -420,13 +425,26 @@ static func _add_active(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	p["important"].append(line)
 	if imp.get("card", false) and label == "MR Conditional" and DB.VENDOR_LINES.has(imp["id"]):
 		var ok := rng.randf() < DB.VENDOR_OK_CHANCE
-		var lines: Array = DB.VENDOR_LINES[imp["id"]]["ok" if ok else "no"]
+		var lines: Array = []
+		for l in DB.VENDOR_LINES[imp["id"]]["ok" if ok else "no"]:
+			# "[머리 말고]" = 머리 MRI 가 아닐 때만 맞는 말 (2026-12-10 사용자: 장비회사 대답이 상황과 안 맞음)
+			var t := str(l)
+			if t.ends_with("[머리 말고]"):
+				if str(p.get("exam_anchor", "")) == "head":
+					continue
+				t = t.trim_suffix(" [머리 말고]")
+			lines.append(t)
 		p["vendor"] = {"need": true, "ok": ok, "called": false, "device": imp["name"], "say": _pick(lines, rng)}
 		if not ok:
 			_add_reason(p, line, imp["anchor"], "explode", "장비회사 확인: 촬영 불가")
 		return
 	_vctx(p, "unsafe" if imp.get("card", false) else "leads")
 	_add_reason(p, line, imp["anchor"], "explode", "전기 이식기기")
+
+
+static func _vrank(p: Dictionary, k: String) -> bool:
+	var rank := {"none": 0, "foreign": 1, "passive": 2, "leads": 3, "unsafe": 3}
+	return int(rank.get(k, 0)) > int(rank.get(str(p.get("vendor_ctx", "none")), 0))
 
 
 ## 콜이 필요 없는 환자에게 장비회사가 할 말의 상황 (전기기기 > 이식물 > 파편 순으로 우선)

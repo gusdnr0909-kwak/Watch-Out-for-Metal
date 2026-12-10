@@ -217,8 +217,10 @@ def _span_at(mask_row, cx, tol=3):
     return None
 
 
-def detect(a, view, ref=None):
-    """신체 그림 한 장에서 기준점을 찾습니다. 좌우는 화면 기준(sl/sr)으로 찾은 뒤 캐릭터 기준(l/r)으로 바꿉니다."""
+def detect(a, view, ref=None, hint=None):
+    """신체 그림 한 장에서 기준점을 찾습니다. 좌우는 화면 기준(sl/sr)으로 찾은 뒤 캐릭터 기준(l/r)으로 바꿉니다.
+    hint {"chin_y": y}: 얼굴 살색이 머리카락·목과 붙어 자동으로 턱을 못 찾는 캐릭터용 (landmarks_override.json 의 "hint")."""
+    hint = hint or {}
     H, W = a.shape[:2]
     m = a[:, :, 3] > 0
     sk = skin_mask(a)
@@ -242,6 +244,23 @@ def detect(a, view, ref=None):
 
     # ---- 머리·목
     face = _face_component(sk, cx, top, h) if view == "front" else None
+    if view == "front" and hint.get("chin_y"):
+        # 턱 높이를 알려 준 경우: 턱 바로 위 가운데 살색이 속한 덩어리를 얼굴로, 턱 아래는 잘라 냄
+        cy_ = int(hint["chin_y"])
+        lab_, _k = ndimage.label(sk)
+        pick = 0
+        for dy in range(4, 60, 2):
+            for dx in (0, -6, 6, -12, 12):
+                v_ = lab_[cy_ - dy, int(cx) + dx]
+                if v_:
+                    pick = v_
+                    break
+            if pick:
+                break
+        if pick:
+            face = lab_ == pick
+            face[cy_:, :] = False
+            face[:top, :] = False
     face_span = None
     if face is not None:
         # 정면: 얼굴 살색 덩어리(턱선·머리카락으로 둘러싸인 곳)를 기준으로 턱과 목을 찾음 → 키·체형·머리 크기와 무관
@@ -930,7 +949,11 @@ def main():
                 shutil.copyfile(srcs[(o, v)], dst)
 
     set_tone(imgs[("body", "front")])
-    lms = {"front": detect(imgs[("body", "front")], "front")}
+    ov_path = os.path.join(out_dir, "landmarks_override.json")
+    hint = {}
+    if os.path.exists(ov_path):
+        hint = json.load(open(ov_path, encoding="utf-8")).get("hint", {})
+    lms = {"front": detect(imgs[("body", "front")], "front", hint=hint)}
     # 후면은 정면에서 찾은 턱·목·눈 높이를 이어받음 (화면 기준 좌표 그대로)
     lms["back"] = detect(imgs[("body", "back")], "back", ref=lms["front"])
     ov_path = os.path.join(out_dir, "landmarks_override.json")

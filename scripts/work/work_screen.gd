@@ -24,6 +24,7 @@ var save_icon: Label
 var desk_glasses: Control     # 안경 치트: 돋보기 아래 책상 위에 놓인 AI 글라스 (desk_glasses.gd)
 var skip_btn: Button
 var toasts: VBoxContainer
+var hud_row: HBoxContainer
 var pause_layer: Control
 var manual_layer: Control
 var mag: Control   # 돋보기 도구 (트레이에서 끌어 씀)
@@ -101,9 +102,10 @@ func _ready() -> void:
 	dim.modulate.a = 0.0
 	dim.visible = false
 	add_child(dim)
-	toasts = UI.vbox(self, 4)
-	toasts.position = Vector2(100, 64)
-	toasts.size = Vector2(300, 10)
+	# 알림(물건 뺌·급여 변화 등)은 상단 바의 빈 자리에 한 줄로. 캐릭터 머리 위 말풍선과 겹치지 않게 (2026-12-10 사용자)
+	toasts = UI.vbox(self, 0)
+	toasts.position = Vector2(560, 9)
+	toasts.size = Vector2(10, 34)
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_pause()
 
@@ -112,6 +114,7 @@ func _build_hud() -> void:
 	hud = UI.panel(self, Rect2(0, 0, 1280, HUD_H), UI.PAPER, UI.INK, 0)
 	var row := UI.hbox(hud, 16)
 	row.position = Vector2(12, 12)
+	hud_row = row
 	l_day = UI.label(row, "", 20, UI.INK, UI.bold())
 	l_time = UI.label(row, "", 20, UI.INK, UI.bold())
 	l_today = UI.label(row, "", 16)
@@ -314,8 +317,9 @@ func _on_touched(kind: String, index: int) -> void:
 			if it["kind"] == "layered":
 				verb = "벗김"
 			toast("%s %s" % [it["name"], verb], UI.MUTED, 1.6)
-			if randf() < 0.45:
-				stage.say(DB.line_for("item", p), 1.6)
+			var cool: bool = it.get("action", "remove") == "cool"
+			if randf() < (0.7 if cool else 0.45):
+				stage.say(DB.line_for("cool" if cool else "item", p), 1.6)
 		"wrong":
 			var r: Dictionary = Game.wrong_touch(p)
 			Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 3)
@@ -479,8 +483,7 @@ func _vendor_answer(who: Dictionary) -> void:
 	else:
 		p["vendor_none"] = true
 		board.set_vendor_result("콜: 해당 없음")
-		var pool: Array = DB.VENDOR_NONE_LINES.get(str(p.get("vendor_ctx", "none")), DB.VENDOR_NONE_LINES["none"])
-		_phone_say("장비회사: " + str(pool[randi() % pool.size()]), UI.MUTED)
+		_phone_say("장비회사: " + DB.vendor_none_line(p), UI.MUTED)
 		_phone_down(3.0)
 		Sfx.play("buzz", 1.2, -8.0)
 
@@ -556,6 +559,7 @@ func _skip_day() -> void:
 		_set_paused(false)
 	mag.dock()
 	_set_dim(false)
+	Game.s["skip_day"] = int(Game.s["day"])   # 스킵한 날은 임대료 없음 (2026-12-10 사용자)
 	_end_day(0.5)
 
 
@@ -590,17 +594,30 @@ func _toggle_glasses() -> void:
 # ------------------------------------------------------------------ 표시
 
 func toast(text: String, col: Color, sec := 2.0) -> void:
-	var l := UI.label(null, text, 18, col, UI.bold())
-	var bg := UI.box(Color(UI.PAPER, 0.92), col, 2, 2)
+	# 한 번에 하나만: 새 알림이 오면 앞의 것은 바로 치움
+	for c in toasts.get_children():
+		toasts.remove_child(c)
+		c.queue_free()
+	var left := hud_row.position.x + hud_row.get_combined_minimum_size().x + 28.0
+	var right := (skip_btn.position.x if skip_btn else 1280.0 - 100.0) - 12.0
+	var fs := 17
+	var l := UI.label(null, text, fs, col, UI.bold())
+	var bg := UI.box(Color(UI.PAPER, 0.96), col, 2, 2)
+	bg.content_margin_left = 10
+	bg.content_margin_right = 10
 	l.add_theme_stylebox_override("normal", bg)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	while fs > 12 and l.get_combined_minimum_size().x > right - left:
+		fs -= 1
+		l.add_theme_font_size_override("font_size", fs)
 	toasts.add_child(l)
+	toasts.position = Vector2(left, (HUD_H - l.get_combined_minimum_size().y) * 0.5)
+	l.modulate.a = 0.0
 	var tw := l.create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.1)
 	tw.tween_interval(sec)
 	tw.tween_property(l, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(l.queue_free)
-	while toasts.get_child_count() > 5:
-		toasts.get_child(0).queue_free()
-		toasts.remove_child(toasts.get_child(0))
 
 
 func _refresh_hud() -> void:

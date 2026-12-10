@@ -9,7 +9,7 @@ signal docked_changed(is_docked: bool)
 const TEX := preload("res://assets/tools/magnifier.png")
 const LENS_C := Vector2(129.3, 133.4)   # 이미지 안 렌즈 중심 (prep_magnifier.py 출력)
 const LENS_R := 92.0                    # character_stage.LENS_R 과 같음
-const DOCK_SCALE := 0.42
+const DOCK_SCALE := 0.35
 const SNAP_GROW := 50.0
 
 var tray_rect := Rect2()     # 부모(근무 화면) 좌표

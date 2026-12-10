@@ -784,6 +784,12 @@ func _click(at: Vector2) -> void:
 		return
 	var in_lens := _in_lens(at)
 	var key := facing + ("_lens" if in_lens else "_show")
+	# 환복 더블클릭의 두 번째 터치는 물건 판정보다 먼저 (2026-12-10 테스터: 환복 터치가 잘 안 먹음).
+	# 첫 번째를 몸에 눌렀고 거의 같은 자리를 곧바로 다시 누르면, 물건 테두리나 몸 가장자리에 걸쳐도 환복
+	if not p.get("changed", false) and pending_click >= 0.0 and at.distance_to(pending_pos) < (36.0 if _is_touch() else 20.0):
+		pending_click = -1.0
+		touched.emit("change", -1)
+		return
 	# 액세서리가 먼저: 보이지 않는 판정 테두리(마우스는 얇게, 터치는 넉넉하게) 안이면 액세서리
 	var tol_screen := TOL_TOUCH if _is_touch() else TOL_MOUSE
 	var tol_px: float = tol_screen / (_px_per_cm() * k_cm)
@@ -800,7 +806,11 @@ func _click(at: Vector2) -> void:
 		pending_click = -1.0
 		touched.emit("item", best)
 		return
-	if not _opaque(key, px):
+	if not p.get("changed", false):
+		# 환복 전 첫 터치는 몸 가장자리 조금 바깥(팔 사이 틈 등)도 몸으로 봄
+		if not _opaque_near(key, px, (TOL_TOUCH if _is_touch() else TOL_MOUSE * 2.0) / (_px_per_cm() * k_cm)):
+			return
+	elif not _opaque(key, px):
 		return
 	if not p.get("changed", false):
 		# 환복 전: 두 번 빠르게 누르면 검사복. 한 번만 누르고 말면 잘못된 터치.
@@ -817,6 +827,16 @@ func _click(at: Vector2) -> void:
 		return      # 실수로 연달아 누른 것은 한 번으로
 	last_wrong_ms = Time.get_ticks_msec()
 	touched.emit("wrong", -1)
+
+
+func _opaque_near(key: String, px: Vector2, r: float) -> bool:
+	if _opaque(key, px):
+		return true
+	for i in 8:
+		var o := Vector2.from_angle(i * TAU / 8.0)
+		if _opaque(key, px + o * r) or _opaque(key, px + o * r * 0.5):
+			return true
+	return false
 
 
 func _opaque(key: String, px: Vector2) -> bool:

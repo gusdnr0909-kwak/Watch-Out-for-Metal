@@ -92,7 +92,8 @@ func _blank() -> Dictionary:
 		"weird_seen": false, "weird_day": 0, "weird_at": -1, "time_left": 0.0, "patient_index": 0,
 		"day_seed": 0, "in_patient": false, "cur_seed": 0, "cur_weird": false, "log": [],
 		"day_income": 0, "day_deduct": 0, "day_done": false, "patients_total": 0, "started_day": false,
-		"bribes": 0, "bribe_day": 0, "day_rent": 0, "day_fee": 0, "charged_day": 0, "broke": false}
+		"bribes": 0, "bribe_day": 0, "day_rent": 0, "day_fee": 0, "charged_day": 0, "broke": false,
+		"char_deck": [], "deck_cast": 0, "recent_chars": [], "cur_char": ""}
 
 
 func _pick_weird_plan() -> void:
@@ -123,7 +124,8 @@ func load_career() -> String:
 		if s["cur_weird"]:
 			return "dumbworld"
 		# 강제 종료: 그 환자는 불필요 협진 처리, 다음 환자부터 (시간도 그 환자 입장 시각부터)
-		var p := PatientGen.make(int(s["cur_seed"]), int(s["day"]), DB.stage_of(int(s["day"])))
+		var p := PatientGen.make(int(s["cur_seed"]), int(s["day"]), DB.stage_of(int(s["day"])), false, str(s.get("cur_char", "")),
+			DB.cast_size(int(s["day"]), false))
 		_apply("forced", p)
 		forced_quit_note = "지난번 강제 종료한 환자(%s)는 불필요 이관으로 처리됐습니다." % p["name"]
 	return ""
@@ -169,7 +171,10 @@ func next_patient() -> Dictionary:
 	var idx: int = s["patient_index"]
 	var seed_value := hash(str(s["day_seed"]) + ":" + str(idx))
 	var weird: bool = (idx == int(s["weird_at"]))
-	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird, "", DB.cast_size(int(s["day"]), mode == "radio"))
+	var cast := DB.cast_size(int(s["day"]), mode == "radio")
+	var tag := "" if weird else draw_char(seed_value, cast)
+	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird, tag, cast)
+	s["cur_char"] = tag
 	s["patient_index"] = idx + 1
 	s["cur_seed"] = seed_value
 	s["cur_weird"] = weird
@@ -178,6 +183,49 @@ func next_patient() -> Dictionary:
 		s["weird_seen"] = true
 	save_career()   # 환자 입장마다 자동 저장 (확정)
 	return p
+
+
+## 등장 캐릭터 뽑기: 섞은 카드 덱처럼 한 바퀴 다 나와야 다시 섞음 (2026-12-10 사용자: 같은 캐릭터 연속·편중 금지)
+## 새로 섞을 때도 최근에 나온 캐릭터(인원의 1/3, 최대 8명)는 새 덱의 앞쪽에 오지 않게 뒤로 보냄
+func draw_char(seed_value: int, cast: int) -> String:
+	var pool: Array = CharLib.cast_pool(cast)
+	if pool.is_empty():
+		return ""
+	var deck: Array = s.get("char_deck", [])
+	var recent: Array = s.get("recent_chars", [])
+	if int(s.get("deck_cast", 0)) != pool.size():
+		deck = []          # 등장 인원이 바뀌면 새 인원으로 다시 섞음
+	deck = deck.filter(func(t): return pool.has(t))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	if deck.is_empty():
+		deck = pool.duplicate()
+		for i in range(deck.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp = deck[i]
+			deck[i] = deck[j]
+			deck[j] = tmp
+		var gap := clampi(pool.size() / 3, 1, 8)
+		var head := []
+		var tail := []
+		for t in deck:
+			if head.size() < gap and recent.slice(maxi(0, recent.size() - gap)).has(t):
+				tail.append(t)
+			else:
+				head.append(t)
+		deck = head + tail
+		# 그래도 바로 앞 환자와 같으면 한 칸 뒤로
+		if deck.size() > 1 and not recent.is_empty() and deck[0] == recent[-1]:
+			var first = deck.pop_front()
+			deck.insert(1, first)
+	var tag: String = str(deck.pop_front())
+	recent.append(tag)
+	if recent.size() > 12:
+		recent = recent.slice(recent.size() - 12)
+	s["char_deck"] = deck
+	s["deck_cast"] = pool.size()
+	s["recent_chars"] = recent
+	return tag
 
 
 func set_time_left(t: float) -> void:
@@ -277,7 +325,8 @@ func _charge_day() -> void:
 	s["day_rent"] = 0
 	s["day_fee"] = 0
 	if mode == "career":
-		s["day_rent"] = DB.rent(day)
+		# 운영자 모드 "하루 스킵"으로 끝낸 날은 임대료를 빼지 않음 (2026-12-10 사용자)
+		s["day_rent"] = 0 if int(s.get("skip_day", 0)) == day else DB.rent(day)
 		s["total"] = int(s["total"]) - int(s["day_rent"])
 	elif day % DB.EDU_EVERY == 0:
 		s["day_fee"] = DB.EDU_FEE

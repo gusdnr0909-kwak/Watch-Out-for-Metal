@@ -254,7 +254,7 @@ func _payslip(quiet := false) -> void:
 	]
 	# 일급 받자마자 빠지는 돈 (2026-12-10 사용자)
 	if Game.mode == "career":
-		rows.append(["숙소 임대료", "-" + Game.won(rent)])
+		rows.append(["숙소 임대료", ("-" + Game.won(rent)) if rent > 0 or int(s.get("skip_day", 0)) != int(s["day"]) else "0원 (하루 스킵)"])
 	elif fee > 0:
 		rows.append(["보수교육비", "-" + Game.won(fee)])
 	rows.append_array([
@@ -642,10 +642,15 @@ func _selftest() -> void:
 	# 깨끗한 환자 2% (2026-12-10 사용자): 물건·틀니·이관·콜 대상이 하나도 없어야 함
 	var n_clean := 0
 	var n_all := 0
+	var n_denture := {}
 	for d in [1, 7, 11, 31]:
 		for i in 2500:
 			var cp := PatientGen.make(40000 + d * 5000 + i, d, DB.stage_of(d))
 			n_all += 1
+			# 틀니는 3일차부터 (2026-12-10 사용자)
+			for it in cp["items"]:
+				if it["id"] == "denture":
+					n_denture[d] = int(n_denture.get(d, 0)) + 1
 			if cp.get("clean", false):
 				n_clean += 1
 				if not cp["items"].is_empty() or cp["refer"] or cp["vendor"]["need"]:
@@ -655,6 +660,10 @@ func _selftest() -> void:
 				print("깨끗한 환자 표시 없이 기믹이 없음")
 				ok = false
 	var clean_rate := float(n_clean) / n_all
+	print("틀니 수 (일차별) ", n_denture)
+	if n_denture.has(1) or int(n_denture.get(7, 0)) == 0:
+		print("틀니가 3일차 전에 나오거나 아예 안 나옴")
+		ok = false
 	print("깨끗한 환자 비율 %.3f" % clean_rate)
 	if clean_rate < 0.012 or clean_rate > 0.028:
 		ok = false
@@ -719,6 +728,45 @@ func _selftest() -> void:
 	Game.end_day()      # 다시 열어도 두 번 빠지지 않음
 	if int(Game.s["total"]) != 200000 - DB.rent(4) or int(Game.s["day_rent"]) != DB.rent(4):
 		print("숙소 임대료 차감 오류 ", Game.s["total"])
+		ok = false
+	# 운영자 모드 하루 스킵: 그날 임대료 없음
+	Game.s = Game._blank()
+	Game.s["day"] = 6
+	Game.s["total"] = 200000
+	Game.s["skip_day"] = 6
+	Game.end_day()
+	if int(Game.s["total"]) != 200000 or int(Game.s["day_rent"]) != 0:
+		print("하루 스킵인데 임대료가 빠짐 ", Game.s["total"])
+		ok = false
+	# 등장 캐릭터 덱 (2026-12-10 사용자): 같은 캐릭터 연속 없음, 고르게
+	Game.s = Game._blank()
+	var last_tag := ""
+	var repeat := 0
+	var near := 0
+	for d in [1, 7, 14, 22, 27]:
+		Game.s["day"] = d
+		var cast := DB.cast_size(d, false)
+		var cnt := {}
+		var seq := []
+		for i in cast * 6:
+			var tg := Game.draw_char(hash("deck:%d:%d" % [d, i]), cast)
+			if tg == last_tag:
+				repeat += 1
+			if seq.slice(maxi(0, seq.size() - 3)).has(tg):
+				near += 1
+			seq.append(tg)
+			last_tag = tg
+			cnt[tg] = int(cnt.get(tg, 0)) + 1
+		var lo := 999
+		var hi := 0
+		for k in cnt:
+			lo = mini(lo, cnt[k])
+			hi = maxi(hi, cnt[k])
+		if cnt.size() != cast or hi - lo > 1:
+			print("캐릭터 덱이 고르지 않음 ", d, "일차 ", cnt.size(), "/", cast, " ", lo, "~", hi)
+			ok = false
+	print("캐릭터 덱: 연속 %d번, 3명 안에 다시 %d번" % [repeat, near])
+	if repeat > 0 or near > 0:
 		ok = false
 	# 보수교육비 (방사선사 모드): 5일마다 50만 원, 내고 0원 이하면 종료
 	Game.mode = "radio"
@@ -817,8 +865,30 @@ func _selftest() -> void:
 	var ctx_seen := {}
 	for i in 1500:
 		var vp := PatientGen.make(70000 + i, 31, DB.stage_of(31))
+		if vp["vendor"]["need"]:
+			var say := str(vp["vendor"]["say"])
+			if "[" in say or (vp["exam_anchor"] == "head" and "머리" in say and "촬영만" in say):
+				print("장비회사 대답이 검사 부위와 안 맞음: ", vp["exam"], " → ", say)
+				v_ok = false
 		if not vp["vendor"]["need"]:
-			ctx_seen[str(vp.get("vendor_ctx", "none"))] = true
+			var cx_: String = str(vp.get("vendor_ctx", "none"))
+			if cx_ == "passive":
+				if not vp.has("vendor_dev"):
+					print("수동 이식물 콜인데 기기 이름이 없음")
+					v_ok = false
+				if not vp.get("vendor_card", false):
+					cx_ = "passive_nocard"
+				elif str(vp.get("vendor_dev_id", "")) in ["hip", "knee", "spine", "plate"]:
+					ctx_seen["passive_ortho"] = true
+			ctx_seen[cx_] = true
+			# 장비회사 대답이 그 환자 상황과 맞는지 (2026-12-10 사용자: 정맥 포트에 '인공관절이요?')
+			for t in 6:
+				var vline := DB.vendor_none_line(vp)
+				var dev_id := str(vp.get("vendor_dev_id", ""))
+				if "%s" in vline or ("관절" in vline and not dev_id in ["hip", "knee"]) or ("정형외과" in vline and not dev_id in ["hip", "knee", "spine", "plate"]) \
+						or ("카드에" in vline and cx_ == "passive_nocard"):
+					print("장비회사 대답이 상황과 안 맞음: ", dev_id, " ", cx_, " → ", vline)
+					v_ok = false
 	for k in DB.VENDOR_NONE_LINES:
 		v_n += DB.VENDOR_NONE_LINES[k].size()
 		if not ctx_seen.has(k):
@@ -827,9 +897,9 @@ func _selftest() -> void:
 	ok = ok and v_ok
 	ok = ok and lines_ok
 	var secs := []
-	for d in [1, 2, 3, 4, 5, 6, 7, 8, 9, 31]:
+	for d in [1, 6, 7, 13, 14, 31]:
 		secs.append(int(DB.round_seconds(d)))
-	if secs != [180, 180, 240, 240, 300, 300, 360, 360, 420, 420]:
+	if secs != [180, 180, 240, 240, 300, 300]:
 		print("라운드 시간 ", secs)
 		ok = false
 	for id in DB.ENDING_ORDER:
@@ -841,6 +911,15 @@ func _selftest() -> void:
 
 ## 캐릭터별 스크린샷은 첫 15명(1일차부터 나오는 얼굴, 원래 7명 포함)만. 99명 전부 찍으면 테스트가 너무 길어짐
 func _shot_cast() -> Array:
+	# SHOT_CAST=76,77,78 처럼 번호를 주면 그 캐릭터만 찍음 (점검용)
+	var only := OS.get_environment("SHOT_CAST")
+	if only != "":
+		var tags := []
+		for cid in only.split(","):
+			var t := CharLib.tag_of(cid.strip_edges())
+			if t != "":
+				tags.append(t)
+		return tags
 	return CharLib.cast_pool(DB.cast_size(1))
 
 
@@ -964,6 +1043,19 @@ func _shots() -> void:
 	await _wait(0.4)
 	await _snap("09b_remove_fly")
 	await _wait(0.6)
+	# 물건 뺌 알림과 환자 말풍선이 같이 나와도 겹치지 않아야 함 (알림은 상단 바)
+	for i in p["items"].size():
+		if not p["items"][i]["removed"] and p["items"][i].get("action", "remove") == "remove":
+			w._on_touched("item", i)
+			break
+	st.say(DB.line_for("item", p), 1.6)
+	await _wait(0.25)
+	await _snap("09c_toast_and_bubble")
+	var tr := Rect2()
+	for c in w.toasts.get_children():
+		tr = c.get_global_rect()
+	print("INPUT toast clear of bubble: ", w.toasts.get_child_count() <= 1 and tr.size.x > 0 and not tr.intersects(st.bubble.get_global_rect()) and tr.end.y <= 52.0)
+	await _wait(1.8)
 	# 안경 치트
 	Game.profile["glasses"] = true
 	w.desk_glasses.visible = true
@@ -1424,6 +1516,9 @@ func _shots() -> void:
 	Game.s["day_deduct"] = 18000
 	Game.s["day"] = 7
 	Game.s["charged_day"] = 0
+	print("INPUT day skip marks no rent: ", int(Game.s.get("skip_day", 0)) > 0)
+	Game.s["skip_day"] = 0
+	Game.s["day"] = 7
 	Game.s["total"] = 812000 + DB.rent(7)
 	Game.s["discipline"] = 3
 	Game._charge_day()
@@ -1579,6 +1674,23 @@ func _input_test(w: Control) -> void:
 	await _tap(body_at)
 	await _wait(0.8)
 	print("INPUT double click changes clothes: ", p["changed"], "  touches=", p["touches"])
+	ok = ok and p["changed"] and int(p["touches"]) == 0
+	# 2b) 몸 가장자리 살짝 바깥, 두 번째는 조금 어긋나게 눌러도 환복 (2026-12-10 테스터)
+	p["changed"] = false
+	st._compose()
+	await _wait(0.9)
+	var edge_at := Vector2.ZERO
+	var gkey: String = st.facing + "_show"
+	for dx in range(0, 200, 2):
+		var cand: Vector2 = st.position + st.size * Vector2(0.5, 0.55) + Vector2(-dx, 0)
+		if not st._opaque(gkey, st._to_pixel(cand - st.position)):
+			edge_at = cand + Vector2(-3, 0)
+			break
+	p["touches"] = 0
+	await _tap(edge_at)
+	await _tap(edge_at + Vector2(6, 5))
+	await _wait(0.8)
+	print("INPUT edge double click changes clothes: ", p["changed"], "  touches=", p["touches"])
 	ok = ok and p["changed"] and int(p["touches"]) == 0
 	# 3) 휠 확대, D 키 회전
 	var wh := InputEventMouseButton.new()

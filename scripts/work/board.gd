@@ -19,7 +19,7 @@ var refer_btn: Button
 var vendor_btn: Button          # 장비회사 콜 (처음부터 보이고, 11일차 전에는 어둡게 잠김)
 signal vendor_pressed
 const DOCK_MARK := preload("res://assets/tools/magnifier_dock.png")
-const DOCK_SCALE := 0.42      # magnifier.gd 의 DOCK_SCALE 과 같음
+const DOCK_SCALE := 0.35      # magnifier.gd 의 DOCK_SCALE 과 같음
 var tray_rect := Rect2()   # 도구 트레이 자리 (보드 좌표)
 var t := 0.0
 var flow := UI.FlowEffect.new()
@@ -29,10 +29,13 @@ var stamp: Label
 
 const FONT_SIZES := [16, 18, 22]          # 옵션의 글씨 크기 3단계: 작게 / 보통 / 크게
 ## 돋보기 자리는 캐릭터 바로 옆(화면 가운데), 보드판은 오른쪽 끝 (2026-12-10 사용자: 크기는 그대로, 위치만 서로 바꾸기)
-const TRAY_W := 172.0
-const BX := TRAY_W + 20.0          # 보드판·버튼을 오른쪽으로 민 만큼
-const CLIPBOARD := Rect2(20 + BX, 24, 548, 540)
-const SHEET := Rect2(38 + BX, 78, 512, 468)
+## 2026-12-10 사용자 "중앙 영역을 더 줄여줘, 버튼들이 너무 먼 느낌": 가운데 칸을 좁히고 줄어든 만큼 보드판·버튼을 넓힘
+const TRAY_X := 12.0
+const TRAY_W := 132.0
+const BX := TRAY_X + TRAY_W + 12.0 - 20.0   # 보드판·버튼을 오른쪽으로 민 만큼
+const CB_W := 760.0 - (20.0 + BX)          # 오른쪽 여백 20 은 그대로
+const CLIPBOARD := Rect2(20 + BX, 24, CB_W, 540)
+const SHEET := Rect2(38 + BX, 78, CB_W - 36.0, 468)
 
 var rule := "────────────────────────────"
 
@@ -60,14 +63,14 @@ func _ready() -> void:
 	text.bbcode_enabled = true
 	text.scroll_active = true
 	text.position = Vector2(20, 18)
-	text.size = Vector2(474, 436)
+	text.size = Vector2(SHEET.size.x - 38.0, 436)
 	text.add_theme_font_override("normal_font", UI.font())
 	text.add_theme_font_override("bold_font", UI.bold())
 	text.add_theme_color_override("default_color", UI.INK)
 	text.install_effect(flow)
 	sheet.add_child(text)
 	stamp = UI.label(sheet, "", 30, Color(0.85, 0.27, 0.23, 0.0), UI.bold())
-	stamp.position = Vector2(290, 360)
+	stamp.position = Vector2(SHEET.size.x - 222.0, 360)
 	stamp.rotation = -0.2
 	# 집게 (종이 위를 누르고 있음)
 	var over := Control.new()
@@ -90,7 +93,7 @@ func _ready() -> void:
 	btn_fx.draw.connect(_draw_btn_fx)
 	add_child(btn_fx)
 	# 돋보기 자리: 보드판 왼쪽 위 = 화면 가운데 (2026-12-10 사용자. 이전엔 보드판 오른쪽 맨 위)
-	tray_rect = Rect2(20, 24, TRAY_W, 150)
+	tray_rect = Rect2(TRAY_X, 24, TRAY_W, 130)
 	apply_font()
 
 
@@ -102,9 +105,9 @@ const VENDOR_TEXT := "장비회사 콜"
 func _layout_buttons() -> void:
 	for b in [scan_btn, refer_btn, vendor_btn]:
 		b.add_theme_font_size_override("font_size", 22)
-	UI.place(scan_btn, Vector2(20 + BX, 586), Vector2(176, 58))
-	UI.place(refer_btn, Vector2(206 + BX, 586), Vector2(176, 58))
-	UI.place(vendor_btn, Vector2(392 + BX, 586), Vector2(176, 58))
+	var bw := floorf((CB_W - 20.0) / 3.0)
+	for i in 3:
+		UI.place([scan_btn, refer_btn, vendor_btn][i], Vector2(20 + BX + i * (bw + 10.0), 586), Vector2(bw, 58))
 
 
 ## 아직 쓸 수 없는 버튼은 어둡게 잠가 둠. 이유는 버튼에 쓰지 않음 (2026-12-10 사용자)
