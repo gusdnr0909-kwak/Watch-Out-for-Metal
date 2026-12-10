@@ -7,6 +7,9 @@ signal finished
 const PainterScript := preload("res://scripts/story/scene_painter.gd")
 
 var painter: Control
+var clip: Control
+var pic: TextureRect          # 사용자 컷 그림 (assets/story/story_<장면>.png). 없으면 painter 의 임시 도트
+var pic_tw: Tween
 var title_l: Label
 var sub: Label
 var hint: Label
@@ -31,6 +34,20 @@ func _ready() -> void:
 	painter.size = Vector2(1280, 548)
 	painter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(painter)
+	clip = Control.new()
+	clip.position = Vector2(0, 86)
+	clip.size = Vector2(1280, 548)
+	clip.clip_contents = true
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(clip)
+	pic = TextureRect.new()
+	pic.size = Vector2(1280, 548)
+	pic.pivot_offset = pic.size * 0.5
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.add_child(pic)
 	title_l = UI.label(self, "", 18, Color("#9aa8ad"), UI.small())
 	title_l.position = Vector2(32, 32)
 	sub = UI.label(self, "", 24, Color("#f4f7f7"))
@@ -67,13 +84,32 @@ func _next() -> void:
 	if idx >= cuts.size():
 		_finish()
 		return
-	painter.show_scene(cuts[idx][0])
+	var key: String = str(cuts[idx][0])
+	var path := "res://assets/story/story_%s.png" % key
+	var has_pic := ResourceLoader.exists(path)
+	painter.visible = not has_pic
+	clip.visible = has_pic
+	var fade: CanvasItem = painter
+	if has_pic:
+		pic.texture = load(path)
+		# 천천히 다가가는 카메라 (컷마다 방향을 바꿔 밋밋하지 않게)
+		if pic_tw:
+			pic_tw.kill()
+		var zin := idx % 2 == 0
+		pic.scale = Vector2.ONE * (1.02 if zin else 1.08)
+		pic.position = Vector2(-10.0 if zin else 10.0, 0)
+		pic_tw = create_tween().set_parallel(true)
+		pic_tw.tween_property(pic, "scale", Vector2.ONE * (1.08 if zin else 1.02), 7.0).set_trans(Tween.TRANS_SINE)
+		pic_tw.tween_property(pic, "position", Vector2(10.0 if zin else -10.0, 0), 7.0).set_trans(Tween.TRANS_SINE)
+		fade = clip
+	else:
+		painter.show_scene(key)
 	full_text = cuts[idx][1]
 	shown = 0.0
 	sub.text = ""
-	painter.modulate.a = 0.0
+	fade.modulate.a = 0.0
 	var tw := create_tween()
-	tw.tween_property(painter, "modulate:a", 1.0, 0.35)
+	tw.tween_property(fade, "modulate:a", 1.0, 0.35)
 	Sfx.play("page", 0.8)
 	hint.text = "Space ▶  %d/%d" % [idx + 1, cuts.size()]
 

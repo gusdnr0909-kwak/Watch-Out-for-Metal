@@ -431,27 +431,61 @@ func _ending(id: String) -> void:
 		_credits(id), glasses)
 
 
+var credit_dolls := []
+
+
 func _credits(id: String) -> void:
 	var c := _screen()
-	var box := UI.panel(c, Rect2(290, 50, 700, 620), Color.WHITE)
+	var box := UI.panel(c, Rect2(40, 24, 1200, 672), Color.WHITE)
+	# 왼쪽: 엔딩 이름, 근거 자료
 	var t := UI.label(box, DB.ENDINGS[id]["title"], 28, UI.INK, UI.bold())
-	t.position = Vector2(40, 30)
+	t.position = Vector2(40, 28)
 	var n := UI.label(box, "엔딩 %d / %d 달성" % [Game.profile["seen"].size(), DB.ENDING_ORDER.size()], 16, UI.TEAL_D)
-	n.position = Vector2(42, 76)
-	var v := UI.vbox(box, 4)
-	v.position = Vector2(42, 120)
+	n.position = Vector2(42, 74)
+	var v := UI.vbox(box, 3)
+	v.position = Vector2(42, 114)
 	for line in DB.CREDITS:
-		UI.label(v, line, 17, UI.INK if line != "" else UI.MUTED)
-	var disc := UI.label(box, DB.DISCLAIMER, 14, UI.MUTED, UI.small())
-	disc.position = Vector2(42, 470)
+		UI.label(v, line, 16, UI.INK if line != "" else UI.MUTED)
+	var disc := UI.label(box, DB.DISCLAIMER, 13, UI.MUTED, UI.small())
+	disc.position = Vector2(42, 500)
 	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	disc.custom_minimum_size = Vector2(616, 0)
-	disc.size = Vector2(616, 60)
+	disc.custom_minimum_size = Vector2(500, 0)
+	disc.size = Vector2(500, 80)
 	if id == "dumbworld":
 		var g := UI.label(box, "새로 열림: 출근 모드 화면 오른쪽 위 안경집", 17, Color("#13a89e"), UI.bold())
-		g.position = Vector2(42, 430)
+		g.position = Vector2(42, 456)
+	# 오른쪽: 만든 사람 (캐릭터가 이름 위에 서 있고, A/D·끌기로 돌아감)
+	var sep := ColorRect.new()
+	sep.color = Color(UI.INK, 0.12)
+	sep.position = Vector2(580, 30)
+	sep.size = Vector2(2, 560)
+	box.add_child(sep)
+	var dolls := []
+	for i in DB.CREDIT_PEOPLE.size():
+		var cp: Dictionary = DB.CREDIT_PEOPLE[i]
+		var x0 := 610.0 + i * 290.0
+		var doll := preload("res://scripts/ui/credit_doll.gd").new()
+		doll.setup(cp["front"], cp["back"])
+		doll.position = Vector2(x0 + 35, 26)
+		doll.size = Vector2(200, 330)
+		box.add_child(doll)
+		dolls.append(doll)
+		var role := UI.label(box, cp["role"], 15, UI.TEAL_D, UI.bold())
+		role.position = Vector2(x0, 366)
+		role.size = Vector2(270, 20)
+		role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var nm := UI.label(box, cp["name"], 22, UI.INK, UI.bold())
+		nm.position = Vector2(x0, 388)
+		nm.size = Vector2(270, 28)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var ds := UI.label(box, cp["desc"], 13, UI.MUTED, UI.small())
+		ds.position = Vector2(x0 + 6, 426)
+		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ds.custom_minimum_size = Vector2(258, 0)
+		ds.size = Vector2(258, 150)
+	credit_dolls = dolls
 	var ok := UI.button(box, "타이틀로", "primary", 20)
-	UI.place(ok, Vector2(520, 556), Vector2(140, 46))
+	UI.place(ok, Vector2(1020, 606), Vector2(140, 46))
 	ok.pressed.connect(_title)
 
 
@@ -1341,6 +1375,56 @@ func _shots() -> void:
 	_briefing(1)
 	await _wait(0.4)
 	await _snap("20_briefing")
+	# 시네마틱 컷 (사용자 그림)
+	_story(DB.OPENING, "", true, func(): pass)
+	await _wait(2.6)
+	await _snap("30a_story_opening")
+	_story(DB.ENDINGS["jail"]["cuts"], "엔딩 · " + DB.ENDINGS["jail"]["title"], true, func(): pass)
+	await _wait(2.6)
+	await _snap("30b_story_jail")
+	# 크레딧 이스터에그: A/D 는 둘 다 같은 방향, 끌기는 각자
+	_credits("promo")
+	await _wait(0.6)
+	await _snap("31a_credits")
+	var kd := InputEventKey.new()
+	kd.keycode = KEY_D
+	kd.pressed = true
+	Input.parse_input_event(kd)
+	var ku := InputEventKey.new()
+	ku.keycode = KEY_D
+	ku.pressed = false
+	Input.parse_input_event(ku)
+	await _wait(0.18)
+	await _snap("31b_credits_turning")
+	await _wait(1.2)
+	var both_back: bool = credit_dolls.size() == 2 and absf(credit_dolls[0].yaw - PI) < 0.05 and absf(credit_dolls[1].yaw - PI) < 0.05
+	await _snap("31c_credits_back")
+	# 첫 번째 사람만 끌어서 돌림
+	var d0: Control = credit_dolls[0]
+	var c0: Vector2 = d0.get_global_rect().get_center()
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = c0
+	ev.global_position = c0
+	Input.parse_input_event(ev)
+	await _wait(0.05)
+	for k in 6:
+		var mv := InputEventMouseMotion.new()
+		mv.position = c0 + Vector2(30.0 * (k + 1), 0)
+		mv.global_position = mv.position
+		mv.button_mask = MOUSE_BUTTON_MASK_LEFT
+		Input.parse_input_event(mv)
+		await _wait(0.03)
+	var up := ev.duplicate()
+	up.pressed = false
+	up.position = c0 + Vector2(180, 0)
+	up.global_position = up.position
+	Input.parse_input_event(up)
+	await _wait(1.0)
+	var solo: bool = absf(credit_dolls[0].yaw - TAU) < 0.05 and absf(credit_dolls[1].yaw - PI) < 0.05
+	await _snap("31d_credits_drag_one")
+	print("INPUT credits turn: ad_both=", both_back, " drag_one=", solo, " (", snappedf(credit_dolls[0].yaw, 0.01), "/", snappedf(credit_dolls[1].yaw, 0.01), ")")
 	get_tree().quit()
 
 
