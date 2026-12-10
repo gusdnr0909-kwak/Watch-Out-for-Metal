@@ -778,10 +778,82 @@
    }
   },
   {
+   "item": "bangle",
+   "anchor": "wrist_r",
+   "view": "front",
+   "file": "acc/bangle_wrist_r_front.png",
+   "pos": [
+    62,
+    921
+   ],
+   "size": [
+    50,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "magbracelet",
+   "anchor": "wrist_r",
+   "view": "front",
+   "file": "acc/magbracelet_wrist_r_front.png",
+   "pos": [
+    62,
+    924
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_r",
    "view": "front",
    "file": "acc/anklet_ankle_r_front.png",
+   "pos": [
+    154,
+    1426
+   ],
+   "size": [
+    60,
+    28
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "anklet_charm",
+   "anchor": "ankle_r",
+   "view": "front",
+   "file": "acc/anklet_charm_ankle_r_front.png",
+   "pos": [
+    154,
+    1426
+   ],
+   "size": [
+    60,
+    33
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "anklet_double",
+   "anchor": "ankle_r",
+   "view": "front",
+   "file": "acc/anklet_double_ankle_r_front.png",
    "pos": [
     154,
     1426
@@ -845,6 +917,24 @@
    "size": [
     33,
     38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_drop",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_drop_ear_r_front.png",
+   "pos": [
+    128,
+    261
+   ],
+   "size": [
+    22,
+    50
    ],
    "shows": {
     "street": "full",
@@ -1142,10 +1232,83 @@
    "file_gown": "acc/medalert_wrist_l_front_gown.png"
   },
   {
+   "item": "bangle",
+   "anchor": "wrist_l",
+   "view": "front",
+   "file": "acc/bangle_wrist_l_front.png",
+   "pos": [
+    367,
+    916
+   ],
+   "size": [
+    50,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "part"
+   },
+   "file_gown": "acc/bangle_wrist_l_front_gown.png"
+  },
+  {
+   "item": "magbracelet",
+   "anchor": "wrist_l",
+   "view": "front",
+   "file": "acc/magbracelet_wrist_l_front.png",
+   "pos": [
+    367,
+    919
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_l",
    "view": "front",
    "file": "acc/anklet_ankle_l_front.png",
+   "pos": [
+    264,
+    1426
+   ],
+   "size": [
+    60,
+    28
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "anklet_charm",
+   "anchor": "ankle_l",
+   "view": "front",
+   "file": "acc/anklet_charm_ankle_l_front.png",
+   "pos": [
+    264,
+    1426
+   ],
+   "size": [
+    60,
+    33
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "anklet_double",
+   "anchor": "ankle_l",
+   "view": "front",
+   "file": "acc/anklet_double_ankle_l_front.png",
    "pos": [
     264,
     1426
@@ -1171,6 +1334,24 @@
    "size": [
     33,
     38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_drop",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_drop_ear_l_front.png",
+   "pos": [
+    333,
+    261
+   ],
+   "size": [
+    22,
+    50
    ],
    "shows": {
     "street": "full",
@@ -1755,6 +1936,42 @@
    }
   },
   {
+   "item": "bangle",
+   "anchor": "wrist_r",
+   "view": "back",
+   "file": "acc/bangle_wrist_r_back.png",
+   "pos": [
+    390,
+    916
+   ],
+   "size": [
+    55,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "magbracelet",
+   "anchor": "wrist_r",
+   "view": "back",
+   "file": "acc/magbracelet_wrist_r_back.png",
+   "pos": [
+    390,
+    919
+   ],
+   "size": [
+    55,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_r",
    "view": "back",
@@ -1771,6 +1988,43 @@
     "street": "full",
     "gown": "full"
    }
+  },
+  {
+   "item": "anklet_charm",
+   "anchor": "ankle_r",
+   "view": "back",
+   "file": "acc/anklet_charm_ankle_r_back.png",
+   "pos": [
+    266,
+    1436
+   ],
+   "size": [
+    66,
+    16
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "anklet_double",
+   "anchor": "ankle_r",
+   "view": "back",
+   "file": "acc/anklet_double_ankle_r_back.png",
+   "pos": [
+    266,
+    1436
+   ],
+   "size": [
+    66,
+    28
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/anklet_double_ankle_r_back_street.png"
   },
   {
    "item": "ring",
@@ -1820,6 +2074,24 @@
    "size": [
     33,
     38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_drop",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_drop_ear_r_back.png",
+   "pos": [
+    320,
+    236
+   ],
+   "size": [
+    22,
+    50
    ],
    "shows": {
     "street": "full",
@@ -2097,6 +2369,42 @@
    }
   },
   {
+   "item": "bangle",
+   "anchor": "wrist_l",
+   "view": "back",
+   "file": "acc/bangle_wrist_l_back.png",
+   "pos": [
+    36,
+    916
+   ],
+   "size": [
+    55,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "magbracelet",
+   "anchor": "wrist_l",
+   "view": "back",
+   "file": "acc/magbracelet_wrist_l_back.png",
+   "pos": [
+    36,
+    919
+   ],
+   "size": [
+    55,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_l",
    "view": "back",
@@ -2115,6 +2423,43 @@
    }
   },
   {
+   "item": "anklet_charm",
+   "anchor": "ankle_l",
+   "view": "back",
+   "file": "acc/anklet_charm_ankle_l_back.png",
+   "pos": [
+    146,
+    1438
+   ],
+   "size": [
+    66,
+    16
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "anklet_double",
+   "anchor": "ankle_l",
+   "view": "back",
+   "file": "acc/anklet_double_ankle_l_back.png",
+   "pos": [
+    146,
+    1438
+   ],
+   "size": [
+    66,
+    28
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/anklet_double_ankle_l_back_street.png"
+  },
+  {
    "item": "earring",
    "anchor": "ear_l",
    "view": "back",
@@ -2126,6 +2471,24 @@
    "size": [
     33,
     38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_drop",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_drop_ear_l_back.png",
+   "pos": [
+    143,
+    236
+   ],
+   "size": [
+    22,
+    50
    ],
    "shows": {
     "street": "full",

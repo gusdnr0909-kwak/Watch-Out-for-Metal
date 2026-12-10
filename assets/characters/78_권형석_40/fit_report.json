@@ -7,9 +7,27 @@
    "warn": false
   },
   {
+   "key": "anklet_charm@ankle_r@front",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "anklet_double@ankle_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@front",
    "note": "",
    "off_body": 0.18,
+   "warn": false
+  },
+  {
+   "key": "earring_drop@ear_r@front",
+   "note": "",
+   "off_body": 0.25,
    "warn": false
   },
   {
@@ -73,9 +91,27 @@
    "warn": false
   },
   {
+   "key": "anklet_charm@ankle_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_double@ankle_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@front",
    "note": "",
    "off_body": 0.14,
+   "warn": false
+  },
+  {
+   "key": "earring_drop@ear_l@front",
+   "note": "",
+   "off_body": 0.27,
    "warn": false
   },
   {
@@ -241,9 +277,27 @@
    "warn": false
   },
   {
+   "key": "anklet_charm@ankle_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_double@ankle_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@back",
    "note": "",
    "off_body": 0.13,
+   "warn": false
+  },
+  {
+   "key": "earring_drop@ear_r@back",
+   "note": "",
+   "off_body": 0.05,
    "warn": false
   },
   {
@@ -313,9 +367,27 @@
    "warn": false
   },
   {
+   "key": "anklet_charm@ankle_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_double@ankle_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@back",
    "note": "",
    "off_body": 0.15,
+   "warn": false
+  },
+  {
+   "key": "earring_drop@ear_l@back",
+   "note": "",
+   "off_body": 0.0,
    "warn": false
   },
   {
@@ -449,6 +521,14 @@
    "note": "일상복 그림에서 70% 가 허공 → 자세가 달라 자리 없음"
   },
   {
+   "key": "bangle@wrist_r@front",
+   "note": "일상복 그림에서 65% 가 허공 → 자세가 달라 자리 없음"
+  },
+  {
+   "key": "magbracelet@wrist_r@front",
+   "note": "일상복 그림에서 65% 가 허공 → 자세가 달라 자리 없음"
+  },
+  {
    "key": "ring@hand_r@front",
    "note": "일상복 그림에서 52% 가 허공 → 자세가 달라 자리 없음"
   },
@@ -483,6 +563,14 @@
   {
    "key": "medalert@wrist_l@front",
    "note": "일상복 그림에서 73% 가 허공 → 자세가 달라 자리 없음"
+  },
+  {
+   "key": "bangle@wrist_l@front",
+   "note": "일상복 그림에서 64% 가 허공 → 자세가 달라 자리 없음"
+  },
+  {
+   "key": "magbracelet@wrist_l@front",
+   "note": "일상복 그림에서 64% 가 허공 → 자세가 달라 자리 없음"
   },
   {
    "key": "ring@hand_l@front",
@@ -521,6 +609,14 @@
    "note": "일상복 그림에서 89% 가 허공 → 자세가 달라 자리 없음"
   },
   {
+   "key": "bangle@wrist_r@back",
+   "note": "일상복 그림에서 88% 가 허공 → 자세가 달라 자리 없음"
+  },
+  {
+   "key": "magbracelet@wrist_r@back",
+   "note": "일상복 그림에서 89% 가 허공 → 자세가 달라 자리 없음"
+  },
+  {
    "key": "ring@hand_r@back",
    "note": "일상복 그림에서 67% 가 허공 → 자세가 달라 자리 없음"
   },
@@ -550,6 +646,14 @@
   },
   {
    "key": "medalert@wrist_l@back",
+   "note": "일상복 그림에서 92% 가 허공 → 자세가 달라 자리 없음"
+  },
+  {
+   "key": "bangle@wrist_l@back",
+   "note": "일상복 그림에서 92% 가 허공 → 자세가 달라 자리 없음"
+  },
+  {
+   "key": "magbracelet@wrist_l@back",
    "note": "일상복 그림에서 92% 가 허공 → 자세가 달라 자리 없음"
   },
   {

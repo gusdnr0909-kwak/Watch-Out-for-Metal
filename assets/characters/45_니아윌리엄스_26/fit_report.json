@@ -31,7 +31,31 @@
    "warn": false
   },
   {
+   "key": "bangle@wrist_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magbracelet@wrist_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_charm@ankle_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_double@ankle_r@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -53,6 +77,12 @@
    "note": "",
    "off_body": 0.61,
    "warn": false
+  },
+  {
+   "key": "earring_drop@ear_r@front",
+   "note": "",
+   "off_body": 0.72,
+   "warn": true
   },
   {
    "key": "earcuff@ear_r@front",
@@ -151,7 +181,31 @@
    "warn": false
   },
   {
+   "key": "bangle@wrist_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magbracelet@wrist_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_charm@ankle_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_double@ankle_l@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -172,6 +226,12 @@
    "key": "earring@ear_l@front",
    "note": "",
    "off_body": 0.48,
+   "warn": false
+  },
+  {
+   "key": "earring_drop@ear_l@front",
+   "note": "",
+   "off_body": 0.62,
    "warn": false
   },
   {
@@ -367,7 +427,31 @@
    "warn": false
   },
   {
+   "key": "bangle@wrist_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magbracelet@wrist_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_charm@ankle_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_double@ankle_r@back",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -388,6 +472,12 @@
    "key": "earring@ear_r@back",
    "note": "",
    "off_body": 0.46,
+   "warn": false
+  },
+  {
+   "key": "earring_drop@ear_r@back",
+   "note": "",
+   "off_body": 0.6,
    "warn": false
   },
   {
@@ -481,7 +571,31 @@
    "warn": false
   },
   {
+   "key": "bangle@wrist_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magbracelet@wrist_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_charm@ankle_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "anklet_double@ankle_l@back",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -502,6 +616,12 @@
    "key": "earring@ear_l@back",
    "note": "",
    "off_body": 0.47,
+   "warn": false
+  },
+  {
+   "key": "earring_drop@ear_l@back",
+   "note": "",
+   "off_body": 0.61,
    "warn": false
   },
   {

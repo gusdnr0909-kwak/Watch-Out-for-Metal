@@ -21,9 +21,8 @@ var l_total: Label
 var l_pen: Label
 var l_disc: Label
 var save_icon: Label
-var glasses_btn: Button
+var desk_glasses: Control     # 안경 치트: 돋보기 아래 책상 위에 놓인 AI 글라스 (desk_glasses.gd)
 var skip_btn: Button
-var glasses_anim: Control
 var toasts: VBoxContainer
 var pause_layer: Control
 var manual_layer: Control
@@ -42,7 +41,6 @@ var paused := false
 var time_left := 0.0
 var save_flash := 0.0
 var glasses_on := false
-var glasses_t := -1.0
 var t := 0.0
 var idle_t := 0.0     # 환자가 기다린 시간: 오래 아무것도 안 하면 한마디 (대사용)
 const IDLE_SEC := 25.0
@@ -67,6 +65,14 @@ func _ready() -> void:
 	board.vendor_pressed.connect(_on_vendor)
 	mag = preload("res://scripts/work/magnifier.gd").new()
 	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
+	# 안경 (멍청이 월드 엔딩 뒤 해금, 확정): 안경집 없이 돋보기 바로 아래 책상 위 제자리에 놓임 (2026-12-10 사용자)
+	desk_glasses = preload("res://scripts/work/desk_glasses.gd").new()
+	add_child(desk_glasses)
+	desk_glasses.position = (Vector2(mag.tray_rect.get_center().x - desk_glasses.size.x * 0.5, mag.tray_rect.end.y + 14)).round()
+	desk_glasses.visible = false
+	desk_glasses.toggled.connect(func(on: bool):
+		if on != glasses_on:
+			_toggle_glasses())
 	add_child(mag)
 	phone = TextureRect.new()
 	phone.texture = PHONE_TEX
@@ -126,37 +132,6 @@ func _build_hud() -> void:
 		skip_btn = UI.button(hud, "하루 스킵 ▶▶", "plain", 14)
 		UI.place(skip_btn, Vector2(1280 - 92 - 124, 9), Vector2(116, 32))
 		skip_btn.pressed.connect(_skip_day)
-	# 안경집 (멍청이 월드 엔딩 뒤 해금: 확정)
-	glasses_btn = UI.button(self, "", "dark", 14)
-	UI.place(glasses_btn, Vector2(960, 11), Vector2(94, 30))
-	glasses_btn.text = "안경집"
-	glasses_btn.pressed.connect(_toggle_glasses)
-	glasses_btn.visible = false
-	glasses_anim = Control.new()
-	glasses_anim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glasses_anim.position = Vector2(960, 41)
-	glasses_anim.size = Vector2(94, 90)
-	glasses_anim.draw.connect(_draw_glasses)
-	add_child(glasses_anim)
-
-
-func _draw_glasses() -> void:
-	if glasses_t < 0:
-		return
-	# AI 글라스(사용자 디자인을 도트로 재해석)가 안경집에서 위로 올라옴 (확정)
-	var k: float = clamp(glasses_t / 0.6, 0.0, 1.0)
-	var y: float = 40.0 - 36.0 * (1.0 - pow(1.0 - k, 3))
-	var tex := UI.glasses_tex()
-	var sz := tex.get_size() * 1.5
-	var pos := Vector2((glasses_anim.size.x - sz.x) * 0.5, y)
-	glasses_anim.draw_texture_rect(tex, Rect2(pos, sz), false)
-	# 렌즈 위로 흐르는 청록 빛
-	var col := Color("#9ffff1")
-	var sweep := fmod(t * 1.4, 1.6) - 0.3
-	for i in 3:
-		var x := pos.x + sz.x * (sweep + i * 0.03)
-		if x > pos.x + 4 and x < pos.x + sz.x - 4:
-			glasses_anim.draw_rect(Rect2(x, pos.y + 6, 3, sz.y - 12), Color(col, 0.55 - i * 0.15))
 
 
 func _build_pause() -> void:
@@ -260,9 +235,9 @@ func begin(fresh: bool) -> void:
 	if time_left <= 0:
 		time_left = Game.round_seconds()
 	_set_dim(false)
-	glasses_btn.visible = bool(Game.profile.get("glasses", false)) and Game.mode == "career"   # 방사선사 모드에는 안경집 없음 (확정)
+	desk_glasses.visible = bool(Game.profile.get("glasses", false)) and Game.mode == "career"   # 방사선사 모드에는 안경 없음 (확정)
 	glasses_on = false
-	glasses_t = -1.0
+	desk_glasses.set_worn(false, false)
 	stage.glasses = false
 	board.set_glasses(false)
 	mag.dock()
@@ -603,15 +578,13 @@ func _toggle_glasses() -> void:
 	glasses_on = not glasses_on
 	if glasses_on:
 		Game.wear_glasses()
-		glasses_t = 0.0
 		Sfx.play("glasses")
 	else:
-		glasses_t = -1.0
 		Sfx.play("click")
+	desk_glasses.set_worn(glasses_on)
 	stage.glasses = glasses_on
 	stage.overlay.queue_redraw()
 	board.set_glasses(glasses_on)
-	glasses_anim.queue_redraw()
 
 
 # ------------------------------------------------------------------ 표시
@@ -673,9 +646,6 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	_sync_lens()
-	if glasses_t >= 0:
-		glasses_t += delta
-		glasses_anim.queue_redraw()
 	if save_flash > 0:
 		save_flash -= delta
 		if p.get("weird", false):

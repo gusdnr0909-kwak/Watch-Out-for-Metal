@@ -249,6 +249,12 @@ const ITEMS := [
 	{"id": "headband", "name": "금속 머리띠", "stage": 0, "layer": "outer", "anchors": ["head_top"], "shape": "headband", "color": "#b8bec4", "destroy": "projectile", "action": "remove"},
 	{"id": "hairclaw", "male_rate": 0.12, "female_boost": 2, "name": "헤어집게", "stage": 0, "layer": "outer", "anchors": ["hair_back"], "shape": "clip", "color": "#7b6a5a", "destroy": "projectile", "action": "remove"},
 	{"id": "anklet", "min_age": 13, "name": "발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_r", "ankle_l"], "shape": "band", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
+	## 디자인 추가 (2026-12-10 사용자: "발찌같은 악세서리 디자인 종류도 몇개 늘려줘"). 그림·이름은 Claude
+	{"id": "anklet_charm", "min_age": 13, "name": "하트 참 은 발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_r", "ankle_l"], "shape": "band", "color": "#cfd5da", "destroy": "projectile", "action": "remove", "male_rate": 0.25, "female_boost": 2},
+	{"id": "anklet_double", "min_age": 13, "name": "두 줄 금 발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_l", "ankle_r"], "shape": "band", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
+	{"id": "bangle", "name": "금속 뱅글", "stage": 0, "layer": "outer", "anchors": ["wrist_l", "wrist_r"], "shape": "band", "color": "#e0b84a", "destroy": "projectile", "action": "remove"},
+	{"id": "magbracelet", "min_age": 15, "name": "자석 건강 팔찌", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "band", "color": "#3c3f4a", "destroy": "projectile", "action": "remove"},
+	{"id": "earring_drop", "min_age": 13, "name": "드롭 귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#42c4ba", "destroy": "projectile", "action": "remove", "male_rate": 0.25, "female_boost": 2},
 	{"id": "bobbypin", "name": "실핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_r", "hair_side_l", "hair_back"], "shape": "pin", "color": "#3a3330", "destroy": "projectile", "action": "remove"},
 	{"id": "snapclip", "name": "똑딱핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_l", "hair_side_r"], "shape": "pin", "color": "#e07a8a", "destroy": "projectile", "action": "remove"},
 	{"id": "nosepierce", "min_age": 15, "name": "코 피어싱", "stage": 1, "layer": "outer", "anchors": ["nose"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
@@ -270,10 +276,11 @@ const ITEMS := [
 	{"id": "tattoo_arm", "min_age": 19, "name": "팔의 대형 검은 문신", "stage": 2, "layer": "outer", "anchors": ["forearm_r", "forearm_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
 	{"id": "tattoo_back", "min_age": 19, "name": "등의 대형 검은 문신", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
 	## 문신 4종 추가 (2026-12-10 사용자: "문신 종류를 4개 더"). 짙은 검정·빨강 잉크의 산화철 안료가 열을 받는 위험
-	{"id": "tattoo_tribal", "min_age": 19, "name": "위팔의 트라이벌 문신", "stage": 2, "layer": "outer", "anchors": ["arm_upper_r", "arm_upper_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
-	{"id": "tattoo_swallow", "min_age": 19, "name": "가슴의 제비 문신", "stage": 2, "layer": "under", "anchors": ["chest"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
-	{"id": "tattoo_snake", "min_age": 19, "name": "종아리의 뱀 문신", "stage": 2, "layer": "outer", "anchors": ["calf_r", "calf_l"], "shape": "tattoo", "color": "#28523e", "destroy": "burn", "action": "cool"},
-	{"id": "tattoo_rose", "min_age": 19, "name": "목의 장미 문신", "stage": 2, "layer": "outer", "anchors": ["neck_side_r", "neck_side_l"], "shape": "tattoo", "color": "#a82632", "destroy": "burn", "action": "cool"},
+	## 물건으로 나오는 문신은 전부 "크고 짙은" 것만. 그림에 원래 그려진 작은 문신은 조치 대상이 아님 (2026-12-10 사용자)
+	{"id": "tattoo_tribal", "min_age": 19, "name": "위팔의 짙은 트라이벌 문신", "stage": 2, "layer": "outer", "anchors": ["arm_upper_r", "arm_upper_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_swallow", "min_age": 19, "name": "가슴의 짙은 제비 문신", "stage": 2, "layer": "under", "anchors": ["chest"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_snake", "min_age": 19, "name": "종아리의 짙은 뱀 문신", "stage": 2, "layer": "outer", "anchors": ["calf_r", "calf_l"], "shape": "tattoo", "color": "#28523e", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_rose", "min_age": 19, "name": "목의 진한 빨간 장미 문신", "stage": 2, "layer": "outer", "anchors": ["neck_side_r", "neck_side_l"], "shape": "tattoo", "color": "#a82632", "destroy": "burn", "action": "cool"},
 ]
 
 
@@ -557,7 +564,7 @@ const BRIEFINGS := {
 	3: {"who": "사수 선배 방사선사", "title": "환복으로 안 사라지는 것", "line": "옷 갈아입었다고 끝 아니야. 머리 속, 귀 뒤, 입. 그리고 검사복 안쪽. 첫날 준 돋보기, 오늘부터 진짜 쓸 일 생길 거야.",
 		"points": ["실핀, 피어싱, 보청기는 확대해서 찾기", "검사복 안쪽은 돋보기로: 렌즈를 댄 채 왼쪽 클릭으로 안쪽 물건 제거", "검사복 주머니와 배꼽도 꼭 확인하기"]},
 	5: {"who": "접수 문진 간호사", "title": "문진표와 피부에 붙은 것", "line": "환자분이 '없어요' 체크해도 믿지 마세요. 팔 걷어 보면 꼭 하나씩 붙어 있어요.",
-		"points": ["보드판에 문진표가 추가됩니다", "약물 패치, 혈당측정기, 심전도 패드는 눌러서 떼기", "문신은 눌러서 찬 물수건 조치. 팔·등·가슴·목·종아리까지, 검사복 속은 돋보기로", "반영구 눈썹·아이라인은 조치하지 않아도 됩니다"]},
+		"points": ["보드판에 문진표가 추가됩니다", "약물 패치, 혈당측정기, 심전도 패드는 눌러서 떼기", "크고 짙은 문신(금속 성분 안료가 많은 것)만 눌러서 찬 물수건 조치. 작거나 옅은 문신은 그대로 둬도 됩니다. 검사복 속은 돋보기로", "반영구 눈썹·아이라인은 조치하지 않아도 됩니다"]},
 	7: {"who": "영상의학과 전문의", "title": "몸속 이식물과 안전 라벨", "line": "찍을지 말지 최종 책임은 내가 져. 근데 카드 확인은 네 손이야. 금속이라고 다 돌려보내면 그것도 사고고.",
 		"points": ["보드판에 이식물 카드가 추가되고, [진료과로 이관] 버튼이 켜집니다", "MR Safe / MR Conditional 이면 촬영", "MR Unsafe, 확인 불가, 카드 없음이면 이관"]},
 	11: {"who": "심장기기 간호사와 의학물리학자", "title": "전기로 움직이는 이식기기", "line": "박동기, 인공와우, 자극기. 카드에 Conditional이라 써 있어도 조건이 맞는지는 만든 회사만 알아요. 전화 한 통이면 됩니다.",
@@ -592,7 +599,7 @@ const MANUAL := [
 	{"stage": 1, "title": "숨은 금속", "where": "머리카락 속, 귀 뒤, 코·눈썹·입술, 검사복 주머니, 배꼽", "how": "확대해서 찾고 빼기", "miss": "부위 파괴"},
 	{"stage": 1, "title": "틀니", "where": "50대 이상 환자의 입", "how": "차트에 적혀 있지 않음. 입이 자꾸 꾸물거리면 입가를 눌러 빼기", "miss": "입 부위 파괴"},
 	{"stage": 2, "title": "피부에 붙은 것", "where": "팔뚝, 등, 귀 뒤, 가슴, 배", "how": "눌러서 떼기 (검사 후 재부착 메모 자동)", "miss": "뒷면 은박·센서가 뜨거워져 화상"},
-	{"stage": 2, "title": "문신", "where": "팔·위팔·등·가슴·목·종아리 문신 (검정·빨강·초록 잉크)", "how": "눌러서 찬 물수건 조치. 반영구 화장은 조치 불필요 [게임 단순화]", "miss": "화상"},
+	{"stage": 2, "title": "문신", "where": "팔·위팔·등·가슴·목·종아리의 크고 짙은 문신 (검정·빨강·초록 진한 잉크)", "how": "산화철 같은 금속 성분 안료가 많이 든 크고 짙은 문신만 눌러서 찬 물수건 조치 (전자기파에 데워질 수 있음). 작거나 옅은 문신, 반영구 화장은 조치 불필요 [게임 단순화]", "miss": "화상"},
 	{"stage": 3, "title": "이식물 카드", "where": "보드판 [이식물 카드] 탭", "how": "MR Safe·Conditional = 촬영 / Unsafe·확인 불가·카드 없음 = 이관", "miss": "그 부위 파괴. 괜히 이관하면 불필요 이관 1.2배 차감"},
 	{"stage": 4, "title": "전기 이식기기", "where": "차트 과거력, 이식물 카드, [장비회사 콜] 버튼", "how": "박동기·제세동기·인공와우·자극기·약물 펌프·압력 조절 션트 카드가 MR Conditional이면 장비회사 콜. 가능하다면 촬영, 불가라면 이관. 카드 없음·MR Unsafe·남은 리드선은 콜 없이 이관 [게임 단순화]", "miss": "기기 폭발. 콜을 건너뛰면 촬영이든 이관이든 패널티"},
 	{"stage": 5, "title": "숨은 과거력", "where": "직업 칸, 과거력", "how": "눈에 쇳가루 튄 적, 총상·폭발·산탄 파편 = 이관. 직업만으로는 촬영", "miss": "눈·파편 부위 파괴"},

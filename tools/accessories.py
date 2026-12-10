@@ -242,6 +242,75 @@ def anklet(w, view):
     return p, ((w - 1) / 2.0, 0.5)
 
 
+def anklet_charm(w, view):
+    """은 발찌 + 하트 참 (2026-12-10 사용자: 발찌 같은 액세서리 디자인 더)."""
+    p = Pix()
+    for x, e in _band_cols(w):
+        dip = 1 if e < 0.45 else 0
+        p.set(x, dip, "H" if x % 2 == 0 else "S", False)
+        p.set(x, dip + 1, "s", False)
+    cx = int(round((w - 1) / 2.0))
+    if view == "front":
+        # 작은 하트 (은 테두리 + 분홍)
+        p.set(cx, 2.6, "s", False)
+        for (dx, dy, c) in ((-1, 3, "I"), (1, 3, "I"), (-1, 4, "i"), (0, 4, "I"), (1, 4, "i"), (0, 5, "i")):
+            p.set(cx + dx, dy, c)
+        p.set(cx - 1, 3, "W", False)
+    return p, ((w - 1) / 2.0, 0.5)
+
+
+def anklet_double(w, view):
+    """두 줄 금 발찌: 위는 가는 사슬, 아래는 작은 구슬 줄."""
+    p = Pix()
+    for x, e in _band_cols(w):
+        dip = 1 if e < 0.45 else 0
+        p.set(x, dip, "Y" if x % 2 == 0 else "G", False)
+        p.set(x, dip + 2, "G" if x % 2 == 0 else "o", False)
+        if x % 3 == 1 and e < 0.8:
+            p.set(x, dip + 3, "g", False)
+    return p, ((w - 1) / 2.0, 0.5)
+
+
+def bangle(w, view):
+    """금속 뱅글: 통으로 된 넓은 금 띠 (빛 반사 한 줄)."""
+    p = Pix()
+    for x, e in _band_cols(w):
+        p.set(x, 0, "Y" if e < 0.5 else "G")
+        p.set(x, 1, "G" if e < 0.8 else "g")
+        p.set(x, 2, "g" if e < 0.8 else "o")
+    if view == "front":
+        x0 = int(round((w - 1) * 0.3))
+        p.set(x0, 0, "W", False)
+        p.set(x0 + 1, 0, "W", False)
+    return p, ((w - 1) / 2.0, 1.0)
+
+
+def magbracelet(w, view):
+    """자석 건강 팔찌: 검은 마디 사이사이에 은색 자석 알."""
+    p = Pix()
+    for x, e in _band_cols(w):
+        if x % 3 == 1:
+            p.set(x, 0, "H")
+            p.set(x, 1, "s")
+        else:
+            p.set(x, 0, "h" if e < 0.6 else "B")
+            p.set(x, 1, "B" if e < 0.6 else "b")
+    return p, ((w - 1) / 2.0, 0.5)
+
+
+def drop_earring(view):
+    """드롭 귀걸이: 귓불에서 은 막대가 내려와 끝에 청록 보석."""
+    p = Pix()
+    p.set(0, 0, "S")
+    p.set(0, 1, "H")
+    p.set(0, 2, "s")
+    p.set(0, 3, "S")
+    p.disc(0, 5, 1.0, "c")
+    p.set(0, 4.6, "C", False)
+    p.set(-0.6, 5.2, "C", False)
+    return p, (0, 0)
+
+
 # ================================================================ 손
 
 def ring(kind, finger_w):
@@ -1030,16 +1099,20 @@ def specs(lms, P):
             # 화면에서 바깥쪽 방향 (+1 = 오른쪽)
             out_dir = 1 if L["wrist_" + s][0] > cx else -1
             ww = int(round(_wd(L, "wrist_w_" + s, P, 9)))
-            for item, fn in (("watch", watch), ("smartwatch", smartwatch), ("bracelet", bracelet), ("rosary", rosary), ("medalert", medalert)):
+            for item, fn in (("watch", watch), ("smartwatch", smartwatch), ("bracelet", bracelet), ("rosary", rosary), ("medalert", medalert),
+                             ("bangle", bangle), ("magbracelet", magbracelet)):
                 add(item, "wrist_" + s, view, fn(ww, view))
             aw = int(round(_wd(L, "ankle_w_" + s, P, 12)))
             add("anklet", "ankle_" + s, view, anklet(aw, view), outline=False)
+            add("anklet_charm", "ankle_" + s, view, anklet_charm(aw, view), outline=False)
+            add("anklet_double", "ankle_" + s, view, anklet_double(aw, view), outline=False)
             fgw = _wd(L, "finger_w_" + s, P, 3)
             for item in ("ring", "couplering"):
                 add(item, "hand_" + s, view, ring(item, fgw), at="finger_" + s)
             nlw = _wd(L, "nail_w_" + s, P, 5)
             add("magnail", "hand_" + s, view, nails(nlw, view), at="nail_" + s, dy=0.3, outline=False)
             add("earring", "ear_" + s, view, hoop(view), dx=out_dir * 0.3, dy=0.5)
+            add("earring_drop", "ear_" + s, view, drop_earring(view), dx=out_dir * 0.3, dy=0.5)
             add("earcuff", "ear_" + s, view, earcuff(), dx=out_dir * 0.4, dy=-3.5)
             add("cartilage", "ear_" + s, view, cartilage(), dx=out_dir * 0.2, dy=-4.5)
             add("hearingaid", "ear_back_" + s, view, hearing_aid(view, out_dir), dx=out_dir * (0.4 if view == "front" else 1.6), dy=-1.0 if view == "front" else 1.0)
@@ -1098,11 +1171,12 @@ def specs(lms, P):
 
 # 몸 밖으로 나가도 되는 정도 (귀걸이·머리띠처럼 원래 삐져나오는 물건은 넉넉히)
 OFF_BODY_WARN = {"earring": 0.7, "hearingaid": 0.6, "earcuff": 0.6, "cartilage": 0.6, "headband": 0.5,
-                 "watch": 0.5, "smartwatch": 0.5, "bracelet": 0.5, "rosary": 0.5, "medalert": 0.5, "anklet": 0.5}
+                 "watch": 0.5, "smartwatch": 0.5, "bracelet": 0.5, "rosary": 0.5, "medalert": 0.5, "anklet": 0.5,
+                 "bangle": 0.5, "magbracelet": 0.5, "anklet_charm": 0.5, "anklet_double": 0.5, "earring_drop": 0.7}
 
 
 # 원래 몸 밖으로 늘어지는 물건: 옷 입은 그림에서 허공에 있어도 정상
-DANGLING = ("earring",)
+DANGLING = ("earring", "earring_drop")
 
 
 def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None):
@@ -1239,7 +1313,8 @@ def contact_sheet(path, P=6):
     """모든 액세서리를 크게 늘어놓은 확인용 그림."""
     items = [
         ("watch F", watch(10, "front")), ("watch B", watch(10, "back")), ("smartwatch", smartwatch(10, "front")), ("smart B", smartwatch(10, "back")),
-        ("bracelet", bracelet(10, "front")), ("rosary", rosary(10, "front")), ("medalert", medalert(10, "front")), ("anklet", anklet(13, "front")),
+        ("bracelet", bracelet(10, "front")), ("rosary", rosary(10, "front")), ("medalert", medalert(10, "front")), ("anklet", anklet(13, "front")), ("anklet heart", anklet_charm(13, "front")), ("anklet 2", anklet_double(13, "front")),
+        ("bangle", bangle(10, "front")), ("magband", magbracelet(10, "front")), ("drop", drop_earring("front")),
         ("ring", ring("ring", 9)), ("couple", ring("couplering", 9)), ("nails", nails(9, "front")),
         ("necklace", necklace(11, "none", "front")), ("cross", necklace(11, "cross", "front")), ("neck B", necklace(11, "none", "back")),
         ("hoop", hoop("front")), ("earcuff", earcuff()), ("cartilage", cartilage()), ("aid F", hearing_aid("front", 1)), ("aid B", hearing_aid("back", 1)), ("motion", motion_patch()),
