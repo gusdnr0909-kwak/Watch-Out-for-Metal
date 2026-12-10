@@ -192,6 +192,8 @@ func set_patient(patient: Dictionary) -> void:
 	for v in ["front", "back"]:
 		var l: Dictionary = cs["landmarks"][v]
 		org[v] = Vector2(float(l["cx"][0]), float(l["foot_bottom"][1]))
+	# 지팡이 없는 세트는 같은 틀로 잘려 있어서, 자리·크기는 기본 세트 것을 그대로 씀 (바꿔 끼워도 안 움직임)
+	cs = CharLib.set_for(p)
 	view_cm = max(VIEW_CM_MIN, height_cm + 24.0)
 	view_override = 0.0
 	yaw = 0.0
@@ -470,7 +472,23 @@ func remove_item(index: int, at := Vector2(-1, -1)) -> void:
 			var c := Vector2(float(a["pos"][0]), float(a["pos"][1])) + Vector2(ai.get_size()) * 0.5
 			_fly(ai, px_to_screen(facing, c), 1.0, false)
 	it["removed"] = true
+	if str(it.get("id", "")) == "cane" and not p.get("cane_off", false):
+		_drop_cane()
 	_compose()
+
+
+## 지팡이를 치우면 지팡이 없는 그림 세트로 통째로 바꿈 (86번, tools/cane.py). 판 윤곽·입 자리도 새 그림 것으로.
+func _drop_cane() -> void:
+	p["cane_off"] = true
+	var f := CharLib.set_for(p)
+	if f.is_empty() or f == cs:
+		return
+	cs = f
+	var lip := CharLib.landmark(cs, "front", "lip")
+	var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
+	mat_front.set_shader_parameter("mouth", Vector4(lip.x / img_size.x, lip.y / img_size.y, mw * 1.7 / img_size.x, mw * 1.1 / img_size.y))
+	_swap_cores()
+	_glow_tex.clear()
 
 
 func _fly(image: Image, at: Vector2, start_scale: float, pop: bool) -> void:

@@ -860,6 +860,10 @@ def main():
     ap.add_argument("--bmi", type=float, default=None, help="차트 체질량지수 기준 직접 지정")
     ap.add_argument("--debug", default=None)
     ap.add_argument("--review", default=None, help="액세서리 맞춤 점검표(확대 컷 모음) PNG 를 여기에 저장")
+    ap.add_argument("--tag", default=None, help="폴더·파일 이름 (기본: 번호_이름_나이)")
+    ap.add_argument("--frame-with", default=None, help="이 폴더의 그림까지 포함한 틀로 자름 (두 벌을 같은 자리에 겹치려고)")
+    ap.add_argument("--cane-free", default=None,
+                    help="지팡이 없는 6장 폴더. 지팡이를 물건(cane)으로 굽고, 지팡이 없는 세트를 assets/characters_special 에 따로 만듦 (tools/cane.py)")
     args = ap.parse_args()
     files = []
     for i in args.inputs:
@@ -878,19 +882,36 @@ def main():
     if miss:
         sys.exit("빠진 그림: %s" % miss)
 
+    # 함께 겹칠 다른 한 벌 (지팡이 있는/없는 그림): 같은 틀로 잘라야 바꿔 끼워도 자리가 안 움직임
+    extra = {}
+    other_dir = args.cane_free or args.frame_with
+    if other_dir:
+        for f in sorted(os.listdir(other_dir)):
+            if f.lower().endswith(".png"):
+                o, v = classify(f)
+                if o and v:
+                    extra[(o, v)] = load_clean(os.path.join(other_dir, f))
+        miss = [k for k in need if k not in extra]
+        if miss:
+            sys.exit("함께 쓸 그림 폴더에 빠진 그림: %s" % miss)
+
     # 공통 틀로 자르기
-    x0 = min(np.where(a[:, :, 3] > 0)[1].min() for a in imgs.values())
-    x1 = max(np.where(a[:, :, 3] > 0)[1].max() for a in imgs.values())
-    y0 = min(np.where(a[:, :, 3] > 0)[0].min() for a in imgs.values())
-    y1 = max(np.where(a[:, :, 3] > 0)[0].max() for a in imgs.values())
-    for k in imgs:
-        a = imgs[k]
-        ih, iw = a.shape[:2]
+    every = list(imgs.values()) + list(extra.values())
+    x0 = min(np.where(a[:, :, 3] > 0)[1].min() for a in every)
+    x1 = max(np.where(a[:, :, 3] > 0)[1].max() for a in every)
+    y0 = min(np.where(a[:, :, 3] > 0)[0].min() for a in every)
+    y1 = max(np.where(a[:, :, 3] > 0)[0].max() for a in every)
+
+    def crop(a):
         pad = np.zeros((y1 - y0 + 1 + MARGIN * 2, x1 - x0 + 1 + MARGIN * 2, 4), dtype=np.uint8)
         pad[MARGIN:MARGIN + y1 - y0 + 1, MARGIN:MARGIN + x1 - x0 + 1] = a[y0:y1 + 1, x0:x1 + 1]
-        imgs[k] = pad
+        return pad
+    for k in imgs:
+        imgs[k] = crop(imgs[k])
+    for k in extra:
+        extra[k] = crop(extra[k])
 
-    tag = "%s_%s_%d" % (args.id, args.name.replace(" ", ""), args.age)   # 외국 이름의 띄어쓰기는 폴더 이름에서만 뺌
+    tag = args.tag or "%s_%s_%d" % (args.id, args.name.replace(" ", ""), args.age)   # 외국 이름의 띄어쓰기는 폴더 이름에서만 뺌
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     out_dir = args.out or os.path.join(root, "assets", "characters", tag)
     os.makedirs(out_dir, exist_ok=True)
@@ -954,6 +975,28 @@ def main():
         pe = prosthesis.build(out_dir, imgs)
         placed += pe
         print("  의수:", ", ".join("%s %s" % (e["view"], e["shows"]) for e in pe) or "팔 없는 쪽을 못 찾음")
+    cane_meta = {}
+    if args.cane_free:
+        import cane
+        free_tag = tag + "_지팡이없음"
+        free_out = os.path.join(root, "assets", "characters_special", free_tag)
+        cmd = [sys.executable, os.path.abspath(__file__), args.cane_free, "--id", args.id, "--name", args.name,
+               "--sex", args.sex, "--age", str(args.age), "--tag", free_tag, "--out", free_out,
+               "--frame-with", os.path.dirname(srcs[("body", "front")])]
+        if args.height:
+            cmd += ["--height", str(args.height[0]), str(args.height[1])]
+        if args.keep_source:
+            cmd += ["--keep-source", os.path.join(args.keep_source, tag + "_지팡이 미사용")]
+        import subprocess
+        pr = subprocess.run(cmd, capture_output=True, text=True)
+        if pr.returncode != 0 or "OK " not in pr.stdout:
+            sys.exit("지팡이 없는 그림 처리 실패: " + (pr.stdout + pr.stderr).strip()[-400:])
+        free_meta = json.load(open(os.path.join(free_out, "character.json"), encoding="utf-8"))
+        ce = cane.build(out_dir, imgs, extra)
+        placed += ce
+        cane_meta = {"cane_free": free_tag, "cane_ok": cane.shared_items(placed, free_meta["accessories"])}
+        print("  지팡이:", ", ".join("%s %dx%d" % (e["view"], e["size"][0], e["size"][1]) for e in ce) or "못 찾음",
+              "/ 두 벌 모두 같은 자리에 맞는 물건 %d 개" % len(cane_meta["cane_ok"]))
     meta = {
         "id": args.id, "name": args.name, "sex": args.sex, "age": args.age, "tag": tag,
         "size": [int(imgs[("body", "front")].shape[1]), int(imgs[("body", "front")].shape[0])],
@@ -964,11 +1007,13 @@ def main():
         "landmarks": lms,
         "accessories": [{k: v for k, v in acc.items() if k not in ("img", "demo")} for acc in placed],
     }
+    meta.update(cane_meta)
     json.dump(meta, open(os.path.join(out_dir, "character.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     # 게임이 읽는 캐릭터 목록
     chars_dir = os.path.dirname(os.path.abspath(out_dir))
-    tags = sorted(d for d in os.listdir(chars_dir) if os.path.exists(os.path.join(chars_dir, d, "character.json")))
-    json.dump({"characters": tags}, open(os.path.join(chars_dir, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    tags = [] if os.path.basename(chars_dir) != "characters" else sorted(d for d in os.listdir(chars_dir) if os.path.exists(os.path.join(chars_dir, d, "character.json")))
+    if tags:      # 특별 세트(characters_special)는 목록에 안 넣음
+        json.dump({"characters": tags}, open(os.path.join(chars_dir, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     if args.debug:
         debug_png(imgs, lms, placed, args.debug)
     rep = getattr(ACC.build_all, "report", [])

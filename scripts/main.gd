@@ -436,56 +436,68 @@ var credit_dolls := []
 
 func _credits(id: String) -> void:
 	var c := _screen()
-	var box := UI.panel(c, Rect2(40, 24, 1200, 672), Color.WHITE)
-	# 왼쪽: 엔딩 이름, 근거 자료
-	var t := UI.label(box, DB.ENDINGS[id]["title"], 28, UI.INK, UI.bold())
-	t.position = Vector2(40, 28)
-	var n := UI.label(box, "엔딩 %d / %d 달성" % [Game.profile["seen"].size(), DB.ENDING_ORDER.size()], 16, UI.TEAL_D)
-	n.position = Vector2(42, 74)
-	var v := UI.vbox(box, 3)
-	v.position = Vector2(42, 114)
-	for line in DB.CREDITS:
-		UI.label(v, line, 16, UI.INK if line != "" else UI.MUTED)
-	var disc := UI.label(box, DB.DISCLAIMER, 13, UI.MUTED, UI.small())
-	disc.position = Vector2(42, 500)
-	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	disc.custom_minimum_size = Vector2(500, 0)
-	disc.size = Vector2(500, 80)
+	# 세로형 작은 창 (2026-12-10 사용자: 창은 작게, 캐릭터 위·글 아래, 캐릭터와 글 사이 넉넉히)
+	const W := 540.0
+	var box := UI.panel(c, Rect2((1280.0 - W) * 0.5, 48, W, 624), Color.WHITE)
+	var t := UI.label(box, DB.ENDINGS[id]["title"], 22, UI.INK, UI.bold())
+	t.position = Vector2(0, 16)
+	t.size = Vector2(W, 30)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var n := UI.label(box, "엔딩 %d / %d 달성" % [Game.profile["seen"].size(), DB.ENDING_ORDER.size()], 13, UI.TEAL_D)
+	n.position = Vector2(0, 46)
+	n.size = Vector2(W, 18)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if id == "dumbworld":
-		var g := UI.label(box, "새로 열림: 출근 모드 화면 오른쪽 위 안경집", 17, Color("#13a89e"), UI.bold())
-		g.position = Vector2(42, 456)
-	# 오른쪽: 만든 사람 (캐릭터가 이름 위에 서 있고, A/D·끌기로 돌아감)
-	var sep := ColorRect.new()
-	sep.color = Color(UI.INK, 0.12)
-	sep.position = Vector2(580, 30)
-	sep.size = Vector2(2, 560)
-	box.add_child(sep)
+		n.text += "   ·   새로 열림: 출근 모드 오른쪽 위 안경집"
+	# 만든 사람: 캐릭터가 위, 글이 아래 (A/D 는 같이, 끌기·터치는 각자 돎)
 	var dolls := []
 	for i in DB.CREDIT_PEOPLE.size():
 		var cp: Dictionary = DB.CREDIT_PEOPLE[i]
-		var x0 := 610.0 + i * 290.0
+		var cx := W * (0.25 + 0.5 * i)
 		var doll := preload("res://scripts/ui/credit_doll.gd").new()
 		doll.setup(cp["front"], cp["back"])
-		doll.position = Vector2(x0 + 35, 26)
-		doll.size = Vector2(200, 330)
+		doll.position = Vector2(cx - 62, 78)
+		doll.size = Vector2(124, 180)
 		box.add_child(doll)
 		dolls.append(doll)
-		var role := UI.label(box, cp["role"], 15, UI.TEAL_D, UI.bold())
-		role.position = Vector2(x0, 366)
-		role.size = Vector2(270, 20)
+		# 캐릭터 발밑 그림자에서 30px 넘게 띄움
+		var role := UI.label(box, cp["role"], 12, UI.TEAL_D, UI.bold())
+		role.position = Vector2(cx - 120, 290)
+		role.size = Vector2(240, 16)
 		role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var nm := UI.label(box, cp["name"], 22, UI.INK, UI.bold())
-		nm.position = Vector2(x0, 388)
-		nm.size = Vector2(270, 28)
+		var nm := UI.label(box, cp["name"], 18, UI.INK, UI.bold())
+		nm.position = Vector2(cx - 120, 308)
+		nm.size = Vector2(240, 24)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var ds := UI.label(box, cp["desc"], 13, UI.MUTED, UI.small())
-		ds.position = Vector2(x0 + 6, 426)
+		var ds := UI.label(box, cp["desc"], 12, UI.MUTED, UI.small())
+		ds.position = Vector2(cx - 116, 340)
 		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ds.custom_minimum_size = Vector2(258, 0)
-		ds.size = Vector2(258, 150)
+		ds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ds.custom_minimum_size = Vector2(232, 0)
+		ds.size = Vector2(232, 96)
 	credit_dolls = dolls
-	var ok := UI.button(box, "타이틀로", "primary", 20)
-	UI.place(ok, Vector2(1020, 606), Vector2(140, 46))
+	var sep := ColorRect.new()
+	sep.color = Color(UI.INK, 0.12)
+	sep.position = Vector2(28, 452)
+	sep.size = Vector2(W - 56, 2)
+	box.add_child(sep)
+	# 근거 자료·폰트·면책 (작게)
+	var src := []
+	for line in DB.CREDITS:
+		if line != "" and line != "금속을 조심해!" and line != "주요 근거":
+			src.append(line)
+	var sl := UI.label(box, "주요 근거  " + "  ·  ".join(src), 11, UI.INK, UI.small())
+	sl.position = Vector2(28, 464)
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sl.custom_minimum_size = Vector2(W - 56, 0)
+	sl.size = Vector2(W - 56, 60)
+	var disc := UI.label(box, DB.DISCLAIMER, 10, UI.MUTED, UI.small())
+	disc.position = Vector2(28, 540)
+	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	disc.custom_minimum_size = Vector2(360, 0)
+	disc.size = Vector2(360, 60)
+	var ok := UI.button(box, "타이틀로", "primary", 16)
+	UI.place(ok, Vector2(W - 124, 568), Vector2(96, 36))
 	ok.pressed.connect(_title)
 
 
@@ -517,6 +529,11 @@ func _selftest() -> void:
 		ok = false
 	for tag in CharLib.tags():
 		var cs := CharLib.get_set(tag)
+		if cs.has("cane_free"):
+			var fs := CharLib.get_set(str(cs["cane_free"]))
+			if fs.is_empty() or CharLib.outfit_image(fs, "gown", "back").get_size() != CharLib.outfit_image(cs, "gown", "back").get_size():
+				print("지팡이 없는 그림 세트가 없거나 틀이 다름 ", tag)
+				ok = false
 		for o in ["body", "gown", "street"]:
 			for v in ["front", "back"]:
 				var im := CharLib.outfit_image(cs, o, v)
@@ -530,7 +547,7 @@ func _selftest() -> void:
 	for day in [1, 3, 7, 13, 27, 31]:
 		for i in 150:
 			var p := PatientGen.make(day * 777 + i, day, DB.stage_of(day))
-			var cs := CharLib.get_set(str(p["char"]))
+			var cs := CharLib.set_for(p)
 			if cs.is_empty():
 				ok = false
 				continue
@@ -838,7 +855,9 @@ func _shot_patient(seed_value: int, day: int, ids: Array, exam := "", char_tag :
 	p["reasons"] = []
 	p["refer"] = false
 	for pair in ids:
-		for it in DB.ITEMS + [DB.PROSTHESIS]:
+		if pair[0] == "cane":
+			p.erase("cane_off")
+		for it in DB.ITEMS + [DB.PROSTHESIS, DB.CANE]:
 			if it["id"] == pair[0] and CharLib.has_acc(cs, pair[0], pair[1]):
 				p["items"].append({"kind": "item", "id": it["id"], "name": it["name"], "anchor": pair[1], "layer": it["layer"],
 					"destroy": it["destroy"], "action": it["action"], "removed": false, "gown_only": it.get("gown_only", false)})
@@ -1154,6 +1173,60 @@ func _shots() -> void:
 		pro_ok = p["items"].size() == 1 and p["items"][0]["removed"]
 		await _snap("29c_prosthesis_removed")
 	print("INPUT prosthesis: ", pro_ok)
+	# 지팡이 (2026-12-10): 86번. 지팡이를 누르면 치워지고 지팡이 없는 그림 세트로 바뀜
+	var cane_ok := false
+	var ctag := CharLib.tag_of("86")
+	if ctag != "" and CharLib.has_acc(CharLib.get_set(ctag), "cane", "cane"):
+		p = _shot_patient(5005, 27, [["cane", "cane"], ["earring", "ear_l"], ["watch", "wrist_l"]], "knee", ctag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(27))
+		await _wait(0.5)
+		await _snap("29d_cane_street")
+		var cac = CharLib.acc(st.cs, "cane", "cane")
+		var cr: Rect2 = st._item_screen_rect(cac["front"], "front")
+		var before: String = str(st.cs["tag"])
+		await _tap(st.position + cr.get_center() + Vector2(0, cr.size.y * 0.2))
+		await _wait(0.5)
+		cane_ok = p["items"][0]["removed"] and str(st.cs["tag"]) != before and p.get("cane_off", false)
+		await _snap("29e_cane_removed")
+		p["changed"] = true
+		st._compose()
+		st._swap_cores()
+		await _wait(0.3)
+		await _snap("29f_cane_free_gown")
+	# 지팡이를 든 날과 안 든 날이 섞여 나오는지, 지팡이와 같이 나오는 물건은 두 벌 모두 맞는 자리인지
+	var with_cane := 0
+	var n86 := 0
+	if ctag != "":
+		var base := CharLib.get_set(ctag)
+		var okset := {}
+		for k in base.get("cane_ok", []):
+			okset[k] = true
+		for i in 120:
+			var cp := PatientGen.make(9100 + i, 27, DB.stage_of(27), false, ctag)
+			n86 += 1
+			var has_cane := false
+			for it in cp["items"]:
+				if it["id"] == "cane":
+					has_cane = true
+			if has_cane:
+				with_cane += 1
+				for it in cp["items"]:
+					if it.get("kind", "") == "item" and it["id"] != "cane" and not it.get("hidden", false) and not okset.has("%s:%s" % [it["id"], it["anchor"]]):
+						print("지팡이와 안 맞는 물건 ", it["id"], ":", it["anchor"])
+						cane_ok = false
+			elif not cp.get("cane_off", false):
+				print("지팡이 없는데 지팡이 그림 ", i)
+				cane_ok = false
+			else:
+				var fs := CharLib.set_for(cp)
+				for it in cp["items"]:
+					if it.get("kind", "") == "item" and not it.get("hidden", false) and not CharLib.has_acc(fs, it["id"], it["anchor"]):
+						print("지팡이 없는 그림에 없는 물건 ", it["id"])
+						cane_ok = false
+	print("INPUT cane: ", cane_ok, " (", with_cane, "/", n86, " with cane)")
 	# 가장 큰 체형과 가장 작은 체형이 기계에 들어가는 모습
 	for tag in CharLib.tags():
 		if not (str(tag).begins_with("61") or str(tag).begins_with("14")):

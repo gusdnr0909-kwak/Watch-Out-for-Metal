@@ -9,6 +9,8 @@ const ROOT := "res://assets/characters/"
 ## 일반 환자 목록에 섞이지 않는 특별 캐릭터 (이상한 캐릭터). get_set("weird") 로 꺼냅니다.
 const WEIRD_DIR := "res://assets/characters_special/100_이상한캐릭터_33/"
 const WEIRD_TAG := "weird"
+## 지팡이를 든 캐릭터의 "지팡이 없는" 그림 세트 (tools/cane.py). character.json 의 cane_free 가 이 폴더의 태그.
+const SPECIAL_ROOT := "res://assets/characters_special/"
 
 static var _sets := {}        # tag -> Dictionary
 static var _tags: Array = []
@@ -31,6 +33,16 @@ static func _ensure() -> void:
 			_index_accessories(d)
 			_sets[tag] = d
 			_tags.append(tag)
+			if d.has("cane_free"):
+				var ft := str(d["cane_free"])
+				var f = _json(SPECIAL_ROOT + ft + "/character.json")
+				if f is Dictionary:
+					f["dir"] = SPECIAL_ROOT + ft + "/"
+					f["tag"] = ft
+					_index_accessories(f)
+					_sets[ft] = f
+				else:
+					d.erase("cane_free")
 	var w = _json(WEIRD_DIR + "character.json")
 	if w is Dictionary:
 		w["dir"] = WEIRD_DIR
@@ -73,6 +85,16 @@ static func pick(rng: RandomNumberGenerator, cast := -1) -> Dictionary:
 	if pool.is_empty():
 		return {}
 	return _sets[pool[rng.randi_range(0, pool.size() - 1)]]
+
+
+## 이 환자가 지금 보여 줄 그림 세트: 지팡이를 안 들고 왔거나 치웠으면 지팡이 없는 세트
+static func set_for(p: Dictionary) -> Dictionary:
+	var cs := get_set(str(p.get("char", "")))
+	if p.get("cane_off", false) and cs.has("cane_free"):
+		var f := get_set(str(cs["cane_free"]))
+		if not f.is_empty():
+			return f
+	return cs
 
 
 ## 번호 -> 태그 ("01" -> "01_서하윤_22")

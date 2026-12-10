@@ -33,6 +33,8 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 	if not p["clean"]:
 		_items(p, rng, stage, day)
 		_risks(p, rng, stage)
+	elif CharLib.get_set(str(p["char"])).has("cane_free"):
+		p["cane_off"] = true     # 깨끗한 환자는 지팡이도 없이
 	_decoys(p, rng, stage)
 	_questionnaire(p, rng, stage)
 	_shuffle(p["history"], rng)
@@ -172,6 +174,21 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 			"destroy": pr["destroy"], "action": pr["action"], "removed": false})
 		used["arm_stump"] = true
 		n = max(1, n - 1)
+	# 지팡이: 지팡이 그림이 있는 캐릭터(86번)만. 안 들고 오면 처음부터 지팡이 없는 그림 세트
+	var cane_ok := {}
+	if cs.has("cane_free"):
+		if CharLib.has_acc(cs, "cane", "cane") and rng.randf() < DB.CANE_CHANCE:
+			var cn: Dictionary = DB.CANE
+			p["items"].append({"kind": "item", "id": cn["id"], "name": cn["name"], "anchor": "cane", "layer": cn["layer"],
+				"destroy": cn["destroy"], "action": cn["action"], "removed": false})
+			used["cane"] = true
+			n = max(1, n - 1)
+			# 지팡이를 치우면 그림이 통째로 바뀌므로, 두 벌에서 같은 자리에 놓이는 물건만
+			for k in cs.get("cane_ok", []):
+				cane_ok[k] = true
+		else:
+			p["cane_off"] = true
+			cs = CharLib.set_for(p)
 	var pool := []
 	for it in DB.ITEMS:
 		if int(it["stage"]) <= stage and int(p["age"]) >= int(it.get("min_age", 0)):
@@ -191,6 +208,8 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 			continue
 		# 이 캐릭터 그림에 맞춰 만들어 둔 액세서리만 (tools/prep_character.py)
 		if not CharLib.has_acc(cs, it["id"], anchor):
+			continue
+		if not cane_ok.is_empty() and not cane_ok.has("%s:%s" % [it["id"], anchor]):
 			continue
 		used[anchor] = true
 		for other in CLASH.get(anchor, []):

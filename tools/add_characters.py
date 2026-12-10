@@ -136,6 +136,16 @@ def scan(folders):
                 e["name"].add(who)
             e["age"].add(int(age))
             e["files"].setdefault((outfit, view), []).append((int(copy or 0), os.path.join(folder, f)))
+        # "지팡이" 가 들어간 하위 폴더 = 지팡이 없는 6장 (86번처럼 지팡이를 든 캐릭터, tools/cane.py)
+        for d in sorted(os.listdir(folder)):
+            sub = os.path.join(folder, d)
+            if not (os.path.isdir(sub) and "지팡이" in nfc(d)):
+                continue
+            pngs = [nfc(f) for f in os.listdir(sub) if f.lower().endswith(".png")]
+            ids = {"%02d" % int(f.split("_")[0]) for f in pngs if f.split("_")[0].isdigit()}
+            for cid in ids:
+                if cid in found:
+                    found[cid]["cane_free"] = sub
     for cid, e in found.items():
         picked = {}
         for key, cands in e["files"].items():
@@ -255,13 +265,17 @@ def main():
                 shutil.rmtree(os.path.join(CHARS, d))
                 for f in os.listdir(SOURCE):
                     if f.startswith(d + "_"):
-                        os.remove(os.path.join(SOURCE, f))
+                        fp = os.path.join(SOURCE, f)
+                        shutil.rmtree(fp) if os.path.isdir(fp) else os.remove(fp)
                 res["notes"].append("예전 폴더 %s 정리" % d)
         with tempfile.TemporaryDirectory() as tmp:
             for (o, v), p in e["files"].items():
                 shutil.copyfile(p, os.path.join(tmp, "%s_%s.png" % (o, v)))
             cmd = [sys.executable, os.path.join(HERE, "prep_character.py"), tmp, "--id", cid, "--name", name,
                    "--sex", sex, "--age", str(age), "--keep-source", SOURCE]
+            if e.get("cane_free"):
+                cmd += ["--cane-free", e["cane_free"]]
+                res["notes"].append("지팡이 없는 그림 세트도 함께 (지팡이를 치우면 바뀜)")
             pr = subprocess.run(cmd, capture_output=True, text=True)
         log = pr.stdout + pr.stderr
         if pr.returncode != 0 or "OK " not in pr.stdout:

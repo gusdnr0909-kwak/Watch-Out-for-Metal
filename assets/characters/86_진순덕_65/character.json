@@ -2299,6 +2299,98 @@
     "street": "none",
     "gown": "none"
    }
+  },
+  {
+   "item": "cane",
+   "anchor": "cane",
+   "view": "front",
+   "pos": [
+    28,
+    870
+   ],
+   "size": [
+    147,
+    711
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "file": "acc/cane_cane_front.png",
+   "file_street": "acc/cane_cane_front_street.png",
+   "file_gown": "acc/cane_cane_front_gown.png"
+  },
+  {
+   "item": "cane",
+   "anchor": "cane",
+   "view": "back",
+   "pos": [
+    607,
+    907
+   ],
+   "size": [
+    174,
+    674
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "file": "acc/cane_cane_back.png",
+   "file_street": "acc/cane_cane_back_street.png",
+   "file_gown": "acc/cane_cane_back_gown.png"
   }
+ ],
+ "cane_free": "86_진순덕_65_지팡이없음",
+ "cane_ok": [
+  "anklet:ankle_l",
+  "bobbypin:hair_side_l",
+  "bobbypin:hair_side_r",
+  "bracelet:wrist_l",
+  "browpierce:brow",
+  "cartilage:ear_l",
+  "cartilage:ear_r",
+  "cgm:arm_upper_l",
+  "cgm:arm_upper_r",
+  "choker:neck",
+  "cross:neck",
+  "earcuff:ear_l",
+  "earcuff:ear_r",
+  "earring:ear_l",
+  "earring:ear_r",
+  "fentanyl:back_upper",
+  "glasses:face",
+  "glasses_aviator:face",
+  "glasses_horn:face",
+  "glasses_round:face",
+  "hairclaw:hair_back",
+  "headband:head_top",
+  "hearingaid:ear_back_l",
+  "hearingaid:ear_back_r",
+  "insulinpump:belly",
+  "lippierce:lip",
+  "maglash:eyes",
+  "magtherapy:back_upper",
+  "medalert:wrist_l",
+  "navelpierce:belly",
+  "necklace:neck",
+  "nicotine:arm_upper_l",
+  "nosepierce:nose",
+  "pearlpin:hair_side_l",
+  "pearlpin:hair_side_r",
+  "pocketphone:hip_r",
+  "rosary:wrist_l",
+  "smartwatch:wrist_l",
+  "snapclip:hair_side_l",
+  "snapclip:hair_side_r",
+  "tattoo_arm:forearm_l",
+  "tattoo_back:back_upper",
+  "tattoo_rose:neck_side_l",
+  "tattoo_rose:neck_side_r",
+  "tattoo_snake:calf_l",
+  "tattoo_swallow:chest",
+  "tattoo_tribal:arm_upper_l",
+  "tattoo_tribal:arm_upper_r",
+  "watch:wrist_l"
  ]
 }

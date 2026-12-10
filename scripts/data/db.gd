@@ -184,7 +184,7 @@ const ANCHOR_PART := {
 	"wrist_r": "hand", "wrist_l": "hand", "hand_r": "hand", "hand_l": "hand",
 	"hip_r": "thigh", "hip_l": "thigh", "ankle_r": "foot", "ankle_l": "foot",
 	"calf_r": "leg", "calf_l": "leg", "neck_side_r": "neck", "neck_side_l": "neck",
-	"thigh": "thigh", "knee": "leg", "head": "head", "spine": "back", "body": "body", "arm_stump": "arm",
+	"thigh": "thigh", "knee": "leg", "head": "head", "spine": "back", "body": "body", "arm_stump": "arm", "cane": "hand",
 }
 
 ## 의수 (2026-12-10 사용자): 한쪽 팔이 없는 캐릭터만, 50% 넘는 확률로 끼고 옴. 반대 팔을 좌우로 뒤집은 모양 + 금속 이음새.
@@ -192,6 +192,12 @@ const ANCHOR_PART := {
 const PROSTHESIS := {"id": "prosthesis", "name": "의수", "stage": 0, "layer": "outer", "anchors": ["arm_stump"],
 	"destroy": "explode", "action": "remove"}
 const PROSTHESIS_CHANCE := 0.55
+
+## 지팡이 (2026-12-10 사용자, 86번): 지팡이 그림이 있는 캐릭터만. 일반 지팡이는 강철·알루미늄이라 검사실 안으로 들이면 안 됨
+## (MR 안전 지팡이·휠체어로 바꿔 드림). 누르면 지팡이를 치우고 지팡이 없는 그림으로 바뀜. 확률 0.8 은 Claude 판단.
+const CANE := {"id": "cane", "name": "지팡이", "stage": 0, "layer": "outer", "anchors": ["cane"],
+	"destroy": "projectile", "action": "remove"}
+const CANE_CHANCE := 0.8
 
 const PART_NAME := {
 	"scalp": "두피", "ear": "귀", "face": "얼굴", "eye": "눈", "mouth": "입", "neck": "목",
