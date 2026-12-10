@@ -320,7 +320,11 @@ func _chart() -> String:
 	# 글씨 크기가 바뀌어도 줄이 어긋나지 않게 표로 맞춤 (큰 글씨는 두 칸, 나머지는 네 칸)
 	var big: bool = int(Game.profile.get("font_size", 1)) >= 2
 	o += "[table=%d]" % (2 if big else 4)
-	for cell in ["이름", _esc(str(p["name"])), "성별/나이", "%s / %s" % [sex, str(p["age"]) if p["age"] else "??"],
+	# 긴 외국 이름은 성·이름을 두 줄로 (칸이 넓어져 오른쪽 글자가 잘리지 않게)
+	var nm := _esc(str(p["name"]))
+	if nm.length() > 6 and " " in nm:
+		nm = nm.replace(" ", "\n")
+	for cell in ["이름", nm, "성별/나이", "%s / %s" % [sex, str(p["age"]) if p["age"] else "??"],
 			"생년월일", str(p["birth"]), "키/몸무게", "%dcm / %dkg" % [p["height"], p["weight"]]]:
 		o += "[cell padding=0,0,14,5]%s[/cell]" % cell
 	o += "[/table]\n"

@@ -24,16 +24,18 @@
   "built": "56aa7f076a1d8dcb"
  },
  "05": {
-  "name": "오미란",
+  "name": "그레이스 오카포",
   "sex": "F",
   "age": 58,
-  "built": "228b92d04c550985"
+  "built": "4b988cb483958307",
+  "foreign": true
  },
  "06": {
-  "name": "한현석",
+  "name": "리암 오코너",
   "sex": "M",
   "age": 34,
-  "built": "6b872e16e46b5737"
+  "built": "0347f384804f04eb",
+  "foreign": true
  },
  "07": {
   "name": "임명희",
@@ -78,10 +80,11 @@
   "built": "ab34feb3f451222b"
  },
  "14": {
-  "name": "한지호",
+  "name": "올리버 브라운",
   "sex": "M",
   "age": 8,
-  "built": "91ba03f4940cba20"
+  "built": "a6c6bb5a8a5a14c9",
+  "foreign": true
  },
  "15": {
   "name": "곽다온",
@@ -96,10 +99,11 @@
   "built": "b8605e5198218908"
  },
  "17": {
-  "name": "박길례",
+  "name": "파투마 디알로",
   "sex": "F",
   "age": 61,
-  "built": "5ebe4ebc64cd69e2"
+  "built": "713525121f15eb5e",
+  "foreign": true
  },
  "18": {
   "name": "주재현",
@@ -120,10 +124,11 @@
   "built": "4117c5dc012e1cbe"
  },
  "21": {
-  "name": "조현주",
+  "name": "키샤 잭슨",
   "sex": "F",
   "age": 52,
-  "built": "f2c3a977b608878e"
+  "built": "58bf633470361dae",
+  "foreign": true
  },
  "22": {
   "name": "조영민",
@@ -132,10 +137,11 @@
   "built": "3b01898dac88c76b"
  },
  "23": {
-  "name": "황가영",
+  "name": "아코스아 멘사",
   "sex": "F",
   "age": 23,
-  "built": "50842dbd78bf058a"
+  "built": "fd57608cc378bced",
+  "foreign": true
  },
  "24": {
   "name": "이기철",
@@ -156,10 +162,11 @@
   "built": "18c56c7f8f2dd25c"
  },
  "27": {
-  "name": "노영호",
+  "name": "조셉 음왕기",
   "sex": "M",
   "age": 74,
-  "built": "36f43e6092f4869d"
+  "built": "041eedce22311db3",
+  "foreign": true
  },
  "28": {
   "name": "남민지",
@@ -168,10 +175,11 @@
   "built": "7bcb4f3cfbfa8d06"
  },
  "29": {
-  "name": "황재원",
+  "name": "루카스 슈미트",
   "sex": "M",
   "age": 23,
-  "built": "e570411315a915bd"
+  "built": "4d2ad5dee1b4be59",
+  "foreign": true
  },
  "30": {
   "name": "장예원",
@@ -180,10 +188,11 @@
   "built": "51f8b2fb4cfec218"
  },
  "31": {
-  "name": "손동현",
+  "name": "마크 앤더슨",
   "sex": "M",
   "age": 53,
-  "built": "45a3bd71fa7246f0"
+  "built": "639f6757f72900ff",
+  "foreign": true
  },
  "32": {
   "name": "윤세아",
@@ -258,22 +267,25 @@
   "built": "650fc387019d38c1"
  },
  "44": {
-  "name": "주보람",
+  "name": "이사벨라 가르시아",
   "sex": "F",
   "age": 32,
-  "built": "3d5d67a2700d5b53"
+  "built": "e4b1c7b50eceb814",
+  "foreign": true
  },
  "45": {
-  "name": "김지현",
+  "name": "니아 윌리엄스",
   "sex": "F",
   "age": 26,
-  "built": "3aa1cf8e3c386506"
+  "built": "603aeda0e8e5d053",
+  "foreign": true
  },
  "46": {
-  "name": "윤영식",
+  "name": "니콜라이 페트로프",
   "sex": "M",
   "age": 73,
-  "built": "660a202169134693"
+  "built": "1409c3f87b39e477",
+  "foreign": true
  },
  "47": {
   "name": "윤복순",
@@ -288,10 +300,11 @@
   "built": "d919e76d4283a0df"
  },
  "49": {
-  "name": "장용준",
+  "name": "앙투안 르블랑",
   "sex": "M",
   "age": 46,
-  "built": "841cc1233fd5870d"
+  "built": "2d6f7b44a9cb9824",
+  "foreign": true
  },
  "50": {
   "name": "김숙희",
@@ -372,10 +385,11 @@
   "built": "94343d266fe3641f"
  },
  "63": {
-  "name": "장한결",
+  "name": "에릭 라르센",
   "sex": "M",
   "age": 34,
-  "built": "17f35d93dd35f4c9"
+  "built": "ae4d79b7dd82ade1",
+  "foreign": true
  },
  "64": {
   "name": "이소연",
@@ -396,10 +410,11 @@
   "built": "ba515c7a7b295874"
  },
  "67": {
-  "name": "진재석",
+  "name": "패트릭 머피",
   "sex": "M",
   "age": 57,
-  "built": "75a6b48fc4839a56"
+  "built": "4fdaab9d9adeb822",
+  "foreign": true
  },
  "68": {
   "name": "원삼식",
@@ -474,10 +489,11 @@
   "built": "dcf59c963adb477d"
  },
  "80": {
-  "name": "김순례",
+  "name": "메이블 존슨",
   "sex": "F",
   "age": 76,
-  "built": "0ba1a0cc5702bfc7"
+  "built": "cc6d9261ad129191",
+  "foreign": true
  },
  "81": {
   "name": "노다인",
@@ -516,10 +532,11 @@
   "built": "acc713c03d939fdd"
  },
  "87": {
-  "name": "방재훈",
+  "name": "이브라힘 쿨리발리",
   "sex": "M",
   "age": 47,
-  "built": "459ebf8c2135465c"
+  "built": "0c6ca417c12ab171",
+  "foreign": true
  },
  "88": {
   "name": "송준호",
@@ -546,10 +563,11 @@
   "built": "7bb4c5ea745b11b0"
  },
  "92": {
-  "name": "배우진",
+  "name": "마르쿠스 실바",
   "sex": "M",
   "age": 27,
-  "built": "ffa403a580ca54cc"
+  "built": "38b74976bfa04f12",
+  "foreign": true
  },
  "93": {
   "name": "나민재",
@@ -564,10 +582,11 @@
   "built": "393d5ef1838af141"
  },
  "95": {
-  "name": "주소희",
+  "name": "클로이 마틴",
   "sex": "F",
   "age": 33,
-  "built": "4ed1700716cd8c0f"
+  "built": "dd97453cdda46afd",
+  "foreign": true
  },
  "96": {
   "name": "홍지민",

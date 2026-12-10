@@ -235,7 +235,7 @@ def main():
         if not name:
             name = make_name(cid, sex, age, roster)
             res["notes"].append("새 이름을 붙임")
-        tag = "%s_%s_%d" % (cid, name, age)
+        tag = "%s_%s_%d" % (cid, name.replace(" ", ""), age)   # 외국 이름의 띄어쓰기는 폴더 이름에서만 뺌
         res.update(name=name, sex=sex, age=age, tag=tag)
         dg = digest(e["files"].values())
         out_dir = os.path.join(CHARS, tag)
@@ -279,6 +279,8 @@ def main():
         res.update(height=info["height_range"], bmi=info["bmi"], acc=len(info["accessories"]))
         res["status"] = "적용" if not res["warn"] else "적용 (확인 필요 %d)" % len(res["warn"])
         roster[cid] = {"name": name, "sex": sex, "age": age, "built": dg}
+        if old.get("foreign"):
+            roster[cid]["foreign"] = True     # 외모가 외국인이라 외국 이름을 붙인 캐릭터 (2026-12-10 사용자 지적)
         save_roster(roster, [cid])
         done_tags.append(tag)
 

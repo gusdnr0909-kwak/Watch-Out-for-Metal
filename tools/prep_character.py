@@ -890,7 +890,7 @@ def main():
         pad[MARGIN:MARGIN + y1 - y0 + 1, MARGIN:MARGIN + x1 - x0 + 1] = a[y0:y1 + 1, x0:x1 + 1]
         imgs[k] = pad
 
-    tag = "%s_%s_%d" % (args.id, args.name, args.age)
+    tag = "%s_%s_%d" % (args.id, args.name.replace(" ", ""), args.age)   # 외국 이름의 띄어쓰기는 폴더 이름에서만 뺌
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     out_dir = args.out or os.path.join(root, "assets", "characters", tag)
     os.makedirs(out_dir, exist_ok=True)
