@@ -50,6 +50,10 @@ def missing_arm(body):
     return arm, fl
 
 
+def _close(a, b, t=40):
+    return (np.abs(a[:, :, :3].astype(int) - b[:, :, :3].astype(int)).sum(2) < t) & (a[:, :, 3] > 0) & (b[:, :, 3] > 0)
+
+
 def _seam(arr, mask):
     """각 세로줄의 맨 윗부분(남은 팔·소매와 만나는 곳)에 이음새."""
     ys, xs = np.where(mask)
@@ -85,7 +89,8 @@ def build(out_dir, imgs, tag_note=""):
         box = np.zeros_like(arm)
         box[max(0, y0 - 60):y1, x0:x1] = True
         for o in ("body", "street", "gown"):
-            fig = imgs[(o, v)][:, :, 3] > 0
+            out = imgs[(o, v)]
+            fig = out[:, :, 3] > 0
             # 그 옷 그림에서 비어 있는 곳까지 채움 (옷마다 남은 팔·소매 길이가 달라 틈이 생기지 않게)
             cand = fm & ~fig & box
             cand = ndimage.binary_opening(cand, iterations=2)
@@ -95,6 +100,18 @@ def build(out_dir, imgs, tag_note=""):
                 comp = lab == i
                 if (comp & arm).sum() > 0.3 * comp.sum():
                     keep |= comp
+            if o != "body":
+                # 반대쪽 멀쩡한 팔처럼 옷(치마·몸판) '앞'에 오게: 팔 모양 전체를 덮어 그림 (2026-12-10 사용자: 옷 뒤로 숨어 어색).
+                # 다만 그 쪽 소매와 남은 팔(이음새 위쪽)은 옷 그림 그대로 둠.
+                m = imgs[("body", v)][:, :, 3] > 0
+                near = ndimage.binary_dilation(arm, iterations=60)
+                stump = m & fig & _close(out, imgs[("body", v)]) & box & near
+                cut = fig & near
+                if stump.any():
+                    cut[np.where(stump)[0].max() + 1:] = False
+                else:
+                    cut[y0:] = False
+                keep |= ndimage.binary_dilation(arm, iterations=2) & fm & ~cut
             vis = keep
             arr = np.zeros((y1 - y0, x1 - x0, 4), np.uint8)
             sub = vis[y0:y1, x0:x1]
