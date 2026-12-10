@@ -582,7 +582,7 @@ func _selftest() -> void:
 			print("버튼 잠금 상태가 다름: ", row[0], "일차")
 			ok = false
 	lock_board.queue_free()
-	# 헤어집게·자석 속눈썹: 여성에게 자주, 남성에게 드물게 (2026-12-10 사용자)
+	# 헤어집게·자석 속눈썹·진주 헤어핀·초커: 여성에게 자주, 남성에게 드물게 (2026-12-10 사용자)
 	var by_sex := {"F": [0, 0], "M": [0, 0]}
 	for i in 3000:
 		var gp := PatientGen.make(20000 + i, 31, 8)
@@ -590,11 +590,11 @@ func _selftest() -> void:
 			continue
 		by_sex[gp["sex"]][1] += 1
 		for it in gp["items"]:
-			if it["id"] in ["hairclaw", "maglash"]:
+			if it["id"] in ["hairclaw", "maglash", "pearlpin", "choker"]:
 				by_sex[gp["sex"]][0] += 1
 	var rate_f: float = float(by_sex["F"][0]) / max(1, by_sex["F"][1])
 	var rate_m: float = float(by_sex["M"][0]) / max(1, by_sex["M"][1])
-	print("헤어집게·속눈썹 빈도  여 %.3f  남 %.3f" % [rate_f, rate_m])
+	print("헤어집게·속눈썹·헤어핀·초커 빈도  여 %.3f  남 %.3f" % [rate_f, rate_m])
 	if rate_m <= 0.0 or rate_f < rate_m * 4.0:
 		ok = false
 	# 확인 누락 패널티와 원장 뇌물
