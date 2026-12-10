@@ -91,6 +91,12 @@
    "warn": false
   },
   {
+   "key": "pearlpin@hair_side_r@front",
+   "note": "hair 맞춤 +20,+9 (87%)",
+   "off_body": 0.1,
+   "warn": false
+  },
+  {
    "key": "nicotine@arm_upper_r@front",
    "note": "skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
@@ -211,6 +217,12 @@
    "warn": false
   },
   {
+   "key": "pearlpin@hair_side_l@front",
+   "note": "hair 맞춤 -20,+9 (93%)",
+   "off_body": 0.05,
+   "warn": false
+  },
+  {
    "key": "nicotine@arm_upper_l@front",
    "note": "skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
@@ -253,6 +265,24 @@
    "warn": false
   },
   {
+   "key": "glasses_round@face@front",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "glasses_horn@face@front",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "glasses_aviator@face@front",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
    "key": "maglash@eyes@front",
    "note": "",
    "off_body": 0.0,
@@ -279,6 +309,12 @@
   {
    "key": "necklace@neck@front",
    "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "choker@neck@front",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -403,6 +439,12 @@
    "warn": false
   },
   {
+   "key": "pearlpin@hair_side_r@back",
+   "note": "hair 맞춤 -1,+0 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "motion@ear_back_r@back",
    "note": "skin 맞춤 +5,+10 (73%)",
    "off_body": 0.0,
@@ -523,6 +565,12 @@
    "warn": false
   },
   {
+   "key": "pearlpin@hair_side_l@back",
+   "note": "hair 맞춤 +5,+0 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "motion@ear_back_l@back",
    "note": "skin 맞춤 +0,+13 (67%)",
    "off_body": 0.0,
@@ -560,6 +608,12 @@
   },
   {
    "key": "necklace@neck@back",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "choker@neck@back",
    "note": "on_skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false

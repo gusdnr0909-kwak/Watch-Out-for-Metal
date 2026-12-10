@@ -940,6 +940,24 @@
    }
   },
   {
+   "item": "pearlpin",
+   "anchor": "hair_side_r",
+   "view": "front",
+   "file": "acc/pearlpin_hair_side_r_front.png",
+   "pos": [
+    177,
+    142
+   ],
+   "size": [
+    60,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "nicotine",
    "anchor": "arm_upper_r",
    "view": "front",
@@ -1283,6 +1301,24 @@
    }
   },
   {
+   "item": "pearlpin",
+   "anchor": "hair_side_l",
+   "view": "front",
+   "file": "acc/pearlpin_hair_side_l_front.png",
+   "pos": [
+    361,
+    141
+   ],
+   "size": [
+    60,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "nicotine",
    "anchor": "arm_upper_l",
    "view": "front",
@@ -1410,6 +1446,60 @@
    }
   },
   {
+   "item": "glasses_round",
+   "anchor": "face",
+   "view": "front",
+   "file": "acc/glasses_round_face_front.png",
+   "pos": [
+    229,
+    194
+   ],
+   "size": [
+    148,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "glasses_horn",
+   "anchor": "face",
+   "view": "front",
+   "file": "acc/glasses_horn_face_front.png",
+   "pos": [
+    229,
+    199
+   ],
+   "size": [
+    148,
+    38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "glasses_aviator",
+   "anchor": "face",
+   "view": "front",
+   "file": "acc/glasses_aviator_face_front.png",
+   "pos": [
+    229,
+    199
+   ],
+   "size": [
+    148,
+    50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "maglash",
    "anchor": "eyes",
    "view": "front",
@@ -1497,6 +1587,24 @@
    "shows": {
     "street": "none",
     "gown": "none"
+   }
+  },
+  {
+   "item": "choker",
+   "anchor": "neck",
+   "view": "front",
+   "file": "acc/choker_neck_front.png",
+   "pos": [
+    265,
+    341
+   ],
+   "size": [
+    77,
+    38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
    }
   },
   {
@@ -1834,6 +1942,24 @@
    ],
    "size": [
     55,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pearlpin",
+   "anchor": "hair_side_r",
+   "view": "back",
+   "file": "acc/pearlpin_hair_side_r_back.png",
+   "pos": [
+    329,
+    179
+   ],
+   "size": [
+    60,
     28
    ],
    "shows": {
@@ -2184,6 +2310,24 @@
    }
   },
   {
+   "item": "pearlpin",
+   "anchor": "hair_side_l",
+   "view": "back",
+   "file": "acc/pearlpin_hair_side_l_back.png",
+   "pos": [
+    219,
+    179
+   ],
+   "size": [
+    60,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "motion",
    "anchor": "ear_back_l",
    "view": "back",
@@ -2303,6 +2447,24 @@
    "size": [
     121,
     22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "choker",
+   "anchor": "neck",
+   "view": "back",
+   "file": "acc/choker_neck_back.png",
+   "pos": [
+    250,
+    341
+   ],
+   "size": [
+    110,
+    11
    ],
    "shows": {
     "street": "none",

@@ -383,7 +383,7 @@ def glasses(eye_dist, eye_w, eye_h, face_w):
     lw = min(lw, int(eye_dist - 3))                    # 두 알 사이에 코걸이 자리는 남김
     lw = max(8, lw)
     lh = max(7, int(round(max(eye_h * 1.5, lw * 0.74))))
-    glass = (208, 232, 244, 56)
+    glass = (208, 232, 244, 84)   # 알 유리도 눌리도록 (게임의 클릭 판정은 불투명도 0.3 초과)
     shine = (255, 255, 255, 130)
     top = -int(round(lh * 0.5))
     spans = []
@@ -427,6 +427,123 @@ def glasses(eye_dist, eye_w, eye_h, face_w):
     for x in range(min(-reach, spans[0][0] - 1), spans[0][0]):
         p.set(x, ty, "D", False)
     return p, (0, 0)
+
+
+def glasses_style(eye_dist, eye_w, eye_h, face_w, style):
+    """디자인이 다른 안경 3종 (2026-12-10 사용자: "디자인 다른 안경 3종").
+    round = 둥근 금테, horn = 검은 뿔테(금속 경첩), aviator = 보잉 선글라스(금테, 짙은 알)."""
+    p = Pix()
+    lw = int(round(eye_w * (1.5 if style == "horn" else 1.42)))
+    lw = max(8, min(lw, int(eye_dist - 3)))
+    if style == "round":
+        lh = lw
+    elif style == "aviator":
+        lh = max(8, int(round(max(eye_h * 1.8, lw * 0.9))))
+    else:
+        lh = max(7, int(round(max(eye_h * 1.5, lw * 0.7))))
+    top = -int(round(lh * (0.42 if style == "aviator" else 0.5)))
+    glass = (40, 58, 72, 190) if style == "aviator" else (208, 232, 244, 84)
+    shine = (255, 255, 255, 150)
+    rim_hi, rim_lo = {"round": ("G", "g"), "horn": ("b", "n"), "aviator": ("Y", "g")}[style]
+    thick = 2 if style == "horn" else 1
+    spans = []
+    for sgn in (-1, 1):
+        cxe = sgn * eye_dist / 2.0
+        x0 = int(round(cxe - (lw - 1) / 2.0))
+        x1, y0 = x0 + lw - 1, top
+        y1 = y0 + lh - 1
+        spans.append((x0, x1))
+        cx_, cy_ = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+        rx, ry = lw / 2.0, lh / 2.0
+
+        def inside(x, y, cx_=cx_, cy_=cy_, rx=rx, ry=ry, x0=x0, x1=x1, y0=y0, y1=y1, sgn=sgn):
+            if x < x0 or x > x1 or y < y0 or y > y1:
+                return False
+            u, v = (x - cx_) / rx, (y - cy_) / ry
+            if style == "round":
+                return u * u + v * v <= 1.0
+            if style == "aviator":
+                # 물방울: 위는 평평하고, 아래쪽은 코 쪽으로 둥글게 내려옴
+                if v < -0.55:
+                    return abs(u + 0.12 * sgn) <= 0.95
+                return (u + 0.22 * sgn * max(v, 0)) ** 2 + (max(v, 0) * 1.05) ** 2 <= 1.0
+            ex, ey = min(x - x0, x1 - x), min(y - y0, y1 - y)
+            return ex + ey >= 1                         # 뿔테: 모서리 1칸만 깎은 네모
+
+        def ring_at(x, y, d):
+            return any(not inside(x + a, y + b) for a in range(-d, d + 1) for b in range(-d, d + 1) if abs(a) + abs(b) <= d)
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if not inside(x, y):
+                    continue
+                if ring_at(x, y, 1):
+                    p.set(x, y, rim_hi if y < cy_ else rim_lo, False)
+                elif thick > 1 and ring_at(x, y, thick):
+                    p.set(x, y, rim_lo, False)
+                else:
+                    p.set(x, y, glass, False)
+        for dx, dy in ((2, 2), (3, 2), (2, 3)):
+            if inside(x0 + dx, y0 + dy) and not ring_at(x0 + dx, y0 + dy, thick):
+                p.set(x0 + dx, y0 + dy, shine, False)
+        if style == "horn":                              # 금속 경첩: 바깥 위 모서리의 은색 점
+            hx = x1 if sgn > 0 else x0
+            p.set(hx, y0 + 1, "H", False)
+            p.set(hx, y0 + 2, "S", False)
+    by = top + max(1, int(round(lh * 0.3)))
+    bx0, bx1 = spans[0][1] + 1, spans[1][0] - 1
+    for x in range(bx0, bx1 + 1):
+        up = 1 if (bx1 - bx0 >= 3 and bx0 < x < bx1) else 0
+        p.set(x, by - up, rim_lo, False)
+        if style == "horn":
+            p.set(x, by - up + 1, rim_lo, False)
+        if style == "aviator":                           # 보잉의 이중 브릿지 (위 일자 막대)
+            p.set(x, top, rim_hi, False)
+    ty = top + max(1, int(round(lh * 0.25)))
+    reach = int(round(face_w / 2.0))
+    for x in range(spans[1][1] + 1, max(reach, spans[1][1] + 1) + 1):
+        p.set(x, ty, rim_lo, False)
+        if style == "horn":
+            p.set(x, ty + 1, rim_lo, False)
+    for x in range(min(-reach, spans[0][0] - 1), spans[0][0]):
+        p.set(x, ty, rim_lo, False)
+        if style == "horn":
+            p.set(x, ty + 1, rim_lo, False)
+    return p, (0, 0)
+
+
+def choker(neck_w, view):
+    """금속 장식 초커: 목에 딱 붙는 검은 띠 + 앞쪽 은색 고리 (뒤는 잠금쇠)."""
+    p = Pix()
+    w = max(6, int(round(neck_w * 0.96)))
+    for x in range(w):
+        e = abs(x - (w - 1) / 2.0) / max(1.0, (w - 1) / 2.0)
+        sag = 1 if (view == "front" and e < 0.45) else 0
+        p.set(x, sag, "b", False)
+        p.set(x, sag + 1, "n", False)
+        if x % 3 == 1:
+            p.set(x, sag, "h", False)                    # 벨벳 결
+    cx = int(round((w - 1) / 2.0))
+    if view == "front":
+        p.ring(cx, 4.2, 1.7, "S", False)
+        p.set(cx - 1, 3, "H", False)
+        p.set(cx, 2, "S", False)
+    else:
+        p.rect(cx - 1, 0, cx + 1, 1, "S", False)
+        p.set(cx - 1, 0, "H", False)
+    return p, ((w - 1) / 2.0, 1)
+
+
+def pearl_pin():
+    """진주 헤어핀: 금색 막대 위에 진주 세 알."""
+    p = Pix()
+    p.rect(0, 2, 10, 2, "G", False)
+    p.rect(0, 3, 10, 3, "g", False)
+    p.set(10, 2, "Y", False)
+    for cx in (2, 5, 8):
+        p.rect(cx - 1, 0, cx, 1, "E")
+        p.set(cx - 1, 0, "W", False)
+        p.set(cx, 1, "e", False)
+    return p, (5, 2)
 
 
 def lashes(eye_dist, eye_w, eye_h):
@@ -840,7 +957,8 @@ FIT = {
     "motion": "skin", "insulinpump": "skin",
     "tattoo_arm": "paint", "tattoo_back": "paint",
     "tattoo_tribal": "paint", "tattoo_swallow": "paint", "tattoo_snake": "paint", "tattoo_rose": "paint",
-    "bobbypin": "hair", "snapclip": "hair", "hairclaw": "hair",
+    "bobbypin": "hair", "snapclip": "hair", "hairclaw": "hair", "pearlpin": "hair",
+    "choker": "on_skin",     # 목에 딱 붙는 띠: 긴 머리가 뒷목을 덮으면 뒤쪽은 비움
     "magnail": "nail",       # 손끝 살 위로 조금만 밀어 올림 (손이 주먹·뾰족한 모양이어도 허공에 뜨지 않게)
 }
 FIT_MIN_ITEM = {"ecgpad": 0.4, "motion": 0.5}          # 여러 조각이거나 자리가 좁은 물건은 기준을 낮춤
@@ -927,6 +1045,7 @@ def specs(lms, P):
             add("hearingaid", "ear_back_" + s, view, hearing_aid(view, out_dir), dx=out_dir * (0.4 if view == "front" else 1.6), dy=-1.0 if view == "front" else 1.0)
             add("bobbypin", "hair_side_" + s, view, bobbypin(), outline=False)
             add("snapclip", "hair_side_" + s, view, snapclip())
+            add("pearlpin", "hair_side_" + s, view, pearl_pin(), dy=1.5)
             if view == "back":
                 add("motion", "ear_back_" + s, view, motion_patch(), dx=-out_dir * 3.2, dy=3.5)
                 add("cgm", "arm_upper_" + s, view, cgm())
@@ -947,12 +1066,15 @@ def specs(lms, P):
         add("headband", "head_top", view, headband(hbw * 0.96))
         if view == "front":
             add("glasses", "face", view, glasses(eye_dist, eye_w, eye_h, face_w), at="eyes", outline=False)
+            for gs in ("round", "horn", "aviator"):
+                add("glasses_" + gs, "face", view, glasses_style(eye_dist, eye_w, eye_h, face_w, gs), at="eyes", outline=False)
             add("maglash", "eyes", view, lashes(eye_dist, eye_w, eye_h), outline=False)
             add("nosepierce", "nose", view, nose_stud(), outline=False)
             add("browpierce", "brow", view, stud_pair(), outline=False)
             add("lippierce", "lip", view, lip_ring(), dx=2.0, dy=1.0, outline=False)
             nw = _wd(L, "neck_w", P, 11)
             add("necklace", "neck", view, necklace(nw, "none", view), dy=1.0, outline=False)
+            add("choker", "neck", view, choker(nw * 0.82, view), at="neck_mid", outline=False)
             add("cross", "neck", view, necklace(nw, "cross", view), dy=1.0, outline=False)
             add("navelpierce", "belly", view, navel_pierce())
             add("insulinpump", "belly", view, insulin_pump(), dx=-12, dy=3)
@@ -965,6 +1087,7 @@ def specs(lms, P):
         else:
             nw = _wd(L, "neck_w", P, 11)
             add("necklace", "neck", view, necklace(nw, "none", view), dy=0.5, outline=False)
+            add("choker", "neck", view, choker(nw * 0.82, view), at="neck_mid", outline=False)
             add("cross", "neck", view, necklace(nw, "cross", view), dy=0.5, outline=False)
             add("hairclaw", "hair_back", view, hairclaw())
             add("fentanyl", "back_upper", view, patch_rect(), dx=-9)
@@ -1120,7 +1243,7 @@ def contact_sheet(path, P=6):
         ("ring", ring("ring", 9)), ("couple", ring("couplering", 9)), ("nails", nails(9, "front")),
         ("necklace", necklace(11, "none", "front")), ("cross", necklace(11, "cross", "front")), ("neck B", necklace(11, "none", "back")),
         ("hoop", hoop("front")), ("earcuff", earcuff()), ("cartilage", cartilage()), ("aid F", hearing_aid("front", 1)), ("aid B", hearing_aid("back", 1)), ("motion", motion_patch()),
-        ("glasses", glasses(18, 9, 34)), ("lashes", lashes(18, 9)), ("brow", stud_pair()), ("nose", nose_stud()), ("lip", lip_ring()),
+        ("glasses", glasses(18, 9, 34)), ("round", glasses_style(18, 7, 4, 34, "round")), ("horn", glasses_style(18, 7, 4, 34, "horn")), ("aviator", glasses_style(18, 7, 4, 34, "aviator")), ("choker", choker(10, "front")), ("pearlpin", pearl_pin()), ("lashes", lashes(18, 9)), ("brow", stud_pair()), ("nose", nose_stud()), ("lip", lip_ring()),
         ("headband", headband(44)), ("claw", hairclaw()), ("bobby", bobbypin()), ("snap", snapclip()),
         ("navel", navel_pierce()), ("nicotine", patch_square(6)), ("fentanyl", patch_rect()), ("cgm", cgm()), ("pump", insulin_pump()),
         ("ecg", ecg_pads(9)), ("magnet", mag_discs()), ("phone", phone()), ("tattoo arm", tattoo(6, 20, 7)), ("tattoo back", tattoo(27, 30, 5)), ("tribal", tribal(11)), ("swallow", swallows(40)), ("snake", snake()), ("rose", rose()), ("denture", denture()),
@@ -1128,7 +1251,7 @@ def contact_sheet(path, P=6):
     from PIL import ImageDraw
     tiles = []
     for name, (pz, _) in items:
-        im, _o = pz.render(P, name not in ("tattoo arm", "tattoo back", "tribal", "swallow", "snake", "rose", "glasses", "lashes", "necklace", "cross", "neck B", "anklet", "bobby"))
+        im, _o = pz.render(P, name not in ("tattoo arm", "tattoo back", "tribal", "swallow", "snake", "rose", "glasses", "round", "horn", "aviator", "choker", "lashes", "necklace", "cross", "neck B", "anklet", "bobby"))
         t = Image.new("RGBA", (max(im.width + 16, 110), im.height + 30), (250, 205, 178, 255))
         t.alpha_composite(im, ((t.width - im.width) // 2, 8))
         ImageDraw.Draw(t).text((4, t.height - 14), name, fill=(40, 30, 30, 255))

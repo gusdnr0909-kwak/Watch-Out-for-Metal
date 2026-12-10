@@ -927,6 +927,42 @@ func _shots() -> void:
 		st.rotate_step(-1)
 		await _wait(0.9)
 	print("INPUT tattoos: ", tat_ok)
+	# 초커·안경 3종·진주 헤어핀 (2026-12-10): 캐릭터마다 붙고, 눌러서 빠지는지
+	var acc_ok := true
+	var styles := ["glasses_round", "glasses_horn", "glasses_aviator"]
+	var ti := 0
+	for tag in CharLib.tags():
+		var cs_a := CharLib.get_set(str(tag))
+		var want := [[styles[ti % 3], "face"], ["pearlpin", "hair_side_r"]]
+		if int(cs_a.get("age", 30)) >= 13:
+			want.append(["choker", "neck"])
+		ti += 1
+		p = _shot_patient(5003, 7, want, "knee", tag)
+		if p["items"].size() != want.size():
+			print("새 액세서리가 다 안 붙음 ", tag, " ", p["items"].size(), "/", want.size())
+			acc_ok = false
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(7))
+		await _wait(0.4)
+		await _snap("26_acc_%s" % str(tag).substr(0, 2))
+		for i in p["items"].size():
+			var it: Dictionary = p["items"][i]
+			var ac = CharLib.acc(st.cs, str(it["id"]), str(it["anchor"]))
+			if not ac or not ac.has("front"):
+				continue
+			var ra: Rect2 = st._item_screen_rect(ac["front"], "front")
+			var at_a := ra.get_center()
+			if str(it["id"]).begins_with("glasses"):
+				# 두 알 사이(코)가 아니라 오른쪽 눈 앞 알 한가운데를 누름 (유리도 눌림)
+				at_a = st._world_to_screen(st._px_to_local("front", CharLib.landmark(st.cs, "front", "eye_r")))
+			await _tap(st.position + at_a)
+			await _wait(0.35)
+			if not it["removed"]:
+				print("눌러도 안 빠짐 ", tag, " ", it["id"])
+				acc_ok = false
+	print("INPUT choker glasses pin: ", acc_ok)
 	# 가장 큰 체형과 가장 작은 체형이 기계에 들어가는 모습
 	for tag in CharLib.tags():
 		if not (str(tag).begins_with("61") or str(tag).begins_with("14")):

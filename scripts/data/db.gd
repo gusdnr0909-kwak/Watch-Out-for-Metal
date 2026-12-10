@@ -142,6 +142,12 @@ const ITEMS := [
 	{"id": "cross", "name": "십자가 목걸이", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "pendant", "color": "#cfd5da", "destroy": "projectile", "action": "remove"},
 	{"id": "earring", "min_age": 13, "name": "귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "hoop", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
 	{"id": "earcuff", "min_age": 13, "name": "이어커프", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
+	## 2026-12-10 사용자: 목 초커, 디자인 다른 안경 3종, 헤어핀 1종 추가
+	{"id": "glasses_round", "name": "둥근 금테 안경", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#e0b84a", "destroy": "projectile", "action": "remove"},
+	{"id": "glasses_horn", "name": "뿔테 안경", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#2b2f36", "destroy": "projectile", "action": "remove"},
+	{"id": "glasses_aviator", "name": "보잉 선글라스", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#c9a24a", "destroy": "projectile", "action": "remove"},
+	{"id": "choker", "min_age": 13, "name": "금속 장식 초커", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "chain", "color": "#2a2b33", "destroy": "projectile", "action": "remove"},
+	{"id": "pearlpin", "name": "진주 헤어핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_r", "hair_side_l"], "shape": "pin", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
 	{"id": "glasses", "name": "금속테 안경", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#8c949c", "destroy": "projectile", "action": "remove"},
 	{"id": "headband", "name": "금속 머리띠", "stage": 0, "layer": "outer", "anchors": ["head_top"], "shape": "headband", "color": "#b8bec4", "destroy": "projectile", "action": "remove"},
 	{"id": "hairclaw", "male_rate": 0.12, "female_boost": 2, "name": "헤어집게", "stage": 0, "layer": "outer", "anchors": ["hair_back"], "shape": "clip", "color": "#7b6a5a", "destroy": "projectile", "action": "remove"},
