@@ -270,6 +270,8 @@ func _next() -> void:
 	basket = 0
 	board.set_basket(0)
 	board.set_scan_enabled(true)   # 일상복 그대로도 촬영은 눌림: 대신 통째로 박살 (2026-12-09 사용자)
+	if p.get("weird", false):
+		board.set_scan_enabled(false)   # 이상한 캐릭터는 진료과로 이관만 가능 (2026-12-10 사용자)
 	busy = true
 	Sfx.play("steps")
 	stage.walk_in(func():
@@ -332,6 +334,12 @@ func _on_touched(kind: String, index: int) -> void:
 			Sfx.play("glitch")
 			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 2.4)
 			save_flash = 1.0
+		"weird_change":
+			# 검사복은 끝까지 거부: 붉게 반짝 + 말풍선. 진료과로 이관만 가능 (2026-12-10 사용자)
+			Sfx.play("glitch")
+			Sfx.play("buzz")
+			stage.say(DB.WEIRD_REFUSE[randi() % DB.WEIRD_REFUSE.size()], 2.2)
+			save_flash = 1.0
 
 
 func _set_dim(on: bool) -> void:
@@ -345,7 +353,7 @@ func _set_dim(on: bool) -> void:
 
 
 func _on_scan() -> void:
-	if busy or paused or not running:
+	if busy or paused or not running or p.get("weird", false):
 		return
 	busy = true
 	mag.dock()

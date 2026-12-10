@@ -22,6 +22,7 @@ uniform vec4 clip_arc = vec4(0.0, 0.0, 1.0, 1.0);   // 월드 cx, cy, rx, ry
 uniform float tunnel_dark = 0.0;
 uniform float burn = 0.0;
 uniform float pale = 0.0;           // 의료 사고: 핏기가 가심
+uniform float alarm = 0.0;          // 이상한 캐릭터가 환복을 거부: 붉게 반짝
 varying vec3 wpos;
 
 void vertex() {
@@ -74,6 +75,10 @@ void fragment() {
 	if (pale > 0.0) {
 		float l2 = dot(col, vec3(0.3, 0.59, 0.11));
 		col = mix(col, vec3(l2 * 0.82 + 0.1, l2 * 0.88 + 0.1, l2 * 0.9 + 0.1), pale);
+	}
+	if (alarm > 0.0) {
+		float l3 = dot(col, vec3(0.3, 0.59, 0.11));
+		col = mix(col, vec3(0.35 + l3 * 1.4, 0.03 + l3 * 0.15, 0.04 + l3 * 0.15), alarm * 0.85);
 	}
 	if (flash > 0.0) {
 		float under = smoothstep(wipe - 0.004, wipe + 0.004, UV.y);          // 아직 걷히지 않은 아래쪽

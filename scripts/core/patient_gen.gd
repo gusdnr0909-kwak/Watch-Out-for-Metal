@@ -17,7 +17,8 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		"contrast": false, "changed": false, "touches": 0,
 		"vendor": {"need": false, "ok": false, "called": false, "say": ""},
 	}
-	_appearance(p, rng, char_tag)
+	# 이상한 캐릭터는 사용자가 준 후드 쓴 그림(특별 세트)으로만 나옵니다.
+	_appearance(p, rng, CharLib.WEIRD_TAG if weird else char_tag)
 	if weird:
 		_weird(p, rng)
 		return p

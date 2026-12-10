@@ -1052,6 +1052,42 @@ func _shots() -> void:
 	w.board.set_patient(wp, DB.stage_of(12))
 	await _wait(0.6)
 	await _snap("18_weird")
+	# 이상한 캐릭터 실제 입장: 사용자 그림(후드), 촬영 잠김, 두 번 눌러 환복하면 붉게 반짝 + 거부, 옷은 그대로
+	var keep_run: bool = w.running
+	Game.s["weird_at"] = int(Game.s["patient_index"])
+	Game.s["weird_seen"] = false
+	w.time_left = maxf(w.time_left, 120.0)
+	w.running = true
+	w.paused = false
+	w.busy = false
+	for c in w.toasts.get_children():
+		c.queue_free()
+	w._next()
+	var g2 := 0
+	while w.busy and g2 < 80:
+		g2 += 1
+		await _wait(0.1)
+	var wp2: Dictionary = w.p
+	await _wait(1.0)      # 첫 그림 불러오기로 프레임이 튀면 더블클릭 간격이 넘어가므로 잠깐 기다림
+	var chest: Vector2 = st.position + st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest"))
+	await _tap(chest)
+	await _wait(0.12)
+	await _tap(chest)
+	await _wait(0.25)
+	var red_on: bool = float(st.refuse_t) >= 0.0
+	await _snap("27_weird_refuse")
+	await _wait(1.4)
+	await _tap(chest)
+	await _wait(0.12)
+	await _tap(chest)
+	await _wait(0.2)
+	var red_again: bool = float(st.refuse_t) >= 0.0
+	await _snap("27b_weird_refuse_again")
+	print("INPUT weird refuse: art=", str(st.cs.get("tag", "")) == CharLib.WEIRD_TAG, " weird=", wp2.get("weird", false),
+		" scan_locked=", w.board.scan_btn.disabled, " refer_open=", not w.board.refer_btn.disabled,
+		" red=", red_on and red_again," (", red_on, "/", red_again, ")", " still_street=", not wp2.get("changed", false) and st.outfit() == "street")
+	await _wait(1.5)
+	w.running = keep_run
 	# 촬영 뒤 다음 환자: 화면이 기본 배율로 돌아오고 확대가 먹어야 함. 뒤돌아 있어도 정면으로 눕는지도 확인
 	p = _shot_patient(4250, 7, [], "knee")
 	p["changed"] = true

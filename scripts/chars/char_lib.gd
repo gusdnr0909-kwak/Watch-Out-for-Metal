@@ -6,6 +6,9 @@ extends RefCounted
 ## 환자는 캐릭터의 이름·나이·성별만 물려받고 나머지 차트 정보는 매번 새로 뽑습니다.
 
 const ROOT := "res://assets/characters/"
+## 일반 환자 목록에 섞이지 않는 특별 캐릭터 (이상한 캐릭터). get_set("weird") 로 꺼냅니다.
+const WEIRD_DIR := "res://assets/characters_special/100_이상한캐릭터_33/"
+const WEIRD_TAG := "weird"
 
 static var _sets := {}        # tag -> Dictionary
 static var _tags: Array = []
@@ -28,6 +31,12 @@ static func _ensure() -> void:
 			_index_accessories(d)
 			_sets[tag] = d
 			_tags.append(tag)
+	var w = _json(WEIRD_DIR + "character.json")
+	if w is Dictionary:
+		w["dir"] = WEIRD_DIR
+		w["tag"] = WEIRD_TAG
+		_index_accessories(w)
+		_sets[WEIRD_TAG] = w
 
 
 static func _json(path: String):

@@ -76,6 +76,8 @@ var pinch_z0 := 1.0
 var pan_down := false
 var pending_click := -1.0       # 환복 전 몸 클릭: 두 번째 클릭을 기다리는 시간
 var pending_pos := Vector2.ZERO
+var refuse_t := -1.0            # 이상한 캐릭터가 환복을 거부하며 붉게 반짝이는 중 (경과 초)
+const REFUSE_SEC := 1.3
 var last_change_ms := -100000
 var last_wrong_ms := -100000
 # 돋보기
@@ -296,9 +298,10 @@ func _build_board() -> void:
 	face_back.mesh = _quad("back", -THICK * 0.5, -1.0)
 	face_back.material_override = mat_back
 	pivot.add_child(face_back)
-	var weird: bool = p.get("weird", false)
-	mat_front.set_shader_parameter("mono", 1.0 if weird else 0.0)
-	mat_back.set_shader_parameter("mono", 1.0 if weird else 0.0)
+	# 이상한 캐릭터는 사용자가 준 후드 쓴 그림 그대로 (예전 흑백 1비트 임시 그림은 폐기)
+	mat_front.set_shader_parameter("mono", 0.0)
+	mat_back.set_shader_parameter("mono", 0.0)
+	refuse_t = -1.0
 	# 입 자리 (틀니 꾸물거림)
 	var lip := CharLib.landmark(cs, "front", "lip")
 	var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
@@ -740,8 +743,16 @@ func _click(at: Vector2) -> void:
 	if px.x < 0:
 		return
 	if p.get("weird", false):
-		if _opaque(facing + "_show", px):
-			touched.emit("weird", -1)
+		# 이상한 캐릭터: 두 번 눌러 환복하려 하면 붉게 반짝이며 거부 (옷은 절대 안 바뀜). 한 번은 말만 겁니다.
+		if not _opaque(facing + "_show", px):
+			return
+		if pending_click >= 0.0 and at.distance_to(pending_pos) < 60.0:
+			pending_click = -1.0
+			refuse()
+			touched.emit("weird_change", -1)
+		else:
+			pending_click = 0.0
+			pending_pos = at
 		return
 	var in_lens := _in_lens(at)
 	var key := facing + ("_lens" if in_lens else "_show")
@@ -865,7 +876,9 @@ func _process(delta: float) -> void:
 		pending_click += delta
 		if pending_click > DOUBLE_SEC:
 			pending_click = -1.0
-			if enabled and not p.get("changed", false):
+			if enabled and p.get("weird", false):
+				touched.emit("weird", -1)
+			elif enabled and not p.get("changed", false):
 				touched.emit("wrong", -1)
 	# 돌리기: 빠르게 따라붙는 스프링
 	if not (left_down and drag_mode == "spin"):
@@ -921,6 +934,7 @@ func _process(delta: float) -> void:
 		rig.position = Vector3(walk * span, bob + jit, 0)
 	# 환복 연출
 	_tick_change(delta)
+	_tick_refuse(delta)
 	# 틀니: 3초에 한 번 입이 빠르게 꾸물거림
 	var wig := 0.0
 	if has_denture():
@@ -947,6 +961,26 @@ func _process(delta: float) -> void:
 		else:
 			var sp := head_screen()
 			bubble.position = (sp - Vector2(bubble.size.x * 0.5, bubble.size.y + 10)).clamp(Vector2(8, 8), size - bubble.size - Vector2(8, 8))
+
+
+## 환복 거부: 붉게 세 번 반짝이고 살짝 떨림. 누를 때마다 다시 처음부터.
+func refuse() -> void:
+	refuse_t = 0.0
+
+
+func _tick_refuse(delta: float) -> void:
+	if refuse_t < 0.0 or mat_front == null:
+		return
+	refuse_t += delta
+	var a := 0.0
+	if refuse_t < REFUSE_SEC:
+		a = pow(abs(sin(refuse_t / REFUSE_SEC * PI * 3.0)), 0.6)
+	else:
+		refuse_t = -1.0
+	for m in [mat_front, mat_back]:
+		m.set_shader_parameter("alarm", a)
+	if a > 0.0 and not scan.active:
+		rig.position.x += sin(refuse_t * 90.0) * 0.35 * a
 
 
 func _tick_change(delta: float) -> void:

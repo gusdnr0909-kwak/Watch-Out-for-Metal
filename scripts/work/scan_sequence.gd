@@ -471,10 +471,10 @@ func _materials() -> void:
 	for pre in ["s_", "d_"]:
 		var f := BoardShaders.material(BoardShaders.FACE)
 		f.set_shader_parameter("tex", st.tex["front_show"])
-		f.set_shader_parameter("mono", 1.0 if st.p.get("weird", false) else 0.0)
+		f.set_shader_parameter("mono", 0.0)
 		var bk := BoardShaders.material(BoardShaders.FACE)
 		bk.set_shader_parameter("tex", st.tex["back_show"])
-		bk.set_shader_parameter("mono", 1.0 if st.p.get("weird", false) else 0.0)
+		bk.set_shader_parameter("mono", 0.0)
 		var core := BoardShaders.material(BoardShaders.CORE)
 		core.set_shader_parameter("tex", ImageTexture.create_from_image(st._silhouette("front", st.outfit())))
 		core.set_shader_parameter("color", Vector3(0.93, 0.94, 0.94))
