@@ -23,8 +23,14 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		return p
 	_job(p, rng, stage)
 	_exam(p, rng, stage)
-	_items(p, rng, stage, day)
-	_risks(p, rng, stage)
+	# 깨끗한 환자 (2026-12-10 사용자: 2%): 환복만 하면 바로 촬영. 치울 물건·틀니·이관·장비회사 콜 대상 없음.
+	# 따로 굴린 주사위라 다른 환자들의 뽑기 순서는 그대로입니다. 무해한 과거력(미끼)은 그대로 섞임.
+	var clean_rng := RandomNumberGenerator.new()
+	clean_rng.seed = hash(str(seed_value) + ":clean")
+	p["clean"] = clean_rng.randf() < DB.CLEAN_CHANCE
+	if not p["clean"]:
+		_items(p, rng, stage, day)
+		_risks(p, rng, stage)
 	_decoys(p, rng, stage)
 	_questionnaire(p, rng, stage)
 	_shuffle(p["history"], rng)

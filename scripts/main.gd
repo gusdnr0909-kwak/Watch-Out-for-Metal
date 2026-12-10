@@ -582,6 +582,25 @@ func _selftest() -> void:
 			print("버튼 잠금 상태가 다름: ", row[0], "일차")
 			ok = false
 	lock_board.queue_free()
+	# 깨끗한 환자 2% (2026-12-10 사용자): 물건·틀니·이관·콜 대상이 하나도 없어야 함
+	var n_clean := 0
+	var n_all := 0
+	for d in [1, 7, 11, 31]:
+		for i in 2500:
+			var cp := PatientGen.make(40000 + d * 5000 + i, d, DB.stage_of(d))
+			n_all += 1
+			if cp.get("clean", false):
+				n_clean += 1
+				if not cp["items"].is_empty() or cp["refer"] or cp["vendor"]["need"]:
+					print("깨끗한 환자인데 기믹이 있음 ", cp["items"].size(), " ", cp["refer"])
+					ok = false
+			elif cp["items"].is_empty() and not cp["refer"] and not cp["vendor"]["need"]:
+				print("깨끗한 환자 표시 없이 기믹이 없음")
+				ok = false
+	var clean_rate := float(n_clean) / n_all
+	print("깨끗한 환자 비율 %.3f" % clean_rate)
+	if clean_rate < 0.012 or clean_rate > 0.028:
+		ok = false
 	# 헤어집게·자석 속눈썹·진주 헤어핀·초커: 여성에게 자주, 남성에게 드물게 (2026-12-10 사용자)
 	var by_sex := {"F": [0, 0], "M": [0, 0]}
 	for i in 3000:
