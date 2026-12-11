@@ -853,8 +853,32 @@ func _selftest() -> void:
 	print("캐릭터 덱: 연속 %d번, 3명 안에 다시 %d번" % [repeat, near])
 	if repeat > 0 or near > 0:
 		ok = false
-	# 보수교육비 (방사선사 모드): 5일마다 50만 원, 내고 0원 이하면 종료
+	# 방사선사 모드 등장 (2026-12-11 사용자): 99명이 한 번씩 다 나와야 다음 바퀴, 바퀴가 바뀔 때도 연속 없음.
+	# 날이 바뀌어도 덱은 이어짐 (start_day 가 덱을 지우지 않음)
 	Game.mode = "radio"
+	Game.s = Game._blank()
+	var rcast := DB.cast_size(1, true)
+	var rseq := []
+	for i in rcast * 4:
+		if i % 23 == 0:
+			Game.s["day"] = 1 + i / 23
+			Game.start_day()
+		rseq.append(Game.draw_char(hash("radio:%d" % i), rcast))
+	var radio_ok := rcast == 99
+	for c in 4:
+		var block := {}
+		for t in rseq.slice(c * rcast, (c + 1) * rcast):
+			block[t] = true
+		if block.size() != rcast:
+			print("방사선사 덱 %d바퀴째에 겹침: %d/%d" % [c + 1, block.size(), rcast])
+			radio_ok = false
+	for i in range(1, rseq.size()):
+		if rseq.slice(maxi(0, i - 8), i).has(rseq[i]):
+			print("방사선사 덱: %d번째가 8명 안에 다시 나옴 %s" % [i, rseq[i]])
+			radio_ok = false
+	print("radio deck ", radio_ok)
+	ok = ok and radio_ok
+	# 보수교육비 (방사선사 모드): 5일마다 50만 원, 내고 0원 이하면 종료
 	for row in [[4, 600000, 600000, false], [5, 600000, 100000, false], [10, 500000, 0, true], [15, 300000, -200000, true]]:
 		Game.s = Game._blank()
 		Game.s["day"] = row[0]
