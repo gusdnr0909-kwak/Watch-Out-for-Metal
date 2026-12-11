@@ -7,14 +7,107 @@ var players: Array[AudioStreamPlayer] = []
 var _voice_queue: Array = []
 var _voice_timer := 0.0
 
+## 배경음 (2026-12-11 사용자: "10일차마다 써먹을 bgm"). 곡은 tools/make_bgm.py 가 만든 칩튠 루프.
+## 버스: Master > Music(배경음) / SFX(효과음). 설정에서 따로 줄이고, 음소거는 Master 를 끔.
+const BGM := {
+	"title": "res://assets/audio/bgm_title.ogg",
+	"work1": "res://assets/audio/bgm_work1.ogg",
+	"work2": "res://assets/audio/bgm_work2.ogg",
+	"work3": "res://assets/audio/bgm_work3.ogg",
+	"final": "res://assets/audio/bgm_final.ogg",
+}
+## 곡마다 크기가 달라 맞춤 (dB). 배경음은 효과음보다 한참 뒤에 깔리게
+const BGM_GAIN := {"title": -15.0, "work1": -10.0, "work2": -11.0, "work3": -11.0, "final": -10.5}
+const FADE_SEC := 0.7
+var music_a: AudioStreamPlayer
+var music_b: AudioStreamPlayer
+var music_name := ""
+var _music_tw: Tween
+var _duck_tw: Tween
+var _bgm_cache := {}
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for bus in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
 	for i in 10:
 		var pl := AudioStreamPlayer.new()
+		pl.bus = "SFX"
 		add_child(pl)
 		players.append(pl)
+	music_a = AudioStreamPlayer.new()
+	music_b = AudioStreamPlayer.new()
+	for m in [music_a, music_b]:
+		m.bus = "Music"
+		m.volume_db = -60.0
+		add_child(m)
 	_build()
+	apply_volumes()
+
+
+## 설정 값(Game.profile)을 버스에 적용: volume(전체) · vol_bgm(배경음) · vol_sfx(효과음) · mute(음소거)
+func apply_volumes() -> void:
+	var pf: Dictionary = Game.profile
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, float(pf.get("volume", 0.8)))))
+	AudioServer.set_bus_mute(0, bool(pf.get("mute", false)))
+	for pair in [["Music", "vol_bgm", 0.7], ["SFX", "vol_sfx", 1.0]]:
+		var idx := AudioServer.get_bus_index(pair[0])
+		if idx >= 0:
+			var v := float(pf.get(pair[1], pair[2]))
+			AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(0.001, v)))
+			AudioServer.set_bus_mute(idx, v <= 0.001)
+
+
+## 그날 근무에 깔리는 곡 (출근 모드). 10일마다 바뀌고, 마지막 주(근무일 D20 = 26일차)부터는 긴장된 곡.
+## 방사선사 모드는 10일마다 세 곡을 돌려 씀
+func work_track(day: int, radio := false) -> String:
+	if radio:
+		return ["work1", "work2", "work3"][((maxi(day, 1) - 1) / 10) % 3]
+	if DB.workdays_until(day) >= DB.FINAL_WEEK_D:
+		return "final"
+	return "work1" if day <= 10 else ("work2" if day <= 20 else "work3")
+
+
+## 배경음 바꾸기. "" 이면 끔. 같은 곡이면 그대로 이어 감
+func music(name: String) -> void:
+	if name == music_name:
+		return
+	music_name = name
+	if _music_tw:
+		_music_tw.kill()
+	var old := music_a
+	music_a = music_b
+	music_b = old            # music_a = 새 곡, music_b = 물러나는 곡
+	_music_tw = create_tween().set_parallel(true)
+	_music_tw.tween_property(music_b, "volume_db", -60.0, FADE_SEC)
+	_music_tw.chain().tween_callback(music_b.stop)
+	if name == "" or not BGM.has(name):
+		return
+	if not _bgm_cache.has(name):
+		var st = load(BGM[name])
+		if st is AudioStreamOggVorbis:
+			st.loop = true
+		_bgm_cache[name] = st
+	if _bgm_cache[name] == null:
+		return
+	music_a.stream = _bgm_cache[name]
+	music_a.volume_db = -60.0
+	music_a.play()
+	create_tween().tween_property(music_a, "volume_db", float(BGM_GAIN.get(name, -11.0)), FADE_SEC)
+
+
+## 촬영 연출 동안 배경음을 낮춤 (기계 소리가 들리게)
+func duck(on: bool) -> void:
+	if music_name == "" or not music_a.playing:
+		return
+	if _duck_tw:
+		_duck_tw.kill()
+	_duck_tw = create_tween()
+	_duck_tw.tween_property(music_a, "volume_db", float(BGM_GAIN.get(music_name, -11.0)) - (14.0 if on else 0.0), 0.35)
 
 
 func _build() -> void:

@@ -5,6 +5,7 @@ extends Control
 const WorkScreen := preload("res://scripts/work/work_screen.gd")
 const StoryPlayer := preload("res://scripts/story/story_player.gd")
 const ManualScreen := preload("res://scripts/screens/manual_screen.gd")
+const SettingsPanel := preload("res://scripts/screens/settings_panel.gd")
 
 var cur: Control = null
 var shots_dir := ""
@@ -49,6 +50,7 @@ func _screen() -> Control:
 
 func _title() -> void:
 	var c := _screen()
+	Sfx.music("title")
 	var logo := TextureRect.new()
 	logo.texture = UI.wordmark()
 	logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -58,6 +60,12 @@ func _title() -> void:
 	c.add_child(logo)
 	var kr := UI.label(c, "금속을 조심해!", 26, UI.INK, UI.bold())
 	kr.position = Vector2(560, 300)
+	# 히든 칭호: 도감을 전부 채우면 (2026-12-11 사용자)
+	if Game.dex_complete():
+		var tl := UI.label(c, "칭호 · " + DB.DEX_TITLE, 14, UI.TEAL_D, UI.bold())
+		tl.position = Vector2(0, 330)
+		tl.size = Vector2(1280, 18)
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var v := UI.vbox(c, 12)
 	v.position = Vector2(470, 352)
 	v.custom_minimum_size = Vector2(340, 0)
@@ -82,24 +90,14 @@ func _title() -> void:
 	var b3 := UI.button(v, "랭킹", "plain", 20)
 	b3.custom_minimum_size = Vector2(340, 46)
 	b3.pressed.connect(_ranking)
-	var row := UI.hbox(v, 8)
-	var b4 := UI.button(row, "엔딩 기록", "plain", 15)
-	b4.custom_minimum_size = Vector2(86, 38)
-	b4.pressed.connect(_album)
-	# 크레딧 (2026-12-10 사용자: 메인에서도 보이게)
-	var b7 := UI.button(row, "크레딧", "plain", 15)
-	b7.custom_minimum_size = Vector2(72, 38)
-	b7.pressed.connect(_credits.bind(""))
-	var b5 := UI.button(row, "전체 화면", "plain", 15)
-	b5.custom_minimum_size = Vector2(88, 38)
-	b5.pressed.connect(func():
-		var fs := DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fs else DisplayServer.WINDOW_MODE_WINDOWED)
-		Game.profile["fullscreen"] = fs
-		Game.save_profile())
-	var b6 := UI.button(row, "종료", "danger", 15)
-	b6.custom_minimum_size = Vector2(70, 38)
-	b6.pressed.connect(func(): get_tree().quit())
+	# 아래 줄: 엔딩 기록 · 도감 · 크레딧 · 설정 · 종료 (2026-12-11: 전체 화면 버튼은 설정 창 안으로)
+	var row := UI.hbox(v, 6)
+	var small := [["엔딩 기록", 82, "plain"], ["도감", 56, "plain"], ["크레딧", 66, "plain"], ["설정", 56, "plain"], ["종료", 56, "danger"]]
+	var acts := [_album, _dex.bind(0, 0), _credits.bind(""), func(): _open_settings(c), func(): get_tree().quit()]
+	for i in small.size():
+		var sb := UI.button(row, small[i][0], small[i][2], 14)
+		sb.custom_minimum_size = Vector2(small[i][1], 38)
+		sb.pressed.connect(acts[i])
 	var disc := UI.label(c, DB.DISCLAIMER, 13, UI.MUTED, UI.small())
 	disc.position = Vector2(140, 664)
 	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -108,6 +106,13 @@ func _title() -> void:
 	disc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ver := UI.label(c, "v" + Ranking.VERSION, 12, UI.MUTED, UI.small())
 	ver.position = Vector2(16, 696)
+
+
+func _open_settings(c: Control) -> void:
+	var sp: Control = SettingsPanel.new()
+	c.add_child(sp)
+	sp.open()
+	sp.closed.connect(func(): sp.queue_free())
 
 
 func _confirm(text: String, yes: Callable) -> void:
@@ -180,6 +185,7 @@ func _weekend_card(off: Array, i: int) -> void:
 	var wd := DB.weekday(day)
 	var c := Control.new()
 	_show(c)
+	Sfx.music("")
 	var bg := ColorRect.new()
 	bg.color = Color("#0b0f12")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -201,6 +207,18 @@ func _weekend_card(off: Array, i: int) -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.modulate.a = 0.0
 	c.create_tween().tween_property(sub, "modulate:a", 1.0, 0.5)
+	# 첫 주말 자막 아래에 이번 주 근무 한 줄 요약 (2026-12-11 사용자)
+	var ws: Dictionary = Game.s.get("week_sum", {})
+	if i == 0 and not ws.is_empty():
+		var miss := int(ws.get("miss", 0))
+		var sum := UI.label(c, "이번 주 환자 %d명, %s" % [int(ws.get("n", 0)), ("실수 %d번" % miss) if miss > 0 else "실수 없음"], 16, Color("#7fd6cf"), UI.small())
+		sum.position = Vector2(0, 392)
+		sum.size = Vector2(1280, 24)
+		sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sum.modulate.a = 0.0
+		var stw := c.create_tween()
+		stw.tween_interval(0.5)
+		stw.tween_property(sum, "modulate:a", 1.0, 0.5)
 	var hint := UI.label(c, "Space ▶", 14, Color("#6b7c84"), UI.small())
 	hint.position = Vector2(1280 - 120, 720 - 40)
 	var done := [false]
@@ -239,6 +257,7 @@ func _begin_day() -> void:
 func _briefing(day: int) -> void:
 	var b: Dictionary = DB.BRIEFINGS[day] if day > 0 else DB.RADIO_GUIDE
 	var c := _screen()
+	Sfx.music("title")
 	var box := UI.panel(c, Rect2(160, 60, 960, 600))
 	var d := UI.label(box, ("%d일차 (%s) 아침 브리핑" % [day, DB.weekday(day)]) if day > 0 else "방사선사 모드 안내", 16, UI.MUTED, UI.small())
 	d.position = Vector2(40, 30)
@@ -305,6 +324,7 @@ func _on_day_over() -> void:
 func _payslip(quiet := false) -> void:
 	var s: Dictionary = Game.s
 	var c := _screen()
+	Sfx.music("title")
 	var box := UI.panel(c, Rect2(300, 30, 680, 660), Color.WHITE)
 	var t := UI.label(box, "급여명세서" if Game.mode == "career" else "일일 결산", 30, UI.INK, UI.bold())
 	t.position = Vector2(40, 26)
@@ -316,13 +336,17 @@ func _payslip(quiet := false) -> void:
 		["오늘 수당", "+" + Game.won(int(s["day_income"]))],
 		["오늘 차감", "-" + Game.won(int(s["day_deduct"]))],
 	]
+	# 콤보 보너스 (2026-12-11 사용자): 실수 없이 연속 5명마다
+	var bonus := int(s.get("day_bonus", 0))
+	if bonus > 0:
+		rows.append(["콤보 보너스 (%d회)" % int(s.get("day_combo_n", 0)), "+" + Game.won(bonus)])
 	# 일급 받자마자 빠지는 돈 (2026-12-10 사용자)
 	if Game.mode == "career":
 		rows.append(["숙소 임대료", ("-" + Game.won(rent)) if rent > 0 or int(s.get("skip_day", 0)) != int(s["day"]) else "0원 (하루 스킵)"])
 	elif fee > 0:
 		rows.append(["보수교육비", "-" + Game.won(fee)])
 	rows.append_array([
-		["오늘 합계", Game.won(int(s["day_income"]) - int(s["day_deduct"]) - rent - fee)],
+		["오늘 합계", Game.won(int(s["day_income"]) + bonus - int(s["day_deduct"]) - rent - fee)],
 		["누적 소득", Game.won(int(s["total"]))],
 		["패널티", "%d회" % int(s["penalties"])],
 		["징계", ("%d / 10" % int(s["discipline"])) if Game.mode == "career" else ("%d / 1" % int(s["discipline"]))],
@@ -336,22 +360,28 @@ func _payslip(quiet := false) -> void:
 		if not bool(s.get("broke", false)):
 			var next_fee := (int(s["day"]) / DB.EDU_EVERY + 1) * DB.EDU_EVERY
 			rows.append(["다음 보수교육비", "%d일차  -%s" % [next_fee, Game.won(DB.EDU_FEE)]])
-	var y := 110
+	var y := 108
+	var step := 32 if rows.size() <= 8 else 28
 	for r in rows:
-		var k := UI.label(box, r[0], 19, UI.MUTED)
+		var k := UI.label(box, r[0], 19 if step == 32 else 18, UI.MUTED)
 		k.position = Vector2(48, y)
-		var v := UI.label(box, r[1], 19, UI.INK, UI.bold())
+		var v := UI.label(box, r[1], 19 if step == 32 else 18, UI.INK, UI.bold())
 		v.position = Vector2(300, y)
-		y += 32
+		y += step
 	if Game.mode == "career":
 		# 출근 모드만 놓친 리스크 표시 (확정)
 		var h := UI.label(box, "오늘 놓친 것", 18, UI.RED_D, UI.bold())
-		h.position = Vector2(48, y + 12)
+		h.position = Vector2(48, y + 10)
+		# 오답 노트 (2026-12-11 사용자): 줄을 누르면 왜 위험한지 실제 MRI 안전 지식이 펼쳐짐
+		var hh := UI.label(box, "줄을 누르면 오답 노트", 13, UI.MUTED, UI.small())
+		hh.position = Vector2(170, y + 15)
 		var sc := ScrollContainer.new()
-		sc.position = Vector2(48, y + 44)
-		sc.size = Vector2(590, 560 - y - 70)
+		sc.position = Vector2(48, y + 40)
+		sc.size = Vector2(590, 578 - (y + 40))
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		box.add_child(sc)
-		var list := UI.vbox(sc, 4)
+		var list := UI.vbox(sc, 2)
+		list.custom_minimum_size = Vector2(572, 0)
 		var any := false
 		for e in s["log"]:
 			var missed: Array = e.get("missed", [])
@@ -363,10 +393,9 @@ func _payslip(quiet := false) -> void:
 				parts.append("잘못된 터치")
 			if e["kind"] == "left":
 				parts.append("환자 퇴장")
-			var l := UI.label(list, "%s  ·  %s  (%s)" % [e["name"], ", ".join(parts), Game.won(int(e["delta"]))], 16)
-			l.custom_minimum_size = Vector2(570, 0)
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_miss_row(list, "%s  ·  %s  (%s)" % [e["name"], ", ".join(parts), Game.won(int(e["delta"]))], parts)
 		if not any:
+			hh.visible = false
 			UI.label(list, "없음. 깔끔한 하루였습니다.", 16, UI.TEAL_D)
 	if not quiet:
 		Sfx.play("stamp")
@@ -410,6 +439,169 @@ func _payslip(quiet := false) -> void:
 			_title())
 
 
+## 급여명세서 '오늘 놓친 것' 한 줄. 누르면 아래에 오답 노트(DB.why_for)가 펼쳐졌다 접힘
+func _miss_row(list: Control, text: String, parts: Array) -> void:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = "▸ " + text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(570, 26)
+	b.add_theme_font_size_override("font_size", 16)
+	for st in ["normal", "pressed", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("hover", UI.box(Color(UI.TEAL, 0.12), Color(0, 0, 0, 0), 0))
+	(b.get_theme_stylebox("hover") as StyleBoxFlat).set_content_margin_all(0)
+	list.add_child(b)
+	var note := UI.label(list, "", 14, UI.TEAL_D)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(548, 0)
+	note.add_theme_stylebox_override("normal", UI.box(Color(UI.TEAL, 0.08), UI.TEAL_D, 1))
+	note.visible = false
+	var lines := []
+	var seen := {}
+	for nm in parts:
+		var why := DB.why_for(str(nm))
+		if why != "" and not seen.has(why):
+			seen[why] = true
+			lines.append("%s: %s" % [nm, why])
+	note.text = "\n".join(lines)
+	b.pressed.connect(func():
+		if lines.is_empty():
+			return
+		note.visible = not note.visible
+		b.text = ("▾ " if note.visible else "▸ ") + text
+		Sfx.play("page"))
+
+
+# ------------------------------------------------------------------ 도감 (2026-12-11 사용자: 만난 환자·찾은 금속 수집, 전부 모으면 히든 칭호)
+
+const DEX_PER_PAGE := 27
+
+## tab 0 = 환자, 1 = 금속
+func _dex(tab := 0, page := 0) -> void:
+	var c := _screen()
+	Sfx.music("title")
+	var box := UI.panel(c, Rect2(140, 24, 1000, 672), Color.WHITE)
+	var t := UI.label(box, "도감", 30, UI.INK, UI.bold())
+	t.position = Vector2(36, 20)
+	var cnt: Array = Game.dex_counts()
+	var done: bool = Game.dex_complete()
+	var sub := UI.label(box, "환자 %d / %d   ·   금속 %d / %d   ·   히든 칭호: %s" % [cnt[0], cnt[1], cnt[2], cnt[3], DB.DEX_TITLE if done else "???"],
+		15, UI.TEAL_D if done else UI.MUTED, UI.small())
+	sub.position = Vector2(120, 34)
+	var tabs := UI.hbox(box, 8)
+	tabs.position = Vector2(36, 68)
+	for i in 2:
+		var tb := UI.button(tabs, ["환자", "금속"][i], "plain", 17)
+		tb.custom_minimum_size = Vector2(110, 38)
+		if i == tab:
+			tb.add_theme_stylebox_override("normal", UI.box(UI.TEAL, UI.INK, 2, 0))
+			tb.add_theme_color_override("font_color", Color.WHITE)
+		tb.pressed.connect(_dex.bind(i, 0))
+	var back := UI.button(box, "돌아가기", "plain", 18)
+	UI.place(back, Vector2(824, 612), Vector2(140, 44))
+	back.pressed.connect(_title)
+	if tab == 1:
+		_dex_items(box)
+		return
+	var dc: Dictionary = Game.profile.get("dex_chars", {})
+	var tags: Array = CharLib.tags().duplicate()
+	tags.sort()
+	tags.append(CharLib.WEIRD_TAG)       # 100번째 칸: 이상한 캐릭터 (칭호 조건에는 안 들어감)
+	var pages := int(ceil(float(tags.size()) / DEX_PER_PAGE))
+	page = clampi(page, 0, pages - 1)
+	for k in DEX_PER_PAGE:
+		var idx := page * DEX_PER_PAGE + k
+		if idx >= tags.size():
+			break
+		var tag: String = str(tags[idx])
+		var cell := Vector2(36 + (k % 9) * 104, 118 + (k / 9) * 162)
+		_dex_cell(box, cell, tag, idx + 1, int(dc.get(tag, 0)))
+	var pl := UI.label(box, "%d / %d" % [page + 1, pages], 17, UI.INK, UI.bold())
+	pl.position = Vector2(470, 622)
+	pl.size = Vector2(60, 24)
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var prev := UI.button(box, "◀", "plain", 18)
+	UI.place(prev, Vector2(410, 612), Vector2(50, 44))
+	prev.disabled = page <= 0
+	prev.pressed.connect(_dex.bind(0, page - 1))
+	var nxt := UI.button(box, "▶", "plain", 18)
+	UI.place(nxt, Vector2(540, 612), Vector2(50, 44))
+	nxt.disabled = page >= pages - 1
+	nxt.pressed.connect(_dex.bind(0, page + 1))
+
+
+## 환자 한 칸: 얼굴 사진(일상복 정면에서 얼굴만), 이름, 만난 횟수. 아직 못 만났으면 검은 실루엣과 ???
+func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> void:
+	var cs: Dictionary = CharLib.get_set(tag)
+	var frame := UI.panel(box, Rect2(pos, Vector2(96, 96)), Color("#eef3f4") if met > 0 else Color("#d9e0e2"), UI.INK, 0)
+	frame.clip_contents = true
+	if not cs.is_empty():
+		var files: Dictionary = cs.get("files", {})
+		var f := str(files.get("street_front", files.get("gown_front", "")))
+		var path := str(cs["dir"]) + f
+		if f != "" and ResourceLoader.exists(path):
+			var tex: Texture2D = load(path)
+			var l: Dictionary = cs["landmarks"]["front"]
+			var top := float(l["top"][1])
+			var chin := float(l.get("chin", l.get("neck", [0, top + 380.0]))[1])
+			var side := (chin - top) * 1.2
+			var cx := float(l.get("face", l["top"])[0])
+			var at := AtlasTexture.new()
+			at.atlas = tex
+			var r := Rect2(cx - side * 0.5, top - side * 0.06, side, side)
+			r.position.x = clampf(r.position.x, 0.0, maxf(0.0, tex.get_width() - side))
+			r.position.y = maxf(0.0, r.position.y)
+			at.region = r
+			var tr := TextureRect.new()
+			tr.texture = at
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			tr.position = Vector2(4, 4)
+			tr.size = Vector2(88, 88)
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if met <= 0:
+				tr.modulate = Color(0.12, 0.16, 0.18, 1.0)      # 실루엣
+			frame.add_child(tr)
+	var weird := tag == CharLib.WEIRD_TAG
+	var nm := "???"
+	if met > 0:
+		nm = "???" if weird else str(cs.get("name", "?"))
+	var nl := UI.label(box, nm, 13, UI.INK if met > 0 else UI.MUTED, UI.bold())
+	nl.position = pos + Vector2(-4, 100)
+	nl.size = Vector2(104, 18)
+	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nl.clip_text = true
+	var info := "No.%03d" % no
+	if met > 0:
+		info += "  ×%d" % met
+	var il := UI.label(box, info, 11, UI.MUTED, UI.small())
+	il.position = pos + Vector2(-4, 119)
+	il.size = Vector2(104, 14)
+	il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _dex_items(box: Control) -> void:
+	var di: Dictionary = Game.profile.get("dex_items", {})
+	var items: Array = DB.dex_items()
+	var per_col := int(ceil(items.size() / 3.0))
+	for k in items.size():
+		var id: String = items[k][0]
+		var n := int(di.get(id, 0))
+		var x := 40 + (k / per_col) * 312
+		var y := 120 + (k % per_col) * 25
+		var l := UI.label(box, ("·  %s" % items[k][1]) if n > 0 else "·  ???", 15, UI.INK if n > 0 else UI.MUTED)
+		l.position = Vector2(x, y)
+		l.size = Vector2(250, 20)
+		l.clip_text = true
+		if n > 0:
+			var nl := UI.label(box, "×%d" % n, 13, UI.TEAL_D, UI.small())
+			nl.position = Vector2(x + 254, y + 2)
+
+
 # ------------------------------------------------------------------ 방사선사 모드
 
 func _start_radio() -> void:
@@ -420,6 +612,7 @@ func _start_radio() -> void:
 func _result(why: String) -> void:
 	var s: Dictionary = Game.s
 	var c := _screen()
+	Sfx.music("title")
 	var box := UI.panel(c, Rect2(340, 90, 600, 540), Color.WHITE)
 	var t := UI.label(box, "근무 종료", 32, UI.INK, UI.bold())
 	t.position = Vector2(40, 30)
@@ -457,6 +650,7 @@ func _result(why: String) -> void:
 
 func _ranking() -> void:
 	var c := _screen()
+	Sfx.music("title")
 	var box := UI.panel(c, Rect2(240, 40, 800, 640), Color.WHITE)
 	var t := UI.label(box, "랭킹", 32, UI.INK, UI.bold())
 	t.position = Vector2(40, 26)
@@ -487,6 +681,7 @@ func _ranking() -> void:
 func _story(cuts: Array, title: String, can_skip: bool, then: Callable, glasses := false) -> void:
 	var sp: Control = StoryPlayer.new()
 	_show(sp)
+	Sfx.music("")
 	sp.finished.connect(then)
 	sp.play(cuts, title, can_skip, glasses)
 
@@ -507,6 +702,7 @@ var credit_dolls := []
 
 func _credits(id: String) -> void:
 	var c := _screen()
+	Sfx.music("title")
 	# 세로형 작은 창 (2026-12-10 사용자: 창은 작게, 캐릭터 위·글 아래, 캐릭터와 글 사이 넉넉히)
 	const W := 540.0
 	var box := UI.panel(c, Rect2((1280.0 - W) * 0.5, 48, W, 624), Color.WHITE)
@@ -575,6 +771,7 @@ func _credits(id: String) -> void:
 
 func _album() -> void:
 	var c := _screen()
+	Sfx.music("title")
 	var box := UI.panel(c, Rect2(240, 40, 800, 640), Color.WHITE)
 	var t := UI.label(box, "엔딩 기록", 30, UI.INK, UI.bold())
 	t.position = Vector2(40, 26)
@@ -1022,11 +1219,141 @@ func _selftest() -> void:
 	if secs != [180, 180, 240, 240, 300, 300]:
 		print("라운드 시간 ", secs)
 		ok = false
+	ok = _selftest_polish() and ok
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 다듬기 묶음 점검 (2026-12-11): 콤보 · 접수 마감 · 단골 · 주말 요약 · 오답 노트 · 도감 · 배경음
+func _selftest_polish() -> bool:
+	var ok := true
+	var keep_mode := Game.mode
+	var keep_s := Game.s
+	var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
+	var keep_di: Dictionary = Game.profile.get("dex_items", {}).duplicate()
+	# 콤보: 5명 연속 깔끔하면 그날 1명분의 절반, 실수하면 0부터 다시. 시간 종료는 세지도 끊지도 않음
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 1
+	Game.start_day()
+	var unit := Game.pay_unit()
+	var fake := {"name": "시험", "items": [], "reasons": [], "refer": false, "touches": 0}
+	var bonuses := []
+	for i in 12:
+		if i == 7:
+			Game.finish_patient("timeout", fake)
+		var r: Dictionary = Game.finish_patient("ok", fake)
+		bonuses.append(int(r["bonus"]))
+	var want := int(round(unit * DB.COMBO_BONUS_RATE))
+	if bonuses != [0, 0, 0, 0, want, 0, 0, 0, 0, want, 0, 0] or int(Game.s["day_bonus"]) != want * 2 or int(Game.s["total"]) != unit * 12 + want * 2:
+		print("콤보 보너스 오류 ", bonuses, " ", Game.s["day_bonus"], " ", Game.s["total"])
+		ok = false
+	Game.finish_patient("unneeded", fake)
+	var after: Dictionary = Game.finish_patient("ok", fake)
+	var touched := fake.duplicate()
+	Game.wrong_touch(touched)
+	if int(after["combo"]) != 1 or int(Game.s["combo"]) != 0 or int(Game.s["day_combo_n"]) != 2:
+		print("콤보 끊김 오류 ", after, " ", Game.s["combo"])
+		ok = false
+	# 주말 요약: 금요일 [출근] 때 이번 주 환자 수·실수 횟수를 넘겨주고 0으로
+	Game.s["day"] = 5
+	Game.s["total"] = 100000
+	var wn := int(Game.s["week_n"])
+	var wm := int(Game.s["week_miss"])
+	Game.on_clock_in()
+	var ws: Dictionary = Game.s["week_sum"]
+	if wn != 14 or wm != 2 or int(ws.get("n", -1)) != 14 or int(ws.get("miss", -1)) != 2 or int(Game.s["week_n"]) != 0 or Game.s["weekend"] != [6, 7]:
+		print("주말 요약 오류 ", wn, " ", wm, " ", ws, " ", Game.s["weekend"])
+		ok = false
+	# 접수 마감: 그날 등장 인원의 2배. 단골: 두 번째 방문부터 revisit, 같은 날이면 revisit_today
+	for m in ["career", "radio"]:
+		Game.mode = m
+		Game.s = Game._blank()
+		Game.s["day"] = 1
+		Game.start_day()
+		var cap := Game.day_cap()
+		var n := 0
+		var first_ok := true
+		var re := 0
+		var re_today := 0
+		while not Game.day_cap_hit() and n < 400:
+			var p := Game.next_patient()
+			n += 1
+			var times := int(Game.s["seen_chars"].get(str(p["char"]), 0))
+			if int(p.get("revisit", -1)) != times - 1:
+				first_ok = false
+			if int(p["revisit"]) > 0:
+				re += 1
+			if p.get("revisit_today", false):
+				re_today += 1
+			Game.finish_patient("ok", p)
+		var want_cap := 30 if m == "career" else 198
+		if cap != want_cap or n != want_cap or not first_ok or re != n - (15 if m == "career" else 99) or re_today != re:
+			print("접수 마감·단골 오류 ", m, " cap ", cap, " n ", n, " ", first_ok, " re ", re, " today ", re_today)
+			ok = false
+	for age in [8, 16, 25, 45, 70]:
+		for sx in ["F", "M"]:
+			for kind in ["revisit", "revisit_today"]:
+				if DB.line_for(kind, {"age": age, "sex": sx}) == "":
+					print("단골 대사 없음 ", kind, " ", age, sx)
+					ok = false
+	# 오답 노트: 급여명세서에 나올 수 있는 모든 이름에 설명이 있어야 함
+	var names := {"잘못된 터치": true, "환자 퇴장": true, "불필요 이관": true, "장비회사 확인 누락": true}
+	for i in 3000:
+		var np := PatientGen.make(90000 + i, 31, 8)
+		for nm in PatientGen.missed_names(np):
+			names[str(nm)] = true
+	for it in DB.dex_items():
+		names[str(it[1])] = true
+	var no_note := []
+	for nm in names:
+		if DB.why_for(str(nm)) == "":
+			no_note.append(nm)
+	for k in DB.WHY_BY_NAME.values() + DB.WHY_BY_ID.values() + DB.WHY_BY_SHAPE.values():
+		if not DB.WHY.has(k):
+			no_note.append("key:" + str(k))
+	print("오답 노트: 이름 %d개, 설명 없는 것 %s" % [names.size(), str(no_note)])
+	if not no_note.is_empty():
+		ok = false
+	# 도감: 환자·금속을 다 채우면 칭호
+	Game.profile["dex_chars"] = {}
+	Game.profile["dex_items"] = {}
+	var c0: Array = Game.dex_counts()
+	for t in CharLib.tags():
+		Game.dex_char(str(t))
+	var half: bool = Game.dex_complete()
+	for it in DB.dex_items():
+		Game.dex_item(str(it[0]))
+	var c1: Array = Game.dex_counts()
+	if c0[0] != 0 or c0[2] != 0 or c0[1] != 99 or half or not Game.dex_complete() or c1[0] != 99 or c1[2] != c1[3]:
+		print("도감 오류 ", c0, " ", c1, " ", half)
+		ok = false
+	print("도감: 환자 %d명, 금속 %d종" % [c1[1], c1[3]])
+	Game.profile["dex_chars"] = keep_dc
+	Game.profile["dex_items"] = keep_di
+	Game.save_profile()
+	# 배경음: 10일마다 바뀌고 근무일 D20(26일차)부터 마지막 주 곡. 파일이 실제로 읽혀야 함
+	var tr := []
+	for d in [1, 10, 11, 19, 22, 25, 26, 31]:
+		tr.append(Sfx.work_track(d))
+	if tr != ["work1", "work1", "work2", "work2", "work3", "work3", "final", "final"] or Sfx.work_track(11, true) != "work2" or Sfx.work_track(31, true) != "work1":
+		print("배경음 순서 오류 ", tr)
+		ok = false
+	for k in Sfx.BGM:
+		var st = load(Sfx.BGM[k])
+		if not (st is AudioStream) or (st as AudioStream).get_length() < 20.0 or not Sfx.BGM_GAIN.has(k):
+			print("배경음 파일 오류 ", k)
+			ok = false
+	if DB.workdays_until(26) != DB.FINAL_WEEK_D:
+		print("마지막 주 시작일 오류 ", DB.workdays_until(26))
+		ok = false
+	print("polish ", ok)
+	Game.mode = keep_mode
+	Game.s = keep_s
+	return ok
 
 
 ## 캐릭터별 스크린샷은 첫 15명(1일차부터 나오는 얼굴, 원래 7명 포함)만. 99명 전부 찍으면 테스트가 너무 길어짐
@@ -1079,6 +1406,10 @@ func _shot_patient(seed_value: int, day: int, ids: Array, exam := "", char_tag :
 
 func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(shots_dir)
+	if OS.get_environment("SHOT_ONLY") == "polish":
+		await _shots_polish()
+		get_tree().quit()
+		return
 	_title()
 	await _wait(0.6)
 	await _snap("01_title")
@@ -1759,7 +2090,140 @@ func _shots() -> void:
 	await _wait(3.8)
 	await _snap("32d_monday_briefing")
 	print("INPUT weekend to monday: ", int(Game.s["day"]) == 15 and Game.s.get("weekend", [0]).is_empty())
+	await _shots_polish()
 	get_tree().quit()
+
+
+## 다듬기 묶음 화면 (2026-12-11): 설정 · 도감 · 오답 노트 · 주말 요약 · 마지막 주 · 콤보 · 접수 마감
+func _shots_polish() -> void:
+	var keep_pf: Dictionary = Game.profile.duplicate(true)
+	var tags: Array = CharLib.tags().duplicate()
+	tags.sort()
+	# 도감: 일부만 모은 상태
+	var dc := {}
+	for i in tags.size():
+		if i < 31 and i % 4 != 3:
+			dc[tags[i]] = 1 + (i * 7) % 5
+	dc[tags[95]] = 2
+	Game.profile["dex_chars"] = dc
+	var di := {}
+	var all_items: Array = DB.dex_items()
+	for i in all_items.size():
+		if i % 3 != 1:
+			di[all_items[i][0]] = 1 + (i * 5) % 9
+	Game.profile["dex_items"] = di
+	_dex(0, 0)
+	await _wait(0.6)
+	await _snap("34a_dex_patients")
+	_dex(0, 3)
+	await _wait(0.6)
+	await _snap("34b_dex_last_page")
+	_dex(1, 0)
+	await _wait(0.4)
+	await _snap("34c_dex_items")
+	# 전부 모으면 칭호
+	for t in tags:
+		dc[t] = 3
+	dc[CharLib.WEIRD_TAG] = 1
+	for it in all_items:
+		di[it[0]] = 4
+	_dex(0, 3)
+	await _wait(0.6)
+	await _snap("34d_dex_complete")
+	_title()
+	await _wait(0.5)
+	await _snap("33a_title_badge")
+	print("INPUT title music: ", Sfx.music_name == "title")
+	_open_settings(cur)
+	await _wait(0.4)
+	await _snap("33b_settings_sound")
+	var sp: Control = cur.get_child(cur.get_child_count() - 1)
+	sp._show_tab(1)
+	await _wait(0.3)
+	await _snap("33c_settings_keys")
+	# 음소거·볼륨이 버스에 적용되는지
+	Game.profile["mute"] = true
+	Game.profile["vol_bgm"] = 0.5
+	Sfx.apply_volumes()
+	var mi := AudioServer.get_bus_index("Music")
+	print("INPUT mute and bgm volume: ", AudioServer.is_bus_mute(0) and absf(AudioServer.get_bus_volume_db(mi) - linear_to_db(0.5)) < 0.01)
+	Game.profile["mute"] = false
+	Game.profile["vol_bgm"] = 0.7
+	Sfx.apply_volumes()
+	# 급여명세서: 콤보 보너스 줄 + 오답 노트 펼침
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 16
+	Game.s["total"] = 1250000
+	Game.s["day_income"] = 216000
+	Game.s["day_deduct"] = 86400
+	Game.s["day_bonus"] = 13500
+	Game.s["day_combo_n"] = 2
+	Game.s["penalties"] = 4
+	Game.s["discipline"] = 2
+	Game.s["log"] = [
+		{"name": "강도현", "kind": "destroyed", "missed": ["니코틴 패치", "실핀"], "delta": -28800},
+		{"name": "김순례", "kind": "destroyed", "missed": ["틀니"], "delta": -28800},
+		{"name": "한지호", "kind": "unneeded", "missed": ["불필요 이관"], "delta": -17280},
+		{"name": "서하윤", "kind": "ok", "missed": [], "touch": true, "delta": 14400},
+		{"name": "오미란", "kind": "skip_check", "missed": ["장비회사 확인 누락"], "delta": -14400},
+	]
+	Game._charge_day()
+	_payslip(true)
+	await _wait(0.5)
+	await _snap("35a_payslip_combo")
+	var rows: Array = cur.find_children("", "Button", true, false).filter(func(b): return (b as Button).flat)
+	if rows.size() >= 2:
+		await _tap((rows[0] as Button).global_position + Vector2(60, 12))
+		await _wait(0.3)
+		await _tap((rows[1] as Button).global_position + Vector2(60, 12))
+		await _wait(0.4)
+	var open_notes := cur.find_children("", "Label", true, false).filter(func(l): return (l as Label).visible and "FDA 2009" in (l as Label).text).size()
+	print("INPUT payslip note opens: ", rows.size() == 5 and open_notes == 1)
+	await _snap("35b_payslip_notes")
+	# 주말 자막 + 이번 주 요약
+	Game.s["day"] = 19
+	Game.s["week_n"] = 62
+	Game.s["week_miss"] = 3
+	Game.on_clock_in()
+	_weekend_then_begin()
+	await _wait(1.6)
+	await _snap("35c_weekend_summary")
+	print("INPUT weekend summary: ", int(Game.s["week_sum"]["n"]) == 62 and int(Game.s["week_sum"]["miss"]) == 3 and int(Game.s["week_n"]) == 0)
+	# 마지막 주 (26일차 = 근무일 D20): 긴장된 곡 + 원장 한마디
+	Game.s = Game._blank()
+	Game.s["day"] = 26
+	Game.s["total"] = 3200000
+	var w: Control = WorkScreen.new()
+	_show(w)
+	w.begin(true)
+	await _wait(2.2)
+	print("INPUT final week music and director: ", Sfx.music_name == "final" and w.boss_bubble.visible)
+	await _snap("36a_final_week_director")
+	w._combo_toast({"bonus": 9900, "combo": 5})
+	await _wait(1.3)
+	await _snap("36b_combo_toast")
+	w._set_paused(true)
+	await _wait(0.3)
+	await _snap("36c_pause_menu")
+	w._open_settings()
+	await _wait(0.3)
+	await _snap("36d_pause_settings")
+	w.settings_layer.closed.emit()
+	w._set_paused(false)
+	# 접수 마감: 그날 등장 인원의 2배를 받으면 다음 환자 대신 근무 종료
+	Game.s["day_patients"] = Game.day_cap()
+	Game.s["in_patient"] = false
+	w.p = {}
+	w._next()
+	await _wait(0.5)
+	print("INPUT day cap ends the day: ", not w.running and Game.day_cap() == 170)
+	await _snap("36e_day_cap")
+	await _wait(1.5)
+	Sfx.music("")
+	Game.profile = keep_pf
+	Game.save_profile()
+	Sfx.apply_volumes()
 
 
 func _scan_shots(w: Control, name: String, times: Array) -> void:

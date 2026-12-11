@@ -32,6 +32,9 @@ var phone: TextureRect     # 장비회사 콜: 사용자가 준 스마트폰(통
 var phone_ring := -1.0     # 신호가 가는 동안(초). 이 동안 폰이 진동
 var phone_tw: Tween
 var phone_bubble: Label   # 장비회사 직원 말: 폰 바로 위 말풍선 (2026-12-10 사용자)
+var boss_bubble: Label    # 마지막 주: 원장이 지나가며 한마디 (2026-12-11 사용자). 그림 없이 캐릭터 영역 왼쪽 아래 말풍선
+var boss_tw: Tween
+var settings_layer: Control
 const PHONE_TEX := preload("res://assets/tools/phone_call.png")
 
 var p := {}
@@ -87,6 +90,16 @@ func _ready() -> void:
 	phone_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	phone_bubble.visible = false
 	add_child(phone_bubble)
+	boss_bubble = UI.label(null, "", 16, Color.WHITE)
+	boss_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var boss_bg := UI.box(Color("#1d2a30"), UI.INK, 2, 2)
+	boss_bg.content_margin_left = 10
+	boss_bg.content_margin_right = 10
+	boss_bg.content_margin_top = 6
+	boss_bg.content_margin_bottom = 6
+	boss_bubble.add_theme_stylebox_override("normal", boss_bg)
+	boss_bubble.visible = false
+	add_child(boss_bubble)
 	_build_hud()
 	# 촬영 중에는 보드판과 정보창이 그늘져 어두워짐 (2026-12-09 사용자)
 	dim = Control.new()
@@ -143,7 +156,7 @@ func _build_pause() -> void:
 	UI.full(pause_layer)
 	pause_layer.visible = false
 	add_child(pause_layer)
-	var box := UI.panel(pause_layer, Rect2(440, 140, 400, 440))
+	var box := UI.panel(pause_layer, Rect2(440, 180, 400, 350))
 	var v := UI.vbox(box, 12)
 	v.position = Vector2(40, 28)
 	v.size = Vector2(320, 390)
@@ -157,43 +170,9 @@ func _build_pause() -> void:
 	b1.pressed.connect(func(): _set_paused(false))
 	var b2 := UI.button(v, "매뉴얼", "plain", 20)
 	b2.pressed.connect(func(): _open_manual())
-	var vol_row := UI.hbox(v, 10)
-	UI.label(vol_row, "소리", 18)
-	var sl := HSlider.new()
-	sl.min_value = 0
-	sl.max_value = 1
-	sl.step = 0.05
-	sl.value = float(Game.profile.get("volume", 0.8))
-	sl.custom_minimum_size = Vector2(220, 24)
-	sl.value_changed.connect(func(v2):
-		Game.profile["volume"] = v2
-		AudioServer.set_bus_volume_db(0, linear_to_db(max(0.001, v2)))
-		Game.save_profile())
-	vol_row.add_child(sl)
-	# 글씨 크기 3단계 (2026-12-09 사용자): 보드판 서류 글씨에 적용
-	var fs_row := UI.hbox(v, 6)
-	var fs_l := UI.label(fs_row, "글씨", 18)
-	fs_l.custom_minimum_size = Vector2(48, 0)
-	var fs_btns: Array = []
-	for i in 3:
-		var fb := UI.button(fs_row, ["작게", "보통", "크게"][i], "plain", [14, 17, 20][i])
-		fb.custom_minimum_size = Vector2(84, 40)
-		fs_btns.append(fb)
-	var mark := func():
-		var cur := int(Game.profile.get("font_size", 1))
-		for i in 3:
-			var on: bool = i == cur
-			(fs_btns[i] as Button).add_theme_stylebox_override("normal", UI.box(UI.TEAL if on else UI.PAPER, UI.INK, 2, 0 if on else 3))
-			(fs_btns[i] as Button).add_theme_color_override("font_color", Color.WHITE if on else UI.INK)
-	for i in 3:
-		var idx: int = i
-		(fs_btns[i] as Button).pressed.connect(func():
-			Game.profile["font_size"] = idx
-			Game.save_profile()
-			board.apply_font()
-			mark.call()
-			Sfx.play("page"))
-	mark.call()
+	# 소리·화면·글씨·키 안내는 설정 창으로 (2026-12-11 사용자: 볼륨 세분화·음소거·창/전체화면·키 안내)
+	var bs := UI.button(v, "설정", "plain", 20)
+	bs.pressed.connect(func(): _open_settings())
 	var b3 := UI.button(v, "타이틀로", "danger", 20)
 	b3.pressed.connect(func():
 		_set_paused(false)
@@ -209,6 +188,11 @@ func _build_pause() -> void:
 		manual_layer.visible = false
 		if not pause_layer.visible:
 			paused = false)
+	settings_layer = preload("res://scripts/screens/settings_panel.gd").new()
+	settings_layer.visible = false
+	add_child(settings_layer)
+	settings_layer.font_changed.connect(func(): board.apply_font())
+	settings_layer.closed.connect(func(): settings_layer.visible = false)
 
 
 func _set_paused(on: bool) -> void:
@@ -220,6 +204,11 @@ func _set_paused(on: bool) -> void:
 	else:
 		note.text = "출근 모드는 일시 정지 중 시간이 멈춥니다. 진료 중에 나가면 지금 환자는 다음에 불필요 이관으로 처리됩니다."
 	Sfx.play("click")
+
+
+func _open_settings() -> void:
+	settings_layer.open()
+	settings_layer.visible = true
 
 
 func _open_manual() -> void:
@@ -248,6 +237,8 @@ func begin(fresh: bool) -> void:
 	paused = false
 	pause_layer.visible = false
 	_refresh_hud()
+	Sfx.music(Sfx.work_track(int(Game.s["day"]), Game.mode == "radio"))
+	Sfx.duck(false)
 	if Game.forced_quit_note != "":
 		toast(Game.forced_quit_note, UI.RED_D, 4.5)
 		Game.forced_quit_note = ""
@@ -259,6 +250,9 @@ func _next() -> void:
 	_phone_down()
 	if time_left <= 0:
 		_end_day()
+		return
+	if Game.day_cap_hit():
+		_end_day(1.4, "오늘 접수 마감!")      # 하루 최대 인원 (2026-12-11 사용자)
 		return
 	p = Game.next_patient()
 	idle_t = 0.0
@@ -279,8 +273,66 @@ func _next() -> void:
 		if p.get("weird", false):
 			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 3.0)
 		else:
-			stage.say(DB.line_for("enter", p), 2.0))
+			stage.say(_enter_line(), 2.0)
+		_boss_pass())
 	_refresh_hud()
+
+
+## 들어오며 하는 말. 두 번째 방문부터는 단골 대사가 섞임 (2026-12-11 사용자, 비율은 Claude 판단)
+func _enter_line() -> String:
+	if int(p.get("revisit", 0)) > 0:
+		var today: bool = p.get("revisit_today", false)
+		if randf() < (0.85 if today else 0.45):
+			var rl := DB.line_for("revisit_today" if today else "revisit", p)
+			if rl != "":
+				return rl
+	return DB.line_for("enter", p)
+
+
+## 마지막 주 (근무일 D20부터): 환자 몇 명마다 원장이 지나가며 한마디
+func _boss_pass() -> void:
+	if Game.mode != "career" or p.get("weird", false):
+		return
+	var day := int(Game.s["day"])
+	if DB.workdays_until(day) < DB.FINAL_WEEK_D:
+		return
+	if int(Game.s["patient_index"]) % DB.DIRECTOR_EVERY != 1:
+		return
+	var pool: Array = DB.DIRECTOR_LINES.duplicate()
+	if day >= Game.LAST_DAY:
+		pool += DB.DIRECTOR_LAST_LINES
+	boss_say(str(pool[randi() % pool.size()]))
+
+
+func boss_say(text: String) -> void:
+	if boss_tw:
+		boss_tw.kill()
+	boss_bubble.text = "원장\n" + _wrap(text, 10)
+	boss_bubble.size = Vector2.ZERO
+	boss_bubble.reset_size()
+	var y := 720.0 - boss_bubble.size.y - 14.0
+	boss_bubble.position = Vector2(-boss_bubble.size.x - 8.0, y)
+	boss_bubble.modulate.a = 1.0
+	boss_bubble.visible = true
+	Sfx.play("steps", 0.6, -5.0)
+	boss_tw = boss_bubble.create_tween()
+	boss_tw.tween_property(boss_bubble, "position:x", 12.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	boss_tw.tween_interval(2.8)
+	boss_tw.tween_property(boss_bubble, "modulate:a", 0.0, 0.4)
+	boss_tw.tween_callback(func(): boss_bubble.visible = false)
+
+
+## 콤보 보너스 알림 (촬영 완료·이관 알림 조금 뒤에)
+func _combo_toast(r: Dictionary) -> void:
+	var bonus := int(r.get("bonus", 0))
+	if bonus <= 0:
+		return
+	var n := int(r.get("combo", 0))
+	var praise := str(DB.COMBO_LINES[randi() % DB.COMBO_LINES.size()])
+	get_tree().create_timer(0.9).timeout.connect(func():
+		toast("+%s  %d명 연속 %s 콤보 보너스" % [Game.won(bonus), n, praise], UI.TEAL_D, 2.4)
+		Sfx.play("badge", 1.0, -3.0)
+		_refresh_hud())
 
 
 func _on_touched(kind: String, index: int) -> void:
@@ -302,6 +354,7 @@ func _on_touched(kind: String, index: int) -> void:
 			if it["removed"]:
 				return
 			stage.remove_item(index)
+			Game.dex_item(str(it.get("id", "")))
 			basket += 1
 			board.set_basket(basket)
 			var verb := "뺌"
@@ -362,6 +415,7 @@ func _on_scan() -> void:
 	busy = true
 	mag.dock()
 	_set_dim(true)
+	Sfx.duck(true)
 	stage.start_scan(PatientGen.judge_scan(p))
 
 
@@ -510,6 +564,8 @@ func _on_scan_done(judge: Dictionary) -> void:
 		Sfx.play("coin_down")
 	stage.clear()
 	_set_dim(false)
+	Sfx.duck(false)
+	_combo_toast(r)
 	_after(r)
 
 
@@ -538,6 +594,7 @@ func _on_refer() -> void:
 		toast("%s  장비회사 확인 없이 이관" % Game.won(int(r["delta"])), UI.RED, 2.6)
 		Sfx.play("coin_down")
 	_refresh_hud()
+	_combo_toast(r)
 	stage.walk_out(false, func(): _after(r))
 
 
@@ -563,7 +620,7 @@ func _skip_day() -> void:
 	_end_day(0.5)
 
 
-func _end_day(wait: float = 1.4) -> void:
+func _end_day(wait: float = 1.4, note := "근무 종료!") -> void:
 	_phone_down()
 	running = false
 	busy = true
@@ -573,7 +630,8 @@ func _end_day(wait: float = 1.4) -> void:
 		Game.finish_patient("timeout", p)
 	stage.clear()
 	Sfx.play("alarm", 1.2, -4.0)
-	toast("근무 종료!", UI.INK, 2.0)
+	toast(note, UI.INK, 2.0)
+	Sfx.duck(false)
 	Game.set_time_left(0.0)
 	get_tree().create_timer(wait).timeout.connect(func(): day_over.emit())
 
@@ -607,10 +665,13 @@ func toast(text: String, col: Color, sec := 2.0) -> void:
 	bg.content_margin_right = 10
 	l.add_theme_stylebox_override("normal", bg)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	# 먼저 붙여야 실제 글꼴로 폭을 잼. 긴 알림 뒤의 짧은 알림이 늘어나지 않게 상자 폭도 매번 처음으로
+	toasts.size = Vector2(10, 34)
+	toasts.add_child(l)
 	while fs > 12 and l.get_combined_minimum_size().x > right - left:
 		fs -= 1
 		l.add_theme_font_size_override("font_size", fs)
-	toasts.add_child(l)
 	toasts.position = Vector2(left, (HUD_H - l.get_combined_minimum_size().y) * 0.5)
 	l.modulate.a = 0.0
 	var tw := l.create_tween()
@@ -626,7 +687,7 @@ func _refresh_hud() -> void:
 	var sec := int(ceil(max(0.0, time_left)))
 	l_time.text = "%d:%02d" % [sec / 60, sec % 60]
 	l_time.add_theme_color_override("font_color", UI.RED if sec <= 30 else UI.INK)
-	l_today.text = "오늘 +%s" % Game.won(int(s["day_income"])).trim_suffix("원")
+	l_today.text = "오늘 +%s" % Game.won(int(s["day_income"]) + int(s.get("day_bonus", 0))).trim_suffix("원")
 	l_total.text = "누계 %s" % Game.won(int(s["total"]))
 	l_pen.text = "패널티 %d" % int(s["penalties"])
 	if Game.mode == "career":
@@ -641,7 +702,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k := event as InputEventKey
 		if k.keycode == KEY_ESCAPE:
-			if manual_layer.visible:
+			if settings_layer.visible:
+				settings_layer.closed.emit()
+			elif manual_layer.visible:
 				manual_layer.closed.emit()
 			else:
 				_set_paused(not pause_layer.visible)
