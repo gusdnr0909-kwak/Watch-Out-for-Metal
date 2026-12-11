@@ -93,7 +93,8 @@ func _blank() -> Dictionary:
 		"day_seed": 0, "in_patient": false, "cur_seed": 0, "cur_weird": false, "log": [],
 		"day_income": 0, "day_deduct": 0, "day_done": false, "patients_total": 0, "started_day": false,
 		"bribes": 0, "bribe_day": 0, "day_rent": 0, "day_fee": 0, "charged_day": 0, "broke": false,
-		"char_deck": [], "deck_cast": 0, "recent_chars": [], "cur_char": ""}
+		"char_deck": [], "deck_cast": 0, "recent_chars": [], "cur_char": "",
+		"seen_chars": {}, "today_chars": {}, "today_day": 0}
 
 
 func _pick_weird_plan() -> void:
@@ -195,6 +196,8 @@ func draw_char(seed_value: int, cast: int) -> String:
 	var pool: Array = CharLib.cast_pool(cast)
 	if pool.is_empty():
 		return ""
+	if mode == "career":
+		return _draw_weighted(seed_value, pool)
 	var deck: Array = s.get("char_deck", [])
 	var recent: Array = s.get("recent_chars", [])
 	if int(s.get("deck_cast", 0)) != pool.size():
@@ -228,6 +231,51 @@ func draw_char(seed_value: int, cast: int) -> String:
 		recent = recent.slice(recent.size() - 12)
 	s["char_deck"] = deck
 	s["deck_cast"] = pool.size()
+	s["recent_chars"] = recent
+	return tag
+
+
+## 출근 모드 뽑기 (2026-12-11 사용자): 날마다 인원이 늘고, 엔딩에 가까울수록 이미 나온 얼굴은 덜 나옴.
+## 연속 방지(최근 인원의 1/3, 최대 8명은 제외)와 하루 최대 2번은 그대로. 가중치는 DB.old_face_weight
+func _draw_weighted(seed_value: int, pool: Array) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var day := int(s.get("day", 1))
+	var recent: Array = s.get("recent_chars", [])
+	var seen: Dictionary = s.get("seen_chars", {})
+	if int(s.get("today_day", 0)) != day:
+		s["today_chars"] = {}
+		s["today_day"] = day
+	var today: Dictionary = s["today_chars"]
+	var gap := clampi(pool.size() / 3, 1, 8)
+	var near: Array = recent.slice(maxi(0, recent.size() - gap))
+	var cands: Array = pool.filter(func(t): return not near.has(t) and int(today.get(t, 0)) < DB.SAME_FACE_PER_DAY)
+	if cands.is_empty():
+		cands = pool.filter(func(t): return not near.has(t))
+	if cands.is_empty():
+		cands = pool.filter(func(t): return recent.is_empty() or t != recent[-1])
+	if cands.is_empty():
+		cands = pool.duplicate()
+	var weights: Array[float] = []
+	var total := 0.0
+	for t in cands:
+		var w := DB.old_face_weight(day, int(seen.get(t, 0)))
+		weights.append(w)
+		total += w
+	var r := rng.randf() * total
+	var tag: String = str(cands[-1])
+	for i in cands.size():
+		r -= weights[i]
+		if r <= 0.0:
+			tag = str(cands[i])
+			break
+	seen[tag] = int(seen.get(tag, 0)) + 1
+	today[tag] = int(today.get(tag, 0)) + 1
+	recent.append(tag)
+	if recent.size() > 12:
+		recent = recent.slice(recent.size() - 12)
+	s["seen_chars"] = seen
+	s["today_chars"] = today
 	s["recent_chars"] = recent
 	return tag
 
