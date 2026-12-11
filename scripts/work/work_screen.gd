@@ -622,7 +622,7 @@ func toast(text: String, col: Color, sec := 2.0) -> void:
 
 func _refresh_hud() -> void:
 	var s: Dictionary = Game.s
-	l_day.text = ("%d일차" % int(s["day"])) if Game.mode == "career" else ("방사선사 %d일" % int(s["day"]))
+	l_day.text = ("%d일차(%s)" % [int(s["day"]), DB.weekday(int(s["day"]))]) if Game.mode == "career" else ("방사선사 %d일" % int(s["day"]))
 	var sec := int(ceil(max(0.0, time_left)))
 	l_time.text = "%d:%02d" % [sec / 60, sec % 60]
 	l_time.add_theme_color_override("font_color", UI.RED if sec <= 30 else UI.INK)

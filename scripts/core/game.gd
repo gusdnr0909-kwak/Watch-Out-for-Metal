@@ -97,10 +97,11 @@ func _blank() -> Dictionary:
 
 
 func _pick_weird_plan() -> void:
-	# 10~13일차 각 날 40%, 13일차까지 안 나오면 13일차에 반드시 (제안)
+	# 10~13일차 각 날 40%, 13일차까지 안 나오면 13일차에 반드시 (제안).
+	# 주말 도입(2026-12-11) 뒤 13일차는 토요일이라 10~12일차(수~금), 12일차에 반드시
 	var d := 0
-	for day in range(10, 14):
-		if day == 13 or randf() < 0.4:
+	for day in range(10, 13):
+		if day == 12 or randf() < 0.4:
 			d = day
 			break
 	s["weird_day"] = d
@@ -118,6 +119,8 @@ func load_career() -> String:
 	for k in d:
 		s[k] = d[k]
 	s["day"] = int(s["day"])
+	if DB.is_weekend(int(s["day"])) and not s.get("day_done", false):
+		s["day"] = DB.workday_on_or_after(int(s["day"]))      # 주말 도입 전 저장
 	s["patient_index"] = int(s["patient_index"])
 	forced_quit_note = ""
 	if s["in_patient"]:
@@ -368,6 +371,12 @@ func on_clock_in() -> String:
 	if int(s["total"]) < 0:
 		return _final("early")
 	s["day"] = int(s["day"]) + 1
+	# 주말은 플레이 없이 지나감 (2026-12-11 사용자). 지나간 주말은 화면에 한 줄씩 보여 주고 지움
+	var off := []
+	while DB.is_weekend(int(s["day"])) and int(s["day"]) < LAST_DAY:
+		off.append(int(s["day"]))
+		s["day"] = int(s["day"]) + 1
+	s["weekend"] = off
 	s["day_done"] = false
 	s["started_day"] = false
 	save_career()

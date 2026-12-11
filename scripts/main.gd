@@ -158,7 +158,71 @@ func _resume() -> void:
 	elif s.get("started_day", false) and float(s.get("time_left", 0.0)) > 0.0:
 		_work(false)
 	else:
+		_weekend_then_begin()
+
+
+## 주말: 플레이 없이 날마다 한 줄 자막 (2026-12-11 사용자). Space·클릭으로 넘기고, 가만히 있어도 3.5초 뒤 넘어감
+func _weekend_then_begin() -> void:
+	var off: Array = Game.s.get("weekend", [])
+	if off.is_empty():
 		_begin_day()
+		return
+	_weekend_card(off, 0)
+
+
+func _weekend_card(off: Array, i: int) -> void:
+	if i >= off.size():
+		Game.s["weekend"] = []
+		Game.save_career()
+		_begin_day()
+		return
+	var day := int(off[i])
+	var wd := DB.weekday(day)
+	var c := Control.new()
+	_show(c)
+	var bg := ColorRect.new()
+	bg.color = Color("#0b0f12")
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(bg)
+	c.add_child(bg)
+	var top := UI.label(c, "%d일차 · %s요일" % [day, wd], 18, Color("#9aa8ad"), UI.small())
+	top.position = Vector2(0, 250)
+	top.size = Vector2(1280, 24)
+	top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var pool: Array = DB.WEEKEND_LINES.get(wd, DB.WEEKEND_LINES["토"]).duplicate()
+	if wd == "일":
+		if int(Game.s.get("discipline", 0)) >= 5:
+			pool += DB.WEEKEND_LINES["worry"]
+		if int(Game.s.get("total", 0)) < DB.rent(day + 1) * 2:
+			pool += DB.WEEKEND_LINES["broke"]
+	var sub := UI.label(c, str(pool[randi() % pool.size()]), 26, Color("#f4f7f7"))
+	sub.position = Vector2(0, 330)
+	sub.size = Vector2(1280, 40)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.modulate.a = 0.0
+	c.create_tween().tween_property(sub, "modulate:a", 1.0, 0.5)
+	var hint := UI.label(c, "Space ▶", 14, Color("#6b7c84"), UI.small())
+	hint.position = Vector2(1280 - 120, 720 - 40)
+	var done := [false]
+	var cid := c.get_instance_id()   # 넘긴 뒤 c 가 지워져도 타이머가 안전하게 비교하도록 id 로
+	var go := func():
+		if done[0] or not is_instance_valid(cur) or cur.get_instance_id() != cid:
+			return
+		done[0] = true
+		_weekend_card(off, i + 1)
+	c.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
+			go.call())
+	c.set_meta("advance", go)
+	get_tree().create_timer(3.5).timeout.connect(go)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# 주말 자막: Space·Enter 로 넘김
+	if cur and cur.has_meta("advance") and event is InputEventKey and event.pressed and not event.echo \
+			and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		(cur.get_meta("advance") as Callable).call()
 
 
 func _begin_day() -> void:
@@ -176,7 +240,7 @@ func _briefing(day: int) -> void:
 	var b: Dictionary = DB.BRIEFINGS[day] if day > 0 else DB.RADIO_GUIDE
 	var c := _screen()
 	var box := UI.panel(c, Rect2(160, 60, 960, 600))
-	var d := UI.label(box, ("%d일차 아침 브리핑" % day) if day > 0 else "방사선사 모드 안내", 16, UI.MUTED, UI.small())
+	var d := UI.label(box, ("%d일차 (%s) 아침 브리핑" % [day, DB.weekday(day)]) if day > 0 else "방사선사 모드 안내", 16, UI.MUTED, UI.small())
 	d.position = Vector2(40, 30)
 	var t := UI.label(box, b["title"], 34, UI.INK, UI.bold())
 	t.position = Vector2(40, 54)
@@ -244,7 +308,7 @@ func _payslip(quiet := false) -> void:
 	var box := UI.panel(c, Rect2(300, 30, 680, 660), Color.WHITE)
 	var t := UI.label(box, "급여명세서" if Game.mode == "career" else "일일 결산", 30, UI.INK, UI.bold())
 	t.position = Vector2(40, 26)
-	var d := UI.label(box, "%d일차   ·   %s" % [int(s["day"]), "출근 모드" if Game.mode == "career" else "방사선사 모드"], 16, UI.MUTED, UI.small())
+	var d := UI.label(box, ("%d일차 (%s)   ·   출근 모드" % [int(s["day"]), DB.weekday(int(s["day"]))]) if Game.mode == "career" else ("%d일차   ·   방사선사 모드" % int(s["day"])), 16, UI.MUTED, UI.small())
 	d.position = Vector2(42, 72)
 	var rent := int(s.get("day_rent", 0))
 	var fee := int(s.get("day_fee", 0))
@@ -264,7 +328,9 @@ func _payslip(quiet := false) -> void:
 		["징계", ("%d / 10" % int(s["discipline"])) if Game.mode == "career" else ("%d / 1" % int(s["discipline"]))],
 	])
 	if Game.mode == "career" and int(s["day"]) < Game.LAST_DAY:
-		rows.append(["내일 임대료", "-" + Game.won(DB.rent(int(s["day"]) + 1))])
+		# 다음 근무일 임대료. 주말을 건너면 "월요일 임대료" (주말엔 안 빠짐)
+		var nd := DB.workday_on_or_after(int(s["day"]) + 1)
+		rows.append(["내일 임대료" if nd == int(s["day"]) + 1 else "%s요일 임대료 (주말 없음)" % DB.weekday(nd), "-" + Game.won(DB.rent(nd))])
 	if Game.mode == "radio":
 		rows.append(["불필요 이관", "%d / 3" % int(s["unneeded"])])
 		if not bool(s.get("broke", false)):
@@ -334,7 +400,7 @@ func _payslip(quiet := false) -> void:
 		elif Game.mode == "radio":
 			_work(true)
 		else:
-			_begin_day())
+			_weekend_then_begin())
 	var home := UI.button(box, "타이틀로", "plain", 16)
 	UI.place(home, Vector2(40, 598), Vector2(120, 40))
 	home.pressed.connect(func():
@@ -454,7 +520,7 @@ func _credits(id: String) -> void:
 	n.size = Vector2(W, 18)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if id == "dumbworld":
-		n.text += "   ·   새로 열림: 출근 모드 오른쪽 위 안경집"
+		n.text += "   ·   새로 열림: 출근 모드 책상 위 AI 글라스"
 	# 만든 사람: 캐릭터가 위, 글이 아래 (A/D 는 같이, 끌기·터치는 각자 돎)
 	var dolls := []
 	for i in DB.CREDIT_PEOPLE.size():
@@ -631,7 +697,7 @@ func _selftest() -> void:
 	var lock_board: Control = preload("res://scripts/work/board.gd").new()
 	lock_board.size = Vector2(780, 660)
 	add_child(lock_board)
-	for row in [[1, true, true], [6, true, true], [7, false, true], [10, false, true], [11, false, false], [31, false, false]]:
+	for row in [[1, true, true], [5, true, true], [8, false, true], [10, false, true], [11, false, false], [31, false, false]]:
 		lock_board.set_patient(PatientGen.make(31500, int(row[0]), DB.stage_of(int(row[0]))), DB.stage_of(int(row[0])))
 		if not lock_board.vendor_btn.visible or lock_board.scan_btn.disabled \
 				or lock_board.refer_btn.disabled != row[1] or lock_board.vendor_btn.disabled != row[2] \
@@ -729,6 +795,25 @@ func _selftest() -> void:
 	if int(Game.s["total"]) != 200000 - DB.rent(4) or int(Game.s["day_rent"]) != DB.rent(4):
 		print("숙소 임대료 차감 오류 ", Game.s["total"])
 		ok = false
+	# 주말 (2026-12-11 사용자): 1일차 월요일, 토·일은 건너뜀, 근무 23일, 31일차(수) 마지막
+	var cal_ok := DB.workdays_until(31) == 23 and DB.weekday(1) == "월" and DB.weekday(31) == "수" and not DB.is_weekend(31)
+	for sd in DB.STAGE_DAYS:
+		cal_ok = cal_ok and not DB.is_weekend(sd)
+	for bd in DB.BRIEFINGS:
+		cal_ok = cal_ok and not DB.is_weekend(int(bd))
+	for row in [[5, 8, [6, 7]], [26, 29, [27, 28]], [8, 9, []], [12, 15, [13, 14]]]:
+		Game.s = Game._blank()
+		Game.s["day"] = row[0]
+		Game.s["total"] = 100
+		Game.on_clock_in()
+		if int(Game.s["day"]) != int(row[1]) or Game.s["weekend"] != row[2]:
+			print("주말 건너뛰기 오류 ", row, " → ", Game.s["day"], " ", Game.s["weekend"])
+			cal_ok = false
+	for t in 40:
+		Game._pick_weird_plan()
+		cal_ok = cal_ok and int(Game.s["weird_day"]) in [10, 11, 12]
+	print("calendar ", cal_ok)
+	ok = ok and cal_ok
 	# 운영자 모드 하루 스킵: 그날 임대료 없음
 	Game.s = Game._blank()
 	Game.s["day"] = 6
@@ -783,9 +868,9 @@ func _selftest() -> void:
 	if seen_chars.size() != CharLib.tags().size():
 		print("한 번도 안 나온 캐릭터가 있음 ", seen_chars.size(), "/", CharLib.tags().size())
 		ok = false
-	# 등장 캐릭터 수: 출근 모드 1~6일 15명, 7~13일 35명, 14~21일 50명, 22~26일 65명, 27일~ 85명, 방사선사 모드 전부
+	# 등장 캐릭터 수: 주마다 15 → 35 → 50 → 65 → 85명 (월요일 1·8·15·22·29일차부터), 방사선사 모드 전부
 	var cast_ok := true
-	for row in [[1, 15], [6, 15], [7, 35], [13, 35], [14, 50], [21, 50], [22, 65], [26, 65], [27, 85], [31, 85]]:
+	for row in [[1, 15], [5, 15], [8, 35], [12, 35], [15, 50], [19, 50], [22, 65], [26, 65], [29, 85], [31, 85]]:
 		if DB.cast_size(int(row[0])) != int(row[1]):
 			cast_ok = false
 	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 99:
@@ -796,7 +881,7 @@ func _selftest() -> void:
 	if order_set.size() != DB.CAST_ORDER.size():
 		print("등장 순서표에 같은 번호가 두 번")
 		cast_ok = false
-	for row in [[1, false], [7, false], [14, false], [22, false], [27, false], [3, true]]:
+	for row in [[1, false], [8, false], [15, false], [22, false], [29, false], [3, true]]:
 		var n := DB.cast_size(int(row[0]), bool(row[1]))
 		var allowed := {}
 		for t in CharLib.cast_pool(n):
@@ -897,7 +982,7 @@ func _selftest() -> void:
 	ok = ok and v_ok
 	ok = ok and lines_ok
 	var secs := []
-	for d in [1, 6, 7, 13, 14, 31]:
+	for d in [1, 5, 8, 12, 15, 31]:
 		secs.append(int(DB.round_seconds(d)))
 	if secs != [180, 180, 240, 240, 300, 300]:
 		print("라운드 시간 ", secs)
@@ -964,22 +1049,22 @@ func _shots() -> void:
 	await _snap("01_title")
 	Game.mode = "career"
 	Game.s = Game._blank()
-	Game.s["day"] = 7
+	Game.s["day"] = 8
 	var w: Control = WorkScreen.new()
 	_show(w)
 	w.begin(true)
 	w.stage.scan_finished.disconnect(w._on_scan_done)
 	var st: Control = w.stage
-	var p := _shot_patient(4242, 7, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
+	var p := _shot_patient(4242, 8, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
 		["hairclaw", "hair_back"], ["navelpierce", "belly"], ["ring", "hand_r"], ["anklet", "ankle_r"], ["nicotine", "arm_upper_r"], ["pocketphone", "hip_l"]], "knee", str(CharLib.tags()[0]))
 	w.p = p
 	st.set_patient(p)
-	w.board.set_patient(p, DB.stage_of(7))
+	w.board.set_patient(p, DB.stage_of(8))
 	st.walk_in(func(): w.busy = false)
 	await _wait(1.6)
 	await _snap("02_work_street")
 	await _input_test(w)
-	p = _shot_patient(4242, 7, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
+	p = _shot_patient(4242, 8, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
 		["hairclaw", "hair_back"], ["navelpierce", "belly"], ["ring", "hand_r"], ["anklet", "ankle_r"], ["nicotine", "arm_upper_r"], ["pocketphone", "hip_l"]], "knee", str(CharLib.tags()[0]))
 	w.p = p
 	st.set_patient(p)
@@ -1079,7 +1164,7 @@ func _shots() -> void:
 	await _snap("10b_glasses_street")
 	w.p = p
 	st.set_patient(p)
-	w.board.set_patient(p, DB.stage_of(7))
+	w.board.set_patient(p, DB.stage_of(8))
 	w._toggle_glasses()
 	# 글씨 크기 3단계
 	var keep := int(Game.profile.get("font_size", 1))
@@ -1100,28 +1185,28 @@ func _shots() -> void:
 	st._compose()
 	await _scan_shots(w, "12_hole", [0.5, 1.2, 2.6, 4.2, 5.2, 6.4, 7.6])
 	# 촬영: 깨끗이 준비 (머리 검사 = 머리만 기계 안)
-	p = _shot_patient(4243, 7, [], "head")
+	p = _shot_patient(4243, 8, [], "head")
 	p["changed"] = true
 	w.p = p
 	st.set_patient(p)
-	w.board.set_patient(p, DB.stage_of(7))
+	w.board.set_patient(p, DB.stage_of(8))
 	await _wait(0.3)
 	await _scan_shots(w, "13_ok_head", [1.2, 3.0, 5.5])
 	# 촬영: 다리 검사 = 몸이 다 들어감
-	p = _shot_patient(4244, 7, [], "foot")
+	p = _shot_patient(4244, 8, [], "foot")
 	p["changed"] = true
 	w.p = p
 	st.set_patient(p)
 	await _wait(0.3)
 	await _scan_shots(w, "14_ok_foot", [3.5, 6.2])
 	# 촬영: 일상복 그대로 = 전체 박살
-	p = _shot_patient(4245, 7, [["watch", "wrist_l"]], "belly")
+	p = _shot_patient(4245, 8, [["watch", "wrist_l"]], "belly")
 	w.p = p
 	st.set_patient(p)
 	await _wait(0.3)
 	await _scan_shots(w, "15_whole", [1.2, 2.6, 3.0, 3.4, 4.2, 5.6])
 	# 화상과 폭발
-	p = _shot_patient(4246, 7, [["tattoo_arm", "forearm_r"], ["smartwatch", "wrist_l"]], "chest")
+	p = _shot_patient(4246, 8, [["tattoo_arm", "forearm_r"], ["smartwatch", "wrist_l"]], "chest")
 	p["changed"] = true
 	w.p = p
 	st.set_patient(p)
@@ -1129,7 +1214,7 @@ func _shots() -> void:
 	await _scan_shots(w, "16_burn_explode", [3.4, 4.2, 5.4])
 	w._set_dim(false)
 	# 틀니: 50대 이상, 입이 꾸물거림
-	p = _shot_patient(4247, 7, [])
+	p = _shot_patient(4247, 8, [])
 	p["age"] = 67
 	p["changed"] = true
 	p["items"].append({"kind": "item", "id": "denture", "name": "틀니", "anchor": "lip", "layer": "outer", "destroy": "projectile", "action": "remove", "removed": false, "hidden": true})
@@ -1153,11 +1238,11 @@ func _shots() -> void:
 	var cast_items := [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"], ["ring", "hand_r"],
 		["anklet", "ankle_r"], ["bracelet", "wrist_r"], ["headband", "head_top"], ["pocketphone", "hip_l"]]
 	for tag in _shot_cast():
-		p = _shot_patient(5000, 7, cast_items, "knee", tag)
+		p = _shot_patient(5000, 8, cast_items, "knee", tag)
 		w.p = p
 		w.busy = false
 		st.set_patient(p)
-		w.board.set_patient(p, DB.stage_of(7))
+		w.board.set_patient(p, DB.stage_of(8))
 		await _wait(0.5)
 		await _snap("21_cast_%s_street" % str(tag).substr(0, 2))
 		p["changed"] = true
@@ -1171,7 +1256,7 @@ func _shots() -> void:
 		var cs_t := CharLib.get_set(str(tag))
 		if int(cs_t.get("age", 30)) < 19:
 			continue      # 문신은 19세부터라 어린이에게는 나오지 않음
-		p = _shot_patient(5002, 7, tat_items, "knee", tag)
+		p = _shot_patient(5002, 8, tat_items, "knee", tag)
 		var tat_room := 0     # 그림에 자리가 있는 문신 수 (자리 없는 곳은 도구가 비워 둠)
 		for ti2 in tat_items:
 			if CharLib.has_acc(cs_t, ti2[0], ti2[1]):
@@ -1183,7 +1268,7 @@ func _shots() -> void:
 		w.p = p
 		w.busy = false
 		st.set_patient(p)
-		w.board.set_patient(p, DB.stage_of(7))
+		w.board.set_patient(p, DB.stage_of(8))
 		await _wait(0.4)
 		var sw_acc = CharLib.acc(st.cs, "tattoo_swallow", "chest")
 		if sw_acc:
@@ -1228,14 +1313,14 @@ func _shots() -> void:
 		if int(cs_a.get("age", 30)) >= 13:
 			want.append(["choker", "neck"])
 		ti += 1
-		p = _shot_patient(5003, 7, want, "knee", tag)
+		p = _shot_patient(5003, 8, want, "knee", tag)
 		if p["items"].size() != want.size():
 			print("새 액세서리가 다 안 붙음 ", tag, " ", p["items"].size(), "/", want.size())
 			acc_ok = false
 		w.p = p
 		w.busy = false
 		st.set_patient(p)
-		w.board.set_patient(p, DB.stage_of(7))
+		w.board.set_patient(p, DB.stage_of(8))
 		await _wait(0.4)
 		await _snap("26_acc_%s" % str(tag).substr(0, 2))
 		# 옷(스카프·목도리 등)에 가린 초커도 있으니 검사복으로 갈아입힌 뒤 누름
@@ -1262,11 +1347,11 @@ func _shots() -> void:
 	var pro_ok := false
 	var ptag := CharLib.tag_of("37")
 	if ptag != "" and CharLib.has_acc(CharLib.get_set(ptag), "prosthesis", "arm_stump"):
-		p = _shot_patient(5004, 7, [["prosthesis", "arm_stump"]], "knee", ptag)
+		p = _shot_patient(5004, 8, [["prosthesis", "arm_stump"]], "knee", ptag)
 		w.p = p
 		w.busy = false
 		st.set_patient(p)
-		w.board.set_patient(p, DB.stage_of(7))
+		w.board.set_patient(p, DB.stage_of(8))
 		await _wait(0.5)
 		await _snap("29a_prosthesis_street")
 		p["changed"] = true
@@ -1338,7 +1423,7 @@ func _shots() -> void:
 	for tag in CharLib.tags():
 		if not (str(tag).begins_with("61") or str(tag).begins_with("14")):
 			continue
-		p = _shot_patient(5001, 7, [], "belly", tag)
+		p = _shot_patient(5001, 8, [], "belly", tag)
 		p["changed"] = true
 		w.p = p
 		st.set_patient(p)
@@ -1402,15 +1487,15 @@ func _shots() -> void:
 	print("INPUT locked buttons day 1: refer_dark=", w.board.refer_btn.disabled, " vendor_dark=", w.board.vendor_btn.disabled,
 		" ignored=", not w.busy and w.board.vendor_btn.text == "장비회사 콜" and int(Game.s["patients_total"]) == pats0 and int(Game.s["unneeded"]) == 0)
 	await _snap("24a_day1_buttons")
-	Game.s["day"] = 7
-	w.board.set_patient(p1, DB.stage_of(7))
+	Game.s["day"] = 8
+	w.board.set_patient(p1, DB.stage_of(8))
 	await _wait(0.3)
 	await _snap("24b_day7_buttons")
 	w.p = p
 	st.set_patient(p)
 	w.running = false
-	Game.s["day"] = 7
-	w.board.set_patient(p, DB.stage_of(7))
+	Game.s["day"] = 8
+	w.board.set_patient(p, DB.stage_of(8))
 	# 이상한 캐릭터
 	var wp := PatientGen.make(99, 12, DB.stage_of(12), true)
 	w.p = wp
@@ -1463,11 +1548,11 @@ func _shots() -> void:
 	await _wait(1.5)
 	w.running = keep_run
 	# 촬영 뒤 다음 환자: 화면이 기본 배율로 돌아오고 확대가 먹어야 함. 뒤돌아 있어도 정면으로 눕는지도 확인
-	p = _shot_patient(4250, 7, [], "knee")
+	p = _shot_patient(4250, 8, [], "knee")
 	p["changed"] = true
 	w.p = p
 	st.set_patient(p)
-	w.board.set_patient(p, DB.stage_of(7))
+	w.board.set_patient(p, DB.stage_of(8))
 	w.stage.scan_finished.connect(w._on_scan_done)
 	Game.s["in_patient"] = true
 	w.running = true
@@ -1514,12 +1599,12 @@ func _shots() -> void:
 	Game.s["log"] = [{"name": "서하윤", "kind": "destroyed", "missed": ["검사복 환복 안 함", "손목시계"], "delta": -18000}]
 	Game.s["day_income"] = 54000
 	Game.s["day_deduct"] = 18000
-	Game.s["day"] = 7
+	Game.s["day"] = 8
 	Game.s["charged_day"] = 0
 	print("INPUT day skip marks no rent: ", int(Game.s.get("skip_day", 0)) > 0)
 	Game.s["skip_day"] = 0
-	Game.s["day"] = 7
-	Game.s["total"] = 812000 + DB.rent(7)
+	Game.s["day"] = 8
+	Game.s["total"] = 812000 + DB.rent(8)
 	Game.s["discipline"] = 3
 	Game._charge_day()
 	_payslip()
@@ -1616,6 +1701,29 @@ func _shots() -> void:
 	_credits("")
 	await _wait(0.6)
 	await _snap("31f_credits_from_title")
+	# 주말 자막 (2026-12-11): 금요일 결산 뒤 출근 → 토·일 한 줄씩 → 월요일 브리핑
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 5
+	Game.s["total"] = 300000
+	Game.s["discipline"] = 6
+	Game.end_day()
+	_payslip(true)
+	await _wait(0.5)
+	await _snap("32a_payslip_friday")
+	Game.on_clock_in()
+	_weekend_then_begin()
+	await _wait(1.0)
+	await _snap("32b_weekend_sat")
+	var key_ev := InputEventKey.new()
+	key_ev.keycode = KEY_SPACE
+	key_ev.pressed = true
+	Input.parse_input_event(key_ev)
+	await _wait(1.0)
+	await _snap("32c_weekend_sun")
+	await _wait(3.8)
+	await _snap("32d_monday_briefing")
+	print("INPUT weekend to monday: ", int(Game.s["day"]) == 8 and Game.s.get("weekend", [0]).is_empty())
 	get_tree().quit()
 
 
