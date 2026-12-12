@@ -45,6 +45,28 @@ def main():
     im.save(out)
     print("size %dx%d lens_center (%.1f, %.1f) lens_r %.1f" % (
         im.width, im.height, (cx - box[0]) * sc, (cy - box[1]) * sc, lens_r))
+    dock_mark(im, out.replace(".png", "_dock.png"))
+
+
+DOCK_PAD = 14
+
+
+def dock_mark(im, out):
+    """Board mark where the magnifier rests: the tool's own outline (glass filled in),
+    slightly larger than the tool, with a darker rim. White pixels, alpha only; the board tints it.
+    The image is DOCK_PAD px larger than the tool on every side (scripts/work/board.gd)."""
+    from PIL import ImageChops, ImageFilter
+    a = im.getchannel("A").point(lambda v: 255 if v > 20 else 0)
+    big = Image.new("L", (im.width + DOCK_PAD * 2, im.height + DOCK_PAD * 2), 0)
+    big.paste(a, (DOCK_PAD, DOCK_PAD))
+    shape = big.filter(ImageFilter.MaxFilter(17))                 # grow 8 px
+    inner = shape.filter(ImageFilter.MinFilter(13))               # rim = 6 px
+    rim = ImageChops.subtract(shape, inner)
+    alpha = ImageChops.add(shape.point(lambda v: 110 if v else 0), rim.point(lambda v: 145 if v else 0))
+    mark = Image.new("RGBA", big.size, (255, 255, 255, 0))
+    mark.putalpha(alpha)
+    mark.save(out)
+    print("dock mark", out, mark.size)
 
 
 if __name__ == "__main__":

@@ -1,105 +1,200 @@
 extends Control
-## 근무 화면 왼쪽: 환자 평면 도트 그림 (확정: 평면, 돌리기는 앞/뒤만).
-## 복셀 몸 데이터(VoxelBody)를 앞/뒤로 정사영해 한 장짜리 도트 그림으로 만듭니다.
-## 확대(3단계), 위아래 이동, 환복, 돋보기, 터치.
+## 근무 화면 왼쪽: 환자.
+## 환자는 사용자가 준 캐릭터 그림(앞·뒤 × 일상복·검사복·신체)을 붙인 "두께 있는 하얀 보드"입니다.
+## A/D·끌기(스와이프)로 돌리면 방향대로 2.5D 로 돌고, 돌 때 보드의 하얀 옆면이 보입니다.
+## 휠·두 손가락으로 부드럽게 확대, 더블클릭으로 검사복 환복(섬광), 돋보기 렌즈 안은 신체 그림.
+## 촬영을 누르면 같은 자리에서 베드와 MRI 기계가 나타나 그대로 들어갑니다 (scan_* 함수들).
 
 signal touched(kind: String, index: int)   # item / change / wrong / weird
+signal scan_finished(judge: Dictionary)
 
-const M := 6                     # 그림 가장자리 여백(칸)
-const SCALES := [8.0, 12.0, 20.0]   # 저해상도 칸 기준 (고해상도 도트로는 2, 3, 5배)
-const LENS_R := 92.0   # 돋보기 2배 (확정)
-const INK := Color("#26302f")
+const BG := Color("#d3dee0")
+const LENS_R := 92.0
+const THICK := 2.4             # 보드 두께 (cm)
+const CAM_DIST := 460.0
+const VIEW_CM_MIN := 187.0     # 확대 1배일 때 화면 세로에 담기는 높이
+const ZOOM_MAX := 3.75         # 최소는 기본 화면(1배). 최대는 3배(2026-12-10 사용자)에서 25% 더 (2026-12-12 사용자: 모든 모드)
+const TOL_MOUSE := 4.0         # 액세서리 클릭 보정 (화면 px). 마우스는 그림을 눌러야 함
+const TOL_TOUCH := 15.0        # 터치는 조금 더 너그럽게
+const DOUBLE_SEC := 0.6          # 환복 더블클릭 간격 (2026-12-10 사용자: 0.3초 더 여유)
+const CORE_LAYERS := 7
 
-# 칸마다 붙는 정보: 종류
-const K_BODY := 1
-const K_STREET := 2
-const K_GOWN := 3
-const K_WEIRD := 4
-const K_ITEM := 5        # 겉 물건 / 삐져나온 옷
-const K_UNDER := 6       # 검사복 안쪽 물건·옷 (돋보기로)
-
+var vp: SubViewport
+var view: TextureRect
+var world: Node3D
+var cam: Camera3D
+var rig: Node3D            # 걸어 들어오기·베드 이동
+var pivot: Node3D          # 돌리기·환복 때 불룩
+var face_front: MeshInstance3D
+var face_back: MeshInstance3D
+var core_front: Node3D
+var core_back: Node3D
+var mat_front: ShaderMaterial
+var mat_back: ShaderMaterial
 var overlay: Control
+var glow_layer: Control          # 안경: 물건 모양을 따라 흐르는 청록 윤곽 (셰이더)
+var _glow_pool: Array[TextureRect] = []
+var _glow_tex := {}
 var bubble: PanelContainer
 var bubble_label: Label
 var bubble_time := 0.0
 
 var p: Dictionary = {}
-var body: VoxelBody
-var iw := 0
-var ih := 0
-## 층별 칸: [{cells: Dictionary(Vector3i->Color), kind, index}]
-var layers: Array = []
-## 시점별 결과: {"front": {...}, "back": {...}}  각 {img_n, img_l, id_n, id_l, tex}
-var views := {}
-var lens_layer: Control
-var lens_mat: ShaderMaterial
-var item_boxes := {}     # 시점 -> {index: Rect2i}
-var cloth_box := {}      # 시점 -> Rect2i
-var has_cloth := false
+var cs: Dictionary = {}
+var shown := false
+var enabled := true
+var frozen := false             # 일시 정지: 촬영 연출을 멈춤
+var glasses := false
+var height_cm := 165.0
+var k_cm := 0.1                 # 그림 1px = 몇 cm
+var img_size := Vector2i.ZERO
+var org := {}                   # view -> 그림 안 (가로 중심, 발바닥) 픽셀
+var tex := {}                   # "front_show" 등 -> ImageTexture
+var img := {}                   # 같은 키 -> Image (클릭 판정용)
+var hits := {}                  # "front_show" 등 -> [{index, rect, image}]
 
-var facing := "front"
-var flip := 1.0          # 돌릴 때 가로 폭 (1 -> 0 -> 1)
-var flip_dir := 0.0
-var yaw := 0.0            # 종이 인형처럼 도는 각도 (0 = 앞, PI = 뒤)
+# 돌리기
+var yaw := 0.0
 var yaw_target := 0.0
-var spinning := false     # 휠버튼 / 드래그로 돌리는 중
-var press_pos := Vector2.ZERO
+var yaw_vel := 0.0
+var facing := "front"
+# 확대·이동
+var zoom := 1.0
+var zoom_target := 1.0
+var center := Vector2.ZERO      # 카메라가 보는 곳 (cm)
+var center_target := Vector2.ZERO
+var anchor_on := false
+var anchor_w := Vector2.ZERO
+var anchor_s := Vector2.ZERO
+var view_cm := VIEW_CM_MIN
+var view_override := 0.0        # 촬영 장면용 고정 높이 (0 = 없음)
+# 입력
 var left_down := false
-var left_dragged := false
-var zoom := 0
-var focus := Vector2.ZERO
-var focus_target := Vector2.ZERO
+var drag_mode := ""             # "" / spin / pan
+var press_pos := Vector2.ZERO
+var last_touch_ms := -100000
+var touches := {}
+var pinch_d0 := 0.0
+var pinch_z0 := 1.0
+var pan_down := false
+var pending_click := -1.0       # 환복 전 몸 클릭: 두 번째 클릭을 기다리는 시간
+var pending_pos := Vector2.ZERO
+var step_i := 0                # 걸음 소리 박자
+var refuse_t := -1.0            # 이상한 캐릭터가 환복을 거부하며 붉게 반짝이는 중 (경과 초)
+const REFUSE_SEC := 1.3
+var last_change_ms := -100000
+var last_wrong_ms := -100000
+# 돋보기
 var lens_on := false
 var lens_pos := Vector2.ZERO
-var glasses := false
-var enabled := true
+# 연출
+var t := 0.0
+var change_t := -1.0
 var walk := 0.0
 var walk_dir := 0.0
 var walk_target := 0.0
 var walk_done: Callable = Callable()
-var t := 0.0
 var bob := 0.0
-var shown := false
+var wiggle_t := 0.0
+var flyers: Array = []          # 떼어낸 액세서리가 커지며 사라지는 연출
+## 특수 캐릭터 (2026-12-12 사용자)
+const FAIRY_LIFT := 100.0       # 요정(102번)이 떠 있는 높이 (cm). 키가 30cm 라 확대해야 물건이 보임
+const WING_Z := 0.7             # 날개 판: 등 바로 뒤 (앞에서는 몸에 가리고, 뒤에서는 몸 위로)
+var fairy := false
+var robot := false
+var lift := 0.0                 # 지금 떠 있는 높이 (촬영 때는 베드로 내려앉음)
+var wing: Array = []            # 날개 판 [앞에서 보이는 면, 뒤에서 보이는 면]
+var wing_mat: Array = []
+var wing_tex: Array = []        # 날갯짓 두 장 [A 올림, B 내림]
+var wing_frame := -1
+var flap_i := 0
+var bits: Array = []            # 로봇(103번)을 누르면 튀어나오는 나사 조각
+var bits_layer: Control
+static var _bit_tex: Array = []
+var scan: Node = null
+
+static var _core_cache := {}    # 윤곽선 계산은 캐릭터·옷·방향마다 한 번만
 
 
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	lens_layer = Control.new()
-	lens_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.full(lens_layer)
-	lens_mat = ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = """
-shader_type canvas_item;
-uniform vec2 center = vec2(0.0);
-uniform float radius = 46.0;
-varying vec2 lp;
-void vertex() {
-	lp = VERTEX;
-}
-void fragment() {
-	if (distance(lp, center) > radius) {
-		discard;
-	}
-}
-"""
-	lens_mat.shader = sh
-	lens_layer.material = lens_mat
-	lens_layer.visible = false
-	lens_layer.draw.connect(_draw_lens_layer)
-	add_child(lens_layer)
+	vp = SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.size = Vector2i(500, 668)
+	add_child(vp)
+	world = Node3D.new()
+	vp.add_child(world)
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_CLEAR_COLOR
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color.WHITE
+	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.environment = e
+	world.add_child(env)
+	cam = Camera3D.new()
+	cam.near = 20.0
+	cam.far = 2000.0
+	cam.current = true
+	world.add_child(cam)
+	rig = Node3D.new()
+	world.add_child(rig)
+	pivot = Node3D.new()
+	rig.add_child(pivot)
+	view = TextureRect.new()
+	view.texture = vp.get_texture()
+	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view.stretch_mode = TextureRect.STRETCH_SCALE
+	view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(view)
+	add_child(view)
+	glow_layer = Control.new()
+	glow_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(glow_layer)
+	add_child(glow_layer)
 	overlay = Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.full(overlay)
 	overlay.draw.connect(_draw_overlay)
 	add_child(overlay)
+	bits_layer = Control.new()
+	bits_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bits_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST      # 도트 조각은 또렷하게
+	UI.full(bits_layer)
+	bits_layer.draw.connect(_draw_bits)
+	add_child(bits_layer)
 	bubble = PanelContainer.new()
 	bubble.add_theme_stylebox_override("panel", UI.box(Color.WHITE, UI.INK, 2, 2))
 	bubble_label = UI.label(bubble, "", 18)
 	bubble.visible = false
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bubble)
+	scan = preload("res://scripts/work/scan_sequence.gd").new()
+	add_child(scan)
+	scan.setup(self)
+	scan.finished.connect(func(j): scan_finished.emit(j))
+	resized.connect(_fit_viewport)
+	_fit_viewport()
+
+
+## 3D 그림을 창의 실제 해상도로 그립니다 (창을 키워도 흐려지지 않게)
+func _fit_viewport() -> void:
+	if not is_inside_tree():
+		return
+	var sc: Vector2 = get_viewport().get_final_transform().get_scale()
+	var want := Vector2i((size * sc).round())
+	want = want.clamp(Vector2i(64, 64), Vector2i(4096, 4096))
+	if vp.size != want:
+		vp.size = want
+
+
+func _vp_scale() -> float:
+	return float(vp.size.y) / max(1.0, size.y)
 
 
 # ------------------------------------------------------------------ 환자 만들기
@@ -107,369 +202,785 @@ void fragment() {
 func set_patient(patient: Dictionary) -> void:
 	clear()
 	p = patient
-	body = VoxelBody.new(p)
-	iw = body.W + M * 2
-	ih = body.H + M * 2
-	facing = "front"
-	flip = 1.0
-	flip_dir = 0.0
+	cs = CharLib.get_set(str(p.get("char", "")))
+	if cs.is_empty():
+		return
+	height_cm = float(p.get("height", 165))
+	var front_img := CharLib.outfit_image(cs, "body", "front")
+	img_size = front_img.get_size()
+	k_cm = height_cm / CharLib.figure_px(cs)
+	for v in ["front", "back"]:
+		var l: Dictionary = cs["landmarks"][v]
+		org[v] = Vector2(float(l["cx"][0]), float(l["foot_bottom"][1]))
+	# 지팡이 없는 세트는 같은 틀로 잘려 있어서, 자리·크기는 기본 세트 것을 그대로 씀 (바꿔 끼워도 안 움직임)
+	cs = CharLib.set_for(p)
+	var sp := DB.special(str(p.get("char", "")))
+	fairy = sp.get("fairy", false) and cs.get("wings", []).size() >= 2
+	robot = p.get("robot", false)
+	lift = FAIRY_LIFT if fairy else 0.0
+	view_cm = max(VIEW_CM_MIN, height_cm + 24.0)
+	view_override = 0.0
 	yaw = 0.0
 	yaw_target = 0.0
-	spinning = false
+	yaw_vel = 0.0
+	facing = "front"
+	zoom = 1.0
+	zoom_target = 1.0
+	anchor_on = false
+	center = _home()
+	center_target = center
 	left_down = false
+	drag_mode = ""
+	pending_click = -1.0
+	change_t = -1.0
 	walk = 0.0
 	walk_dir = 0.0
 	walk_done = Callable()
-	zoom = 0
-	focus_target = _home()
-	focus = focus_target
+	if rig:
+		rig.rotation.z = 0.0
+	flyers.clear()
+	_build_board()
+	_compose()
 	shown = true
-	_rebuild()
+	_apply_camera()
 
 
 func clear() -> void:
 	shown = false
-	layers.clear()
-	views.clear()
 	lens_on = false
+	flyers.clear()
+	bits.clear()
+	if bits_layer:
+		bits_layer.queue_redraw()
+	fairy = false
+	robot = false
+	lift = 0.0
+	wing.clear()
+	wing_mat.clear()
+	wing_tex.clear()
+	wing_frame = -1
+	if scan:
+		scan.reset()
+	for c in pivot.get_children():
+		c.queue_free()
+	face_front = null
+	face_back = null
+	core_front = null
+	core_back = null
+	tex.clear()
+	img.clear()
+	hits.clear()
 	if bubble:
 		bubble.visible = false
+	rig.position = Vector3.ZERO
+	pivot.position = Vector3.ZERO
+	pivot.rotation = Vector3.ZERO
+	pivot.scale = Vector3.ONE
 	queue_redraw()
+	overlay.queue_redraw()
 
 
 func _home() -> Vector2:
-	# 몸 전체가 보이는 기준: 그림 가운데, 발이 바닥 근처
-	return Vector2(iw * 0.5, M + body.H - body.h * 0.52)
+	# 발이 바닥 조금 위, 몸 전체가 보이는 기준
+	return Vector2(0.0, view_cm * 0.5 - 9.0)
 
 
-func _rebuild() -> void:
-	layers.clear()
-	var changed: bool = p.get("changed", false)
-	var weird: bool = p.get("weird", false)
-	layers.append({"cells": body.body_cells(), "kind": K_BODY, "index": -1})
-	var street := {}
-	if not changed:
-		street = body.street_top_cells()
-		street.merge(body.street_bottom_cells())
-		layers.append({"cells": street, "kind": K_WEIRD if weird else K_STREET, "index": -1})
+## 그림 픽셀 -> 보드 좌표(cm). 뒷면은 좌우가 뒤집혀 붙습니다.
+func _px_to_local(v: String, px: Vector2) -> Vector2:
+	var o: Vector2 = org[v]
+	var x := (px.x - o.x) * k_cm
+	if v == "back":
+		x = -x
+	return Vector2(x, (o.y - px.y) * k_cm)
+
+
+func _local_to_px(v: String, lp: Vector2) -> Vector2:
+	var o: Vector2 = org[v]
+	var x := lp.x / k_cm
+	if v == "back":
+		x = -x
+	return Vector2(o.x + x, o.y - lp.y / k_cm)
+
+
+## 세모 하나 추가. facing_dir +1 = +Z 쪽에서 보이는 면, -1 = -Z 쪽에서 보이는 면 (Godot 는 시계 방향이 앞면)
+static func add_tri(st: SurfaceTool, pa: Vector3, pb: Vector3, pc: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, facing_dir: float) -> void:
+	var nz := (pb - pa).cross(pc - pa).z
+	if (nz > 0.0) == (facing_dir > 0.0):
+		st.set_uv(ua)
+		st.add_vertex(pa)
+		st.set_uv(uc)
+		st.add_vertex(pc)
+		st.set_uv(ub)
+		st.add_vertex(pb)
 	else:
-		layers.append({"cells": body.gown_cells(), "kind": K_GOWN, "index": -1})
-	has_cloth = not changed and not weird
-	var items: Array = p["items"]
-	var item_cells := {}
-	for i in items.size():
-		var it: Dictionary = items[i]
-		if it["removed"] or it["kind"] != "item":
-			continue
-		if it.get("gown_only", false) and not changed:
-			continue
-		if not changed and it["layer"] == "under":
-			continue
-		var cells := body.item_cells(it, changed)
-		if not changed:
-			var hidden := false
-			for c in cells:
-				if street.has(c):
-					hidden = true
-					break
-			if hidden:
-				continue
-		item_cells.merge(cells)
-		var k := K_ITEM if it["layer"] == "outer" else K_UNDER
-		layers.append({"cells": cells, "kind": k, "index": i})
-	if changed:
-		var skip := item_cells.duplicate()
+		st.set_uv(ua)
+		st.add_vertex(pa)
+		st.set_uv(ub)
+		st.add_vertex(pb)
+		st.set_uv(uc)
+		st.add_vertex(pc)
+
+
+func _quad(v: String, z: float, facing_dir: float) -> ArrayMesh:
+	# 그림 전체를 덮는 네모
+	var a := _px_to_local(v, Vector2(0, 0))
+	var b := _px_to_local(v, Vector2(img_size))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := [Vector3(a.x, a.y, z), Vector3(b.x, a.y, z), Vector3(b.x, b.y, z), Vector3(a.x, b.y, z)]
+	var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	add_tri(st, pts[0], pts[1], pts[2], uvs[0], uvs[1], uvs[2], facing_dir)
+	add_tri(st, pts[0], pts[2], pts[3], uvs[0], uvs[2], uvs[3], facing_dir)
+	return st.commit()
+
+
+func _build_board() -> void:
+	mat_front = BoardShaders.material(BoardShaders.FACE)
+	mat_back = BoardShaders.material(BoardShaders.FACE)
+	face_front = MeshInstance3D.new()
+	face_front.mesh = _quad("front", THICK * 0.5, 1.0)
+	face_front.material_override = mat_front
+	pivot.add_child(face_front)
+	face_back = MeshInstance3D.new()
+	face_back.mesh = _quad("back", -THICK * 0.5, -1.0)
+	face_back.material_override = mat_back
+	pivot.add_child(face_back)
+	# 이상한 캐릭터는 사용자가 준 후드 쓴 그림 그대로 (예전 흑백 1비트 임시 그림은 폐기)
+	mat_front.set_shader_parameter("mono", 0.0)
+	mat_back.set_shader_parameter("mono", 0.0)
+	refuse_t = -1.0
+	# 입 자리 (틀니 꾸물거림)
+	var lip := CharLib.landmark(cs, "front", "lip")
+	var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
+	mat_front.set_shader_parameter("mouth", Vector4(lip.x / img_size.x, lip.y / img_size.y, mw * 1.7 / img_size.x, mw * 1.1 / img_size.y))
+	_swap_cores()
+	if fairy:
+		_build_wings()
+		pivot.position = Vector3(0, lift, 0)
+
+
+## 요정 날개 (102번): 몸 그림과 같은 틀로 잘린 두 장(A 올림, B 내림)을 등 뒤 판 하나에 번갈아 그림.
+## 판이 등 바로 뒤에 있어서 앞에서 보면 몸에 가리고, 돌려서 뒤에서 보면 몸 위로 겹침.
+func _build_wings() -> void:
+	for f in cs.get("wings", []):
+		var im: Image = CharLib.image(str(cs["dir"]) + str(f)).duplicate()
+		im.generate_mipmaps()
+		wing_tex.append(ImageTexture.create_from_image(im))
+	var z := -THICK * 0.5 - WING_Z
+	for spec in [["front", 1.0], ["back", -1.0]]:
+		var m := BoardShaders.material(BoardShaders.FACE)
+		m.set_shader_parameter("tex", wing_tex[0])
+		m.set_shader_parameter("mono", 0.0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = _quad(str(spec[0]), z, float(spec[1]))
+		mi.material_override = m
+		pivot.add_child(mi)
+		wing.append(mi)
+		wing_mat.append(m)
+	wing_frame = 0
+
+
+## 날갯짓 한 장 바꾸기 + 떠 있는 움직임. 걸어 들어오는 대신 날아 들어옴 (기울어진 채 한 번 출렁).
+func _tick_fairy(delta: float) -> void:
+	var flying := walk_dir != 0.0
+	var beat := t * (13.0 if flying else 9.0)          # 초당 날갯짓 횟수 (빠를수록 급하게 나는 느낌)
+	var fr := 0 if fmod(beat, 1.0) < 0.5 else 1
+	if scan.active:
+		fr = 1                                           # 베드에 누우면 날개를 내려 접음
+	if fr != wing_frame and wing_tex.size() >= 2:
+		wing_frame = fr
+		for m in wing_mat:
+			m.set_shader_parameter("tex", wing_tex[fr])
+		if flying and fr == 0 and not scan.active:
+			flap_i += 1
+			if flap_i % 2 == 0:
+				Sfx.play("tick", 2.6, -21.0)
+	lift = lerp(lift, 0.0 if scan.active else FAIRY_LIFT, min(1.0, delta * 7.0))
+	var hx := 0.0
+	var hy := 0.0
+	var lean := 0.0
+	if not scan.active:
+		# 제자리 비행: 느린 흔들림 두 겹 + 날갯짓마다 아주 살짝 들썩
+		hx = sin(t * 1.3) * 0.8 + sin(t * 2.7 + 1.0) * 0.3
+		hy = sin(t * 2.2) * 1.0 + (0.2 if wing_frame == 1 else -0.2)
+		if flying:
+			var k := clampf(abs(walk), 0.0, 1.0)
+			hy += sin(k * PI) * 15.0 - k * 9.0
+			lean = -signf(walk_dir) * 0.24 * clampf(k * 3.0, 0.0, 1.0)
+	pivot.position = Vector3(hx, lift + hy, 0)
+	pivot.rotation.z = lerp_angle(pivot.rotation.z, lean, min(1.0, delta * 10.0))
+
+
+## 판의 속과 옆면은 지금 입은 옷의 윤곽을 따릅니다 (옷이 바뀌면 다시 만듦)
+func _swap_cores() -> void:
+	for c in [core_front, core_back]:
+		if c and is_instance_valid(c):
+			c.queue_free()
+	core_front = _build_core("front", outfit())
+	core_back = _build_core("back", outfit())
+	pivot.add_child(core_front)
+	pivot.add_child(core_back)
+	core_front.visible = facing == "front"
+	core_back.visible = facing == "back"
+
+
+## 하얀 보드의 속과 옆면: 실루엣을 여러 겹 쌓고, 윤곽선을 따라 벽을 세웁니다.
+func _build_core(v: String, o: String) -> Node3D:
+	var root := Node3D.new()
+	var sil := _silhouette(v, o)
+	var key := "core_%s_%s_%s" % [cs["tag"], o, v]
+	if not _core_cache.has(key):
+		var bm0 := BitMap.new()
+		bm0.create_from_image_alpha(sil, 0.5)
+		_core_cache[key] = {"tex": ImageTexture.create_from_image(sil),
+			"polys": bm0.opaque_to_polygons(Rect2i(Vector2i.ZERO, sil.get_size()), 1.5)}
+	var m := BoardShaders.material(BoardShaders.CORE)
+	m.set_shader_parameter("tex", _core_cache[key]["tex"])
+	root.set_meta("core_mat", m)
+	for i in CORE_LAYERS:
+		var z: float = lerp(-THICK * 0.42, THICK * 0.42, float(i) / float(CORE_LAYERS - 1))
+		var mi := MeshInstance3D.new()
+		mi.mesh = _quad(v, z, 1.0)
+		mi.material_override = m
+		root.add_child(mi)
+	# 윤곽선 벽
+	var polys: Array = _core_cache[key]["polys"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := THICK * 0.5
+	for poly in polys:
+		var n: int = poly.size()
+		for i in n:
+			var a := _px_to_local(v, poly[i])
+			var b := _px_to_local(v, poly[(i + 1) % n])
+			var d := (b - a).normalized()
+			# 위를 보는 면은 밝게, 아래를 보는 면은 어둡게
+			var up: float = abs(d.x) * (1.0 if d.x > 0.0 else -1.0)
+			var shade: float = 0.93 + 0.06 * clamp(up, -1.0, 1.0)
+			if v == "back":
+				shade = 0.93 - 0.06 * clamp(up, -1.0, 1.0)
+			var col := Color(shade, shade + 0.005, shade + 0.01)
+			var q := [Vector3(a.x, a.y, h), Vector3(b.x, b.y, h), Vector3(b.x, b.y, -h), Vector3(a.x, a.y, -h)]
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.set_color(col)
+				st.add_vertex(q[k])
+	var wall := MeshInstance3D.new()
+	wall.mesh = st.commit()
+	var wm := BoardShaders.material(BoardShaders.WALL)
+	wall.material_override = wm
+	root.set_meta("wall_mat", wm)
+	root.add_child(wall)
+	return root
+
+
+## 그 방향, 그 옷의 윤곽 (그림의 불투명한 부분)
+func _silhouette(v: String, o: String) -> Image:
+	return CharLib.outfit_image(cs, o, v)
+
+
+# ------------------------------------------------------------------ 그림 합치기 (옷 + 액세서리)
+
+func outfit() -> String:
+	if p.get("weird", false):
+		return "street"
+	return "gown" if p.get("changed", false) else "street"
+
+
+## 지금 옷 위에 보이는 그림과, 돋보기 렌즈 안에 보일 신체 그림을 다시 만듭니다.
+func _compose() -> void:
+	if cs.is_empty():
+		return
+	var o := outfit()
+	var changed: bool = p.get("changed", false)
+	for v in ["front", "back"]:
+		var show: Image = CharLib.outfit_image(cs, o, v).duplicate()
+		var lens: Image = CharLib.outfit_image(cs, "body", v).duplicate() if changed else null
+		var hs := []
+		var hl := []
+		var items: Array = p.get("items", [])
 		for i in items.size():
 			var it: Dictionary = items[i]
-			if it["removed"] or it["kind"] != "layered":
+			if it.get("removed", false) or it.get("kind", "item") != "item" or it.get("hidden", false):
 				continue
-			var parts := body.layered_cells(it, skip)
-			layers.append({"cells": parts[0], "kind": K_UNDER, "index": i})
-			if not parts[1].is_empty():
-				layers.append({"cells": parts[1], "kind": K_ITEM, "index": i})
-	for v in ["front", "back"]:
-		views[v] = _project(v)
+			if it.get("gown_only", false) and not changed:
+				continue
+			var pair := CharLib.acc(cs, str(it["id"]), str(it["anchor"]))
+			if not pair.has(v):
+				continue
+			var a: Dictionary = pair[v]
+			var pos := Vector2i(int(a["pos"][0]), int(a["pos"][1]))
+			var full := CharLib.acc_image(cs, a, "body")
+			var mode: String = a["shows"].get(o, "full")
+			if mode != "none":
+				var ai := CharLib.acc_image(cs, a, o)
+				# 옷 그림에서 손 자세가 달라 따로 맞춘 자리 (pos_<옷>)
+				var opos := _acc_pos(a, o)
+				show.blend_rect(ai, Rect2i(Vector2i.ZERO, ai.get_size()), opos)
+				hs.append({"index": i, "rect": Rect2i(opos, ai.get_size()), "image": ai})
+			if lens != null:
+				lens.blend_rect(full, Rect2i(Vector2i.ZERO, full.get_size()), pos)
+				hl.append({"index": i, "rect": Rect2i(pos, full.get_size()), "image": full})
+		_set_tex(v + "_show", show)
+		hits[v + "_show"] = hs
+		if lens != null:
+			_set_tex(v + "_lens", lens)
+			hits[v + "_lens"] = hl
+	mat_front.set_shader_parameter("tex", tex["front_show"])
+	mat_back.set_shader_parameter("tex", tex["back_show"])
+	if changed:
+		mat_front.set_shader_parameter("tex_lens", tex["front_lens"])
+		mat_back.set_shader_parameter("tex_lens", tex["back_lens"])
+	_update_lens()
+	overlay.queue_redraw()
+
+
+func _set_tex(key: String, image: Image) -> void:
+	img[key] = image
+	var with_mips: Image = image.duplicate()
+	with_mips.generate_mipmaps()
+	tex[key] = ImageTexture.create_from_image(with_mips)
+
+
+## 검사복으로 환복 (최초 1회 필수). 섬광 실루엣 -> 불룩 -> 머리끝에서 발끝으로 걷힘.
+func change_clothes() -> void:
+	p["changed"] = true
+	_compose()
+	_swap_cores()
+	change_t = 0.0
+	last_change_ms = Time.get_ticks_msec()
+	pending_click = -1.0
+
+
+func remove_item(index: int, at := Vector2(-1, -1)) -> void:
+	var it: Dictionary = p["items"][index]
+	# 떼어낸 그림이 모든 것 위로 올라와 커지며 사라짐
+	if it.get("hidden", false):
+		_fly(CharLib.image(str(cs["dir"]) + "acc/denture.png"), px_to_screen("front", CharLib.landmark(cs, "front", "lip")), 2.4, true)
+	else:
+		var pair := CharLib.acc(cs, str(it["id"]), str(it["anchor"]))
+		if pair.has(facing):
+			var a: Dictionary = pair[facing]
+			var ai := CharLib.acc_image(cs, a, "body")
+			var c := Vector2(_acc_pos(a, outfit())) + Vector2(ai.get_size()) * 0.5
+			_fly(ai, px_to_screen(facing, c), 1.0, false)
+	it["removed"] = true
+	var swap: Array = CharLib.SWAP_ITEMS.get(str(it.get("id", "")), [])
+	if not swap.is_empty() and not p.get(swap[1], false):
+		_drop_swap(str(swap[1]))
 	_compose()
 
 
-## 정사영: 칸마다 가장 앞(또는 뒤)의 칸이 보입니다. 층 우선순위는 뒤에 쌓인 층이 이깁니다.
-func _project(view: String) -> Dictionary:
-	var n := iw * ih
-	var depth_n := PackedInt32Array()
-	var depth_l := PackedInt32Array()
-	depth_n.resize(n)
-	depth_l.resize(n)
-	depth_n.fill(-100000)
-	depth_l.fill(-100000)
-	var col_n: Array[Color] = []
-	var col_l: Array[Color] = []
-	col_n.resize(n)
-	col_l.resize(n)
-	var id_n := PackedInt32Array()
-	var id_l := PackedInt32Array()
-	id_n.resize(n)
-	id_l.resize(n)
-	var back := view == "back"
-	for li in layers.size():
-		var L: Dictionary = layers[li]
-		var kind: int = L["kind"]
-		var cells: Dictionary = L["cells"]
-		var code := li + 1
-		for c in cells:
-			var v: Vector3i = c
-			var px := v.x + body.OX + M
-			if back:
-				px = (body.W - 1 - (v.x + body.OX)) + M
-			var py := (body.H - 1 - v.y) + M
-			if px < 0 or py < 0 or px >= iw or py >= ih:
-				continue
-			var k := py * iw + px
-			var d := -v.z if back else v.z
-			d = d * 4 + (1 if kind >= K_GOWN else 0)   # 같은 깊이면 옷·물건이 위로
-			var col = cells[c]
-			var cc: Color = col if col is Color else Color.WHITE
-			if d >= depth_n[k]:
-				depth_n[k] = d
-				col_n[k] = cc
-				id_n[k] = code
-			if kind != K_GOWN and d >= depth_l[k]:
-				depth_l[k] = d
-				col_l[k] = cc
-				id_l[k] = code
-	var boxes := {}
-	var boxes_n := {}
-	var boxes_l := {}
-	var cbox := Rect2i()
-	var has_c := false
-	for k in n:
-		var pt := Vector2i(k % iw, k / iw)
-		for pass_i in 2:
-			var code: int = id_n[k] if pass_i == 0 else id_l[k]
-			if code == 0:
-				continue
-			var L: Dictionary = layers[code - 1]
-			var kind: int = L["kind"]
-			if kind == K_ITEM or kind == K_UNDER:
-				var idx: int = L["index"]
-				var bx: Dictionary = boxes_n if pass_i == 0 else boxes_l
-				bx[idx] = (bx[idx] as Rect2i).expand(pt) if bx.has(idx) else Rect2i(pt, Vector2i.ZERO)
-				if pass_i == 0 or kind == K_UNDER:
-					boxes[idx] = (boxes[idx] as Rect2i).expand(pt) if boxes.has(idx) else Rect2i(pt, Vector2i.ZERO)
-			elif kind == K_STREET and pass_i == 0:
-				cbox = cbox.expand(pt) if has_c else Rect2i(pt, Vector2i.ZERO)
-				has_c = true
-	return {"id_n": id_n, "id_l": id_l, "boxes": boxes, "boxes_n": boxes_n, "boxes_l": boxes_l, "cloth": cbox}
-
-
-func _compose() -> void:
-	if views.is_empty():
+## 지팡이(86번, tools/cane.py)·목걸이(101번, tools/collar.py)를 치우면 그것이 없는 그림 세트로 통째로 바꿈. 판 윤곽·입 자리도 새 그림 것으로.
+func _drop_swap(flag: String) -> void:
+	p[flag] = true
+	var f := CharLib.set_for(p)
+	if f.is_empty() or f == cs:
 		return
-	_update_lens_layer()
-	queue_redraw()
+	cs = f
+	var lip := CharLib.landmark(cs, "front", "lip")
+	var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
+	mat_front.set_shader_parameter("mouth", Vector4(lip.x / img_size.x, lip.y / img_size.y, mw * 1.7 / img_size.x, mw * 1.1 / img_size.y))
+	_swap_cores()
+	_glow_tex.clear()
 
 
-func _scale() -> float:
-	return SCALES[zoom]
+func _fly(image: Image, at: Vector2, start_scale: float, pop: bool) -> void:
+	var c := size * 0.5
+	var d := at - c
+	# 무대 한가운데를 지나는 십자선 기준: 있던 쪽으로 조금 밀려나며 커지다 사라짐
+	var dir := Vector2.ZERO
+	if d.length() > 12.0:
+		dir = Vector2(clamp(d.x / (size.x * 0.25), -1.0, 1.0), clamp(d.y / (size.y * 0.25), -1.0, 1.0))
+	# 많이 확대한 상태에서도 화면을 뒤덮지 않게 크기를 묶어 둠
+	var big: float = max(image.get_width(), image.get_height())
+	var s0: float = min(start_scale * _px_per_cm() * k_cm, 110.0 / big)
+	if pop:
+		s0 = 110.0 / big
+	flyers.append({"tex": ImageTexture.create_from_image(image), "from": at, "dir": dir, "t": 0.0, "s0": s0, "pop": pop})
 
 
-## 그림 왼쪽 위의 화면 좌표 (확대·이동·걸어오기 반영)
-func _origin() -> Vector2:
-	var sc := _scale()
-	var c := Vector2(size.x * 0.5, size.y * (0.5 if zoom == 0 else 0.45))
-	var o := c - focus * sc
-	o.x += walk * size.x
-	o.y -= bob
-	return o.round()
+# ------------------------------------------------------------------ 카메라, 좌표
+
+func _cur_view_cm() -> float:
+	return view_override if view_override > 0.0 else view_cm / zoom
 
 
-func _to_pixel(at: Vector2) -> Vector2i:
-	var sc := _scale()
-	var org := _origin()
-	var w := iw * sc
-	var lx: float = (at.x - org.x - w * 0.5) / max(0.05, flip) + w * 0.5
-	return Vector2i(floor(lx / sc), floor((at.y - org.y) / sc))
+func _px_per_cm() -> float:
+	return size.y / _cur_view_cm()
 
 
-## 검사복으로 환복 (최초 1회 필수: 확정)
-func change_clothes() -> void:
-	p["changed"] = true
-	_rebuild()
+func _apply_camera() -> void:
+	var vh := _cur_view_cm()
+	cam.fov = rad_to_deg(2.0 * atan(vh * 0.5 / CAM_DIST))
+	cam.position = Vector3(center.x, center.y, CAM_DIST)
+	cam.rotation = Vector3.ZERO
 
 
-func remove_item(index: int) -> void:
-	p["items"][index]["removed"] = true
-	_rebuild()
+func _world_to_screen(w: Vector2) -> Vector2:
+	var ppc := _px_per_cm()
+	return size * 0.5 + Vector2(w.x - center.x + rig.position.x + pivot.position.x, -(w.y - center.y + rig.position.y + pivot.position.y)) * ppc
 
 
-# ------------------------------------------------------------------ 그리기
+func _screen_to_world(s: Vector2) -> Vector2:
+	var ppc := _px_per_cm()
+	var d := (s - size * 0.5) / ppc
+	return Vector2(center.x + d.x - rig.position.x - pivot.position.x, center.y - d.y - rig.position.y - pivot.position.y)
+
+
+func _clamp_center(c: Vector2, z: float) -> Vector2:
+	var vh := view_cm / z
+	var vw := vh * size.x / size.y
+	var home := _home()
+	var half_w: float = img_size.x * k_cm * 0.5
+	var lo_y: float = min(home.y, vh * 0.5 - 9.0)
+	var hi_y: float = max(home.y, height_cm + lift + 12.0 - vh * 0.5)
+	var ex: float = max(0.0, half_w + 6.0 - vw * 0.5)
+	return Vector2(clamp(c.x, -ex, ex), clamp(c.y, min(lo_y, hi_y), max(lo_y, hi_y)))
+
+
+# ------------------------------------------------------------------ 그리기 (바탕)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#d3dee0"))
-	if not shown or views.is_empty():
+	draw_rect(Rect2(Vector2.ZERO, size), BG)
+	if shown and change_t >= 0.0:
+		# 환복 섬광이 도드라지게 둘레가 잠깐 어두워짐
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.13, 0.16, 0.42 * clamp(1.0 - change_t / 0.46, 0.0, 1.0)))
+	if not shown or cs.is_empty() or scan.active:
 		return
-	var sc := _scale()
-	var org := _origin()
-	# 키 재는 눈금 (10cm마다, 칸 = 3cm)
-	var foot_y := org.y + (M + body.H) * sc
-	var rx := org.x - 8.0 * sc - walk * size.x
-	var cm := sc / 3.0
-	draw_rect(Rect2(rx - 6, foot_y - 200 * cm, 12, 200 * cm), Color("#eef3f4"))
+	var ppc := _px_per_cm()
+	# 키 재는 눈금 (10cm 마다)
+	var foot := _world_to_screen(Vector2(0, -pivot.position.y))      # 떠 있어도(요정) 눈금·그림자는 바닥에
+	# 눈금 자리: 그림 왼쪽 바깥. 아주 작은 환자(요정)라도 보통 환자 때 자리에서 너무 안쪽으로 들어오지 않게
+	var rx: float = size.x * 0.5 - (center.x * ppc) - (max(img_size.x * k_cm * 0.5, 34.0 if fairy else 0.0) + 10.0) * ppc
+	draw_rect(Rect2(rx - 6, foot.y - 200 * ppc, 12, 200 * ppc), Color("#eef3f4"))
 	for i in 21:
-		var yy := foot_y - i * 10 * cm
-		var wlen := 10.0 if i % 5 == 0 else 5.0
+		var yy := foot.y - i * 10 * ppc
+		var wlen := 12.0 if i % 5 == 0 else 6.0
 		draw_rect(Rect2(rx - 6, yy - 1, wlen, 2), Color("#6b7c84"))
 	# 바닥 그림자
-	var cx := org.x + iw * sc * 0.5
-	draw_set_transform(Vector2(cx, foot_y - 1.0 * sc), 0, Vector2(1, 0.22))
-	draw_circle(Vector2.ZERO, body.W * 0.42 * sc, Color(0.42, 0.5, 0.53, 0.35))
+	var w: float = img_size.x * k_cm * ppc * 0.36 * max(0.25, abs(cos(yaw)))
+	draw_set_transform(Vector2(foot.x, foot.y - 2.0), 0, Vector2(1, 0.16))
+	draw_circle(Vector2.ZERO, w, Color(0.42, 0.5, 0.53, 0.22 if fairy else 0.35))
 	draw_set_transform(Vector2.ZERO)
-	# 몸 (돌릴 때 가로로 접었다 펴기)
-	var w := iw * sc * flip
-	# 환자 그림 없음 (얼굴·몸 그림 전부 폐기, 2026-12-05 사용자 지시)
-	lens_layer.queue_redraw()
 
 
-func _body_rect() -> Rect2:
-	var sc := _scale()
-	var org := _origin()
-	var cx := org.x + iw * sc * 0.5
-	var w := iw * sc * flip
-	return Rect2(Vector2(cx - w * 0.5, org.y), Vector2(w, ih * sc))
+# ------------------------------------------------------------------ 돋보기
 
-
-## 돋보기: 검사복 없는 그림을 원 안에만 (셰이더로 잘라냄)
-func _update_lens_layer() -> void:
-	if lens_mat == null:
+func _update_lens() -> void:
+	if mat_front == null:
 		return
-	var on: bool = lens_on and p.get("changed", false) and shown
-	lens_mat.set_shader_parameter("center", lens_pos)
-	lens_mat.set_shader_parameter("radius", LENS_R)
-	lens_layer.visible = on
-	lens_layer.queue_redraw()
+	var on: bool = lens_on and shown and p.get("changed", false) and not p.get("weird", false)
+	var s := _vp_scale()
+	for m in [mat_front, mat_back]:
+		m.set_shader_parameter("lens_on", on)
+		m.set_shader_parameter("lens_center", lens_pos * s)
+		m.set_shader_parameter("lens_radius", LENS_R * s)
 
 
-func _draw_lens_layer() -> void:
-	if not lens_layer.visible or views.is_empty():
-		return
-	lens_layer.draw_rect(Rect2(lens_pos - Vector2(LENS_R, LENS_R), Vector2(LENS_R, LENS_R) * 2), Color("#d3dee0"))
+func _in_lens(at: Vector2) -> bool:
+	return lens_on and p.get("changed", false) and at.distance_to(lens_pos) <= LENS_R
 
 
 # ------------------------------------------------------------------ 입력
 
+func _is_touch() -> bool:
+	return Time.get_ticks_msec() - last_touch_ms < 700
+
+
+func _input(event: InputEvent) -> void:
+	# 터치인지 마우스인지 기억해 둠 (터치는 판정을 너그럽게)
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		last_touch_ms = Time.get_ticks_msec()
+	if not is_visible_in_tree() or not enabled or not shown:
+		return
+	# 두 손가락: 벌리면 확대
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		var lp := st.position - global_position
+		if st.pressed and Rect2(Vector2.ZERO, size).has_point(lp):
+			touches[st.index] = lp
+		else:
+			touches.erase(st.index)
+		if touches.size() == 2:
+			var ks := touches.keys()
+			pinch_d0 = (touches[ks[0]] as Vector2).distance_to(touches[ks[1]])
+			pinch_z0 = zoom_target
+			left_down = false
+			drag_mode = ""
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if touches.has(sd.index):
+			touches[sd.index] = sd.position - global_position
+			if touches.size() == 2 and pinch_d0 > 10.0:
+				var ks := touches.keys()
+				var a: Vector2 = touches[ks[0]]
+				var b: Vector2 = touches[ks[1]]
+				_zoom_to(pinch_z0 * a.distance_to(b) / pinch_d0, (a + b) * 0.5)
+	elif event is InputEventMagnifyGesture:
+		var mg := event as InputEventMagnifyGesture
+		_zoom_to(zoom_target * mg.factor, mg.position - global_position)
+
+
 func _gui_input(event: InputEvent) -> void:
-	if not enabled or not shown or walk_dir != 0.0:
+	if not enabled or not shown or walk_dir != 0.0 or scan.active:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			# 짧게 누르면 터치, 끌면 돌리기 (앱에서는 손가락 드래그)
 			if mb.pressed:
+				if touches.size() >= 2:
+					return
 				left_down = true
-				left_dragged = false
+				drag_mode = ""
 				press_pos = mb.position
 			elif left_down:
 				left_down = false
-				if left_dragged:
+				if drag_mode == "spin":
 					_end_spin()
-				else:
+				elif drag_mode == "":
 					_click(mb.position)
-		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
-			if mb.pressed:
-				spinning = true
-			else:
-				_end_spin()
+				drag_mode = ""
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE or mb.button_index == MOUSE_BUTTON_RIGHT:
+			pan_down = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			zoom_in(mb.position)
+			_zoom_to(zoom_target * 1.22, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			zoom_out()
+			_zoom_to(zoom_target / 1.22, mb.position)
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if left_down and not left_dragged and mm.position.distance_to(press_pos) > 10.0:
-			left_dragged = true
-			spinning = true
-		if spinning:
-			yaw += mm.relative.x * 0.011
+		if pan_down and zoom > 1.01:
+			_pan_by(mm.relative)
+			return
+		if left_down and drag_mode == "" and mm.position.distance_to(press_pos) > (14.0 if _is_touch() else 8.0):
+			var d := mm.position - press_pos
+			# 확대한 상태에서 위아래로 끌면 화면 이동, 옆으로 끌면 돌리기
+			drag_mode = "pan" if (zoom > 1.05 and abs(d.y) > abs(d.x) * 1.2) else "spin"
+		if left_down and drag_mode == "spin":
+			var dy := mm.relative.x * 0.0125
+			yaw += dy
 			yaw_target = yaw
+			yaw_vel = lerp(yaw_vel, dy / max(0.001, get_process_delta_time()), 0.5)
+		elif left_down and drag_mode == "pan":
+			_pan_by(mm.relative)
+
+
+func _pan_by(rel: Vector2) -> void:
+	var ppc := _px_per_cm()
+	anchor_on = false
+	center_target = _clamp_center(center_target + Vector2(-rel.x, rel.y) / ppc, zoom_target)
+	center = center_target
 
 
 func _end_spin() -> void:
-	spinning = false
-	# 손을 떼면 가까운 앞/뒤로 부드럽게 돌아옴
-	yaw_target = round(yaw / PI) * PI
+	# 손을 떼면 돌리던 방향을 살려 가까운 앞/뒤로 착 돌아감
+	var lead: float = clamp(yaw_vel * 0.14, -1.2, 1.2)
+	yaw_target = round((yaw + lead) / PI) * PI
+	yaw_vel = 0.0
 
 
-## A/D: 반 바퀴 돌리기 (앞 <-> 뒤)
+## A/D: 반 바퀴 (앞 <-> 뒤). dir +1 = D(오른쪽으로), -1 = A(왼쪽으로)
 func rotate_step(dir: int) -> void:
-	if not shown:
+	if not shown or scan.active:
 		return
 	yaw_target = round(yaw_target / PI) * PI + dir * PI
 	Sfx.play("tick", 1.3)
 
 
-func zoom_in(at: Vector2) -> void:
-	if zoom >= 2 or not shown:
+func _zoom_to(z: float, at: Vector2) -> void:
+	if not shown or scan.active:
 		return
-	var px := _to_pixel(at)
-	zoom += 1
-	focus_target = Vector2(clamp(px.x, 0, iw), clamp(px.y, 0, ih)) + Vector2(0.5, 0.5)
-	focus = focus_target
-	_compose()
-	Sfx.play("tick", 1.6)
+	z = clamp(z, 1.0, ZOOM_MAX)
+	if is_equal_approx(z, zoom_target):
+		return
+	anchor_w = _screen_to_world(at)
+	anchor_s = at
+	anchor_on = true
+	if abs(z - zoom_target) > 0.05:
+		Sfx.play("tick", 1.6 if z > zoom_target else 1.1, -10.0)
+	zoom_target = z
+
+
+func zoom_in(at: Vector2) -> void:
+	_zoom_to(zoom_target * 1.5, at)
 
 
 func zoom_out() -> void:
-	if zoom <= 0:
-		return
-	zoom -= 1
-	if zoom == 0:
-		focus_target = _home()
-	focus = focus_target
-	_compose()
-	Sfx.play("tick", 1.1)
+	_zoom_to(zoom_target / 1.5, size * 0.5)
 
 
 func pan(dy: float) -> void:
-	if not shown:
+	if not shown or zoom <= 1.01:
 		return
-	focus_target.y = clamp(focus_target.y - dy / VoxelMesh.S, M, ih - M)
+	anchor_on = false
+	center_target = _clamp_center(center_target + Vector2(0, dy * view_cm / zoom), zoom_target)
 
 
-func _update_lens() -> void:
-	_compose()
-	overlay.queue_redraw()
+## 화면 좌표 -> 지금 보이는 면의 그림 픽셀. 돌아가는 중이면 (-1,-1)
+func _to_pixel(at: Vector2) -> Vector2:
+	if abs(sin(yaw)) > 0.12:
+		return Vector2(-1, -1)
+	return _local_to_px(facing, _board_local(at))
+
+
+func _board_local(at: Vector2) -> Vector2:
+	# 뒤를 보고 있으면 보드의 좌우가 화면과 반대
+	var w := _screen_to_world(at)
+	if facing == "back":
+		w.x = -w.x
+	return w
+
+
+## 그림 한 장에서 px 과 가장 가까운 불투명 픽셀까지의 거리 (limit 안에서만 찾음)
+func _dist_to_image(h: Dictionary, px: Vector2, limit: float) -> float:
+	var r: Rect2i = h["rect"]
+	var im: Image = h["image"]
+	var lp := px - Vector2(r.position)
+	var lim := int(ceil(limit))
+	if lp.x < -lim or lp.y < -lim or lp.x > r.size.x + lim or lp.y > r.size.y + lim:
+		return INF
+	var best := INF
+	var x0: int = max(0, int(lp.x) - lim)
+	var x1: int = min(r.size.x - 1, int(lp.x) + lim)
+	var y0: int = max(0, int(lp.y) - lim)
+	var y1: int = min(r.size.y - 1, int(lp.y) + lim)
+	var step: int = max(1, lim / 8)
+	var y := y0
+	while y <= y1:
+		var x := x0
+		while x <= x1:
+			if im.get_pixel(x, y).a > 0.3:
+				var d := Vector2(x + 0.5, y + 0.5).distance_to(lp)
+				if d < best:
+					best = d
+			x += step
+		y += step
+	# 그림 안을 직접 눌렀으면 0
+	if lp.x >= 0 and lp.y >= 0 and lp.x < r.size.x and lp.y < r.size.y and im.get_pixel(int(lp.x), int(lp.y)).a > 0.3:
+		best = 0.0
+	return best
 
 
 func _click(at: Vector2) -> void:
 	var px := _to_pixel(at)
-	if px.x < 0 or px.y < 0 or px.x >= iw or px.y >= ih:
-		return
-	var V: Dictionary = views[facing]
-	var k := px.y * iw + px.x
-	var in_lens: bool = lens_on and at.distance_to(lens_pos) <= LENS_R and p.get("changed", false)
-	var code: int = (V["id_l"] if in_lens else V["id_n"])[k]
-	if code == 0:
+	if px.x < 0:
 		return
 	if p.get("weird", false):
-		touched.emit("weird", -1)
+		# 이상한 캐릭터: 두 번 눌러 환복하려 하면 붉게 반짝이며 거부 (옷은 절대 안 바뀜). 한 번은 말만 겁니다.
+		if not _opaque(facing + "_show", px):
+			return
+		if pending_click >= 0.0 and at.distance_to(pending_pos) < 60.0:
+			pending_click = -1.0
+			refuse()
+			touched.emit("weird_change", -1)
+		else:
+			pending_click = 0.0
+			pending_pos = at
 		return
-	var L: Dictionary = layers[code - 1]
-	match int(L["kind"]):
-		K_ITEM, K_UNDER:
-			touched.emit("item", int(L["index"]))
-		K_STREET:
+	if robot and p.get("changed", false):
+		# 로봇(103번): 환복한 뒤에는 어디를 눌러도 나사 같은 조각만 끝없이 튀어나옴 (2026-12-12 사용자). 잘못된 터치로 안 침
+		if _opaque(facing + "_show", px) and Time.get_ticks_msec() - last_change_ms >= 450:
+			pop_bits(at)
+			touched.emit("bits", -1)
+		return
+	var in_lens := _in_lens(at)
+	var key := facing + ("_lens" if in_lens else "_show")
+	# 환복 더블클릭의 두 번째 터치는 물건 판정보다 먼저 (2026-12-10 테스터: 환복 터치가 잘 안 먹음).
+	# 첫 번째를 몸에 눌렀고 거의 같은 자리를 곧바로 다시 누르면, 물건 테두리나 몸 가장자리에 걸쳐도 환복
+	if not p.get("changed", false) and pending_click >= 0.0 and at.distance_to(pending_pos) < (36.0 if _is_touch() else 20.0):
+		pending_click = -1.0
+		touched.emit("change", -1)
+		return
+	# 액세서리가 먼저: 보이지 않는 판정 테두리(마우스는 얇게, 터치는 넉넉하게) 안이면 액세서리
+	var tol_screen := TOL_TOUCH if _is_touch() else TOL_MOUSE
+	if fairy:
+		# 요정(102번): 판정 테두리도 몸 크기만큼 줄어듦 → 확대하지 않으면 깨알 같은 물건을 정확히 눌러야 함 (2026-12-12 사용자: 꼭 확대해서 작업하게)
+		tol_screen *= clampf(height_cm * _px_per_cm() / 320.0, 0.2, 1.0)      # 끝까지 확대하면 보통 환자와 같은 너그러움
+	var tol_px: float = tol_screen / (_px_per_cm() * k_cm)
+	var best := -1
+	var best_d := INF
+	for h in hits.get(key, []):
+		var d := _dist_to_image(h, px, tol_px)
+		if d <= tol_px and d < best_d:
+			best_d = d
+			best = int(h["index"])
+	if best < 0 and facing == "front":
+		best = _denture_hit(px, tol_px)
+	if best >= 0:
+		pending_click = -1.0
+		touched.emit("item", best)
+		return
+	if not p.get("changed", false):
+		# 환복 전 첫 터치는 몸 가장자리 조금 바깥(팔 사이 틈 등)도 몸으로 봄
+		if not _opaque_near(key, px, (TOL_TOUCH if _is_touch() else TOL_MOUSE * 2.0) / (_px_per_cm() * k_cm)):
+			return
+	elif not _opaque(key, px):
+		return
+	if not p.get("changed", false):
+		# 환복 전: 두 번 빠르게 누르면 검사복. 한 번만 누르고 말면 잘못된 터치.
+		if pending_click >= 0.0 and at.distance_to(pending_pos) < 60.0:
+			pending_click = -1.0
 			touched.emit("change", -1)
-		_:
-			touched.emit("wrong", -1)
+		else:
+			pending_click = 0.0
+			pending_pos = at
+		return
+	if Time.get_ticks_msec() - last_change_ms < 450:
+		return      # 환복 더블클릭의 여운
+	if Time.get_ticks_msec() - last_wrong_ms < 350:
+		return      # 실수로 연달아 누른 것은 한 번으로
+	last_wrong_ms = Time.get_ticks_msec()
+	touched.emit("wrong", -1)
+
+
+func _opaque_near(key: String, px: Vector2, r: float) -> bool:
+	if _opaque(key, px):
+		return true
+	for i in 8:
+		var o := Vector2.from_angle(i * TAU / 8.0)
+		if _opaque(key, px + o * r) or _opaque(key, px + o * r * 0.5):
+			return true
+	return false
+
+
+func _opaque(key: String, px: Vector2) -> bool:
+	if not img.has(key):
+		return false
+	var im: Image = img[key]
+	if px.x < 0 or px.y < 0 or px.x >= im.get_width() or px.y >= im.get_height():
+		return false
+	return im.get_pixel(int(px.x), int(px.y)).a > 0.5
+
+
+## 틀니: 그림에는 없고 입가를 누르면 빠짐
+func _denture_hit(px: Vector2, tol_px: float) -> int:
+	var items: Array = p.get("items", [])
+	for i in items.size():
+		var it: Dictionary = items[i]
+		if it.get("hidden", false) and not it.get("removed", false):
+			var lip := CharLib.landmark(cs, "front", "lip")
+			var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
+			var d := (px - lip) / Vector2(mw * 1.5 + tol_px, mw * 0.9 + tol_px)
+			if d.length() <= 1.0:
+				return i
+	return -1
+
+
+func has_denture() -> bool:
+	for it in p.get("items", []):
+		if it.get("hidden", false) and not it.get("removed", false):
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ 움직임
 
 func walk_in(done: Callable) -> void:
 	if not shown:
+		done.call()
 		return
-	walk = -0.9
+	walk = -1.0
 	walk_target = 0.0
-	walk_dir = 1.6
+	walk_dir = 1.05      # 왼쪽에서 걸어 들어옴 (약 1초, 2026-12-10 사용자: 입장이 보이게)
 	walk_done = done
 
 
@@ -477,13 +988,13 @@ func walk_out(angry: bool, done: Callable) -> void:
 	if not shown:
 		done.call()
 		return
-	walk_target = -1.0 if angry else 1.0
-	walk_dir = -2.2 if angry else 1.3
+	walk_target = -1.05 if angry else 1.05
+	walk_dir = -1.9 if angry else 1.2   # 화나면 왼쪽(돌아감)으로 빠르게, 촬영·이관은 오른쪽으로 퇴장
 	walk_done = done
-	yaw = 0.0
-	yaw_target = 0.0
-	if facing != "front":
-		facing = "front"
+	yaw_target = round(yaw_target / TAU) * TAU
+	zoom_target = 1.0
+	anchor_on = false
+	center_target = _home()
 	lens_on = false
 	_update_lens()
 
@@ -497,81 +1008,391 @@ func say(text: String, sec := 1.8) -> void:
 	bubble.size = Vector2.ZERO
 	bubble.visible = true
 	bubble.reset_size()
-	bubble_time = sec
+	bubble_time = max(sec, 0.9 + text.length() * 0.06)      # 긴 대사는 읽을 시간을 더 줌
+
+
+func head_screen() -> Vector2:
+	if not shown or cs.is_empty():
+		return size * 0.5
+	return _world_to_screen(Vector2(0, height_cm * (1.0 - 0.02)))
 
 
 func _process(delta: float) -> void:
 	t += delta
-	var moved := false
-	if not spinning and abs(yaw - yaw_target) > 0.001:
-		yaw = lerp(yaw, yaw_target, min(1.0, delta * 9.0))
-		if abs(yaw - yaw_target) < 0.002:
-			yaw = yaw_target
-	var nf: float = abs(cos(yaw))
+	_fit_viewport()
+	if not shown or cs.is_empty():
+		return
+	# 환복 전 한 번 클릭: 두 번째가 안 오면 잘못된 터치
+	if pending_click >= 0.0:
+		pending_click += delta
+		if pending_click > DOUBLE_SEC:
+			pending_click = -1.0
+			if enabled and p.get("weird", false):
+				touched.emit("weird", -1)
+			elif enabled and not p.get("changed", false):
+				touched.emit("wrong", -1)
+	# 돌리기: 빠르게 따라붙는 스프링
+	if not (left_down and drag_mode == "spin"):
+		var diff := yaw_target - yaw
+		if abs(diff) > 0.0005:
+			yaw += diff * min(1.0, delta * 16.0)
+			if abs(yaw_target - yaw) < 0.003:
+				yaw = yaw_target
 	var nface := "front" if cos(yaw) >= 0.0 else "back"
-	if abs(nf - flip) > 0.0001 or nface != facing:
-		flip = max(nf, 0.04)
-		if nface != facing:
-			facing = nface
-			_compose()
-		moved = true
-	if focus.distance_to(focus_target) > 0.01:
-		focus = focus.lerp(focus_target, min(1.0, delta * 10.0))
-		moved = true
-	if shown and walk_dir != 0.0:
-		walk += walk_dir * delta * 0.6
+	if nface != facing:
+		facing = nface
+		overlay.queue_redraw()
+	pivot.rotation.y = yaw
+	if core_front:
+		core_front.visible = facing == "front"
+		core_back.visible = facing == "back"
+	# 확대: 커서 아래 지점을 붙잡은 채 부드럽게
+	if not scan.active:
+		view_override = 0.0          # 촬영 연출이 아닐 때는 늘 기본 화면 기준 (축소된 채 남는 일 방지)
+		if abs(zoom - zoom_target) > 0.0005:
+			zoom = lerp(zoom, zoom_target, min(1.0, delta * 18.0))
+			if abs(zoom - zoom_target) < 0.002:
+				zoom = zoom_target
+			if anchor_on:
+				var ppc := size.y / (view_cm / zoom)
+				var d := (anchor_s - size * 0.5) / ppc
+				center_target = _clamp_center(Vector2(anchor_w.x - d.x, anchor_w.y + d.y + lift), zoom)
+				center = center_target
+		elif anchor_on:
+			anchor_on = false
+		if zoom_target <= 1.001 and not anchor_on:
+			center_target = _home()
+		if center.distance_to(center_target) > 0.01:
+			center = center.lerp(center_target, min(1.0, delta * 16.0))
+	# 걸어 들어오고 나가기
+	if walk_dir != 0.0:
+		# 들어올 때는 도착 직전에 살짝 느려지며 멈춤
+		var slow := 1.0
+		if walk_target == 0.0:
+			slow = clampf(abs(walk_target - walk) * 4.0, 0.3, 1.0)
+		walk += walk_dir * delta * slow
 		var arrived := (walk_dir > 0 and walk >= walk_target) or (walk_dir < 0 and walk <= walk_target)
-		bob = abs(sin(t * 14.0)) * 6.0
+		var stride := t * 10.0
+		if fairy:
+			bob = 0.0           # 날아서 들어오고 나감 (_tick_fairy)
+		else:
+			bob = abs(sin(stride)) * 3.2
+			rig.rotation.z = sin(stride) * 0.035
+			if int(stride / PI) != step_i:
+				step_i = int(stride / PI)
+				if not scan.active:
+					if robot:
+						Sfx.play("clink", 0.55 + randf() * 0.1, -13.0)      # 쇠 발소리
+					else:
+						Sfx.play("steps", 1.0 + randf() * 0.15, -9.0)
 		if arrived:
 			walk = walk_target
 			walk_dir = 0.0
 			bob = 0.0
+			rig.rotation.z = 0.0
 			if walk_done.is_valid():
 				var cb := walk_done
 				walk_done = Callable()
 				cb.call()
-		moved = true
-	if shown and p.get("weird", false):
-		var jit := 3.0 if int(t * 7.0) % 5 == 0 else 0.0
-		if jit != bob:
-			bob = jit
-			moved = true
-	if moved:
-		queue_redraw()
-		if lens_on:
-			_compose()
+	if not scan.active:
+		var jit := 0.0
+		if p.get("weird", false) and int(t * 7.0) % 5 == 0:
+			jit = 1.2
+		var span := view_cm * size.x / size.y
+		rig.position = Vector3(walk * span, bob + jit, 0)
+	if fairy:
+		_tick_fairy(delta)
+	# 환복 연출
+	_tick_change(delta)
+	_tick_refuse(delta)
+	# 틀니: 3초에 한 번 입이 빠르게 꾸물거림
+	var wig := 0.0
+	if has_denture():
+		wiggle_t = fmod(wiggle_t + delta, 3.0)
+		if wiggle_t < 0.42:
+			wig = sin(wiggle_t * 46.0) * (1.0 - wiggle_t / 0.42)
+	if mat_front:
+		mat_front.set_shader_parameter("wiggle", wig)
+	_apply_camera()
+	_update_lens()
+	queue_redraw()
+	_tick_bits(delta)
+	# 떼어낸 액세서리
+	if not flyers.is_empty():
+		for f in flyers:
+			f["t"] += delta
+		flyers = flyers.filter(func(f): return f["t"] < 1.0)
+		overlay.queue_redraw()
+	elif glasses:
+		overlay.queue_redraw()
+	_update_glow()
 	if bubble.visible:
 		bubble_time -= delta
 		if bubble_time <= 0:
 			bubble.visible = false
-		elif shown:
-			var sp := head_screen() - Vector2(0, body.head_r.y * _scale() + 10)
-			bubble.position = (sp - Vector2(bubble.size.x * 0.5, bubble.size.y + 6)).clamp(Vector2(8, 8), size - bubble.size - Vector2(8, 8))
-	if glasses or lens_on:
-		overlay.queue_redraw()
+		else:
+			var sp := head_screen()
+			bubble.position = (sp - Vector2(bubble.size.x * 0.5, bubble.size.y + 10)).clamp(Vector2(8, 8), size - bubble.size - Vector2(8, 8))
 
 
-# ------------------------------------------------------------------ 안경 테두리, 돋보기 원
+## 환복 거부: 붉게 세 번 반짝이고 살짝 떨림. 누를 때마다 다시 처음부터.
+func refuse() -> void:
+	refuse_t = 0.0
+
+
+func _tick_refuse(delta: float) -> void:
+	if refuse_t < 0.0 or mat_front == null:
+		return
+	refuse_t += delta
+	var a := 0.0
+	if refuse_t < REFUSE_SEC:
+		a = pow(abs(sin(refuse_t / REFUSE_SEC * PI * 3.0)), 0.6)
+	else:
+		refuse_t = -1.0
+	for m in [mat_front, mat_back]:
+		m.set_shader_parameter("alarm", a)
+	if a > 0.0 and not scan.active:
+		rig.position.x += sin(refuse_t * 90.0) * 0.35 * a
+
+
+func _tick_change(delta: float) -> void:
+	if change_t < 0.0 or mat_front == null:
+		return
+	change_t += delta
+	var ct := change_t
+	# 0.00~0.10 전체가 섬광 실루엣 + 앞으로 불룩 / 0.10~0.20 제자리 / 0.12~0.42 머리끝에서 발끝으로 걷힘
+	var bulge := 0.0
+	if ct < 0.10:
+		bulge = sin(ct / 0.10 * PI * 0.5)
+	elif ct < 0.22:
+		bulge = cos((ct - 0.10) / 0.12 * PI * 0.5)
+	pivot.scale = Vector3.ONE * (1.0 + 0.075 * bulge)
+	var top_v: float = float(cs["landmarks"]["front"]["top"][1]) / img_size.y
+	var bot_v: float = float(cs["landmarks"]["front"]["foot_bottom"][1]) / img_size.y
+	var k: float = clamp((ct - 0.12) / 0.30, 0.0, 1.0)
+	var wipe: float = lerp(top_v - 0.06, bot_v + 0.06, k)
+	var on := 1.0
+	if ct >= 0.46:
+		on = 0.0
+		change_t = -1.0
+		pivot.scale = Vector3.ONE
+	for m in [mat_front, mat_back]:
+		m.set_shader_parameter("flash", on)
+		m.set_shader_parameter("wipe", wipe)
+
+
+# ------------------------------------------------------------------ 겹쳐 그리기: 떼어낸 액세서리, 안경 치트 테두리
+
+## 그림 픽셀 -> 화면 좌표 (그 면이 카메라를 보고 있을 때)
+func px_to_screen(v: String, px: Vector2) -> Vector2:
+	var lp := _px_to_local(v, px)
+	if v == "back":
+		lp.x = -lp.x      # 보드가 돌아 있어 화면에서 좌우가 다시 뒤집힘
+	return _world_to_screen(lp)
+
+
+## 지금 옷 그림에서 그 물건이 놓이는 자리. 옷 그림의 손 자세가 신체 그림과 다르면 pos_<옷> 이 따로 있음.
+func _acc_pos(a: Dictionary, o: String) -> Vector2i:
+	var q: Array = a.get("pos_" + o, a["pos"])
+	if a.get("shows", {}).get(o, "full") == "none":
+		q = a["pos"]
+	return Vector2i(int(q[0]), int(q[1]))
+
+
+func _item_screen_rect(a: Dictionary, v: String) -> Rect2:
+	var o := outfit()
+	var pos := Vector2(_acc_pos(a, o))
+	var sz := Vector2(float(a["size"][0]), float(a["size"][1]))
+	if a.has("pos_" + o) and not cs.is_empty():
+		sz = Vector2(CharLib.acc_image(cs, a, o).get_size())
+	var p0 := px_to_screen(v, pos)
+	var p1 := px_to_screen(v, pos + sz)
+	return Rect2(Vector2(min(p0.x, p1.x), min(p0.y, p1.y)), (p1 - p0).abs())
+
+
+## 로봇 조각: 누른 자리에서 서너 개가 튀어 올라 빙글 돌며 떨어짐. 개수 제한 없이 계속.
+func pop_bits(at: Vector2, n := -1) -> void:
+	if _bit_tex.is_empty():
+		for i in DB.ROBOT_BITS:
+			_bit_tex.append(load("res://assets/fx/robot_bit_%d.png" % i))
+	if n < 0:
+		n = randi_range(3, 5)
+	for i in n:
+		bits.append({"tex": _bit_tex[randi() % _bit_tex.size()], "pos": at + Vector2(randf_range(-5, 5), randf_range(-5, 5)),
+			"vel": Vector2(randf_range(-210, 210), randf_range(-430, -190)), "rot": randf() * TAU, "spin": randf_range(-11.0, 11.0),
+			"t": 0.0, "life": randf_range(0.9, 1.3), "sc": float(randi_range(2, 3))})
+	Sfx.play("clink", randf_range(1.1, 1.7), -9.0)
+	if bits.size() > 260:
+		bits = bits.slice(bits.size() - 260)       # 아무리 눌러도 느려지지 않게 오래된 것부터 지움
+
+
+func _tick_bits(delta: float) -> void:
+	if bits.is_empty():
+		return
+	for b in bits:
+		b["t"] += delta
+		b["vel"].y += 980.0 * delta
+		b["pos"] += b["vel"] * delta
+		b["rot"] += b["spin"] * delta
+	bits = bits.filter(func(b): return b["t"] < b["life"] and b["pos"].y < size.y + 40.0)
+	bits_layer.queue_redraw()
+
+
+func _draw_bits() -> void:
+	for b in bits:
+		var tx: Texture2D = b["tex"]
+		var a: float = 1.0 - smoothstep(0.7, 1.0, b["t"] / b["life"])
+		bits_layer.draw_set_transform(b["pos"], b["rot"], Vector2.ONE * float(b["sc"]))
+		bits_layer.draw_texture(tx, -tx.get_size() * 0.5, Color(1, 1, 1, a))
+	bits_layer.draw_set_transform(Vector2.ZERO)
+
 
 func _draw_overlay() -> void:
-	# 돋보기 테와 손잡이는 근무 화면의 돋보기 도구(사용자 이미지)가 그림
-	if not glasses or not shown or p.get("weird", false) or flip < 0.99 or views.is_empty():
-		return
-	var V: Dictionary = views[facing]
-	var rects: Array[Rect2] = []
-	if has_cloth:
-		rects.append(_screen_rect(V["cloth"]))
-	var boxes: Dictionary = V["boxes"]
-	for i in boxes:
-		rects.append(_screen_rect(boxes[i]))
-	var dash := 6.0
-	var off := fmod(t * 30.0, dash * 2)
-	for r in rects:
-		if r.size.x <= 0:
+	for f in flyers:
+		var k: float = f["t"]
+		var e := 1.0 - pow(1.0 - k, 3.0)
+		var tx: Texture2D = f["tex"]
+		var sc: float = f["s0"] * (1.0 + 1.5 * e)
+		if f["pop"]:
+			sc = f["s0"] * (0.4 + 0.9 * min(1.0, k / 0.18)) * (1.0 + 0.5 * e)
+		var pos: Vector2 = f["from"] + (f["dir"] as Vector2) * 46.0 * e
+		var a: float = 1.0 - smoothstep(0.55, 1.0, k)
+		var sz := tx.get_size() * sc
+		overlay.draw_texture_rect(tx, Rect2(pos - sz * 0.5, sz), false, Color(1, 1, 1, a))
+	# 안경: 입안의 틀니처럼 그림이 없는 것만 모서리 괄호로 (나머지는 glow_layer 가 모양 그대로 윤곽)
+	for r in _glow_brackets():
+		_bracket_rect(r.grow(5))
+
+
+## 안경을 꼈을 때 빛낼 것들: [{tex, rect}] (그림 모양 그대로 윤곽)
+func _glow_targets() -> Array:
+	var out := []
+	if not glasses or not shown or p.is_empty() or p.get("weird", false) or abs(sin(yaw)) > 0.05 or scan.active:
+		return out
+	if not p.get("changed", false):
+		# 아직 일상복: 사람 전체 윤곽이 빛남 (환복이 먼저라는 뜻)
+		var path := str(cs["dir"]) + str(cs["files"]["street_" + facing])
+		var img := CharLib.image(path)
+		if img:
+			var p0 := px_to_screen(facing, Vector2.ZERO)
+			var p1 := px_to_screen(facing, Vector2(img.get_width(), img.get_height()))
+			out.append({"key": path, "img": img, "rect": Rect2(Vector2(min(p0.x, p1.x), min(p0.y, p1.y)), (p1 - p0).abs())})
+	var items: Array = p.get("items", [])
+	for it in items:
+		if it.get("removed", false) or it.get("kind", "item") != "item" or it.get("hidden", false):
 			continue
-		var rr := r.grow(4)
-		overlay.draw_rect(rr, Color(0.18, 0.88, 0.78, 0.18 + 0.1 * sin(t * 5.0)), true)
-		_dashed_rect(rr, dash, off)
+		if it.get("gown_only", false) and not p.get("changed", false):
+			continue
+		var pair := CharLib.acc(cs, str(it["id"]), str(it["anchor"]))
+		if pair.has(facing):
+			var e: Dictionary = pair[facing]
+			var path2 := str(cs["dir"]) + str(e["file"])
+			if e.has("pos_" + outfit()):
+				path2 = str(cs["dir"]) + str(e.get("file_" + outfit(), e["file"]))
+			out.append({"key": path2, "img": CharLib.image(path2), "rect": _item_screen_rect(e, facing)})
+	return out
+
+
+func _glow_brackets() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if not glasses or not shown or p.is_empty() or p.get("weird", false) or abs(sin(yaw)) > 0.05 or scan.active or facing != "front":
+		return rects
+	for it in p.get("items", []):
+		if it.get("hidden", false) and not it.get("removed", false):
+			var c := px_to_screen("front", CharLib.landmark(cs, "front", "lip"))
+			rects.append(Rect2(c - Vector2(14, 9), Vector2(28, 18)))
+	return rects
+
+
+const GLOW_SHADER := """
+shader_type canvas_item;
+uniform vec2 pad = vec2(0.1);
+uniform vec2 rsize = vec2(100.0);
+uniform float tm = 0.0;
+uniform float r1 = 2.5;
+uniform float r2 = 7.0;
+float a_at(sampler2D tx, vec2 uv) {
+	vec2 u = (uv - pad) / (vec2(1.0) - 2.0 * pad);
+	if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 0.0;
+	return step(0.3, texture(tx, u).a);
+}
+float ring(sampler2D tx, vec2 uv, float r) {
+	float m = 0.0;
+	for (int i = 0; i < 16; i++) {
+		float ang = float(i) * 0.3927;
+		m = max(m, a_at(tx, uv + vec2(cos(ang), sin(ang)) * r / rsize));
+	}
+	return m;
+}
+void fragment() {
+	float a = a_at(TEXTURE, UV);
+	float o1 = ring(TEXTURE, UV, r1) * (1.0 - a);
+	float o2 = max(ring(TEXTURE, UV, r2), ring(TEXTURE, UV, r2 * 0.6)) * (1.0 - a) * (1.0 - o1);
+	vec2 sp = UV * rsize;
+	float ph = fract(tm * 0.9 - (sp.x + sp.y) * 0.012);
+	float k = 0.5 + 0.5 * sin(ph * 6.2832);
+	vec3 c = mix(vec3(0.07, 0.66, 0.62), vec3(0.62, 1.0, 0.95), k);
+	// 대각선으로 지나가는 반짝임
+	float sw = fract(tm * 0.45);
+	float band = 1.0 - smoothstep(0.0, 0.06, abs((UV.x + UV.y) * 0.5 - (sw * 1.6 - 0.3)));
+	vec3 oc = mix(c, vec3(1.0), band * 0.85);
+	float pulse = 0.55 + 0.45 * sin(tm * 4.0);
+	float alpha = o1 * 0.95 + o2 * 0.32 * pulse + a * (0.10 + band * 0.45);
+	COLOR = vec4(oc, alpha);
+}
+"""
+var _glow_shader: Shader
+
+
+func _update_glow() -> void:
+	var targets := _glow_targets()
+	if _glow_shader == null and not targets.is_empty():
+		_glow_shader = Shader.new()
+		_glow_shader.code = GLOW_SHADER
+	while _glow_pool.size() < targets.size():
+		var tr := TextureRect.new()
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		var mat := ShaderMaterial.new()
+		mat.shader = _glow_shader
+		tr.material = mat
+		glow_layer.add_child(tr)
+		_glow_pool.append(tr)
+	for i in _glow_pool.size():
+		var tr: TextureRect = _glow_pool[i]
+		if i >= targets.size():
+			tr.visible = false
+			continue
+		var g: Dictionary = targets[i]
+		var key := str(g["key"])
+		if not _glow_tex.has(key) and g["img"] != null:
+			_glow_tex[key] = ImageTexture.create_from_image(g["img"])
+		var r: Rect2 = g["rect"]
+		if r.size.x <= 1.0 or not _glow_tex.has(key):
+			tr.visible = false
+			continue
+		var m := 10.0
+		var big := r.grow(m)
+		tr.texture = _glow_tex[key]
+		tr.position = big.position
+		tr.size = big.size
+		tr.visible = true
+		var mat: ShaderMaterial = tr.material
+		mat.set_shader_parameter("pad", Vector2(m / big.size.x, m / big.size.y))
+		mat.set_shader_parameter("rsize", big.size)
+		mat.set_shader_parameter("tm", t)
+
+
+func _bracket_rect(r: Rect2) -> void:
+	var k := 0.5 + 0.5 * sin(t * 5.0)
+	var c := Color("#13a89e").lerp(Color("#e8fffb"), k)
+	var L: float = min(10.0, r.size.x * 0.4)
+	for corner in [[r.position, 1, 1], [Vector2(r.end.x, r.position.y), -1, 1], [r.end, -1, -1], [Vector2(r.position.x, r.end.y), 1, -1]]:
+		var q: Vector2 = corner[0]
+		overlay.draw_line(q, q + Vector2(L * corner[1], 0), c, 3.0)
+		overlay.draw_line(q, q + Vector2(0, L * corner[2]), c, 3.0)
+	overlay.draw_rect(r, Color(0.18, 0.88, 0.78, 0.12 + 0.08 * k), true)
 
 
 func _dashed_rect(r: Rect2, dash: float, off: float) -> void:
@@ -594,16 +1415,10 @@ func _dashed_rect(r: Rect2, dash: float, off: float) -> void:
 			k += 1
 
 
-func _screen_rect(r: Rect2i) -> Rect2:
-	var sc := _scale()
-	var org := _origin()
-	return Rect2(org + Vector2(r.position) * sc, Vector2(r.size + Vector2i.ONE) * sc)
+# ------------------------------------------------------------------ 촬영
 
-
-## 머리 위치의 화면 좌표 (말풍선 등)
-func head_screen() -> Vector2:
-	if not shown:
-		return size * 0.5
-	var sc := _scale()
-	var org := _origin()
-	return org + Vector2(iw * 0.5, M + body.H - 1 - body.y_head) * sc
+func start_scan(judge: Dictionary) -> void:
+	lens_on = false
+	_update_lens()
+	pending_click = -1.0
+	scan.run(judge)

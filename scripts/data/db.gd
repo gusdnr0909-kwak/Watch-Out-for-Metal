@@ -5,8 +5,121 @@ extends RefCounted
 
 # ------------------------------------------------------------------ 근무표
 
-## 강화일 (확정): 3,5,7,11,15,19,23,27. 31일차는 마지막 근무.
-const STAGE_DAYS := [1, 3, 5, 7, 11, 15, 19, 23, 27]
+## 달력 (2026-12-11 사용자: 게임 볼륨을 줄이려고 주말 이틀씩, 주말은 플레이 없음).
+## 1일차 = 월요일. 토·일(6·7, 13·14, 20·21, 27·28일차)은 쉬고 근무는 23일. 31일차(수)가 마지막 근무.
+const WEEKDAYS := ["월", "화", "수", "목", "금", "토", "일"]
+
+static func weekday(day: int) -> String:
+	return WEEKDAYS[posmod(day - 1, 7)]
+
+static func is_weekend(day: int) -> bool:
+	return posmod(day - 1, 7) >= 5
+
+## 그날이 주말이면 다음 월요일 (평일이면 그대로)
+static func workday_on_or_after(day: int) -> int:
+	while is_weekend(day):
+		day += 1
+	return day
+
+static func workdays_until(day: int) -> int:
+	var n := 0
+	for d in range(1, day + 1):
+		if not is_weekend(d):
+			n += 1
+	return n
+
+
+## 강화일: 처음 3,5,7,11,15,19,23,27 → 주말 도입 뒤 2026-12-11 사용자 확정으로 근무일 D1·3·5·7·9·11·13·16·19 (모든 기믹이 D19 안에). 31일차는 마지막 근무.
+## 주말이 들어가며 주말에 걸린 7·27일차는 바로 다음 평일(8·29일차, 월요일)로 옮김 (2026-12-11, Claude 판단)
+const STAGE_DAYS := [1, 3, 5, 9, 11, 15, 17, 22, 25]  # 근무일 D1·D3·D5·D7·D9·D11·D13·D16·D19 (2026-12-11 사용자: 19일 안에 전 기믹)
+
+
+## 등장 캐릭터 (2026-12-10 사용자): 출근 모드는 날이 갈수록 얼굴이 늘어남. 방사선사 모드는 전부(일반 99명 + 특수 101~105번).
+## 특수 캐릭터는 덱 한 바퀴마다 SPECIAL_RATE 확률로만 섞임 (아래 SPECIAL_CAST).
+## 순서는 CAST_ORDER 앞에서부터 (성별·나이대가 고르게 섞이도록 Claude 가 정한 순서, 사용자 확인 전).
+## 2026-12-11 사용자 확정: 근무일(D, 주말 제외) 기준으로 매일 늘어남. D1 15명 → D19 85명 전원, D20~D23 은 85명.
+## 주마다 하루 증가 +3 / +4 / +5 / +4·3·3·3
+const CAST_BY_WORKDAY := [15, 18, 21, 24, 27, 31, 35, 39, 43, 47, 52, 57, 62, 67, 72, 76, 79, 82, 85, 85, 85, 85, 85]
+## 캐릭터 번호 순서. 86번째부터(마지막 14명)는 방사선사 모드에서만 나옴 — 이 14명은 사용자가 지정(2026-12-10).
+## 앞 85명 순서는 Claude 가 성별·나이대를 고르게 섞은 것. 100번(이상한 캐릭터)은 따로.
+const CAST_ORDER := ["01", "02", "05", "14", "32", "80", "85", "88", "78", "47", "20", "53", "34", "48", "27", "57", "58", "68", "87", "73", "25", "77", "91", "26", "99", "30", "31", "74", "06", "95", "33", "41", "69", "22", "44", "72", "19", "98", "51", "04", "13", "15", "16", "50", "56", "89", "96", "70", "08", "39", "52", "71", "83", "18", "21", "43", "10", "36", "12", "59", "67", "76", "40", "75", "23", "03", "54", "11", "38", "07", "09", "45", "46", "35", "65", "29", "79", "42", "84", "17", "24", "55", "93", "60", "28", "61", "62", "63", "64", "37", "49", "66", "81", "82", "86", "90", "92", "94", "97", "101", "102", "103", "104", "105"]
+
+
+## ---------------------------------------------------------------- 특수 캐릭터 (2026-12-12 사용자)
+## "101번부터 생산되는 캐릭터들은 방사선사 모드에서만 나오되, 확률을 다른 캐릭터들보다 더 적게" → 사용자 선택 "3분의 1".
+## 일반 캐릭터는 덱 한 바퀴(약 100명)에 꼭 1번, 특수 캐릭터는 한 바퀴마다 3분의 1 확률로 1번 (각자 환자 약 300명에 1번).
+const SPECIAL_CAST := ["101", "102", "103", "104", "105"]
+const SPECIAL_RATE := 1.0 / 3.0
+## 기믹 표. sex_label = 차트 성별 칸 글자 ("101번 수인은 남성이 아니라 수컷이야")
+##  fairy = 아주 작고(차트 키 30cm 안팎) 날개로 떠 있음 / robot = 치울 물건 없음·촬영 불가·누르면 나사가 튀어나옴
+##  twin = 샴쌍둥이(둘째 몸의 자리는 이름 뒤에 _b): 발찌·목걸이가 여러 개 / hair = 긴 수염·머리카락에 금속 링이 숨어 있음
+const SPECIAL := {
+	"101": {"sex_label": "수컷"},
+	"102": {"fairy": true},
+	"103": {"robot": true, "sex_label": "로봇"},
+	"104": {"twin": true},
+	"105": {"hair": true},
+}
+
+
+static func special(char_tag: String) -> Dictionary:
+	return SPECIAL.get(char_tag.get_slice("_", 0), {})
+
+
+static func is_special(char_tag: String) -> bool:
+	return char_tag.get_slice("_", 0) in SPECIAL_CAST
+
+
+## 차트 성별 칸
+static func sex_label(p: Dictionary) -> String:
+	var sp := special(str(p.get("char", "")))
+	if sp.has("sex_label"):
+		return str(sp["sex_label"])
+	return "여" if p.get("sex", "F") == "F" else "남"
+
+
+## 103번 로봇 (2026-12-12 사용자): 환복해도 촬영 불가(온몸이 금속) → 진료과로 이관이 정답. 촬영하면 폭발하지만 패널티·징계 없음, 게임도 안 멈춤.
+## 환복한 뒤에는 어디를 눌러도 나사 같은 조각만 끝없이 튀어나옴 (잘못된 터치로 안 침). 문장·조각 종류는 Claude.
+const ROBOT_WHY := "온몸이 금속 (로봇)"
+const ROBOT_HISTORY := ["%d년 출고 (제조번호 GC-%04d)", "전신 강철 합금 외장", "양팔 스프링 관절 교체 이력", "가슴 냉각 팬 정기 점검",
+	"펌웨어 최신판 설치 완료", "출고 검사서: 자석에 붙는 재질", "리튬 이온 배터리 팩 내장", "머리 안테나 2개 (탈착 불가)"]
+const ROBOT_TOUCH_LINES := ["삐빅. 나사 풀림.", "부품 이탈 감지.", "조립은 다시 해 주세요.", "그건 중요한 나사입니다.", "나사 재고: 충분.",
+	"간지럽습니다. 삐빅.", "분해는 정비소에서.", "보증 기간이 끝나 갑니다.", "나사가 또. 삐빅."]
+const ROBOT_BITS := 6                   # assets/items/robot/bit_0..5.png (tools/make_robot_bits.py)
+
+## 104번 샴쌍둥이: 두 사람 몫이라 물건이 많고, 발찌는 네 발목 어디든·같은 종류도 여러 개, 목걸이는 목마다 (개수는 Claude)
+const TWIN_ITEMS := [4, 8]
+const TWIN_BOOST := ["anklet", "anklet_charm", "anklet_double", "necklace", "cross", "choker"]
+const TWIN_BOOST_N := 4
+
+## 105번: 바닥까지 닿는 수염·머리카락 속 금속 장식 (Claude 가 정한 기믹, 사용자 "알아서 센스있게").
+## 수염 링은 앞에서만, 헤어 커프는 앞·뒤 머리카락 곳곳(뒤쪽 것은 돌려 봐야 보임). 올 때마다 HAIR_ITEMS_N 개.
+const HAIR_ITEMS := {
+	"beard_": {"id": "beardring", "name": "금속 수염 링", "layer": "outer", "destroy": "projectile", "action": "remove"},
+	"lock_": {"id": "haircuff", "name": "금속 헤어 커프", "layer": "outer", "destroy": "projectile", "action": "remove"},
+}
+const HAIR_ITEMS_N := [2, 4]
+
+
+static func cast_size(day: int, radio := false) -> int:
+	if radio:
+		return CAST_ORDER.size()
+	var wd := clampi(workdays_until(maxi(day, 1)), 1, CAST_BY_WORKDAY.size())
+	return int(CAST_BY_WORKDAY[wd - 1])
+
+
+## 출근 모드: 이미 나온 얼굴의 뽑힐 가중치 (2026-12-11 사용자: 엔딩에 가까울수록 예전 얼굴은 낮은 빈도).
+## 처음 보는 얼굴 = 1. 본 얼굴 = D1 1.0 → D23 OLD_FACE_END 로 줄고, 나온 횟수마다 1/(1 + 0.3×횟수) 를 더 곱함 (Claude 판단)
+const OLD_FACE_END := 0.25
+const OLD_FACE_PER_SEEN := 0.3
+## 같은 환자는 하루 최대 이 횟수 (사용자 승인 2026-12-11). 인원보다 환자가 훨씬 많아 뽑을 사람이 없으면 그때만 풂
+const SAME_FACE_PER_DAY := 2
+
+static func old_face_weight(day: int, seen_times: int) -> float:
+	if seen_times <= 0:
+		return 1.0
+	var t := clampf(float(workdays_until(maxi(day, 1)) - 1) / 22.0, 0.0, 1.0)
+	return lerpf(1.0, OLD_FACE_END, t) / (1.0 + OLD_FACE_PER_SEEN * seen_times)
 
 
 static func stage_of(day: int) -> int:
@@ -17,18 +130,236 @@ static func stage_of(day: int) -> int:
 	return s
 
 
-## 라운드 시간(초): 1~5일 5분, 6~8일 6분, 9일~ 7분 (확정)
+## 라운드 시간(초) (2026-12-10 사용자: "6일차까지는 3분, 그 다음 5분, 그 다음 7분").
+## 정정 (같은 날 사용자 "3분~4분~5분"): 1~6일 3분, 7~13일 4분, 14일~ 5분. 경계(7·14일차)는 등장 인원 단계에 맞춘 값 (사용자 확인 전).
+## 주말 도입(2026-12-11)으로 경계를 월요일(8·15일차)로: 첫 주 3분, 둘째 주 4분, 셋째 주부터 5분.
+const ROUND_STEPS := [[1, 180.0], [8, 240.0], [15, 300.0]]
 static func round_seconds(day: int) -> float:
-	if day <= 5:
-		return 300.0
-	if day <= 8:
-		return 360.0
-	return 420.0
+	var sec := 180.0
+	for st in ROUND_STEPS:
+		if day >= int(st[0]):
+			sec = float(st[1])
+	return sec
 
 
 ## 환자당 수당 B (확정): 9,000원에서 강화일마다 +1,350원
 static func pay_per_patient(day: int) -> int:
 	return 9000 + 1350 * stage_of(day)
+
+
+## 출근 모드 숙소 임대료: 일급을 받자마자 빠짐. 사이는 일정하게 오름, 31일차는 30일차와 같음, 100원 단위.
+## 2026-12-10 처음(사용자): 5만 → 10일차 10만 → 30일차 15만. 같은 날 사용자 "금액으로만 조절해봐" → 밸런스 시뮬로
+## 3만 → 8만 → 12만 으로 낮춤(Claude 판단, 31일 합계 약 269만). 시뮬: /mnt/project-files/build/balance_sim/
+const RENT_1 := 30000
+const RENT_10 := 80000
+const RENT_30 := 120000
+
+static func rent(day: int) -> int:
+	var w: float
+	if day <= 10:
+		w = RENT_1 + (max(day, 1) - 1) * float(RENT_10 - RENT_1) / 9.0
+	else:
+		w = RENT_10 + (min(day, 30) - 10) * float(RENT_30 - RENT_10) / 20.0
+	return int(round(w / 100.0)) * 100
+
+
+## 31일차 엔딩 금액 기준 (패널티 조건은 그대로). 처음: 내 집·럭셔리 500만, 승진 350만, 번듯한 직장인·엄마 150만.
+## 2026-12-10 밸런스 시뮬 뒤 1,200만 / 800만 / 500만 으로 올림 (Claude 판단, 사용자 "금액으로만 조절해봐")
+## 2026-12-11 주말(근무 23일)과 라운드 3·4·5분이 들어가 벌이가 줄어 600만 / 450만 / 250만 으로 다시 맞춤
+## (Claude 판단, 사용자 확인 전. 시뮬 /mnt/project-files/build/balance_sim/sim5.py·t7.py: 고수 내 집, 상급 승진, 숙련 엄마가 대부분)
+const END_HOME := 6000000
+const END_PROMO := 4500000
+const END_DECENT := 2500000
+
+
+## 방사선사 모드 보수교육비 (2026-12-10 사용자): 5일에 한 번 50만 원. 내고 나서 0원 이하면 바로 종료
+const EDU_FEE := 500000
+const EDU_EVERY := 5
+
+
+## 겹쳐 입기 기믹 스위치. 지금은 꺼 둠: 신체+검사복 합성 그림을 받은 뒤 켭니다 (2026-12-09 사용자)
+const LAYERED_ENABLED := false
+## 운영자 모드: 개발·점검용 버튼(하루 스킵)을 보여 줍니다. 출시 전에 false 로. (2026-12-09 사용자)
+const OPERATOR_MODE := true
+
+## 틀니 (2026-12-09 사용자): 50대 이상만. 차트에 적히지 않고, 입이 3초에 한 번 꾸물거림
+## 원장 뇌물 (2026-12-10 사용자): 다음 출근 전에 돈을 내고 징계 1회 삭제.
+## 처음 30만 원·하루 한 번 → 밸런스 시뮬 뒤 10만 원·하루 횟수 무제한 (2026-12-10, 사용자 선택 카드)
+const BRIBE_COST := 100000
+## 하루에 낼 수 있는 횟수. 0 = 무제한
+const BRIBE_PER_DAY := 0
+## 아무 기믹도 없는 환자 비율 (2026-12-10 사용자: 2%). 환복만 하면 바로 촬영
+const CLEAN_CHANCE := 0.02
+## 장비회사 콜이 열리는 단계 (11일차 = 전기 이식기기가 나오기 시작하는 날. Claude 제안, 사용자 확인 전)
+const REFER_STAGE := 3     # 9일차(D7, 2026-12-11 당김. 그 전엔 8일차·7일차): 이식물 카드와 함께 [진료과로 이관]이 열림 (그 전에는 이관할 환자가 없음)
+const VENDOR_STAGE := 4
+const VENDOR_CALL_SEC := 2.4          # 통화에 걸리는 시간 (근무 시계는 계속 흐름)
+const VENDOR_OK_CHANCE := 0.5
+const LEGACY_UNSAFE_CHANCE := 0.15    # 전기 이식기기 카드가 구형(MR Unsafe)일 확률: 콜 없이 이관
+
+## 장비회사 직원의 답 (실제 MR Conditional 조건을 단순화).
+## 박동기·제세동기: 본체와 리드가 모두 조건부 모델인지, 이식 6주, 배터리 교체 시기, 끊어지거나 남겨진 리드.
+## 인공와우: 내부 자석과 고정 밴드. 자극기: 구성·임피던스·MRI 모드. 펌프·션트: 촬영 뒤 점검.
+const VENDOR_LINES := {
+	"pacemaker": {"ok": ["본체랑 리드 모두 조건부 모델 맞습니다. MRI 모드로 바꿔 드렸어요. 찍으셔도 됩니다.",
+			"시리얼 확인했습니다. 전신 촬영 되는 구성이고 MRI 모드 켰어요. 끝나면 꼭 원래대로 돌려야 합니다.",
+			"리드 저항, 배터리 다 정상입니다. 1.5T 기준으로 찍으세요.",
+			"환자분 박동기 의존도 확인했고 고정 박동 모드로 바꿨습니다. 촬영 가능합니다.",
+			"이식 3년 차, 조건 전부 충족입니다. 촬영하셔도 됩니다."],
+		"no": ["리드가 조건부 모델이 아니네요. 촬영 안 됩니다.", "이식한 지 6주가 안 됐습니다. 지금은 안 됩니다.",
+			"배터리 교체 시기라 MRI 모드 전환이 안 됩니다.", "본체만 바꾸고 예전 리드를 그대로 쓰신 분이에요. 조합이 조건 밖입니다.",
+			"리드 저항값이 튀어요. 오늘은 촬영 불가입니다.", "흉부에 버려진 리드 조각이 남아 있다고 기록돼 있네요. 안 됩니다."]},
+	"icd": {"ok": ["조건 다 맞습니다. 충격 치료 꺼 두었으니 찍으셔도 됩니다.",
+			"빈맥 치료 기능 정지했습니다. 촬영 동안 심전도 감시만 붙여 주세요.",
+			"본체·리드 같은 회사 조건부 조합 맞아요. 찍으셔도 됩니다.",
+			"1.5T 전신 가능 모델입니다. 끝나면 바로 치료 기능 다시 켤게요."],
+		"no": ["예전 리드가 몸에 남아 있는 분입니다. 촬영 안 됩니다.", "리드 하나가 끊어져 있어요. 촬영 안 됩니다.",
+			"이식한 지 6주가 안 됐습니다.", "최근에 충격이 여러 번 나갔던 분이라 기능을 끌 수가 없어요. 안 됩니다.",
+			"다른 회사 리드랑 섞인 조합입니다. 조건 확인이 안 돼요.", "배터리가 거의 없어서 설정 변경을 못 합니다."]},
+	"cochlear": {"ok": ["전용 고정 밴드 채우면 1.5T까지 됩니다. 찍으셔도 됩니다.",
+			"자석이 회전형이라 빼지 않고 찍어도 됩니다. 외부 장치만 꼭 빼 주세요.",
+			"머리에 압박 붕대만 감고 1.5T로 찍으세요. 아플 수 있다고 미리 말씀해 주시고요.",
+			"모델 확인했습니다. 3T까지 가능한 신형이에요. 촬영 가능합니다."],
+		"no": ["이 모델은 내부 자석을 먼저 빼야 합니다. 오늘은 안 됩니다.", "촬영이 금지된 모델입니다.",
+			"수술한 지 얼마 안 돼서 자석이 빠질 위험이 있어요. 안 됩니다.", "3T 장비면 이 모델은 안 됩니다. 1.5T 있는 병원으로 보내 주세요.",
+			"양쪽 다 이식한 분이라 오늘 장비 조건으로는 안 됩니다."]},
+	"dbs": {"ok": ["전신 촬영 되는 구성이고 저항값도 정상입니다. 찍으셔도 됩니다.",
+			"자극 끄고 전압 0으로 맞췄습니다. 찍으셔도 됩니다.",
+			"양쪽 리드, 연장선 다 조건부 맞습니다. 촬영 가능합니다.",
+			"환자분 떨림이 다시 올 수 있으니 빨리 끝내 주세요. 촬영은 가능합니다."],
+		"no": ["저항값이 비정상으로 나옵니다. 촬영 안 됩니다.", "조건이 확인 안 되는 구성입니다. 촬영 안 됩니다.",
+			"연장선이 끊어진 것 같습니다. 열 날 수 있어요. 안 됩니다.", "본체를 가슴이 아니라 배에 넣으신 분이네요. 조건 밖입니다.",
+			"머리 전용 촬영만 되는 모델인데 오늘 검사 부위가 아니네요. [머리 말고]"]},
+	"scs": {"ok": ["MRI 모드로 바꿨습니다. 찍으셔도 됩니다.",
+			"충전 꽉 찼고 리드 위치도 조건 안입니다. 촬영 가능해요.",
+			"전신 가능한 신형 모델입니다. 리모컨은 밖에 두고 들어가세요.",
+			"임피던스 정상, MRI 모드 확인 완료입니다."],
+		"no": ["리드 위치가 조건 밖입니다. 촬영 안 됩니다.", "MRI 모드가 없는 구형 모델입니다.",
+			"충전이 다 떨어져서 모드 전환이 안 됩니다. 충전하고 다시 오세요.", "시험용 임시 리드가 꽂혀 있는 상태예요. 안 됩니다.",
+			"이 구성은 머리 촬영만 됩니다. 오늘 부위는 안 됩니다. [머리 말고]"]},
+	"vns": {"ok": ["출력을 0으로 맞췄습니다. 찍으셔도 됩니다.",
+			"송수신 코일 말고 일반 코일로 찍으시면 됩니다. 촬영 가능합니다.",
+			"자석 대고 기능 멈췄습니다. 끝나면 다시 켜 드릴게요.",
+			"목 쪽 리드 상태 정상입니다. 촬영 가능해요."],
+		"no": ["이 모델은 오늘 검사 부위가 금지 구역입니다.", "리드 위치 기록이 없어서 조건 확인이 안 됩니다.",
+			"리드가 끊어졌다는 기록이 있네요. 안 됩니다.", "출력 설정을 바꿀 담당자가 오늘 없습니다. 다음에 오세요."]},
+	"pump": {"ok": ["촬영 가능합니다. 끝나면 펌프 점검만 잡아 주세요.",
+			"자석 때문에 펌프가 잠깐 멈출 수 있는데 바로 다시 돌아요. 촬영 가능합니다.",
+			"약 남은 양 충분하고 조건부 모델 맞습니다. 찍으세요.",
+			"촬영 끝나고 20분 안에 회전자 다시 도는지만 확인해 주세요."],
+		"no": ["촬영이 금지된 모델입니다.", "약이 가득 찬 상태라 오늘은 안 됩니다.",
+			"펌프 점검 날짜가 지났어요. 점검 먼저 받으셔야 합니다.", "이 모델은 시술 직후라 안정될 때까지 안 됩니다."]},
+	"shunt": {"ok": ["촬영 가능합니다. 끝나고 밸브 압력만 다시 확인하면 됩니다.",
+			"자석에 설정이 안 바뀌는 신형 프로그래밍 밸브입니다. 그냥 찍으셔도 됩니다.",
+			"압력 설정 확인했어요. 촬영 끝나면 신경외과에서 재설정만 받으세요.",
+			"3T까지 되는 밸브입니다. 촬영 가능합니다."],
+		"no": ["자석에 설정이 바뀌는 구형 밸브입니다. 재설정 장비가 없으면 안 됩니다.",
+			"재설정해 줄 담당자가 오늘 없어요. 찍으면 안 됩니다.", "밸브 모델 기록이 안 맞습니다. 확인될 때까지 안 됩니다."]},
+}
+## 콜이 필요 없는 환자에게 걸었을 때 (상황별, 2026-12-10)
+## 환복 버티기 (2026-12-12 사용자: "방사선사모드에서만 나오는 뚱뚱한 환자는 검사복 환복을 한번 버텨줘. \"부끄럽단 말야~\" 하면서")
+## 방사선사 모드 전용 캐릭터 가운데 가장 큰 체형인 61번 박태식 (누구인지는 Claude 가 체형으로 고름). 첫 환복 시도는 말풍선만, 두 번째에 갈아입음.
+const SHY_CHARS := ["61"]
+const SHY_LINE := "부끄럽단 말야~"
+
+
+## 쓸데없는 전화 (2026-12-12 사용자: "22일~24일 사이에는 쓸데없는 전화가 가끔 와서 꺼야하는 이벤트… 하루에 한번 이상… 애인인 곽소년한테서도 가끔")
+## 출근 모드 22~24일에만. 근무 중 폰이 울리며 올라오고, 폰을 눌러 끊을 때까지 촬영 버튼이 잠김. 하루 1번은 꼭, 많으면 JUNK_CALL_MAX 번.
+## 횟수·확률·발신자·문자 문장은 Claude 판단.
+const JUNK_CALL_DAYS := [22, 24]        # 첫날, 마지막 날
+const JUNK_CALL_MAX := 3
+const JUNK_CALL_MORE := 0.5             # 한 번 온 뒤 또 올 확률
+const JUNK_LOVER_CHANCE := 0.3          # 전화가 애인(곽소년)일 확률
+const JUNK_LOVER := "곽소년"
+const JUNK_CALLERS := ["저금리 대출 상담", "여론 조사", "인터넷 가입 권유", "보험 가입 안내", "중고차 딜러", "분양 사무소", "헬스장 재등록 안내",
+	"카드사 이벤트", "모르는 번호", "국제 전화", "동창 (10년 만)", "택배 (잘못 건 전화)", "휴대폰 교체 권유", "정수기 렌탈"]
+## 끊고 나면 곽소년이 보내는 문자
+const JUNK_LOVER_TEXTS := ["일하는 중이지? 미안! 이따 통화해.", "퇴근하고 떡볶이 먹자!", "끊는 속도 보니 바쁘구나. 화이팅!", "오늘 저녁은 내가 살게.",
+	"금속 조심해! 나도 조심할게.", "목소리 듣고 싶었는데. 이따 봐!", "점심은 먹었어? 굶지 말고.", "주말에 어디 갈지 생각해 놔!"]
+## 벨이 계속 울리면 환자가 하는 말
+const JUNK_NAG_LINES := ["전화 온 것 같은데요?", "안 받으세요?", "벨 소리가 좀 시끄럽네요.", "저… 전화부터 받으셔도 돼요.", "누구 전화예요?", "진동 소리에 놀랐어요."]
+
+
+static func junk_call_day(day: int) -> bool:
+	return day >= int(JUNK_CALL_DAYS[0]) and day <= int(JUNK_CALL_DAYS[1])
+
+
+static func junk_caller() -> Dictionary:
+	if randf() < JUNK_LOVER_CHANCE:
+		return {"who": JUNK_LOVER, "lover": true, "after": str(JUNK_LOVER_TEXTS[randi() % JUNK_LOVER_TEXTS.size()])}
+	return {"who": str(JUNK_CALLERS[randi() % JUNK_CALLERS.size()]), "lover": false, "after": ""}
+
+
+## 반려동물 마이크로칩 (2026-12-12 사용자: "반려견만 마이크로칩 과거력 때문에 이관하거나 장비회사 부르는")
+## 101번(강아지 수인)만. 칩은 배터리 없는 수동 RFID(ISO 11784/11785, 134.2kHz)라 MRI 뒤에도 그대로 읽히고 몸도 다치지 않지만,
+## 칩 주변은 영상이 넓게 지워져 판독이 안 됨 → 장비회사 콜: 칩 옆(경추) 검사면 불가(이관), 떨어진 부위면 가능(촬영).
+## 근거: Saito 2010 J Vet Med Sci(1.5T, 경흉부 칩 주변 척수까지 판독 불가·조직 손상은 미미), Haifley·Hecht 2012 JAVMA(53마리 MRI 뒤 전부 정상 판독).
+const MICROCHIP_CHARS := ["101"]
+const MICROCHIP := {"id": "microchip", "name": "동물등록 마이크로칩", "anchor": "back_upper", "age": [0, 2],      # 강아지 때 등록 (101번이 18살로 바뀌며 조정, 2026-12-12)
+	"line": "%d년 동물등록 내장형 마이크로칩 삽입 (어깨뼈 사이)", "model": "FDX-B 134.2kHz"}
+const MICROCHIP_NEAR := ["neck"]        # 칩 바로 옆이라 영상이 지워지는 검사 부위 (경추)
+const MICROCHIP_WHY := "장비회사 확인: 칩 옆 영상 판독 불가"
+const MICROCHIP_LINES := {
+	"ok": ["등록번호 조회됩니다. 배터리 없는 수동 칩이라 촬영 가능합니다.",
+		"칩은 어깨뼈 사이에 있고 오늘 부위랑 떨어져 있어요. 찍으셔도 됩니다.",
+		"ISO 규격 칩 맞습니다. MRI 뒤에도 번호는 그대로 읽혀요. 촬영 가능합니다.",
+		"조건부 제품이고 오늘 부위는 칩에서 멉니다. 촬영 가능합니다.",
+		"칩 자체는 문제없습니다. 끝나고 리더기로 번호만 한 번 읽어 보세요."],
+	"no": ["칩이 어깨뼈 사이에 있어요. 경추는 칩 주변이 까맣게 지워져서 판독이 안 됩니다.",
+		"촬영은 버텨도 영상이 안 나옵니다. 칩 바로 옆 부위라 진료과와 상의하세요.",
+		"오늘 부위가 하필 칩 옆이네요. 영상이 찌그러져서 못 씁니다.",
+		"경추면 칩 그림자에 척수까지 가려집니다. 다른 검사로 돌리셔야 해요."],
+}
+
+const VENDOR_NONE_LINES := {
+	"none": ["저희 쪽에 확인할 기기가 없는데요?", "그건 저희 제품이 아닙니다.", "등록된 기기가 없습니다. 카드를 다시 봐 주세요.",
+		"환자분 성함으로 조회되는 기기가 없어요.", "선생님, 이 환자분 몸에 저희 기기 없는데요…", "바쁜데 장난 전화는 좀…"],
+	"unsafe": ["카드에 MR Unsafe 라고 쓰여 있잖아요. 저희가 해 드릴 게 없습니다.", "그 모델은 단종된 구형이에요. 촬영 자체가 금지입니다.",
+		"구형 모델이라 MRI 모드가 아예 없어요. 카드 다시 보세요."],
+	"leads": ["본체 없이 리드만 남은 분이네요. 저희가 설정할 게 없습니다.", "등록된 본체가 없어요. 남은 선은 저희 소관이 아닙니다.",
+		"제거 수술 기록만 있네요. 남은 리드는 저희가 확인 못 해요."],
+	# 수동 이식물(관절·스텐트·정맥 포트 등): %s = 그 이식물 이름. 카드 유무에 따라 다른 말 (2026-12-10 사용자: 정맥 포트에 엉뚱한 대답)
+	"passive": ["%s 말씀이시죠? 전원 없는 이식물이라 저희 담당이 아닙니다. 카드 보고 판단하세요.", "%s 말씀이세요? 그건 전기 기기가 아니에요. 카드에 적힌 조건대로 하시면 됩니다.",
+		"전원도 없는 %s인데 저희한테 물으시면…", "카드에 촬영 조건 다 적혀 있을 텐데요?"],
+	"passive_nocard": ["%s 말씀이시죠? 전원 없는 이식물이라 저희 담당이 아닙니다.", "카드가 없으면 저희도 확인해 드릴 방법이 없어요. 진료과에 물어보세요.",
+		"저희 기기가 아니라서요. 카드 없는 이식물은 진료과 판단입니다."],
+	"passive_ortho": ["%s 말씀이세요? 그건 정형외과 쪽 카드 보시면 됩니다."],
+	"foreign": ["몸에 박힌 쇳조각은 저희 제품이 아닌데요…", "그건 기기가 아니라 금속 파편 같은데요. 저희 담당 아닙니다.",
+		"저희는 이식 기기 회사입니다. 파편은 진료과에 물어보세요."],
+}
+
+## 주말 한 줄 (2026-12-11 사용자: 주말엔 짧은 휴식 장면이나 한 줄 자막. 문장은 Claude 작성)
+const WEEKEND_LINES := {
+	"토": ["알람 없이 푹 잤다.", "밀린 빨래를 돌렸다.", "하루 종일 이불 밖으로 나가지 않았다.", "숙소 앞 편의점까지가 이번 주 여행이었다.",
+		"라면을 끓였다. 계란도 넣었다. 사치다.", "창밖으로 지나가는 구급차 소리에 괜히 놀랐다."],
+	"일": ["내일이 월요일이라는 게 믿기지 않는다.", "엄마한테 전화했다. 잘 지낸다고 했다.", "MRI 안전 수칙을 한 번 더 읽어 봤다.",
+		"저녁이 되자 다시 출근 생각이 났다.", "통장을 열어 봤다가 조용히 닫았다.", "주머니에 실핀이 하나 있었다. 직업병이다."],
+	"worry": ["징계 생각에 잠을 설쳤다.", "원장실 문이 꿈에 나왔다."],
+	"broke": ["통장 잔고를 몇 번이고 다시 봤다. 숫자는 그대로였다."],
+}
+
+
+## 콜이 필요 없는 환자에게 장비회사가 하는 말 (상황 + 그 환자의 수동 이식물 이름에 맞춰)
+static func vendor_none_line(p: Dictionary) -> String:
+	var ctx := str(p.get("vendor_ctx", "none"))
+	var pool: Array = []
+	if ctx == "passive":
+		var dev := str(p.get("vendor_dev", "이식물"))
+		if p.get("vendor_card", false):
+			pool = VENDOR_NONE_LINES["passive"].duplicate()
+			if str(p.get("vendor_dev_id", "")) in ["hip", "knee", "spine", "plate"]:
+				pool += VENDOR_NONE_LINES["passive_ortho"]
+		else:
+			pool = VENDOR_NONE_LINES["passive_nocard"].duplicate()
+		var line: String = pool[randi() % pool.size()]
+		return line % dev if "%s" in line else line
+	pool = VENDOR_NONE_LINES.get(ctx, VENDOR_NONE_LINES["none"])
+	return str(pool[randi() % pool.size()])
+
+
+const DENTURE_MIN_AGE := 50
+const DENTURE_CHANCE := 0.3
+const DENTURE_STAGE := 1      # 3일차부터 (2026-12-10 사용자: 1일차부터 나오던 것 수정)
 
 
 ## 검사복 속 겹쳐 입기 확률 (확정: 7~11일차 사이 시작 / 수치는 제안)
@@ -50,8 +381,27 @@ const ANCHOR_PART := {
 	"arm_upper_r": "arm", "arm_upper_l": "arm", "forearm_r": "arm", "forearm_l": "arm",
 	"wrist_r": "hand", "wrist_l": "hand", "hand_r": "hand", "hand_l": "hand",
 	"hip_r": "thigh", "hip_l": "thigh", "ankle_r": "foot", "ankle_l": "foot",
-	"thigh": "thigh", "knee": "leg", "head": "head", "spine": "back",
+	"calf_r": "leg", "calf_l": "leg", "neck_side_r": "neck", "neck_side_l": "neck",
+	"thigh": "thigh", "knee": "leg", "head": "head", "spine": "back", "body": "body", "arm_stump": "arm", "cane": "hand", "collar": "neck",
 }
+
+## 의수 (2026-12-10 사용자): 한쪽 팔이 없는 캐릭터만, 50% 넘는 확률로 끼고 옴. 반대 팔을 좌우로 뒤집은 모양 + 금속 이음새.
+## 누르면 다른 물건처럼 빠짐. 근전동 의수라 금속·전자 부품이 있어 빼고 찍어야 함. 확률 0.55 는 Claude 판단.
+const PROSTHESIS := {"id": "prosthesis", "name": "의수", "stage": 0, "layer": "outer", "anchors": ["arm_stump"],
+	"destroy": "explode", "action": "remove"}
+const PROSTHESIS_CHANCE := 0.55
+
+## 지팡이 (2026-12-10 사용자, 86번): 지팡이 그림이 있는 캐릭터만. 일반 지팡이는 강철·알루미늄이라 검사실 안으로 들이면 안 됨
+## (MR 안전 지팡이·휠체어로 바꿔 드림). 누르면 지팡이를 치우고 지팡이 없는 그림으로 바뀜. 확률 0.8 은 Claude 판단.
+const CANE := {"id": "cane", "name": "지팡이", "stage": 0, "layer": "outer", "anchors": ["cane"],
+	"destroy": "projectile", "action": "remove"}
+const CANE_CHANCE := 0.8
+
+## 금속 버클 목걸이 (2026-12-12 사용자, 101번 강아지 수인 한마루, 방사선사 모드 전용): 가죽 띠라 앞에서는 금속이 안 보이고, 뒤로 돌려야 버클이 보임.
+## 누르면 빠지고 목걸이 없는 그림으로 바뀜 (tools/collar.py). 가끔은 안 하고 옴. 이름·확률 0.8 은 Claude 판단.
+const COLLAR := {"id": "collar", "name": "금속 버클 목걸이", "stage": 0, "layer": "outer", "anchors": ["collar"],
+	"destroy": "projectile", "action": "remove"}
+const COLLAR_CHANCE := 0.8
 
 const PART_NAME := {
 	"scalp": "두피", "ear": "귀", "face": "얼굴", "eye": "눈", "mouth": "입", "neck": "목",
@@ -64,6 +414,8 @@ const PART_NAME := {
 # action: remove(빼기) / peel(떼기) / cool(찬 물수건)
 # destroy: projectile / explode / burn
 # shape: watch band ring chain pendant stud hoop glasses headband clip pin device patch disc tattoo phone lashes
+# male_rate: 남성 환자에게는 이 확률로만 통과 / female_boost: 여성 환자에게는 뽑힐 몫이 이만큼 배 (2026-12-10 사용자: 헤어집게·속눈썹은 여성에게 자주, 남성에게 드물게)
+# min_age: 이 나이부터만 나옴 (어린이에게 문신·니코틴 패치·피어싱이 붙지 않도록. Claude 판단, 사용자 확인 전)
 const ITEMS := [
 	{"id": "watch", "name": "손목시계", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "watch", "color": "#c9ced3", "destroy": "projectile", "action": "remove"},
 	{"id": "smartwatch", "name": "스마트워치", "stage": 0, "layer": "outer", "anchors": ["wrist_l", "wrist_r"], "shape": "watch", "color": "#2b2f36", "destroy": "explode", "action": "remove"},
@@ -71,35 +423,56 @@ const ITEMS := [
 	{"id": "rosary", "name": "묵주 팔찌", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "band", "color": "#9aa3ad", "destroy": "projectile", "action": "remove"},
 	{"id": "medalert", "name": "의료 경고 팔찌", "stage": 0, "layer": "outer", "anchors": ["wrist_l", "wrist_r"], "shape": "band", "color": "#d6dde2", "destroy": "projectile", "action": "remove"},
 	{"id": "ring", "name": "반지", "stage": 0, "layer": "outer", "anchors": ["hand_r", "hand_l"], "shape": "ring", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
-	{"id": "couplering", "name": "커플링", "stage": 0, "layer": "outer", "anchors": ["hand_l", "hand_r"], "shape": "ring", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
+	{"id": "couplering", "min_age": 15, "name": "커플링", "stage": 0, "layer": "outer", "anchors": ["hand_l", "hand_r"], "shape": "ring", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
 	{"id": "necklace", "name": "목걸이", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "chain", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
 	{"id": "cross", "name": "십자가 목걸이", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "pendant", "color": "#cfd5da", "destroy": "projectile", "action": "remove"},
-	{"id": "earring", "name": "귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "hoop", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
-	{"id": "earcuff", "name": "이어커프", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
+	{"id": "earring", "min_age": 13, "name": "귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "hoop", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
+	{"id": "earcuff", "min_age": 13, "name": "이어커프", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#d9dee3", "destroy": "projectile", "action": "remove"},
+	## 2026-12-10 사용자: 목 초커, 디자인 다른 안경 3종, 헤어핀 1종 추가
+	{"id": "glasses_round", "name": "둥근 금테 안경", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#e0b84a", "destroy": "projectile", "action": "remove"},
+	{"id": "glasses_horn", "name": "뿔테 안경", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#2b2f36", "destroy": "projectile", "action": "remove"},
+	{"id": "glasses_aviator", "name": "보잉 선글라스", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#c9a24a", "destroy": "projectile", "action": "remove"},
+	{"id": "choker", "min_age": 13, "male_rate": 0.12, "female_boost": 2, "name": "금속 장식 초커", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "chain", "color": "#2a2b33", "destroy": "projectile", "action": "remove"},
+	{"id": "pearlpin", "male_rate": 0.12, "female_boost": 2, "name": "진주 헤어핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_r", "hair_side_l"], "shape": "pin", "color": "#e8c35a", "destroy": "projectile", "action": "remove"},
 	{"id": "glasses", "name": "금속테 안경", "stage": 0, "layer": "outer", "anchors": ["face"], "shape": "glasses", "color": "#8c949c", "destroy": "projectile", "action": "remove"},
 	{"id": "headband", "name": "금속 머리띠", "stage": 0, "layer": "outer", "anchors": ["head_top"], "shape": "headband", "color": "#b8bec4", "destroy": "projectile", "action": "remove"},
-	{"id": "hairclaw", "name": "헤어집게", "stage": 0, "layer": "outer", "anchors": ["hair_back"], "shape": "clip", "color": "#7b6a5a", "destroy": "projectile", "action": "remove"},
-	{"id": "anklet", "name": "발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_r", "ankle_l"], "shape": "band", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
+	{"id": "hairclaw", "male_rate": 0.12, "female_boost": 2, "name": "헤어집게", "stage": 0, "layer": "outer", "anchors": ["hair_back"], "shape": "clip", "color": "#7b6a5a", "destroy": "projectile", "action": "remove"},
+	{"id": "anklet", "min_age": 13, "name": "발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_r", "ankle_l"], "shape": "band", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
+	## 디자인 추가 (2026-12-10 사용자: "발찌같은 악세서리 디자인 종류도 몇개 늘려줘"). 그림·이름은 Claude
+	{"id": "anklet_charm", "min_age": 13, "name": "하트 참 은 발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_r", "ankle_l"], "shape": "band", "color": "#cfd5da", "destroy": "projectile", "action": "remove", "male_rate": 0.25, "female_boost": 2},
+	{"id": "anklet_double", "min_age": 13, "name": "두 줄 금 발찌", "stage": 0, "layer": "outer", "anchors": ["ankle_l", "ankle_r"], "shape": "band", "color": "#e3bf4f", "destroy": "projectile", "action": "remove"},
+	{"id": "bangle", "name": "금속 뱅글", "stage": 0, "layer": "outer", "anchors": ["wrist_l", "wrist_r"], "shape": "band", "color": "#e0b84a", "destroy": "projectile", "action": "remove"},
+	{"id": "magbracelet", "min_age": 15, "name": "자석 건강 팔찌", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "band", "color": "#3c3f4a", "destroy": "projectile", "action": "remove"},
+	{"id": "earring_drop", "min_age": 13, "name": "드롭 귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#42c4ba", "destroy": "projectile", "action": "remove", "male_rate": 0.25, "female_boost": 2},
+	# 크고 화려한 귀걸이 2종 (2026-12-12 사용자 "예쁘고 큰걸로", 디자인·이름은 Claude)
+	{"id": "earring_chandelier", "min_age": 13, "name": "샹들리에 귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#eec054", "destroy": "projectile", "action": "remove", "male_rate": 0.12, "female_boost": 2},
+	{"id": "earring_heart", "min_age": 13, "name": "큰 하트 귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "stud", "color": "#f69eb4", "destroy": "projectile", "action": "remove", "male_rate": 0.12, "female_boost": 2},
 	{"id": "bobbypin", "name": "실핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_r", "hair_side_l", "hair_back"], "shape": "pin", "color": "#3a3330", "destroy": "projectile", "action": "remove"},
 	{"id": "snapclip", "name": "똑딱핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_l", "hair_side_r"], "shape": "pin", "color": "#e07a8a", "destroy": "projectile", "action": "remove"},
-	{"id": "nosepierce", "name": "코 피어싱", "stage": 1, "layer": "outer", "anchors": ["nose"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
-	{"id": "browpierce", "name": "눈썹 피어싱", "stage": 1, "layer": "outer", "anchors": ["brow"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
-	{"id": "lippierce", "name": "입술 피어싱", "stage": 1, "layer": "outer", "anchors": ["lip"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
-	{"id": "cartilage", "name": "연골 피어싱", "stage": 1, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "stud", "color": "#c7ccd1", "destroy": "projectile", "action": "remove"},
+	{"id": "nosepierce", "min_age": 15, "name": "코 피어싱", "stage": 1, "layer": "outer", "anchors": ["nose"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "browpierce", "min_age": 15, "name": "눈썹 피어싱", "stage": 1, "layer": "outer", "anchors": ["brow"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "lippierce", "min_age": 15, "name": "입술 피어싱", "stage": 1, "layer": "outer", "anchors": ["lip"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "cartilage", "min_age": 15, "name": "연골 피어싱", "stage": 1, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "stud", "color": "#c7ccd1", "destroy": "projectile", "action": "remove"},
 	{"id": "hearingaid", "name": "보청기", "stage": 1, "layer": "outer", "anchors": ["ear_back_r", "ear_back_l"], "shape": "device", "color": "#d8c3a5", "destroy": "explode", "action": "remove"},
-	{"id": "magnail", "name": "마그네틱 네일", "stage": 1, "layer": "outer", "anchors": ["hand_r", "hand_l"], "shape": "stud", "color": "#7a5ccf", "destroy": "projectile", "action": "remove"},
+	{"id": "magnail", "min_age": 13, "name": "마그네틱 네일", "stage": 1, "layer": "outer", "anchors": ["hand_r", "hand_l"], "shape": "stud", "color": "#7a5ccf", "destroy": "projectile", "action": "remove"},
 	{"id": "pocketphone", "name": "검사복 주머니 속 휴대폰", "stage": 1, "layer": "outer", "anchors": ["hip_r", "hip_l"], "shape": "phone", "color": "#22262b", "destroy": "explode", "action": "remove", "gown_only": true},
-	{"id": "navelpierce", "name": "배꼽 피어싱", "stage": 1, "layer": "under", "anchors": ["belly"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
-	{"id": "nicotine", "name": "니코틴 패치", "stage": 2, "layer": "under", "anchors": ["arm_upper_r", "arm_upper_l"], "shape": "patch", "color": "#e6d2b5", "destroy": "burn", "action": "peel"},
-	{"id": "fentanyl", "name": "진통제(펜타닐) 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "patch", "color": "#eadfcf", "destroy": "burn", "action": "peel"},
+	{"id": "navelpierce", "min_age": 15, "name": "배꼽 피어싱", "stage": 1, "layer": "under", "anchors": ["belly"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "nicotine", "min_age": 19, "name": "니코틴 패치", "stage": 2, "layer": "under", "anchors": ["arm_upper_r", "arm_upper_l"], "shape": "patch", "color": "#e6d2b5", "destroy": "burn", "action": "peel"},
+	{"id": "fentanyl", "min_age": 19, "name": "진통제(펜타닐) 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "patch", "color": "#eadfcf", "destroy": "burn", "action": "peel"},
 	{"id": "motion", "name": "멀미 패치", "stage": 2, "layer": "outer", "anchors": ["ear_back_r", "ear_back_l"], "shape": "disc", "color": "#efe4d2", "destroy": "burn", "action": "peel"},
 	{"id": "cgm", "name": "연속혈당측정기", "stage": 2, "layer": "under", "anchors": ["arm_upper_l", "arm_upper_r"], "shape": "disc", "color": "#f2f4f5", "destroy": "burn", "action": "peel"},
 	{"id": "insulinpump", "name": "인슐린 펌프", "stage": 2, "layer": "under", "anchors": ["belly"], "shape": "device", "color": "#5a6470", "destroy": "explode", "action": "peel"},
 	{"id": "ecgpad", "name": "심전도 패드", "stage": 2, "layer": "under", "anchors": ["chest"], "shape": "disc", "color": "#f4f6f7", "destroy": "burn", "action": "peel"},
-	{"id": "maglash", "name": "자석 속눈썹", "stage": 2, "layer": "outer", "anchors": ["eyes"], "shape": "lashes", "color": "#141414", "destroy": "projectile", "action": "remove"},
-	{"id": "magtherapy", "name": "자석 치료 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "disc", "color": "#c0444a", "destroy": "burn", "action": "peel"},
-	{"id": "tattoo_arm", "name": "팔의 대형 검은 문신", "stage": 2, "layer": "outer", "anchors": ["forearm_r", "forearm_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
-	{"id": "tattoo_back", "name": "등의 대형 검은 문신", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "maglash", "min_age": 15, "male_rate": 0.12, "female_boost": 2, "name": "자석 속눈썹", "stage": 2, "layer": "outer", "anchors": ["eyes"], "shape": "lashes", "color": "#141414", "destroy": "projectile", "action": "remove"},
+	{"id": "magtherapy", "min_age": 15, "name": "자석 치료 패치", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "disc", "color": "#c0444a", "destroy": "burn", "action": "peel"},
+	{"id": "tattoo_arm", "min_age": 19, "name": "팔의 대형 검은 문신", "stage": 2, "layer": "outer", "anchors": ["forearm_r", "forearm_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_back", "min_age": 19, "name": "등의 대형 검은 문신", "stage": 2, "layer": "under", "anchors": ["back_upper"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	## 문신 4종 추가 (2026-12-10 사용자: "문신 종류를 4개 더"). 짙은 검정·빨강 잉크의 산화철 안료가 열을 받는 위험
+	## 물건으로 나오는 문신은 전부 "크고 짙은" 것만. 그림에 원래 그려진 작은 문신은 조치 대상이 아님 (2026-12-10 사용자)
+	{"id": "tattoo_tribal", "min_age": 19, "name": "위팔의 짙은 트라이벌 문신", "stage": 2, "layer": "outer", "anchors": ["arm_upper_r", "arm_upper_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_swallow", "min_age": 19, "name": "가슴의 짙은 제비 문신", "stage": 2, "layer": "under", "anchors": ["chest"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_snake", "min_age": 19, "name": "종아리의 짙은 뱀 문신", "stage": 2, "layer": "outer", "anchors": ["calf_r", "calf_l"], "shape": "tattoo", "color": "#28523e", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_rose", "min_age": 19, "name": "목의 진한 빨간 장미 문신", "stage": 2, "layer": "outer", "anchors": ["neck_side_r", "neck_side_l"], "shape": "tattoo", "color": "#a82632", "destroy": "burn", "action": "cool"},
 ]
 
 
@@ -116,33 +489,34 @@ const LAYERED := [
 # ------------------------------------------------------------------ 몸속 이식물 / 숨은 위험 (차트로만 확인)
 # kind: passive(전기 없음) / active(전기) / foreign(파편) / condition(몸 상태)
 # card: 카드 확인 대상인지. refer: 카드와 무관하게 늘 협진인지.
+# age: [최소, 최대] 그 시술·사고를 겪었을 때의 나이. 차트의 연도는 이 범위 안에서만 나옵니다 (태어나기 전 수술 방지)
 const IMPLANTS := [
-	{"id": "hip", "name": "인공 고관절", "stage": 3, "kind": "passive", "anchor": "thigh", "line": "%d년 인공 고관절 치환술 (%s)", "model": "AXIS-H%d", "card": true},
-	{"id": "knee", "name": "인공 무릎 관절", "stage": 3, "kind": "passive", "anchor": "knee", "line": "%d년 인공 무릎 관절 수술 (%s)", "model": "KNEO-%d", "card": true},
-	{"id": "spine", "name": "척추 나사·막대", "stage": 3, "kind": "passive", "anchor": "spine", "line": "%d년 요추 유합술 (나사 고정)", "model": "SPN-%d", "card": true},
-	{"id": "plate", "name": "골절 금속판", "stage": 3, "kind": "passive", "anchor": "forearm_r", "line": "%d년 팔 골절 금속판 고정", "model": "PLT-%d", "card": true},
-	{"id": "stent", "name": "관상동맥 스텐트", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 심장 혈관 스텐트 시술", "model": "CORO-%d", "card": true},
-	{"id": "valve", "name": "인공 심장판막", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 심장판막 치환술", "model": "VALV-%d", "card": true},
-	{"id": "iud", "name": "구리 자궁내 장치", "stage": 3, "kind": "passive", "anchor": "belly", "line": "%d년 자궁내 장치(구리) 삽입", "model": "CU-%d", "card": true, "sex": "F"},
-	{"id": "ivcfilter", "name": "하대정맥 필터", "stage": 3, "kind": "passive", "anchor": "belly", "line": "%d년 하대정맥 필터 삽입", "model": "IVC-%d", "card": true},
-	{"id": "port", "name": "항암 정맥 포트", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 정맥 포트 삽입 (항암)", "model": "PORT-%d", "card": true},
-	{"id": "expander", "name": "자석 포트 조직 확장기", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 유방 재건 조직 확장기 삽입", "model": "EXP-%d", "card": true, "force_label": "MR Unsafe", "sex": "F"},
-	{"id": "overseas", "name": "기록 없는 해외 수술 금속", "stage": 3, "kind": "passive", "anchor": "thigh", "line": "%d년 해외에서 다리 수술 (기록 없음, 금속 들어감)", "model": "", "card": false, "refer": true},
-	{"id": "oldclip", "name": "구형 뇌동맥류 클립", "stage": 4, "kind": "passive", "anchor": "head", "line": "%d년 뇌동맥류 클립 결찰술", "model": "모델 불명", "card": true, "force_label": "확인 불가"},
-	{"id": "pacemaker", "name": "심장박동기", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 심장박동기 삽입", "model": "PM-%d", "card": true, "refer": true},
-	{"id": "icd", "name": "삽입형 제세동기", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 삽입형 제세동기(ICD) 시술", "model": "ICD-%d", "card": true, "refer": true},
-	{"id": "leads", "name": "몸속에 남은 리드선", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 박동기 제거, 리드선은 남겨둠", "model": "", "card": false, "refer": true},
-	{"id": "cochlear", "name": "인공와우", "stage": 4, "kind": "active", "anchor": "ear_r", "line": "%d년 인공와우 이식", "model": "CI-%d", "card": true, "refer": true},
-	{"id": "dbs", "name": "뇌심부자극기", "stage": 4, "kind": "active", "anchor": "head", "line": "%d년 파킨슨병 뇌심부자극술", "model": "DBS-%d", "card": true, "refer": true},
-	{"id": "scs", "name": "척수자극기", "stage": 4, "kind": "active", "anchor": "spine", "line": "%d년 척수자극기 삽입 (만성 통증)", "model": "SCS-%d", "card": true, "refer": true},
-	{"id": "vns", "name": "미주신경자극기", "stage": 4, "kind": "active", "anchor": "neck", "line": "%d년 미주신경자극기 삽입 (뇌전증)", "model": "VNS-%d", "card": true, "refer": true},
-	{"id": "pump", "name": "체내 약물 주입 펌프", "stage": 4, "kind": "active", "anchor": "belly", "line": "%d년 체내 약물 주입 펌프 이식", "model": "IDP-%d", "card": true, "refer": true},
-	{"id": "shunt", "name": "프로그래밍형 VP 션트", "stage": 4, "kind": "active", "anchor": "head", "line": "%d년 뇌수두증 션트 수술 (압력 조절형)", "model": "VPS-%d", "card": true, "refer": true},
-	{"id": "eyemetal", "name": "눈 속 금속 파편 의심", "stage": 5, "kind": "foreign", "anchor": "eyes", "line": "%d년 작업 중 눈에 쇳가루 튐, 응급실 세척", "refer": true, "job": "eye"},
-	{"id": "bullet", "name": "총상 파편", "stage": 5, "kind": "foreign", "anchor": "thigh", "line": "%d년 총상 (파편 일부 제거 못 함)", "refer": true},
-	{"id": "shrapnel", "name": "폭발 사고 파편", "stage": 5, "kind": "foreign", "anchor": "forearm_l", "line": "%d년 폭발 사고, 팔에 금속 파편", "refer": true},
-	{"id": "buckshot", "name": "산탄 파편", "stage": 5, "kind": "foreign", "anchor": "back_upper", "line": "%d년 사냥 중 산탄 사고", "refer": true},
-	{"id": "army", "name": "군 복무 중 파편상", "stage": 5, "kind": "foreign", "anchor": "thigh", "line": "%d년 군 복무 중 파편상 (다리)", "refer": true},
+	{"id": "hip", "age": [45, 99], "name": "인공 고관절", "stage": 3, "kind": "passive", "anchor": "thigh", "line": "%d년 인공 고관절 치환술 (%s)", "model": "AXIS-H%d", "card": true},
+	{"id": "knee", "age": [45, 99], "name": "인공 무릎 관절", "stage": 3, "kind": "passive", "anchor": "knee", "line": "%d년 인공 무릎 관절 수술 (%s)", "model": "KNEO-%d", "card": true},
+	{"id": "spine", "age": [30, 99], "name": "척추 나사·막대", "stage": 3, "kind": "passive", "anchor": "spine", "line": "%d년 요추 유합술 (나사 고정)", "model": "SPN-%d", "card": true},
+	{"id": "plate", "age": [6, 99], "name": "골절 금속판", "stage": 3, "kind": "passive", "anchor": "forearm_r", "line": "%d년 팔 골절 금속판 고정", "model": "PLT-%d", "card": true},
+	{"id": "stent", "age": [40, 99], "name": "관상동맥 스텐트", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 심장 혈관 스텐트 시술", "model": "CORO-%d", "card": true},
+	{"id": "valve", "age": [30, 99], "name": "인공 심장판막", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 심장판막 치환술", "model": "VALV-%d", "card": true},
+	{"id": "iud", "age": [20, 50], "name": "구리 자궁내 장치", "stage": 3, "kind": "passive", "anchor": "belly", "line": "%d년 자궁내 장치(구리) 삽입", "model": "CU-%d", "card": true, "sex": "F"},
+	{"id": "ivcfilter", "age": [30, 99], "name": "하대정맥 필터", "stage": 3, "kind": "passive", "anchor": "belly", "line": "%d년 하대정맥 필터 삽입", "model": "IVC-%d", "card": true},
+	{"id": "port", "age": [5, 99], "name": "항암 정맥 포트", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 정맥 포트 삽입 (항암)", "model": "PORT-%d", "card": true},
+	{"id": "expander", "age": [28, 99], "name": "자석 포트 조직 확장기", "stage": 3, "kind": "passive", "anchor": "chest", "line": "%d년 유방 재건 조직 확장기 삽입", "model": "EXP-%d", "card": true, "force_label": "MR Unsafe", "sex": "F"},
+	{"id": "overseas", "age": [19, 99], "name": "기록 없는 해외 수술 금속", "stage": 3, "kind": "passive", "anchor": "thigh", "line": "%d년 해외에서 다리 수술 (기록 없음, 금속 들어감)", "model": "", "card": false, "refer": true},
+	{"id": "oldclip", "age": [30, 99], "name": "구형 뇌동맥류 클립", "stage": 4, "kind": "passive", "anchor": "head", "line": "%d년 뇌동맥류 클립 결찰술", "model": "모델 불명", "card": true, "force_label": "확인 불가"},
+	{"id": "pacemaker", "age": [5, 99], "name": "심장박동기", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 심장박동기 삽입", "model": "PM-%d", "card": true, "refer": true},
+	{"id": "icd", "age": [15, 99], "name": "삽입형 제세동기", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 삽입형 제세동기(ICD) 시술", "model": "ICD-%d", "card": true, "refer": true},
+	{"id": "leads", "age": [10, 99], "name": "몸속에 남은 리드선", "stage": 4, "kind": "active", "anchor": "chest", "line": "%d년 박동기 제거, 리드선은 남겨둠", "model": "", "card": false, "refer": true},
+	{"id": "cochlear", "age": [2, 99], "name": "인공와우", "stage": 4, "kind": "active", "anchor": "ear_r", "line": "%d년 인공와우 이식", "model": "CI-%d", "card": true, "refer": true},
+	{"id": "dbs", "age": [45, 99], "name": "뇌심부자극기", "stage": 4, "kind": "active", "anchor": "head", "line": "%d년 파킨슨병 뇌심부자극술", "model": "DBS-%d", "card": true, "refer": true},
+	{"id": "scs", "age": [30, 99], "name": "척수자극기", "stage": 4, "kind": "active", "anchor": "spine", "line": "%d년 척수자극기 삽입 (만성 통증)", "model": "SCS-%d", "card": true, "refer": true},
+	{"id": "vns", "age": [6, 99], "name": "미주신경자극기", "stage": 4, "kind": "active", "anchor": "neck", "line": "%d년 미주신경자극기 삽입 (뇌전증)", "model": "VNS-%d", "card": true, "refer": true},
+	{"id": "pump", "age": [19, 99], "name": "체내 약물 주입 펌프", "stage": 4, "kind": "active", "anchor": "belly", "line": "%d년 체내 약물 주입 펌프 이식", "model": "IDP-%d", "card": true, "refer": true},
+	{"id": "shunt", "age": [1, 99], "name": "프로그래밍형 VP 션트", "stage": 4, "kind": "active", "anchor": "head", "line": "%d년 뇌수두증 션트 수술 (압력 조절형)", "model": "VPS-%d", "card": true, "refer": true},
+	{"id": "eyemetal", "age": [19, 99], "name": "눈 속 금속 파편 의심", "stage": 5, "kind": "foreign", "anchor": "eyes", "line": "%d년 작업 중 눈에 쇳가루 튐, 응급실 세척", "refer": true, "job": "eye"},
+	{"id": "bullet", "age": [19, 99], "name": "총상 파편", "stage": 5, "kind": "foreign", "anchor": "thigh", "line": "%d년 총상 (파편 일부 제거 못 함)", "refer": true},
+	{"id": "shrapnel", "age": [19, 99], "name": "폭발 사고 파편", "stage": 5, "kind": "foreign", "anchor": "forearm_l", "line": "%d년 폭발 사고, 팔에 금속 파편", "refer": true},
+	{"id": "buckshot", "age": [19, 99], "name": "산탄 파편", "stage": 5, "kind": "foreign", "anchor": "back_upper", "line": "%d년 사냥 중 산탄 사고", "refer": true},
+	{"id": "army", "age": [19, 30], "name": "군 복무 중 파편상", "stage": 5, "kind": "foreign", "anchor": "thigh", "line": "%d년 군 복무 중 파편상 (다리)", "refer": true},
 ]
 
 ## 몸 상태 위험 (19일차~). refer는 조건부: contrast 오더일 때만 등
@@ -167,6 +541,18 @@ const DECOYS := [
 	"예전에 MRI 촬영함 (문제 없었음)", "고혈압 약 복용", "당뇨 약 복용 (먹는 약)", "%d년 손목 터널 증후군 수술 (금속 없음)",
 ]
 
+## 과거력이 일어났을 때의 나이 범위 [최소, 최대]. 글에 이 낱말이 들어 있으면 적용 (없으면 3살부터 아무 때나).
+## 연도가 없는 줄은 지금 나이로 봅니다. 8살 환자에게 "제왕절개"나 "보톡스"가 적히지 않게 하는 용도.
+const DECOY_AGE := {
+	"제왕절개": [22, 44], "라식": [20, 45], "라섹": [20, 45], "쌍꺼풀": [17, 60], "사랑니": [17, 40], "치아 미백": [19, 70],
+	"스케일링": [12, 99], "레진": [6, 99], "무릎 주사": [30, 99], "디스크 주사": [25, 99], "도수 치료": [15, 99],
+	"한방 침": [15, 99], "부항": [19, 99], "치질": [25, 99], "용종": [35, 99], "보톡스": [22, 75], "필러": [22, 70],
+	"철분 주사": [12, 99], "피어싱 구멍": [15, 99], "치아 교정": [12, 40], "갑상선": [15, 99], "녹내장": [40, 99],
+	"백내장": [50, 99], "금니": [25, 99], "비중격": [17, 60], "반영구": [19, 99], "수면 내시경": [20, 99],
+	"고혈압": [35, 99], "당뇨 약": [35, 99], "손목 터널": [30, 99],
+}
+const DECOY_SEX := {"제왕절개": "F"}
+
 ## 금속처럼 들리지만 괜찮은 직업 (미끼)
 const JOBS_DECOY := ["철공소 경리", "철물점 운영", "보석 판매 직원", "고철 수집상 사무직", "자석 장난감 디자이너"]
 ## 눈 금속 이력이 따라올 수 있는 직업 (직업만으로는 촬영 가능: 제안)
@@ -177,21 +563,244 @@ const JOBS_PLAIN := [
 	"헬스 트레이너", "편의점 점장", "군인", "약사", "회계사", "웹툰 작가",
 ]
 
+## 나이에 따라 고르는 직업. [최소, 최대] 나이에만 나옴 (없는 직업은 20~67살)
+const JOB_AGE := {"대학생": [19, 29], "군인": [20, 55], "은퇴": [60, 120], "주부": [25, 120], "농부": [25, 120], "택시 기사": [25, 75], "카페 운영": [25, 75]}
+const JOBS_SENIOR := ["은퇴", "은퇴", "은퇴 (전 교사)", "은퇴 (전 공무원)", "주부", "농부", "아파트 경비원", "경로당 총무"]
+static func school_job(age: int) -> String:
+	if age < 7:
+		return "미취학"
+	if age <= 12:
+		return "초등학생 (%d학년)" % (age - 6)
+	if age <= 15:
+		return "중학생"
+	return "고등학생"
+
+
+## 어린이 환자를 잘못 눌렀을 때 (어른용 대사는 쓰지 않음)
+const TOUCH_LINES_CHILD := ["간지러워요!", "깜짝이야!", "거기 아니에요!", "하지 마세요!", "으앙!", "엄마한테 이를 거예요!", "히히, 간지러워!", "거기 배꼽이에요!", "아야야!",
+		"선생님 장난꾸러기!", "또 만지면 울 거예요!", "엄마아!"]
+const ANGRY_LINES_CHILD := ["엄마아아!", "집에 갈래요!", "선생님 미워요!", "으아앙!", "선생님 나빠요!", "엄마한테 갈래!", "다시는 안 올 거야!"]
+
 const SURNAMES := ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍", "전", "고", "문", "양"]
 const GIVEN_M := ["민준", "서준", "도윤", "예준", "시우", "하준", "지호", "준서", "건우", "현우", "우진", "선우", "정훈", "성민", "동현", "영호", "상철", "재석", "태식", "병철", "광수", "진혁", "승현", "철수"]
 const GIVEN_F := ["서연", "서윤", "지우", "하은", "민서", "지유", "윤서", "채원", "수아", "지민", "은정", "미경", "영희", "순자", "혜진", "수빈", "다은", "나연", "경자", "정숙", "유진", "소희", "보람", "아름"]
 
 const EXAMS := [
 	["뇌", "head"], ["경추", "neck"], ["요추", "spine"], ["무릎", "knee"], ["어깨", "arm"], ["복부", "belly"],
-	["골반", "thigh"], ["손목", "hand"], ["발목", "foot"], ["심장", "chest"], ["유방", "chest", "F"], ["전립선", "belly", "M"],
+	["골반", "thigh"], ["손목", "hand"], ["발목", "foot"], ["심장", "chest"], ["유방", "chest", "F", 30], ["전립선", "belly", "M", 45],
 ]
 
 # ------------------------------------------------------------------ 잘못된 터치 (확정 7개 + 제안 추가)
-const TOUCH_LINES := [
-	"어딜 만져요!", "무슨 짓이오?", "아흥!", "깜짝이야!", "변태!", "왜 이러세요?", "이러시면 곤란합니다!",
-	"간지러워요!", "거기 아니에요!", "어머나!", "제 담당 맞아요?",
+const TOUCH_LINES := ["어딜 만져요!", "무슨 짓이오?", "아흥!", "깜짝이야!", "변태!", "왜 이러세요?", "이러시면 곤란합니다!", "간지러워요!", "거기 아니에요!", "어머나!",
+		"제 담당 맞아요?", "거긴 왜요?", "아야!", "선생님?!", "손 시려요!", "에구머니!", "그만 좀 찔러요!", "아니 거기가 아니라니까요!", "어이쿠!", "놀랐잖아요!",
+		"허억!"]
+const ANGRY_LINES := ["됐어요! 다른 병원 갈래요!", "원장님 어디 계세요?!", "민원 넣을 거예요!", "두 번이나?! 안 찍어요!", "이 병원 다신 안 와요!", "제 시간 돌려주세요!",
+		"고객센터 번호 뭐예요?!", "책임자 불러요!", "됐어요, 그냥 갈게요!", "이런 대접은 처음이네요!"]
+
+# ------------------------------------------------------------------ 환자 대사 (2026-12-10 사용자: "대사도 좀 많았으면", 같은 날 "환자 대사들은 대폭!" → 3배)
+## 상황별 · 나이대별(kid <14, teen 14~19, young 20~39, mid 40~59, old 60+) · 성별(_F/_M). 문구는 Claude 작성.
+## all 은 어린이를 뺀 모두에게. 잘못 만졌을 때 어른 대사는 위 TOUCH_LINES(확정 7개 포함)에 나이대별을 더해 씀.
+const LINES := {
+	"enter": {
+		"all": ["안녕하세요.", "잘 부탁드려요.", "여기 맞죠?", "오래 걸리나요?", "추워요...", "MRI는 처음이에요.", "시끄럽다던데 진짜예요?", "예약 시간 맞게 왔죠?",
+				"결과는 언제 나와요?", "검사비 실비 되나요?", "아침부터 물 한 모금도 안 마셨어요.", "검사 전에 화장실 다녀와도 돼요?", "이 통 안에 얼마나 있어야 해요?",
+				"숨 참으라고 하면 참으면 되죠?", "폐소공포증은 없는 것 같아요… 아마도.", "접수처에서 여기로 가라던데요.", "번호표 여기 있어요.", "음악 틀어 주나요?", "잠들어도 괜찮아요?",
+				"어제 잠을 못 자서 졸려요.", "인터넷에서 찾아보니까 무섭던데요.", "의사 선생님이 꼭 찍으라고 해서요.", "오늘 사람 많네요.", "주차장 자리가 하나도 없더라고요.",
+				"가방은 어디 둬요?", "휴대폰 들고 들어가도 돼요?", "검사하다 움직이면 어떻게 돼요?", "조영제 맞는 거예요?", "아까 피 뽑고 왔어요."],
+		"kid": ["엄마는 밖에 있어요.", "이거 아파요?", "로봇 기계 보러 왔어요!", "사탕 주세요.", "안 무서워요. 진짜로요.", "주사 안 맞죠?", "안녕하세요오!", "선생님 이름이 뭐예요?",
+				"저 일곱 살이에요… 아니 여덟 살!", "기계 안에서 텔레비전 나와요?", "이따 아이스크림 먹으러 가요.", "아빠가 용감하면 장난감 사 준대요.", "저 어제 이빨 빠졌어요!",
+				"여기 우주선이에요?", "안 움직이면 상 줘요?", "공룡 그림 그려 왔어요.", "무서우면 손 잡아 줘요?", "학교 안 가서 좋아요!", "선생님 옷 멋있어요.",
+				"엄마가 착하게 있으래요.", "저 숫자 백까지 셀 수 있어요."],
+		"teen": ["아 빨리 끝내 주세요.", "폰 써도 돼요?", "학교 빠지고 왔어요.", "엄마가 꼭 찍으래요.", "...안녕하세요.", "이거 몇 분 걸려요? 학원 가야 돼서.",
+				"친구들한테 MRI 찍었다고 자랑해야지.", "이어폰 끼고 있어도 돼요?", "아 졸려…", "엄마는 왜 안 들어와요?", "축구하다 삐었어요.", "시험 기간인데 하필…",
+				"사진 나오면 보여 줘요?", "저 이런 거 처음이에요.", "그냥 빨리 해 주세요."],
+		"young": ["점심시간에 잠깐 나왔어요.", "회사에 반차 냈어요.", "에어컨 너무 세요.", "주차 30분 무료죠?", "택시 타고 급하게 왔어요.", "월차 쓰고 왔으니까 오래 걸려도 돼요.",
+				"건강검진 패키지에 들어 있대요.", "어젯밤에 검색하다 겁먹었어요.", "필라테스하다 허리를 삐끗했어요.", "출근 전에 끝날까요?", "지난주에 예약 잡았던 사람이에요.",
+				"주말 진료라 다행이에요."],
+		"young_M": ["빨리 좀 부탁드립니다.", "운동하다 다쳤어요.", "회사에서 전화 오면 어떡하죠?", "헬스하다 어깨가 나갔어요.", "군대에서 MRI 찍어 봤어요.", "여자친구가 꼭 가 보래서요.",
+				"회의 들어가야 해서 서둘러 주세요.", "등산하다 무릎이 좀…", "괜찮은 거 확인만 하고 갈게요."],
+		"young_F": ["사진 찍는 거죠?", "화장 안 지워도 되죠?", "친구가 밖에서 기다려요.", "렌즈 끼고 왔는데 괜찮아요?", "머리끈은 빼야 하죠?", "친구가 MRI 시끄럽다고 겁줬어요.",
+				"점심 약속 있어서 빨리요!", "향수 뿌리고 왔는데 괜찮죠?", "요가 끝나고 바로 왔어요."],
+		"mid": ["아이고, 허리야.", "요즘 여기저기 쑤셔요.", "건강검진에서 다시 찍으래요.", "보험 처리 되죠?", "건강검진 결과지 들고 왔어요.", "어깨가 안 올라가요.",
+				"두통이 한 달째예요.", "계단 내려갈 때 무릎이 시큰해요.", "애들이 꼭 찍어 보래서요.", "작년보다 더 아픈 것 같아요.", "검사비가 얼마나 나올라나.",
+				"이 나이 되니 병원이 단골이네요."],
+		"mid_M": ["회사에서 잠깐 나왔습니다.", "담배 끊으라는 소리는 그만 듣고 싶네요.", "골프 치다 허리를 삐끗했어요.", "회식 다음 날이라 좀 그렇네요.", "아내가 가 보라고 등 떠밀었어요.",
+				"점심시간 끝나기 전에 가야 합니다."],
+		"mid_F": ["아이고 선생님, 젊으시네.", "우리 애 또래 같으시네요.", "애들 학원 데리러 가야 해서요.", "남편은 주차하고 온대요.", "갱년기라 그런지 여기저기 아파요.",
+				"애들 학교 보내고 바로 왔어요.", "시장 보고 가야 하는데…", "어머, 기계가 생각보다 크네요.", "선생님 피부 좋으시다."],
+		"old": ["어이구, 여기가 그 통 속에 들어가는 데여?", "귀가 잘 안 들려요. 크게 말해 줘요.", "우리 손주가 데려다줬어.", "젊은 양반, 잘 부탁혀.", "아침도 굶고 왔어.",
+				"지난번에도 찍었는디 또 찍어?", "허리 굽은 거 펴서 누워야 혀?", "내가 오늘 세 번째 병원이여.", "약봉지 다 들고 왔어.", "보청기 껴야 들리는디…",
+				"아들이 바빠서 혼자 왔어.", "버스 타고 한 시간 걸렸어.", "아이고 다리야, 의자 좀 줘.", "이게 그 자석 통이여?", "이 기계 비싸겄네.", "찍으면 아픈 데가 다 보여?",
+				"점심때까지 끝나겄지?", "내 이름 불렀어? 잘 안 들려서."],
+		"old_M": ["허허, 요즘 병원은 번쩍번쩍하구먼.", "군대에서 다친 무릎이 또 말썽이여.", "허허, 이 나이에 겁날 게 뭐 있어.", "왕년엔 내가 쌀가마도 번쩍 들었어.", "할멈이 밖에서 기다려.",
+				"경로당에서 다들 여기 좋다더라."],
+		"old_F": ["아이고 춥다, 춥다.", "우리 영감도 여기서 찍었어.", "우리 며느리가 예약해 줬어.", "손주 사진 볼텨?", "할아버지는 집에서 기다려.", "아이고, 여기는 왜 이리 밝디야."],
+	},
+	"change": {
+		"all": ["옷 갈아입으니 좀 춥네요.", "이 옷 뒤가 좀 허전한데요?", "사이즈가 좀 크네요.", "이거 입으니까 진짜 환자 같네요.", "끈이 어디 있는지 모르겠어요.",
+				"앞으로 여미는 거 맞죠?", "이거 입고 나가면 다 보이는 거 아니에요?", "옷이 좀 얇네요.", "갈아입은 옷은 어디 둬요?", "양말도 벗어요?", "생각보다 편하네요.",
+				"아, 거울 없나요?"],
+		"kid": ["우와, 잠옷 같아요!", "이 옷 헐렁해요!", "슈퍼히어로 망토 같아요!", "이거 공주 드레스 같아요!", "우주복이에요?", "소매가 손을 다 덮어요!", "빙글빙글 돌면 펄럭여요!",
+				"이거 집에 가져가도 돼요?", "나 의사 선생님 같아요!"],
+		"teen": ["이거 사진 찍으면 안 돼요.", "옷 진짜 별로다...", "완전 환자복이네…", "친구들이 보면 놀리겠다.", "이거 너무 커요.", "빨리 찍고 갈아입을래요."],
+		"young": ["이런 옷 어디서 파나요? 편하네요.", "끈 이렇게 묶는 거 맞아요?", "회사 사람들이 보면 안 되는데.", "끈이 왜 이렇게 많아요?", "이거 거꾸로 입은 거 아니죠?",
+				"생각보다 시원하네요."],
+		"mid": ["아이고, 끈 묶기도 힘드네.", "배가 좀 나왔죠? 하하.", "옛날 환자복보다 낫네.", "허리끈이 좀 짧은데요?", "아이고, 단추 없는 게 편하구먼.",
+				"이거 사이즈 하나 큰 거 없어요?"],
+		"old": ["이 나이에 이런 옷을 다 입어 보네.", "단추가 어딨어? 끈이여?", "젊은이, 이거 앞이 앞이여 뒤가 앞이여?", "이걸 우째 입는 거여?", "등짝이 시원허네.",
+				"옷이 이리 가벼워서 감기 걸리겄어.", "젊은이가 끈 좀 묶어 줘.", "내 옷은 잃어버리면 안 되여.", "이 옷 입으니 입원한 것 같구먼."],
+	},
+	"item": {
+		"all": ["아, 그것도 빼야 해요?", "깜빡했네요.", "잃어버리면 안 돼요!", "그거 비싼 거예요.", "잘 보관해 주세요.", "그런 게 붙어 있었네?", "그거 매일 하는 거라 잊어버렸어요.",
+				"아, 그게 금속이에요?", "그건 몸에 붙어 있는 줄도 몰랐네요.", "꼭 돌려주셔야 해요.", "이따 제가 직접 챙길게요.", "그거 빼면 허전한데.", "어휴, 그걸 하고 왔네.",
+				"그거 행운의 물건인데요.", "다른 것도 빼야 해요?", "주머니에 넣어 둔 줄 알았는데.", "그거 떨어뜨리지 마세요!", "선생님 눈썰미 좋으시네요."],
+		"kid": ["그거 내 보물인데!", "돌려주는 거죠?", "엄마가 사 준 거예요!", "그거 반짝이 스티커예요!", "그거 친구랑 똑같은 거예요.", "잃어버리면 울 거예요.",
+				"그거 할머니가 사 줬어요.", "다시 붙여 줘요!", "그거 마법 반지예요."],
+		"teen": ["그거 한정판이에요!", "아 그거 빼면 안 예쁜데...", "그거 빼면 사진 이상하게 나와요.", "아 그거 빼기 귀찮은데.", "엄마한테 비밀이에요.", "조심히 다뤄 주세요, 진짜로."],
+		"young_F": ["그거 남자친구가 준 거예요.", "네일 받은 지 이틀 됐는데...", "그거 어제 산 거예요.", "속눈썹까지요? 진짜요?", "그 핀 없으면 머리 다 풀리는데…",
+				"귀걸이 한쪽 잃어버리면 안 돼요."],
+		"young_M": ["그거 커플 거예요. 조심히요.", "아, 그것도요? 몰랐네.", "그거 시계 비싼 거예요.", "아, 그건 습관이라.", "운동용 밴드인데 그것도요?", "몰랐어요, 죄송합니다."],
+		"mid": ["아이고, 그걸 몰랐네.", "그거 결혼할 때 받은 거예요.", "그거 우리 애가 선물한 거예요.", "돋보기 안경 없으면 안 보이는데.", "그거 오래 차서 잘 안 빠져요.",
+				"아이고, 깜빡깜빡하네."],
+		"old": ["그거 우리 영감이 준 거여.", "그게 쇠붙이였어?", "아이고, 눈이 어두워서 몰랐네.", "그거 30년 낀 거여.", "그거 없으면 허전혀.", "그게 몸에 붙어 있었어?",
+				"그거 금이여, 조심혀.", "아이고, 내 정신 좀 봐.", "잘 챙겨 줘, 우리 손주가 준 거여."],
+	},
+	# 문신에 찬 물수건 조치할 때 (2026-12-10 사용자: 물건 뺄 때 대사가 나와서 이상함)
+	"cool": {
+		"all": ["앗, 차가워!", "오, 시원하네요.", "문신도 문제가 돼요?", "이거 데워진다고요? 처음 알았네.", "차가운 거 대고 찍는 거예요?",
+				"으, 차갑다…", "이거 지워지는 건 아니죠?", "이거 몇 년 된 건데 괜찮아요?", "물수건이 생각보다 차갑네요.", "문신한 데 뜨거워지면 말할게요.",
+				"찜질하는 것 같고 좋네요.", "이거 제 첫 문신인데요.", "타투이스트가 이런 말은 안 해 줬는데.", "시원해서 잠 오겠다."],
+		"kid": ["으앙, 차가워!", "이거 스티커인데요?"],
+		"teen": ["헐, 차가워요!", "이거 엄마한테 말하면 안 돼요."],
+		"young_F": ["이거 레터링 지워지면 안 돼요.", "차가워서 소름 돋았어요."],
+		"young_M": ["오, 시원하다.", "이거 친구들이랑 맞춘 건데."],
+		"mid": ["젊을 때 한 건데, 이게 말썽이네.", "아이고, 시원하다."],
+		"old": ["아이고 차가워라.", "젊을 때 객기로 한 거여.", "시원해서 좋구먼."],
+	},
+	"wrong": {
+		"teen": ["아 진짜 뭐예요!", "신고할 거예요!", "헐, 뭐 하세요?", "선생님 지금 장난해요?", "거기 아니라니까요!", "아, 진짜 깜짝 놀랐잖아요."],
+		"young": ["선 넘으시네요.", "지금 뭐 하시는 거예요?", "그만 좀 하세요.", "제대로 보고 하세요!", "아까부터 왜 그러세요?", "거긴 아무것도 없어요!"],
+		"mid": ["이 양반이 어딜!", "허허, 거긴 아니오.", "이보세요, 정신 차려요!", "어허, 이게 무슨 짓이요?", "허허, 손이 왜 그리 가요?", "그쪽 아니에요, 선생님."],
+		"old": ["어이구 망측해라!", "젊은 사람이 왜 이랴!", "에구머니!", "아이고 이 사람아!", "어디를 짚는 거여!", "늙은이 놀리는 거여?", "에헤이, 거긴 아니여!", "망측혀라!",
+				"간지러워 죽겄네!"],
+	},
+	"angry": {
+		"teen": ["엄마한테 다 말할 거예요!", "다시는 안 와요!", "이런 병원 처음 봐요!"],
+		"young": ["리뷰에 다 쓸 거예요!", "본사에 민원 넣을게요.", "시간 버렸네요, 진짜."],
+		"old": ["에잉, 다른 병원 갈란다!", "내가 이 나이에 이런 꼴을!", "내 아들 부를 거여!", "고얀 사람 같으니라고!", "에잉, 세상이 말세여!", "내가 살다 살다 별꼴을 다 보네!"],
+		"mid": ["책임자 나오라 그래요!", "다시는 안 옵니다!", "이게 병원이야?"],
+	},
+	"refer": {
+		"all": ["네? 다른 과로 가라고요?", "또 기다려야 해요?", "그럼 오늘 못 찍어요?", "아까 접수할 때 말해 주지...", "알겠어요. 어디로 가면 돼요?",
+				"다른 과요? 오늘 하루 다 가겠네.", "그럼 예약 다시 잡아야 해요?", "제가 뭐 잘못했나요?", "위험한 거예요?", "검사비는 환불되죠?", "의사 선생님이 그러라고 하셨어요?",
+				"알았어요, 안전한 게 먼저죠.", "그 과는 몇 층이에요?", "이것 때문에 휴가 썼는데…", "그럼 거기 가서 뭐라고 하면 돼요?"],
+		"kid": ["그럼 집에 가요?", "야호, 끝났다!", "엄마한테 가면 돼요?", "그럼 사진 안 찍어요?", "다른 방에도 로봇 있어요?", "에이, 기계 타 보고 싶었는데."],
+		"old": ["어디로 가라고? 2층?", "아이고, 또 걸어가야 혀?", "또 딴 데로 가라고? 아이고 다리야.", "젊은이, 같이 좀 가 줘.", "내가 뭐 큰 병이여?", "거기 엘리베이터 있어?"],
+		"teen": ["아 그럼 학원 늦는데.", "헐, 그냥 집 가도 돼요?"],
+		"mid": ["회사에 뭐라고 하지…", "다음에 또 와야 해요?"],
+	},
+	"idle": {
+		"all": ["저기요...?", "아직이에요?", "다리 아파요.", "저 뭐 하면 돼요?", "선생님, 저 잊으신 거 아니죠?", "여기 계속 서 있어요?", "추운데 언제 해요?",
+				"저 다음 사람한테 밀린 거예요?", "뭐 기다리는 중이에요?", "하품 나오네요…", "시간 꽤 됐는데요.", "저 여기 있어요!"],
+		"kid": ["심심해요!", "언제 끝나요?", "엄마 보고 싶어요.", "선생님, 놀아 줘요!", "나 노래 불러도 돼요?", "다리가 저려요!", "하나, 둘, 셋… 백까지 셀까요?", "졸려요…"],
+		"old": ["젊은 양반, 아직이여?", "아이고, 앉아 있으면 안 되나?", "내가 여기 온 거 잊어버린 겨?", "아이고, 서 있기 힘들어.", "점심 먹을 시간 지나겄네.",
+				"젊은 양반, 나 여기 있소!"],
+		"teen": ["아 언제 해요…", "폰 보면 안 돼요?", "그냥 갈까…"],
+		"mid": ["아직 멀었어요?", "다른 일 보러 가도 돼요?", "허리가 아파서 오래는 못 서 있어요."],
+	},
+	## 단골 (2026-12-11 사용자): 두 번째 방문부터 들어오며 하는 말. revisit = 다른 날 또 옴, revisit_today = 같은 날 또 옴. 문장은 Claude 작성
+	"revisit": {
+		"all": ["또 왔어요~", "저 기억하시죠?", "지난번엔 감사했어요.", "오늘도 잘 부탁드려요.", "이번엔 다른 데가 아파서요.", "저 단골 됐네요.", "또 뵙네요, 선생님.",
+				"이제 순서는 다 외웠어요.", "의사 선생님이 또 찍으래요.", "지난번 결과가 애매하대요.", "이 병원 MRI만 몇 번째인지 모르겠어요.", "오늘은 금방 끝나죠?",
+				"지난번 그 자리 그대로네요.", "또 저예요."],
+		"kid": ["선생님 또 만났다!", "저 또 왔어요! 이번에도 안 울 거예요.", "우주선 또 타러 왔어요!", "저번에 저 용감했죠?", "오늘도 가만히 있으면 상 줘요?"],
+		"teen": ["...또 왔어요.", "아 또 찍어요? 진짜요?", "저번에 그 선생님이네.", "이번엔 진짜 마지막이죠?"],
+		"young": ["회사에 또 반차 냈어요.", "여기 포인트 적립은 안 되나요?", "이쯤 되면 정기권 끊어야겠어요."],
+		"mid": ["자주 뵙네요, 선생님.", "올 때마다 주차가 전쟁이에요.", "병원비 영수증만 한 뭉치예요."],
+		"old": ["아이고, 또 왔네 또 왔어.", "선상님, 나 기억하지?", "병원이 이제 경로당이여.", "그 통에 또 들어가야 혀?", "올 때마다 고생이 많소."],
+	},
+	"revisit_today": {
+		"all": ["아까 왔던 사람이에요. 다른 부위도 찍으래요.", "또 저예요. 오더가 하나 더 났대요.", "오늘만 두 번째네요.", "아까 뺀 거, 다시 다 하고 왔네요… 죄송해요.",
+				"수납하고 왔더니 한 번 더 찍으라네요.", "아까 그 사람 맞아요."],
+		"kid": ["아까 봤죠! 또 왔어요!", "한 번 더 타도 된대요!"],
+		"old": ["아까 찍은 걸로는 모자란다네.", "또 오라 해서 또 왔소."],
+	},
+}
+
+
+static func age_group(age: int) -> String:
+	if age < 14:
+		return "kid"
+	if age < 20:
+		return "teen"
+	if age < 40:
+		return "young"
+	if age < 60:
+		return "mid"
+	return "old"
+
+
+## 그 환자에게 어울리는 대사 하나 (없으면 "")
+## 캐릭터 전용 대사 (2026-12-12 사용자: "캐릭터들 전용 상황별 대사들도 3개씩 더"): 캐릭터마다 상황 7가지 × 3줄.
+## 원고 tools/char_lines/*.txt → tools/build_char_lines.py → scripts/data/char_lines.json. 문장·인물 설정은 Claude 작성.
+## 전용 대사가 있는 상황이면 CHAR_LINE_CHANCE 확률로 전용 대사, 아니면 아래 공통 대사에서 뽑음 (비율은 Claude 판단).
+const CHAR_LINES_PATH := "res://scripts/data/char_lines.json"
+const CHAR_LINE_CHANCE := 0.5
+static var _char_lines := {}
+static var _char_lines_loaded := false
+
+
+## 전용 대사 속 인물 설정에 맞춘 차트 직업 (없으면 ""). 금속 직업·미끼 직업이 뽑힌 방문(p.job_gimmick)엔 쓰지 않고, 그때는 전용 대사도 쉼.
+static func char_job(char_tag: String) -> String:
+	char_lines(char_tag, "enter")
+	return str(_char_lines.get(char_tag.get_slice("_", 0), {}).get("job", ""))
+
+
+static func char_lines(char_tag: String, kind: String) -> Array:
+	if not _char_lines_loaded:
+		_char_lines_loaded = true
+		var f := FileAccess.open(CHAR_LINES_PATH, FileAccess.READ)
+		if f != null:
+			var parsed = JSON.parse_string(f.get_as_text())
+			if parsed is Dictionary:
+				_char_lines = parsed
+	var own: Dictionary = _char_lines.get(char_tag.get_slice("_", 0), {})
+	return own.get(kind, [])
+
+
+static func line_for(kind: String, p: Dictionary) -> String:
+	var own := char_lines(str(p.get("char", "")), kind)
+	# 특수 캐릭터(수인·요정·로봇…)는 공통 대사가 안 어울려서 전용 대사만
+	if not own.is_empty() and not p.get("job_gimmick", false) and (randf() < CHAR_LINE_CHANCE or is_special(str(p.get("char", "")))):
+		return str(own[randi() % own.size()])
+	var t: Dictionary = LINES.get(kind, {})
+	var g := age_group(int(p.get("age", 30)))
+	var pool: Array = []
+	if g != "kid":
+		pool += t.get("all", [])
+		if kind == "wrong":
+			pool += TOUCH_LINES
+		elif kind == "angry":
+			pool += ANGRY_LINES
+	elif kind == "wrong":
+		pool += TOUCH_LINES_CHILD
+	elif kind == "angry":
+		pool += ANGRY_LINES_CHILD
+	pool += t.get(g, [])
+	pool += t.get(g + "_" + str(p.get("sex", "F")), [])
+	if pool.is_empty():
+		return ""
+	return str(pool[randi() % pool.size()])
+
+
+## 이상한 캐릭터에게 검사복을 입히려 할 때 (거부)
+const WEIRD_REFUSE := [
+	"그 옷은 입지 않아.",
+	"벗기려 들지 마. 넌 아직 볼 준비가 안 됐어.",
+	"내 차림이 규칙에 안 맞나? 그럼 규칙을 의심해 봐.",
+	"거절하지. 넌 순서만 따르는군.",
+	"손 치워. 이건 네가 다룰 수 있는 문제가 아니야.",
 ]
-const ANGRY_LINES := ["됐어요! 다른 병원 갈래요!", "원장님 어디 계세요?!", "민원 넣을 거예요!", "두 번이나?! 안 찍어요!"]
 
 const WEIRD_LINES := [
 	"넌 너무 고정관념이 강해. 그래서 제대로 된 것을 보지 못하고, 판단하지 못하고 있지.",
@@ -203,22 +812,23 @@ const WEIRD_LINES := [
 # ------------------------------------------------------------------ 아침 브리핑 (강화일, 내용은 제안)
 const BRIEFINGS := {
 	1: {"who": "사수 선배 방사선사", "title": "첫 출근", "line": "이 자석은 꺼지는 날이 없어. 밤에도, 주말에도. 그러니까 문 넘는 건 전부 의심해.",
-		"points": ["상의나 하의를 한 번 눌러 검사복으로 갈아입히기. 갈아입혀야 찍을 수 있어요", "A/D로 돌리고 휠로 확대, W/S로 위아래. 금속은 눌러서 빼기", "트레이의 돋보기를 끌어다 대면 검사복 속이 보여요. 다 쓰면 트레이 근처에 두면 제자리로", "다 됐으면 [촬영], 혼자 판단 못 하겠으면 [진료과로 이관]으로 처방한 진료과에 확인 넘기기", "엉뚱한 곳을 누르면 급여 패널티. 두 번이면 환자가 화나서 나갑니다"]},
+		"points": ["환자를 빠르게 두 번 누르면 검사복으로 갈아입혀요. 일상복 그대로 넣으면 통째로 박살납니다", "A/D나 옆으로 끌어서 돌리고, 휠(두 손가락)로 확대. 확대했을 땐 W/S로 위아래 이동. 금속은 눌러서 빼기", "트레이의 돋보기를 끌어다 대면 검사복 속이 보여요. 다 쓰면 트레이 근처에 두면 제자리로", "다 됐으면 보드판 아래 [촬영]. 어두운 버튼은 아직 쓸 일이 없는 버튼이에요", "엉뚱한 곳을 누르면 급여 패널티. 두 번이면 환자가 화나서 나갑니다"]},
 	3: {"who": "사수 선배 방사선사", "title": "환복으로 안 사라지는 것", "line": "옷 갈아입었다고 끝 아니야. 머리 속, 귀 뒤, 입. 그리고 검사복 안쪽. 첫날 준 돋보기, 오늘부터 진짜 쓸 일 생길 거야.",
-		"points": ["실핀, 피어싱, 보청기는 확대해서 찾기", "검사복 안쪽은 돋보기로: 렌즈를 댄 채 왼쪽 클릭으로 안쪽 물건 제거", "검사복 주머니와 배꼽도 꼭 확인하기"]},
+		"points": ["실핀, 피어싱, 보청기는 확대해서 찾기", "50대 이상 환자의 입이 자꾸 꾸물거리면 틀니. 입가를 눌러 빼기", "검사복 안쪽은 돋보기로: 렌즈를 댄 채 왼쪽 클릭으로 안쪽 물건 제거", "검사복 주머니와 배꼽도 꼭 확인하기"]},
 	5: {"who": "접수 문진 간호사", "title": "문진표와 피부에 붙은 것", "line": "환자분이 '없어요' 체크해도 믿지 마세요. 팔 걷어 보면 꼭 하나씩 붙어 있어요.",
-		"points": ["보드판에 문진표가 추가됩니다", "약물 패치, 혈당측정기, 심전도 패드는 눌러서 떼기", "큰 검은 문신은 눌러서 찬 물수건 조치", "반영구 눈썹·아이라인은 조치하지 않아도 됩니다"]},
-	7: {"who": "영상의학과 전문의", "title": "몸속 이식물과 안전 라벨", "line": "찍을지 말지 최종 책임은 내가 져. 근데 카드 확인은 네 손이야. 금속이라고 다 돌려보내면 그것도 사고고.",
-		"points": ["보드판에 이식물 카드가 추가됩니다", "MR Safe / MR Conditional 이면 촬영", "MR Unsafe, 확인 불가, 카드 없음이면 이관", "이제 검사복 안에 옷을 겹쳐 입고 오는 환자가 있습니다"]},
-	11: {"who": "심장기기 간호사와 의학물리학자", "title": "전기로 움직이는 이식기기", "line": "박동기, 인공와우, 자극기. 카드에 Conditional이라 써 있어도 우리 확인 없이 찍으면 안 돼요.",
-		"points": ["전기로 움직이는 이식기기는 카드와 상관없이 늘 이관", "구형 뇌동맥류 클립, 모델 불명도 이관", "그 외 전기 없는 이식물은 지금처럼 카드로 판단"]},
+		"points": ["보드판에 문진표가 추가됩니다", "약물 패치, 혈당측정기, 심전도 패드는 눌러서 떼기", "크고 짙은 문신(금속 성분 안료가 많은 것)만 눌러서 찬 물수건 조치. 작거나 옅은 문신은 그대로 둬도 됩니다. 검사복 속은 돋보기로", "반영구 눈썹·아이라인은 조치하지 않아도 됩니다"]},
+	9: {"who": "영상의학과 전문의", "title": "몸속 이식물과 안전 라벨", "line": "찍을지 말지 최종 책임은 내가 져. 근데 카드 확인은 네 손이야. 금속이라고 다 돌려보내면 그것도 사고고.",
+		"points": ["보드판에 이식물 카드가 추가되고, [진료과로 이관] 버튼이 켜집니다", "MR Safe / MR Conditional 이면 촬영", "MR Unsafe, 확인 불가, 카드 없음이면 이관"]},
+	11: {"who": "심장기기 간호사와 의학물리학자", "title": "전기로 움직이는 이식기기", "line": "박동기, 인공와우, 자극기. 카드에 Conditional이라 써 있어도 조건이 맞는지는 만든 회사만 알아요. 전화 한 통이면 됩니다.",
+		"points": ["[장비회사 콜] 버튼이 켜집니다. 전기로 움직이는 이식기기 카드가 MR Conditional이면 콜로 확인", "된다고 하면 촬영, 안 된다고 하면 이관. 콜 없이 촬영하거나 이관하면 패널티", "카드가 없거나 MR Unsafe, 리드선만 남은 경우는 콜 없이 이관", "구형 뇌동맥류 클립, 모델 불명도 이관. 전기 없는 이식물은 지금처럼 카드로 판단"]},
 	15: {"who": "MR 안전 책임자", "title": "숨은 과거력", "line": "직업 칸 한 줄이 제일 무서워. 용접, 연마, 군대. 그런데 직업만으로는 안 돌려보내. '눈에 튄 적' 있으면 그때야.",
 		"points": ["눈에 쇳가루가 튄 적 있으면 이관", "총상, 폭발, 산탄 파편이 남아 있으면 이관", "용접공이어도 눈 이력이 없으면 촬영", "무해한 과거력이 아주 많이 섞입니다. 끝까지 읽기"]},
-	19: {"who": "영상의학과 전문의와 조영제 담당 간호사", "title": "조영제, 임신, 폐소공포증", "line": "오더지에 '조영'이 있으면 결과지부터. 숫자 하나 보는 데 3초면 돼.",
+	17: {"who": "영상의학과 전문의와 조영제 담당 간호사", "title": "조영제, 임신, 폐소공포증", "line": "오더지에 '조영'이 있으면 결과지부터. 숫자 하나 보는 데 3초면 돼.",
 		"points": ["보드판에 결과지가 추가됩니다", "조영 검사인데 eGFR 30 미만, 투석, 조영제 아나필락시스면 이관", "임신 중이거나 임신 가능성 모름이면 이관 (수유 중은 촬영)", "진정이 필요한 심한 폐소공포증은 이관"]},
-	23: {"who": "병원 안전관리팀장", "title": "더 많이, 더 깊이", "line": "사고는 방심한 날 나. 오늘부터 한 사람한테 붙어 오는 게 더 많아질 거야.",
-		"points": ["환자 한 명이 가진 물건과 과거력이 늘어납니다", "보호자·장비 검사는 다음 업데이트에서 열립니다"]},
-	27: {"who": "병원장 (실적 회의)", "title": "서류를 의심하기", "line": "자격증도 AI로 따는 세상이야. 서류라고 다 진짜겠어? 실적은 사고 안 낸 사람 거야.",
+	22: {"who": "병원 안전관리팀장", "title": "더 많이, 더 깊이", "line": "사고는 방심한 날 나. 붙어 오는 게 많은 환자도 있고, 요새는 스팸 전화까지 극성이야.",
+		"points": ["환자 한 명이 가진 물건이 많으면 5개까지 늘 수 있습니다", "24일까지는 근무 중에 쓸데없는 전화가 옵니다. 폰을 눌러 끊어야 촬영 버튼이 다시 켜져요",
+			"보호자·장비 검사는 다음 업데이트에서 열립니다"]},
+	25: {"who": "병원장 (실적 회의)", "title": "서류를 의심하기", "line": "자격증도 AI로 따는 세상이야. 서류라고 다 진짜겠어? 실적은 사고 안 낸 사람 거야.",
 		"points": ["이식물 카드의 이름, 생년월일, 모델명을 차트와 대조", "하나라도 안 맞거나 위조 표시가 있으면 카드가 없는 것으로 봅니다", "카드가 무효면 전기 없는 이식물도 이관"]},
 	31: {"who": "인사팀", "title": "마지막 근무", "line": "오늘이 마지막 근무일입니다. 평소처럼 하시면 됩니다. 평소처럼요.",
 		"points": ["끝나면 급여명세서와 함께 근무 평가가 나옵니다"]},
@@ -227,91 +837,95 @@ const BRIEFINGS := {
 # ------------------------------------------------------------------ 가이드 매뉴얼 (출근일 기준 해금)
 ## 방사선사 모드 첫 판 안내: 조작법이 아니라 이 모드가 어떤 모드인지만 (2026-12-06 사용자)
 const RADIO_GUIDE := {"who": "영상의학과 실장", "title": "실적만 봅니다", "line": "여기선 며칠 버텼는지 아무도 안 물어봐. 얼마 벌었는지만 남아.",
-	"points": ["처음부터 모든 기믹이 열린 31일차 난이도", "랭킹은 모은 월급으로만 매겨집니다", "일시 정지 중에도 시간이 흐르고, 저장은 없습니다", "징계 1회 또는 불필요 이관 3회면 그대로 끝"]}
+	"points": ["처음부터 모든 기믹이 열린 31일차 난이도", "랭킹은 모은 월급으로만 매겨집니다", "일시 정지 중에도 시간이 흐르고, 저장은 없습니다", "징계 1회 또는 불필요 이관 3회면 그대로 끝", "5일마다 보수교육비 50만 원. 내고 나서 0원 이하면 그대로 끝"]}
 
 const MANUAL := [
 	{"stage": 0, "title": "보이는 금속", "where": "손목, 손가락, 목, 귀, 얼굴, 머리, 발목", "how": "눌러서 뺍니다. 돌려 보고(A/D) 확대해서(휠) 찾기", "miss": "자석에 끌려가 그 부위가 뜯겨 나감"},
-	{"stage": 0, "title": "검사복 환복", "where": "상의나 하의", "how": "한 번 누르면 검사복으로 갈아입힘. 환복 전에는 촬영 불가", "miss": "-"},
+	{"stage": 0, "title": "검사복 환복", "where": "환자 몸", "how": "빠르게 두 번 누르면(더블클릭·두 번 터치) 검사복으로 갈아입힘", "miss": "일상복 그대로 촬영하면 전신이 박살남"},
 	{"stage": 0, "title": "잘못된 터치", "where": "물건이 없는 몸, 검사복", "how": "누르지 않기. 1회 급여 패널티, 2회면 환자 퇴장 + 징계", "miss": "징계 10회면 감옥"},
-	{"stage": 0, "title": "조작", "where": "캐릭터 화면, 검사실", "how": "A/D·가운데 버튼 끌기로 돌리기, 휠 확대, W/S 위아래. 검사실에선 Space 꾹 눌러 빨리 감기", "miss": "-"},
-	{"stage": 0, "title": "촬영과 이관", "where": "보드판 아래 버튼", "how": "환복하고 금속을 다 뺐으면 [촬영]. 혼자 판단할 수 없으면 [진료과로 이관]: 처방한 진료과에 확인 요청", "miss": "필요 없는 이관은 1.2배 차감"},
+	{"stage": 0, "title": "조작", "where": "캐릭터 화면, 검사실", "how": "A/D·옆으로 끌기로 돌리기, 휠·두 손가락으로 확대. 확대한 상태에서는 W/S로 위아래 이동. 촬영 중 Space나 화면을 꾹 누르면 빨리 감기", "miss": "-"},
+	{"stage": 0, "title": "촬영", "where": "보드판 아래 버튼", "how": "환복하고 금속을 다 뺐으면 [촬영]. 어두운 버튼은 아직 쓸 일이 없는 버튼", "miss": "남은 금속은 그 부위 파괴"},
+	{"stage": 3, "title": "진료과로 이관", "where": "보드판 아래 버튼", "how": "혼자 판단할 수 없으면 [진료과로 이관]: 처방한 진료과에 확인 요청", "miss": "필요 없는 이관은 1.2배 차감"},
+	{"stage": 0, "title": "숙소 임대료", "where": "급여명세서", "how": "근무한 날 일급을 받자마자 숙소 임대료가 빠짐 (주말은 없음). 1일차 3만 원에서 10일차 8만, 30일차 12만 원까지 오름", "miss": "출근할 때 누적 소득이 0원 밑이면 조기 해고"},
+	{"stage": 0, "title": "원장 뇌물", "where": "급여명세서 (다음 출근 전)", "how": "10만 원을 낼 때마다 징계 1회 삭제. 돈만 있으면 몇 번이든", "miss": "-"},
 	{"stage": 0, "title": "돋보기", "where": "검사복 안쪽", "how": "트레이에서 끌어 옮기고, 렌즈 안을 왼쪽 클릭. 트레이 근처에 놓으면 제자리로. 무료", "miss": "검사복 속 물건이 그대로 들어감"},
 	{"stage": 1, "title": "숨은 금속", "where": "머리카락 속, 귀 뒤, 코·눈썹·입술, 검사복 주머니, 배꼽", "how": "확대해서 찾고 빼기", "miss": "부위 파괴"},
+	{"stage": 1, "title": "틀니", "where": "50대 이상 환자의 입", "how": "차트에 적혀 있지 않음. 입이 자꾸 꾸물거리면 입가를 눌러 빼기", "miss": "입 부위 파괴"},
 	{"stage": 2, "title": "피부에 붙은 것", "where": "팔뚝, 등, 귀 뒤, 가슴, 배", "how": "눌러서 떼기 (검사 후 재부착 메모 자동)", "miss": "뒷면 은박·센서가 뜨거워져 화상"},
-	{"stage": 2, "title": "문신", "where": "팔, 등의 큰 검은 문신", "how": "눌러서 찬 물수건 조치. 반영구 화장은 조치 불필요 [게임 단순화]", "miss": "화상"},
+	{"stage": 2, "title": "문신", "where": "팔·위팔·등·가슴·목·종아리의 크고 짙은 문신 (검정·빨강·초록 진한 잉크)", "how": "산화철 같은 금속 성분 안료가 많이 든 크고 짙은 문신만 눌러서 찬 물수건 조치 (전자기파에 데워질 수 있음). 작거나 옅은 문신, 반영구 화장은 조치 불필요 [게임 단순화]", "miss": "화상"},
 	{"stage": 3, "title": "이식물 카드", "where": "보드판 [이식물 카드] 탭", "how": "MR Safe·Conditional = 촬영 / Unsafe·확인 불가·카드 없음 = 이관", "miss": "그 부위 파괴. 괜히 이관하면 불필요 이관 1.2배 차감"},
-	{"stage": 3, "title": "겹쳐 입은 옷", "where": "검사복 안, 소매·발목 끝", "how": "삐져나온 곳은 바로 클릭, 안 보이면 돋보기", "miss": "화상"},
-	{"stage": 4, "title": "전기 이식기기", "where": "차트 과거력, 이식물 카드", "how": "박동기·제세동기·리드선·인공와우·자극기·약물 펌프·압력 조절 션트는 늘 이관 [게임 단순화]", "miss": "기기 폭발"},
+	{"stage": 4, "title": "전기 이식기기", "where": "차트 과거력, 이식물 카드, [장비회사 콜] 버튼", "how": "박동기·제세동기·인공와우·자극기·약물 펌프·압력 조절 션트 카드가 MR Conditional이면 장비회사 콜. 가능하다면 촬영, 불가라면 이관. 카드 없음·MR Unsafe·남은 리드선은 콜 없이 이관 [게임 단순화]", "miss": "기기 폭발. 콜을 건너뛰면 촬영이든 이관이든 패널티"},
 	{"stage": 5, "title": "숨은 과거력", "where": "직업 칸, 과거력", "how": "눈에 쇳가루 튄 적, 총상·폭발·산탄 파편 = 이관. 직업만으로는 촬영", "miss": "눈·파편 부위 파괴"},
 	{"stage": 6, "title": "조영제와 몸 상태", "where": "검사 오더(조영 여부), 결과지, 문진표", "how": "조영 + eGFR 30 미만/투석/아나필락시스 = 이관. 임신·임신 가능성 모름·심한 폐소공포 = 이관", "miss": "의료 사고 (파괴와 같은 처리)"},
 	{"stage": 8, "title": "서류 의심", "where": "이식물 카드의 이름·생년월일·모델명", "how": "차트와 하나라도 다르거나 위조 표시면 카드 무효 → 이관", "miss": "그 부위 파괴"},
 ]
 
-# ------------------------------------------------------------------ 스토리 (컷 그림은 코드로 그린 임시 도트)
+# ------------------------------------------------------------------ 스토리 (컷 그림: 사용자 제공 assets/story/story_<장면>.png, 없으면 코드 도트)
+## 자막은 2026-12-10 사용자 요청으로 Claude 가 다시 씀 (확정 문장: 오프닝 마지막 줄, 이상한 캐릭터 대사 3개는 그대로)
 const OPENING := [
-	{"scene": "news", "text": "AI 대리 시험이 들통났다. 면허 3만 건 무효 논란. 그런데 아무도 책임지지 않았다."},
-	{"scene": "lobby_fake", "text": "가짜 자격자가 판치는 세상. 결국 사람들은 한 가지만 믿게 됐다. 실적."},
-	{"scene": "director_graph", "text": "\"우리 병원은 실적만큼 드립니다.\" 여기서 나를 증명하고, 꿈을 그려 보기로 했다."},
+	{"scene": "news", "text": "속보. AI가 대신 치른 시험으로 딴 면허가 3만 건. 책임지겠다는 사람은 0명."},
+	{"scene": "lobby_fake", "text": "가운은 누구나 입을 수 있는 세상. 사람들은 면허 대신 숫자를 믿기 시작했다. 실적이라는 숫자를."},
+	{"scene": "director_graph", "text": "\"우리 병원은 실적만큼 드립니다. 그래프는 거짓말을 안 하거든요.\" 좋아, 증명해 보지 뭐."},
 	{"scene": "gate", "text": "진짜 면허를 쥐고 첫 출근. 이건 내가 제대로 인정받는 '방사선사'가 되기까지의 이야기이다."},
 ]
 
-## 엔딩 4컷 (장면 원문: 사용자 확정 / 컷 나누기·자막: 제안)
+## 엔딩 4컷 (장면: 사용자 확정 / 제목·자막: 2026-12-10 Claude 가 새로 씀)
 const ENDINGS := {
-	"home": {"title": "승진과 내 집 마련", "cuts": [
-		["podium", "원장과 사회는 마침내 나를 인정했다. 제대로 인정받는 방사선사로."],
-		["office_plate", "얼마 지나지 않아, 나는 젊은 파트장이 되었다."],
-		["home_family", "가족을 꾸렸고, 멋진 집에서 완전히 행복한 날들이 이어졌다."],
-		["mentor", "더 이상 MRI로 직접 검사하지는 않는다. 방사선과의 왕이 되어, 새로운 인재들을 키우는 중이다."]]},
-	"luxury": {"title": "럭셔리 라이프 그러나 쌓여 있는 고소장", "cuts": [
-		["party", "실적으로 번 돈은 비싼 와인과 위스키, 재미있는 럭셔리 라이프가 되었다."],
-		["blank_face", "마음 어딘가는 늘 공허했고, 양심 어딘가가 찔렸다. 그래도 개의치 않았다."],
-		["ocean_view", "그 공허함은 더 비싼 와인과 멋진 야경, 오션뷰로 달랬다."],
-		["lawsuits", "대리석 아일랜드 식탁 위에는 제대로 읽지도 않은 고소장들이 쌓여 있었다."]]},
-	"promo": {"title": "승진", "cuts": [
-		["board_fist", "병원은 나를 인정했고, 나는 승진했다."],
-		["friends", "나를 사랑해 주는 동료와 가족, 친구들이 함께 기뻐했다."],
-		["plaque", "감사패까지 받았다."],
-		["beach", "그리고 바하마에서, 병맥주와 함께 즐거운 휴가를 보냈다."]]},
-	"decent": {"title": "다음 인사고과가 기대되는 번듯한 직장인", "cuts": [
-		["board_rival", "열심히 했지만, 라이벌에게 뒤처져 승진에서 물을 먹었다."],
-		["dark_room", "아쉬운 결과였지만, 후회하지 않았다."],
-		["phone_comfort", "친구들과 가족들은 메신저로 위로를 전해 왔다."],
-		["mirror_tie", "포기하지 않기로 했다. 다음 출근을 위해, 넥타이를 맨다."]]},
-	"mom": {"title": "엄마 걱정하지마 열심히 살게", "cuts": [
-		["scolded", "엄청나게 혼난 날이었다."],
-		["chicken", "퇴근하고 유튜브를 보며 치킨을 먹는데, 엄마에게서 '요즘 잘 지내니?' 연락이 왔다."],
-		["phone_tears", "'그만두고 싶' 까지 쓰다가, 눈물을 한바탕 쏟았다."],
-		["phone_resolve", "그만두고 싶다는 말 대신 보냈다. \"엄마 나 할 수 있어! 명절에 내려갈게\""]]},
-	"fired": {"title": "해고", "cuts": [
-		["rival_up", "라이벌은 승승장구하고 있었다."],
-		["director_talk", "\"다른 직장을 찾아보는 게 낫지 않아?\""],
-		["bench_resume", "벤치에 앉아 이력서를 둘러보고 있었다."],
+	"home": {"title": "명패와 집문서", "cuts": [
+		["podium", "박수 소리가 MRI 소음보다 크게 울렸다. 드디어, 제대로 인정받는 방사선사."],
+		["office_plate", "책상 위에 '파트장' 명패가 놓였다. 의자가 이렇게 푹신할 줄이야."],
+		["home_family", "월급으로 산 건 집이었는데, 들어 있던 건 웃음소리였다."],
+		["mentor", "이제 직접 찍진 않는다. 대신 신입들에게 가르친다. \"자, 금속부터 찾는 거야.\""]]},
+	"luxury": {"title": "오션뷰와 고소장", "cuts": [
+		["party", "실적은 와인이 되고, 위스키가 되고, 끝나지 않는 파티가 되었다."],
+		["blank_face", "샴페인 거품 사이로 양심이 살짝 찔렀다. 못 들은 척했다."],
+		["ocean_view", "공허함은 오션뷰로 덮었다. 바다는 넓었고, 와인은 비쌌다."],
+		["lawsuits", "대리석 식탁 위 고소장들은 오늘도 개봉을 기다린다. 내일 읽지 뭐."]]},
+	"promo": {"title": "승진, 그리고 바하마", "cuts": [
+		["board_fist", "게시판에 붙은 승진 공고. 내 이름이다. 주먹이 먼저 반응했다."],
+		["friends", "고기는 내가 샀다. 다들 그래서 더 기뻐하는 것 같았다."],
+		["plaque", "감사패까지 받았다. 방패 모양인 건, 아마 환자들을 지켜서겠지."],
+		["beach", "그리고 바하마. 여긴 자기장도 금속 탐지도 없다. 병맥주 뚜껑만 빼고."]]},
+	"decent": {"title": "넥타이를 다시 매는 아침", "cuts": [
+		["board_rival", "승진 공고에 붙은 건 라이벌의 사진. 사진발까지 좋다. 얄밉게."],
+		["dark_room", "불 꺼진 방에서 곱씹어 봤다. 아쉽다. 그래도 후회는 없다."],
+		["phone_comfort", "띵동, 띵동. '고생했어', '다음엔 너야'. 메시지가 이불처럼 쌓였다."],
+		["mirror_tie", "다음 인사고과까지 D-365. 넥타이를 고쳐 맨다."]]},
+	"mom": {"title": "엄마, 명절에 갈게", "cuts": [
+		["scolded", "원장님 목소리가 MRI 소음보다 컸던 날."],
+		["chicken", "치킨 한 조각에 겨우 살아났는데, 엄마한테 문자가 왔다. '밥은 먹고 다니니?'"],
+		["phone_tears", "'엄마 나 그만두고 싶'까지 쓰다가, 와르르 무너졌다."],
+		["phone_resolve", "지우고 다시 썼다. \"엄마 나 할 수 있어! 명절에 내려갈게\""]]},
+	"fired": {"title": "웃으며 건넨 권고사직", "cuts": [
+		["rival_up", "라이벌은 오늘도 승승장구. 악수는 전부 그쪽으로 몰렸다."],
+		["director_talk", "\"자네, 다른 직장을 알아보는 게 서로 좋지 않겠나?\" 웃으면서 하는 말이 제일 무섭다."],
+		["bench_resume", "공원 벤치에서 이력서를 넘긴다. 경력란이 생각보다 짧다."],
 		["weird_street", "\"한심한 놈. 다시 시작해보는 건 어때?\""]]},
-	"jail": {"title": "감옥 수감", "cuts": [
-		["arrest", "결국 감옥으로 끌려갔다."],
-		["leaving", "동료들은 손짓하고, 친구들은 떠나갔다."],
-		["cell", "외롭게 살고 있었다. 그런데 면회 온 사람이 있었다."],
+	"jail": {"title": "수갑 찬 실적왕", "cuts": [
+		["arrest", "징계가 쌓이고 쌓여 결국 수갑이 채워졌다. 금속인데, 빼 달라고 할 수도 없고."],
+		["leaving", "동료들은 손을 흔들었고, 친구들은 등을 돌렸다."],
+		["cell", "철창 속의 나날. 그러던 어느 날, 면회객이 왔다."],
 		["weird_visit", "\"한심한 놈. 다시 시작해보는 건 어때?\""]]},
-	"early": {"title": "조기 해고", "cuts": [
-		["kicked", "아무런 설명 없이, 원장에게 발길질당하며 쫓겨났다."],
-		["walk_night", "한심하게 길거리를 전전했다."],
-		["bench_beer", "벤치에 앉아 캔맥주를 마셨다."],
+	"early": {"title": "출근보다 빠른 퇴근", "cuts": [
+		["kicked", "설명은 없었다. 원장님의 구둣발만 있었다."],
+		["walk_night", "갈 곳 없는 밤거리. 오늘따라 가로등이 유난히 밝다."],
+		["bench_beer", "편의점 캔맥주 하나. 입사 축하주가 퇴사 기념주가 될 줄이야."],
 		["weird_street", "\"한심한 놈. 다시 시작해보는 건 어때?\""]]},
-	"early2": {"title": "조기 해고 2", "cuts": [
-		["kicked_glasses", "아무런 설명 없이, 원장에게 발길질당하며 쫓겨났다."],
-		["walk_night", "한심하게 길거리를 전전했다."],
-		["bench_beer_glasses", "캔맥주를 마시면서 생각했다."],
+	"early2": {"title": "치트키의 대가", "cuts": [
+		["kicked_glasses", "안경을 낀 채로 걷어차였다. 다 보였는데, 이건 못 봤다."],
+		["walk_night", "뭐든 보이는 안경을 쓰고도, 갈 길은 보이지 않았다."],
+		["bench_beer_glasses", "캔맥주를 홀짝이며 생각했다. 내가 틀린 건가, 세상이 틀린 건가."],
 		["shout", "\"세상 사람들은 왜 이렇게 멍청한 거야? 젠장!\""]]},
-	"volunteer": {"title": "히든: 무료 봉사원 10년", "cuts": [
-		["aging", "점점 늙어 갔고, 돈은 없었다."],
-		["ward_bed", "결국 집에서 나와, 병원에서 먹고 살기 시작했다."],
-		["endless_line", "병원의 지박령처럼, 일을 무한히 반복했다."],
-		["ghost", "사람들은 수군거렸다. 나는 병원을 떠도는 이상한 존재가 되었다."]]},
+	"volunteer": {"title": "히든: 병원의 지박령", "cuts": [
+		["aging", "월급날은 꼬박꼬박 왔는데 통장은 비어 있었다. 사진 속 나만 젊었다."],
+		["ward_bed", "출퇴근 시간이 아까워서, 집을 빼고 병상으로 이사했다."],
+		["endless_line", "\"다음 분~\" 대기 줄은 복도 끝까지, 아니 세상 끝까지 이어졌다."],
+		["ghost", "사람들이 수군댄다. 밤이면 복도에 웃는 방사선사가 나온다고."]]},
 	"dumbworld": {"title": "히든: 멍청이 월드에서 탈출", "cuts": [
-		["smoking_area", "계속 나를 괴롭히던 이상한 마음에, 병원 뒤 흡연장에 쪼그려 앉아 머리를 싸맸다."],
+		["smoking_area", "머릿속을 긁어 대는 이상한 기분. 병원 뒤 흡연장에 쭈그려 앉아 머리를 싸맸다."],
 		["weird_smile", "\"그래. 너도 이제 깨달았구나?\""],
 		["glasses_hand", "\"요령 없이 그저 '열심히'만 하는 게 왜 한심하다는 건지 말야.\""],
-		["glasses_on", "두근거리는 마음으로, 그 안경을 썼다."]]},
+		["glasses_on", "두근거리는 손으로 안경을 썼다. 세상이 청록색으로 반짝였다."]]},
 }
 
 const ENDING_ORDER := ["home", "luxury", "promo", "decent", "mom", "fired", "jail", "early", "early2", "volunteer", "dumbworld"]
@@ -331,3 +945,125 @@ const CREDITS := [
 	"",
 	"폰트: Galmuri (SIL OFL 1.1)",
 ]
+
+## 만든 사람 (크레딧 이스터에그, 2026-12-10 사용자 문구 그대로)
+const CREDIT_PEOPLE := [
+	{"role": "자문 총괄", "name": "방사선사 곽키키", "front": "res://assets/credits/yejin_front.png", "back": "res://assets/credits/yejin_back.png",
+		"desc": "프로 방사선사이자, 이 게임이 탄생할 수 있도록 최대의 지분을 가진 사람입니다. 많은 환자들이나 방사선사들이 안전한 촬영을 마칠 수 있도록 지금 이 순간에도 일선에서 부던히 노력하고 있습니다."},
+	{"role": "개발 총괄", "name": "오락부장 곽소년", "front": "res://assets/credits/hyunwook_front.png", "back": "res://assets/credits/hyunwook_back.png",
+		"desc": "세상을 즐겁게 살기 위해 항상 고민하고 사유하는 사람입니다. 돌아가지 않는 돌머리에서 아이디어를 있는 힘껏 쥐어 짜고, 발품까지 팔아 이상을 구현해내기 위해 목숨을 걸고 있습니다. 응원해주세요."},
+]
+
+
+# ------------------------------------------------------------------ 다듬기 묶음 (2026-12-11 사용자: 단골·접수 마감·콤보·오답 노트·도감·주말 요약·마지막 주)
+## 아래 숫자와 문장은 따로 적지 않은 한 Claude 판단 (사용자 확인 전)
+
+## 마지막 주: 근무일 D20(26일차)부터 긴장된 배경음 + 원장이 지나가며 한마디
+const FINAL_WEEK_D := 20
+const DIRECTOR_EVERY := 3       # 환자 몇 명마다 한마디
+const DIRECTOR_LINES := [
+	"이번 달 실적, 자네한테 달렸어.", "인사고과가 코앞이야. 알지?", "사고만 치지 마. 사고만.", "옆 병원은 하루에 스무 명 찍는다던데.",
+	"요즘 손이 좀 느려진 것 같은데?", "징계 기록, 내가 다 보고 있네.", "마지막 주야. 유종의 미를 거두게.", "승진 명단에 이름 올리고 싶지 않나?",
+	"고소장 날아오면 자네 월급에서 까는 거 알지?", "(등 뒤에서 한참 지켜보다 말없이 지나간다)", "환자 회전율! 회전율이 생명이야.", "기계 값이 얼만지는 알고 일하나?",
+]
+const DIRECTOR_LAST_LINES := ["오늘이 평가 마지막 날이야.", "오늘 실적까지 보고 결정하겠네.", "마지막 날이라고 대충 하면 다 보여."]
+
+## 하루 최대 인원: 그날 등장 인원의 2배를 받으면 접수 마감 (그날 근무 끝)
+const DAY_CAP_MULT := 2
+
+## 콤보: 실수 없이 연속 5명마다 보너스 (그날 환자 1명분의 절반)
+const COMBO_EVERY := 5
+const COMBO_BONUS_RATE := 0.5
+const COMBO_LINES := ["깔끔!", "정확!", "완벽!", "이 맛이지!", "손이 빠르다!"]
+
+## 도감
+const DEX_TITLE := "인간 금속 탐지기"       # 환자 전원(100번 이상한 캐릭터 제외) + 금속 전부 모으면 타이틀 화면에 붙는 히든 칭호
+const DEX_EXTRA_ITEMS := [["denture", "틀니"], ["prosthesis", "의수"], ["cane", "지팡이"], ["collar", "금속 버클 목걸이"],
+	["beardring", "금속 수염 링"], ["haircuff", "금속 헤어 커프"]]
+## 특수 캐릭터(101번~)와 그들만 가진 물건은 도감에 칸은 있지만 칭호 조건에서는 빠짐 (드물게 나와서, Claude 판단)
+const DEX_BONUS_ITEMS := ["collar", "beardring", "haircuff"]
+
+## 도감에 모을 금속 목록 [[id, 이름], …]
+static func dex_items() -> Array:
+	var out := []
+	for it in ITEMS:
+		out.append([str(it["id"]), str(it["name"])])
+	out.append_array(DEX_EXTRA_ITEMS)
+	return out
+
+## 키 안내 (설정 창)
+const KEY_GUIDE := [
+	["A / D  ·  ← / →", "환자 돌려 보기 (옆으로 끌어도 됨)"],
+	["마우스 휠  ·  Q / E", "확대 / 축소 (두 손가락 벌리기)"],
+	["W / S  ·  ↑ / ↓", "확대한 상태에서 위아래 이동"],
+	["더블클릭 (두 번 터치)", "검사복으로 환복"],
+	["클릭 (터치)", "금속 빼기 · 패치 떼기 · 문신 찬 물수건"],
+	["돋보기 끌기", "검사복 속 보기. 렌즈 안을 눌러 뺌"],
+	["Space  ·  화면 꾹", "촬영 연출 빨리 감기 · 자막 넘기기"],
+	["ESC", "일시 정지 · 설정"],
+]
+
+## 오답 노트: 급여명세서 '오늘 놓친 것'을 누르면 나오는 실제 MRI 안전 지식 한 줄.
+## 근거: ACR Manual on MR Safety(2024), ASTM F2503, FDA 경피 패치 권고(2009), HRS 2017, ACR·NKF 합의, 자석 속눈썹 연구(Slonimsky 외 2019). 게임용으로 줄인 설명
+const WHY := {
+	"projectile": "MRI 자석은 촬영하지 않을 때도 항상 켜져 있습니다. 자석에 끌리는 금속은 기계 쪽으로 날아가 흉기가 되기 때문에, 검사실에 들어가기 전에 모두 뺍니다.",
+	"jewelry": "귀금속은 자석에 거의 끌리지 않아도, 전자기파에 뜨거워지거나 영상을 일그러뜨릴 수 있습니다. 재질을 하나하나 가릴 수 없으니 전부 빼는 것이 원칙입니다.",
+	"device": "전자기기는 강한 자기장에서 고장 나고, 안에 든 배터리와 자석 부품이 끌려가거나 뜨거워질 수 있습니다. 시계·휴대폰·보청기는 검사실 밖에 둡니다.",
+	"glasses": "안경테와 나사·경첩에는 자석에 끌리는 금속이 섞인 경우가 많습니다. 얼굴 바로 앞이라 머리 영상도 크게 일그러집니다.",
+	"hairpin": "실핀과 머리핀은 대부분 강철입니다. 작아서 놓치기 쉽지만 자석에 가장 잘 끌려가는 물건 가운데 하나입니다.",
+	"magnet": "자석이 든 물건은 MRI 자석에 강하게 끌립니다. 자석 속눈썹은 1.5T 실험에서도 세게 끌려가, 검사 구역에 들어가기 전에 떼도록 권고됩니다.",
+	"patch": "붙이는 약 가운데 일부는 뒷면에 알루미늄 같은 금속 층이 있어, 촬영 중 뜨거워져 그 자리에 화상을 입힐 수 있습니다 (FDA 2009 권고). 검사 전에 떼고 끝나면 새것을 붙입니다.",
+	"sensor": "연속혈당측정기와 인슐린 펌프는 대부분 제조사가 MRI 전에 떼도록 안내합니다. 강한 자기장에 기기가 망가지거나 값이 틀어질 수 있습니다.",
+	"ecg": "일반 심전도 전극과 전선은 전자기파에 데워져 화상을 입힐 수 있습니다. 검사 중 감시가 필요하면 MRI 전용 전극을 씁니다.",
+	"tattoo": "짙은 문신 잉크에는 산화철 같은 금속 안료가 들어 있기도 해서, 드물게 촬영 중 따끔거리거나 화상을 입습니다. 크고 짙은 문신에는 찬 물수건을 대고, 뜨거우면 바로 알리도록 안내합니다.",
+	"denture": "틀니에는 금속 뼈대나 고리, 자석 부착 장치가 들어가기도 합니다. 영상을 일그러뜨리고 빠질 수도 있어 검사 전에 빼 둡니다.",
+	"prosthesis": "의수·의족에는 금속 뼈대와 모터·배터리가 들어 있습니다. 검사실 밖에서 빼 두고 들어갑니다.",
+	"cane": "일반 지팡이·휠체어·산소통은 MRI 사고에 자주 등장하는 물건입니다. 검사실 안에서는 자석에 끌리지 않는 MR 전용 장비로 바꿉니다.",
+	"robot": "몸 전체가 자석에 끌리는 강철이라 검사실 문턱도 넘으면 안 됩니다. 옷만 갈아입힌다고 달라지지 않으니 진료과로 이관해 다른 검사를 찾습니다.",
+	"microchip": "동물등록 마이크로칩은 배터리 없는 작은 수동 RFID 칩입니다. MRI를 찍어도 번호는 그대로 읽히고 조직 손상도 거의 없다고 보고됐지만, 칩 주변은 영상이 넓게 지워져 바로 옆 부위(경추 등)는 판독할 수 없습니다. 조건을 확인하고, 칩 옆 부위 검사라면 진료과와 다른 방법을 상의합니다.",
+	"collar": "가죽이나 천으로 된 물건도 버클·고리·징은 대부분 강철입니다. 벨트, 시곗줄, 목걸이 잠금쇠처럼 뒤쪽이나 안쪽에 숨은 금속 부속까지 돌려 보며 확인합니다.",
+	"gown": "일상복에는 지퍼·단추·와이어와 주머니 속 물건이 숨어 있고, 금속 섬유가 든 기능성 옷은 화상을 일으킨 적이 있습니다. 그래서 주머니 없는 검사복으로 갈아입힙니다.",
+	"card_none": "이식물은 제품마다 MRI 조건이 다릅니다. 제품명과 라벨(MR Safe / Conditional / Unsafe)을 확인할 수 없으면 찍지 않고 수술 기록부터 확인합니다.",
+	"card_fake": "남의 카드나 모델명이 다른 카드는 아무것도 보증하지 못합니다. 같은 회사 제품도 모델에 따라 MRI 조건이 다릅니다.",
+	"card_unsafe": "MR Unsafe 는 어떤 MRI 환경에서도 위험하다는 표시입니다 (ASTM F2503). 조건을 맞춰도 찍을 수 없습니다.",
+	"card_unknown": "오래된 뇌동맥류 클립 가운데에는 자석에 끌리는 재질이 있고, 움직이면 뇌출혈로 이어질 수 있습니다. 재질이 확인되지 않으면 찍지 않습니다.",
+	"no_record": "어떤 금속이 들어갔는지 모르면 안전하다고 볼 근거가 없습니다. 수술 기록이나 X선 사진으로 먼저 확인합니다.",
+	"vendor_no": "MR Conditional 기기도 조건이 맞을 때만 안전합니다. 리드선 종류, 배터리 상태, 촬영 부위, 장비 세기 가운데 하나라도 어긋나면 찍지 않습니다.",
+	"active": "박동기·자극기 같은 전기 이식기기는 자기장과 전자기파에 오작동하거나 리드선 끝이 뜨거워질 수 있습니다. 기기 없이 남은 리드선도 열을 모을 수 있어 진료과가 먼저 판단합니다.",
+	"fragment": "몸속 금속 파편은 자기장에서 움직이거나 뜨거워질 수 있습니다. 특히 눈 속 쇳조각은 움직이면 실명할 수 있어, 의심되면 눈 X선 사진부터 찍어 확인합니다.",
+	"egfr": "신장 기능이 많이 떨어진 환자(eGFR 30 미만)에게 가돌리늄 조영제를 쓰면 드물게 신원성 전신 섬유증(NSF)이 생길 수 있습니다. 처방한 의사와 먼저 상의합니다.",
+	"dialysis": "투석 환자는 가돌리늄 조영제가 몸에서 잘 빠져나가지 않습니다. 조영제 종류와 투석 일정을 진료과와 먼저 맞춥니다.",
+	"allergy": "전에 조영제로 아나필락시스를 겪은 환자는 다시 겪을 위험이 높습니다. 조영 없이 찍을지, 다른 조영제를 쓸지는 의사가 정합니다.",
+	"pregnant": "MRI 자체가 태아에게 해롭다는 증거는 없지만, 가돌리늄 조영제는 태반을 지나므로 꼭 필요할 때만 씁니다. 임신 중 검사는 의사가 득실을 따져 정합니다.",
+	"preg_unknown": "임신 여부를 모르면 먼저 확인합니다. 조영제를 쓸지, 검사를 미룰지가 달라질 수 있습니다.",
+	"claustro": "심한 폐소공포 환자는 검사 중 움직이거나 중단하게 됩니다. 진정제 처방이나 다른 검사 방법을 진료과와 상의합니다.",
+	"skip_check": "MR Conditional 은 '조건을 지키면 안전'이라는 뜻입니다. 조건(장비 세기, 촬영 부위, 기기 설정)을 확인하지 않았다면 결과가 좋았어도 운이었을 뿐입니다.",
+	"unneeded": "이관은 안전한 선택이지만 공짜가 아닙니다. 환자는 검사가 미뤄지고 진료과는 일이 늘어납니다. 카드가 MR Safe·Conditional 이고 서류가 맞으면 찍어도 됩니다.",
+	"touch": "환자 몸에 손을 대기 전에는 무엇을 왜 하는지 먼저 설명하고 동의를 구합니다. 금속 확인도 마찬가지입니다.",
+}
+const WHY_BY_NAME := {
+	"검사복 환복 안 함": "gown", "카드 없음": "card_none", "카드 무효 (서류 불일치)": "card_fake", "카드 MR Unsafe": "card_unsafe",
+	"카드 확인 불가": "card_unknown", "기록 없는 금속": "no_record", "장비회사 확인: 촬영 불가": "vendor_no", "전기 이식기기": "active",
+	"몸속 금속 파편": "fragment", "조영 + 신장 기능 저하": "egfr", "조영 + 투석": "dialysis", "조영제 중증 알레르기": "allergy",
+	"임신": "pregnant", "임신 가능성 모름": "preg_unknown", "심한 폐소공포": "claustro", "장비회사 확인 누락": "skip_check",
+	"불필요 이관": "unneeded", "잘못된 터치": "touch", "환자 퇴장": "touch", "틀니": "denture", "의수": "prosthesis", "지팡이": "cane", "금속 버클 목걸이": "collar",
+	"장비회사 확인: 칩 옆 영상 판독 불가": "microchip",
+	"금속 수염 링": "hairpin", "금속 헤어 커프": "hairpin", "온몸이 금속 (로봇)": "robot",
+}
+const WHY_BY_ID := {"magbracelet": "magnet", "magnail": "magnet", "magtherapy": "magnet", "maglash": "magnet", "cgm": "sensor",
+	"insulinpump": "sensor", "ecgpad": "ecg", "motion": "patch"}
+const WHY_BY_SHAPE := {"watch": "device", "device": "device", "phone": "device", "glasses": "glasses", "headband": "hairpin", "clip": "hairpin",
+	"pin": "hairpin", "lashes": "magnet", "tattoo": "tattoo", "patch": "patch"}
+
+## 놓친 것의 이름 → 설명 한 줄 (없으면 "")
+static func why_for(name: String) -> String:
+	if WHY_BY_NAME.has(name):
+		return WHY[WHY_BY_NAME[name]]
+	for it in ITEMS:
+		if str(it["name"]) == name:
+			var key := str(WHY_BY_ID.get(str(it["id"]), WHY_BY_SHAPE.get(str(it.get("shape", "")), "jewelry")))
+			return WHY[key]
+	for l in LAYERED:
+		if str(l["name"]) == name:
+			return WHY["gown"]
+	return ""

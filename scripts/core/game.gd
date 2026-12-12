@@ -20,12 +20,14 @@ func _ready() -> void:
 # ------------------------------------------------------------------ 프로필
 
 func _load_profile() -> void:
-	profile = {"seen": [], "glasses": false, "opening_seen": false, "volume": 0.8, "fullscreen": false, "stains": true}
+	profile = {"seen": [], "glasses": false, "opening_seen": false, "volume": 0.8, "vol_bgm": 0.7, "vol_sfx": 1.0, "mute": false,
+		"fullscreen": false, "stains": true, "dex_chars": {}, "dex_items": {}}
 	var d = _read_json(PROFILE_PATH)
 	if d is Dictionary:
 		for k in d:
 			profile[k] = d[k]
 	AudioServer.set_bus_volume_db(0, linear_to_db(max(0.001, float(profile["volume"]))))
+	AudioServer.set_bus_mute(0, bool(profile.get("mute", false)))
 
 
 func save_profile() -> void:
@@ -91,14 +93,21 @@ func _blank() -> Dictionary:
 	return {"day": 1, "total": 0, "penalties": 0, "discipline": 0, "unneeded": 0, "glasses_used": false,
 		"weird_seen": false, "weird_day": 0, "weird_at": -1, "time_left": 0.0, "patient_index": 0,
 		"day_seed": 0, "in_patient": false, "cur_seed": 0, "cur_weird": false, "log": [],
-		"day_income": 0, "day_deduct": 0, "day_done": false, "patients_total": 0, "started_day": false}
+		"day_income": 0, "day_deduct": 0, "day_done": false, "patients_total": 0, "started_day": false,
+		"bribes": 0, "bribe_day": 0, "day_rent": 0, "day_fee": 0, "charged_day": 0, "broke": false,
+		"char_deck": [], "deck_cast": 0, "recent_chars": [], "cur_char": "",
+		"seen_chars": {}, "today_chars": {}, "today_day": 0,
+		# 다듬기 묶음 (2026-12-11): 콤보 · 하루 최대 인원 · 주간 요약
+		"combo": 0, "day_combo_n": 0, "day_bonus": 0, "day_patients": 0,
+		"week_n": 0, "week_miss": 0, "week_sum": {}}
 
 
 func _pick_weird_plan() -> void:
-	# 10~13일차 각 날 40%, 13일차까지 안 나오면 13일차에 반드시 (제안)
+	# 10~13일차 각 날 40%, 13일차까지 안 나오면 13일차에 반드시 (제안).
+	# 주말 도입(2026-12-11) 뒤 13일차는 토요일이라 10~12일차(수~금), 12일차에 반드시
 	var d := 0
-	for day in range(10, 14):
-		if day == 13 or randf() < 0.4:
+	for day in range(10, 13):
+		if day == 12 or randf() < 0.4:
 			d = day
 			break
 	s["weird_day"] = d
@@ -116,13 +125,16 @@ func load_career() -> String:
 	for k in d:
 		s[k] = d[k]
 	s["day"] = int(s["day"])
+	if DB.is_weekend(int(s["day"])) and not s.get("day_done", false):
+		s["day"] = DB.workday_on_or_after(int(s["day"]))      # 주말 도입 전 저장
 	s["patient_index"] = int(s["patient_index"])
 	forced_quit_note = ""
 	if s["in_patient"]:
 		if s["cur_weird"]:
 			return "dumbworld"
 		# 강제 종료: 그 환자는 불필요 협진 처리, 다음 환자부터 (시간도 그 환자 입장 시각부터)
-		var p := PatientGen.make(int(s["cur_seed"]), int(s["day"]), DB.stage_of(int(s["day"])))
+		var p := PatientGen.make(int(s["cur_seed"]), int(s["day"]), DB.stage_of(int(s["day"])), false, str(s.get("cur_char", "")),
+			DB.cast_size(int(s["day"]), false))
 		_apply("forced", p)
 		forced_quit_note = "지난번 강제 종료한 환자(%s)는 불필요 이관으로 처리됐습니다." % p["name"]
 	return ""
@@ -159,6 +171,9 @@ func start_day() -> void:
 	s["in_patient"] = false
 	s["started_day"] = true
 	s["weird_at"] = -1
+	s["day_combo_n"] = 0
+	s["day_bonus"] = 0
+	s["day_patients"] = 0
 	if mode == "career" and not s["weird_seen"] and int(s["day"]) == int(s["weird_day"]):
 		s["weird_at"] = randi_range(1, 4)
 	save_career()
@@ -168,7 +183,18 @@ func next_patient() -> Dictionary:
 	var idx: int = s["patient_index"]
 	var seed_value := hash(str(s["day_seed"]) + ":" + str(idx))
 	var weird: bool = (idx == int(s["weird_at"]))
-	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird)
+	var cast := DB.cast_size(int(s["day"]), mode == "radio")
+	var tag := "" if weird else draw_char(seed_value, cast)
+	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird, tag, cast)
+	if not weird and tag != "":
+		# 단골 (2026-12-11 사용자): 몇 번째 방문인지. 출근 모드는 _draw_weighted 가 이미 세어 둠
+		if mode != "career":
+			_count_visit(tag)
+		p["revisit"] = int(s["seen_chars"].get(tag, 1)) - 1
+		p["revisit_today"] = int(s["today_chars"].get(tag, 1)) > 1
+		s["day_patients"] = int(s.get("day_patients", 0)) + 1
+	dex_char(CharLib.WEIRD_TAG if weird else tag)
+	s["cur_char"] = tag
 	s["patient_index"] = idx + 1
 	s["cur_seed"] = seed_value
 	s["cur_weird"] = weird
@@ -179,12 +205,185 @@ func next_patient() -> Dictionary:
 	return p
 
 
+## 방사선사 모드용 방문 횟수 세기 (단골 대사). 출근 모드는 _draw_weighted 안에서 셈
+func _count_visit(tag: String) -> void:
+	var day := int(s.get("day", 1))
+	if int(s.get("today_day", 0)) != day:
+		s["today_chars"] = {}
+		s["today_day"] = day
+	var seen: Dictionary = s.get("seen_chars", {})
+	var today: Dictionary = s["today_chars"]
+	seen[tag] = int(seen.get(tag, 0)) + 1
+	today[tag] = int(today.get(tag, 0)) + 1
+	s["seen_chars"] = seen
+
+
+## 하루 최대 인원 (2026-12-11 사용자): 그날 등장 인원의 DB.DAY_CAP_MULT 배를 받으면 접수 마감
+func day_cap() -> int:
+	if mode == "radio":
+		# 방사선사 모드: 일반 99명 + 특수 캐릭터 몫 1명 = 100명 기준 (특수 캐릭터가 늘어도 마감 인원은 그대로)
+		return DB.DAY_CAP_MULT * (DB.CAST_ORDER.size() - DB.SPECIAL_CAST.size() + 1)
+	return DB.DAY_CAP_MULT * DB.cast_size(int(s["day"]), false)
+
+
+func day_cap_hit() -> bool:
+	return int(s.get("day_patients", 0)) >= day_cap()
+
+
+# ------------------------------------------------------------------ 도감 (프로필에 저장, 판이 바뀌어도 남음)
+
+func dex_char(tag: String) -> void:
+	if tag == "":
+		return
+	var d: Dictionary = profile.get("dex_chars", {})
+	d[tag] = int(d.get(tag, 0)) + 1
+	profile["dex_chars"] = d
+	save_profile()
+
+
+func dex_item(id: String) -> void:
+	if id == "":
+		return
+	var d: Dictionary = profile.get("dex_items", {})
+	var first := not d.has(id)
+	d[id] = int(d.get(id, 0)) + 1
+	profile["dex_items"] = d
+	if first:
+		save_profile()      # 나머지는 다음 환자 입장 때 같이 저장
+
+
+## [만난 환자 수, 전체 환자 수, 찾은 금속 수, 전체 금속 수, 만난 특수 캐릭터 수, 특수 캐릭터 수] (앞의 넷은 특수 캐릭터와 그 전용 물건을 뺀 수)
+func dex_counts() -> Array:
+	var dc: Dictionary = profile.get("dex_chars", {})
+	var di: Dictionary = profile.get("dex_items", {})
+	var met := 0
+	var total := 0
+	var sp_met := 0
+	var sp_total := 0
+	for t in CharLib.tags():
+		# 특수 캐릭터(101번~)는 칸은 있지만 칭호 조건 밖
+		if DB.is_special(str(t)):
+			sp_total += 1
+			if dc.has(t):
+				sp_met += 1
+			continue
+		total += 1
+		if dc.has(t):
+			met += 1
+	var got := 0
+	var n_items := 0
+	for it in DB.dex_items():
+		if str(it[0]) in DB.DEX_BONUS_ITEMS:
+			continue
+		n_items += 1
+		if di.has(it[0]):
+			got += 1
+	return [met, total, got, n_items, sp_met, sp_total]
+
+
+func dex_complete() -> bool:
+	var c := dex_counts()
+	return c[1] > 0 and c[0] >= c[1] and c[2] >= c[3]
+
+
+## 등장 캐릭터 뽑기: 섞은 카드 덱처럼 한 바퀴 다 나와야 다시 섞음 (2026-12-10 사용자: 같은 캐릭터 연속·편중 금지)
+## 방사선사 모드는 전원 한 덱(일반 99명 + 그 바퀴에 뽑힌 특수 캐릭터): 다 나와야 다시 섞음, 날이 바뀌어도 덱이 이어짐 (2026-12-11 사용자)
+## 새로 섞을 때도 최근에 나온 캐릭터(인원의 1/3, 최대 8명)는 새 덱의 앞쪽에 오지 않게 뒤로 보냄
+func draw_char(seed_value: int, cast: int) -> String:
+	var pool: Array = CharLib.cast_pool(cast)
+	if pool.is_empty():
+		return ""
+	if mode == "career":
+		return _draw_weighted(seed_value, pool)
+	var deck: Array = s.get("char_deck", [])
+	var recent: Array = s.get("recent_chars", [])
+	if int(s.get("deck_cast", 0)) != pool.size():
+		deck = []          # 등장 인원이 바뀌면 새 인원으로 다시 섞음
+	deck = deck.filter(func(t): return pool.has(t))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	if deck.is_empty():
+		# 특수 캐릭터(101번~)는 한 바퀴마다 DB.SPECIAL_RATE 확률로만 덱에 들어감 (2026-12-12 사용자: 일반의 3분의 1)
+		deck = pool.filter(func(t): return not DB.is_special(str(t)) or rng.randf() < DB.SPECIAL_RATE)
+		for i in range(deck.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp = deck[i]
+			deck[i] = deck[j]
+			deck[j] = tmp
+		var gap := clampi(pool.size() / 3, 1, 8)
+		var head := []
+		var tail := []
+		for t in deck:
+			if head.size() < gap and recent.slice(maxi(0, recent.size() - gap)).has(t):
+				tail.append(t)
+			else:
+				head.append(t)
+		deck = head + tail
+		# 그래도 바로 앞 환자와 같으면 한 칸 뒤로
+		if deck.size() > 1 and not recent.is_empty() and deck[0] == recent[-1]:
+			var first = deck.pop_front()
+			deck.insert(1, first)
+	var tag: String = str(deck.pop_front())
+	recent.append(tag)
+	if recent.size() > 12:
+		recent = recent.slice(recent.size() - 12)
+	s["char_deck"] = deck
+	s["deck_cast"] = pool.size()
+	s["recent_chars"] = recent
+	return tag
+
+
+## 출근 모드 뽑기 (2026-12-11 사용자): 날마다 인원이 늘고, 엔딩에 가까울수록 이미 나온 얼굴은 덜 나옴.
+## 연속 방지(최근 인원의 1/3, 최대 8명은 제외)와 하루 최대 2번은 그대로. 가중치는 DB.old_face_weight
+func _draw_weighted(seed_value: int, pool: Array) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var day := int(s.get("day", 1))
+	var recent: Array = s.get("recent_chars", [])
+	var seen: Dictionary = s.get("seen_chars", {})
+	if int(s.get("today_day", 0)) != day:
+		s["today_chars"] = {}
+		s["today_day"] = day
+	var today: Dictionary = s["today_chars"]
+	var gap := clampi(pool.size() / 3, 1, 8)
+	var near: Array = recent.slice(maxi(0, recent.size() - gap))
+	var cands: Array = pool.filter(func(t): return not near.has(t) and int(today.get(t, 0)) < DB.SAME_FACE_PER_DAY)
+	if cands.is_empty():
+		cands = pool.filter(func(t): return not near.has(t))
+	if cands.is_empty():
+		cands = pool.filter(func(t): return recent.is_empty() or t != recent[-1])
+	if cands.is_empty():
+		cands = pool.duplicate()
+	var weights: Array[float] = []
+	var total := 0.0
+	for t in cands:
+		var w := DB.old_face_weight(day, int(seen.get(t, 0)))
+		weights.append(w)
+		total += w
+	var r := rng.randf() * total
+	var tag: String = str(cands[-1])
+	for i in cands.size():
+		r -= weights[i]
+		if r <= 0.0:
+			tag = str(cands[i])
+			break
+	seen[tag] = int(seen.get(tag, 0)) + 1
+	today[tag] = int(today.get(tag, 0)) + 1
+	recent.append(tag)
+	if recent.size() > 12:
+		recent = recent.slice(recent.size() - 12)
+	s["seen_chars"] = seen
+	s["today_chars"] = today
+	s["recent_chars"] = recent
+	return tag
+
+
 func set_time_left(t: float) -> void:
 	s["time_left"] = t
 
 
 # ------------------------------------------------------------------ 결과 처리
-# kind: ok / refer_ok / unneeded / touch / left / destroyed / forced / timeout / weird
+# kind: ok / refer_ok / unneeded / skip_check / touch / left / destroyed / forced / timeout / weird
 # 돌려주는 값: {"delta": int, "stop": "" | "jail" | "gameover"}
 
 func wrong_touch(p: Dictionary) -> Dictionary:
@@ -200,6 +399,8 @@ func wrong_touch(p: Dictionary) -> Dictionary:
 	s["total"] += delta
 	s["day_deduct"] += -delta
 	s["penalties"] += 1
+	s["combo"] = 0
+	s["week_miss"] = int(s.get("week_miss", 0)) + 1
 	p["touch_penalized"] = true
 	return {"delta": delta, "left": false, "stop": ""}
 
@@ -218,6 +419,11 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 		"unneeded", "forced":
 			delta = -int(round(unit * 1.2))
 			s["unneeded"] += 1
+		"skip_check":
+			# 장비회사 확인 없이 촬영하거나 이관: 결과가 맞았더라도 기본 차감 + 패널티 (크기는 Claude 제안, 사용자 확인 전)
+			delta = -unit
+			s["penalties"] += 1
+			entry["missed"] = ["장비회사 확인 누락"]
 		"left":
 			# 터치 1회분(-1.0P)은 이미 빠졌고, 퇴장으로 -0.5P 추가 = 총 -1.5P. 패널티는 환자당 1회 (확정 표)
 			delta = -int(round(unit * 0.5))
@@ -227,10 +433,25 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 			s["penalties"] += 1
 			s["discipline"] += 1
 			entry["missed"] = PatientGen.missed_names(p)
-		"timeout", "weird":
+		"timeout", "weird", "robot_boom":
+			# robot_boom: 로봇(103번)을 촬영해 폭발. 패널티·징계 없음, 수당도 없음, 콤보는 세지도 끊지도 않음 (2026-12-12 사용자)
 			delta = 0
-	if kind in ["ok", "refer_ok", "unneeded", "destroyed", "left", "forced"]:
+	if kind in ["ok", "refer_ok", "unneeded", "skip_check", "destroyed", "left", "forced"]:
 		s["patients_total"] += 1
+		s["week_n"] = int(s.get("week_n", 0)) + 1
+	# 콤보 (2026-12-11 사용자): 실수 없이 연속 DB.COMBO_EVERY 명마다 보너스. 시간 종료·이상한 캐릭터는 세지도 끊지도 않음
+	var bonus := 0
+	if kind in ["ok", "refer_ok"] and not p.get("touch_penalized", false):
+		s["combo"] = int(s.get("combo", 0)) + 1
+		if int(s["combo"]) % DB.COMBO_EVERY == 0:
+			bonus = int(round(unit * DB.COMBO_BONUS_RATE))
+			s["total"] += bonus
+			s["day_bonus"] = int(s.get("day_bonus", 0)) + bonus
+			s["day_combo_n"] = int(s.get("day_combo_n", 0)) + 1
+	elif kind in ["ok", "refer_ok", "unneeded", "skip_check", "destroyed", "left", "forced"]:
+		s["combo"] = 0
+	if kind in ["unneeded", "skip_check", "destroyed", "left", "forced"]:
+		s["week_miss"] = int(s.get("week_miss", 0)) + 1
 	s["total"] += delta
 	if delta > 0:
 		s["day_income"] += delta
@@ -251,13 +472,59 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 	if mode == "radio" and (int(s["discipline"]) >= 1 or int(s["unneeded"]) >= 3):
 		stop = "gameover"
 	save_career()
-	return {"delta": delta, "stop": stop}
+	return {"delta": delta, "stop": stop, "bonus": bonus, "combo": int(s.get("combo", 0))}
 
 
 func end_day() -> void:
 	s["day_done"] = true
 	s["in_patient"] = false
+	_charge_day()
 	save_career()
+
+
+## 일급을 받자마자 빠지는 돈. 하루에 한 번만 (강제 종료 뒤 다시 열어도 두 번 빠지지 않게)
+## 출근 모드: 숙소 임대료 / 방사선사 모드: 5일마다 보수교육비, 내고 나서 0원 이하면 종료 (2026-12-10 사용자)
+func _charge_day() -> void:
+	var day := int(s["day"])
+	if int(s.get("charged_day", 0)) == day:
+		return
+	s["charged_day"] = day
+	s["day_rent"] = 0
+	s["day_fee"] = 0
+	if mode == "career":
+		# 운영자 모드 "하루 스킵"으로 끝낸 날은 임대료를 빼지 않음 (2026-12-10 사용자)
+		s["day_rent"] = 0 if int(s.get("skip_day", 0)) == day else DB.rent(day)
+		s["total"] = int(s["total"]) - int(s["day_rent"])
+	elif day % DB.EDU_EVERY == 0:
+		s["day_fee"] = DB.EDU_FEE
+		s["total"] = int(s["total"]) - DB.EDU_FEE
+		s["broke"] = int(s["total"]) <= 0
+
+
+## 원장 뇌물: 다음 출근 전, DB.BRIBE_COST 원에 징계 1회 삭제. 하루 횟수는 DB.BRIBE_PER_DAY (0 = 무제한)
+func bribes_today() -> int:
+	return int(s.get("bribe_n", 0)) if int(s.get("bribe_day", 0)) == int(s["day"]) else 0
+
+
+func bribe_limit_hit() -> bool:
+	return DB.BRIBE_PER_DAY > 0 and bribes_today() >= DB.BRIBE_PER_DAY
+
+
+func can_bribe() -> bool:
+	return mode == "career" and int(s["discipline"]) >= 1 and int(s["total"]) >= DB.BRIBE_COST and not bribe_limit_hit()
+
+
+func bribe() -> bool:
+	if not can_bribe():
+		return false
+	var n := bribes_today()
+	s["total"] = int(s["total"]) - DB.BRIBE_COST
+	s["discipline"] = int(s["discipline"]) - 1
+	s["bribes"] = int(s.get("bribes", 0)) + 1
+	s["bribe_day"] = int(s["day"])
+	s["bribe_n"] = n + 1
+	save_career()
+	return true
 
 
 ## 급여명세서 뒤 [출근]을 눌렀을 때. 돌려주는 값: "" 이면 다음 날 진행, 아니면 엔딩 id
@@ -268,6 +535,17 @@ func on_clock_in() -> String:
 	if int(s["total"]) < 0:
 		return _final("early")
 	s["day"] = int(s["day"]) + 1
+	# 주말은 플레이 없이 지나감 (2026-12-11 사용자). 지나간 주말은 화면에 한 줄씩 보여 주고 지움
+	var off := []
+	while DB.is_weekend(int(s["day"])) and int(s["day"]) < LAST_DAY:
+		off.append(int(s["day"]))
+		s["day"] = int(s["day"]) + 1
+	s["weekend"] = off
+	if not off.is_empty():
+		# 주말 자막에 붙는 한 줄 요약 (2026-12-11 사용자): 이번 주 환자 수와 실수 횟수
+		s["week_sum"] = {"n": int(s.get("week_n", 0)), "miss": int(s.get("week_miss", 0))}
+		s["week_n"] = 0
+		s["week_miss"] = 0
 	s["day_done"] = false
 	s["started_day"] = false
 	save_career()
@@ -288,15 +566,15 @@ func after_day_end() -> String:
 func _salary_ending() -> String:
 	var t: int = s["total"]
 	var pen: int = s["penalties"]
-	if t >= 5000000 and pen == 0:
+	if t >= DB.END_HOME and pen == 0:
 		return "home"
-	if t >= 5000000:
+	if t >= DB.END_HOME:
 		return "luxury"
-	if t >= 3500000 and pen <= 10:
+	if t >= DB.END_PROMO and pen <= 10:
 		return "promo"
-	if t >= 1500000 and pen <= 10:
+	if t >= DB.END_DECENT and pen <= 10:
 		return "decent"
-	if t >= 1500000:
+	if t >= DB.END_DECENT:
 		return "mom"
 	return "fired"
 

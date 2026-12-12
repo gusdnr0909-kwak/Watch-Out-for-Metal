@@ -1,0 +1,207 @@
+class_name CharLib
+extends RefCounted
+## 캐릭터 그림 세트 보관소.
+## assets/characters/<번호_이름_나이>/ 폴더 하나가 캐릭터 한 명입니다 (tools/prep_character.py 가 만듭니다).
+## 새 캐릭터 그림을 받으면 도구만 다시 돌리면 되고, 게임 코드는 손대지 않습니다.
+## 환자는 캐릭터의 이름·나이·성별만 물려받고 나머지 차트 정보는 매번 새로 뽑습니다.
+
+const ROOT := "res://assets/characters/"
+## 일반 환자 목록에 섞이지 않는 특별 캐릭터 (이상한 캐릭터). get_set("weird") 로 꺼냅니다.
+const WEIRD_DIR := "res://assets/characters_special/100_이상한캐릭터_33/"
+const WEIRD_TAG := "weird"
+## 지팡이를 든 캐릭터의 "지팡이 없는" 그림 세트 (tools/cane.py). character.json 의 cane_free 가 이 폴더의 태그.
+const SPECIAL_ROOT := "res://assets/characters_special/"
+
+## 물건 id -> [character.json 의 다른 한 벌 키, 환자에 남기는 표시]. 그 물건을 치우면 그림 세트가 통째로 바뀜
+const SWAP_ITEMS := {"cane": ["cane_free", "cane_off"], "collar": ["collar_free", "collar_off"]}
+const SWAP_KEYS := ["cane_free", "collar_free"]
+
+static var _sets := {}        # tag -> Dictionary
+static var _tags: Array = []
+static var _img := {}         # 경로 -> Image
+static var _loaded := false
+
+
+static func _ensure() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var idx = _json(ROOT + "index.json")
+	if not (idx is Dictionary):
+		push_error("캐릭터 목록(index.json)을 읽지 못했습니다")
+		return
+	for tag in idx.get("characters", []):
+		var d = _json(ROOT + str(tag) + "/character.json")
+		if d is Dictionary:
+			d["dir"] = ROOT + str(tag) + "/"
+			_index_accessories(d)
+			_sets[tag] = d
+			_tags.append(tag)
+			# 누르면 통째로 바뀌는 다른 한 벌: 지팡이 없는 그림(86번), 목걸이 없는 그림(101번)
+			for fk in SWAP_KEYS:
+				if d.has(fk):
+					var ft := str(d[fk])
+					var f = _json(SPECIAL_ROOT + ft + "/character.json")
+					if f is Dictionary:
+						f["dir"] = SPECIAL_ROOT + ft + "/"
+						f["tag"] = ft
+						_index_accessories(f)
+						_sets[ft] = f
+					else:
+						d.erase(fk)
+	var w = _json(WEIRD_DIR + "character.json")
+	if w is Dictionary:
+		w["dir"] = WEIRD_DIR
+		w["tag"] = WEIRD_TAG
+		_index_accessories(w)
+		_sets[WEIRD_TAG] = w
+
+
+static func _json(path: String):
+	if not FileAccess.file_exists(path):
+		return null
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+## 액세서리를 "아이템:자리" 로 묶어 둡니다. {front: 항목, back: 항목}
+static func _index_accessories(d: Dictionary) -> void:
+	var by := {}
+	for a in d.get("accessories", []):
+		var key := "%s:%s" % [a["item"], a["anchor"]]
+		if not by.has(key):
+			by[key] = {}
+		by[key][a["view"]] = a
+	d["acc_by"] = by
+
+
+static func tags() -> Array:
+	_ensure()
+	return _tags
+
+
+static func get_set(tag: String) -> Dictionary:
+	_ensure()
+	return _sets.get(tag, {})
+
+
+## 시드로 캐릭터 한 명 고르기. cast > 0 이면 DB.CAST_ORDER 앞에서 cast 명 안에서만 고름 (그날 나올 수 있는 얼굴들)
+static func pick(rng: RandomNumberGenerator, cast := -1) -> Dictionary:
+	_ensure()
+	var pool := cast_pool(cast)
+	if pool.is_empty():
+		return {}
+	return _sets[pool[rng.randi_range(0, pool.size() - 1)]]
+
+
+## 이 환자가 지금 보여 줄 그림 세트: 지팡이를 안 들고 왔거나 치웠으면 지팡이 없는 세트
+static func set_for(p: Dictionary) -> Dictionary:
+	var cs := get_set(str(p.get("char", "")))
+	for id in SWAP_ITEMS:
+		var pair: Array = SWAP_ITEMS[id]
+		if p.get(pair[1], false) and cs.has(pair[0]):
+			var f := get_set(str(cs[pair[0]]))
+			if not f.is_empty():
+				return f
+	return cs
+
+
+## 번호 -> 태그 ("01" -> "01_서하윤_22")
+static func tag_of(cid: String) -> String:
+	_ensure()
+	for t in _tags:
+		if str(t).begins_with(cid + "_"):
+			return str(t)
+	return ""
+
+
+static var _pools := {}
+
+static func cast_pool(cast := -1) -> Array:
+	_ensure()
+	if cast <= 0:
+		return _tags
+	if _pools.has(cast):
+		return _pools[cast]
+	var pool := []
+	for i in mini(cast, DB.CAST_ORDER.size()):
+		var t := tag_of(str(DB.CAST_ORDER[i]))
+		if t != "":
+			pool.append(t)
+	if pool.is_empty():
+		pool = _tags      # 순서표에 있는 캐릭터가 아직 하나도 없으면 전부에서
+	_pools[cast] = pool
+	return pool
+
+
+## 이 캐릭터 그림에 그 자리의 그 액세서리가 준비되어 있는지
+static func has_acc(cs: Dictionary, item: String, anchor: String) -> bool:
+	return cs.get("acc_by", {}).has("%s:%s" % [item, anchor])
+
+
+static func acc(cs: Dictionary, item: String, anchor: String) -> Dictionary:
+	return cs.get("acc_by", {}).get("%s:%s" % [item, anchor], {})
+
+
+## 그림 읽기 (가져오기 된 텍스처에서 원본 픽셀을 꺼냄). 한 번 읽은 그림은 보관합니다.
+static func image(path: String) -> Image:
+	if _img.has(path):
+		return _img[path]
+	var img: Image = null
+	if ResourceLoader.exists(path):
+		var t = load(path)
+		if t is Texture2D:
+			img = (t as Texture2D).get_image()
+	if img == null and FileAccess.file_exists(path):
+		img = Image.load_from_file(path)
+	if img == null:
+		push_error("그림을 읽지 못했습니다: " + path)
+		img = Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	if img.is_compressed():
+		img.decompress()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	_img[path] = img
+	return img
+
+
+## outfit: body / gown / street, view: front / back
+static func outfit_image(cs: Dictionary, outfit: String, view: String) -> Image:
+	return image(str(cs["dir"]) + str(cs["files"][outfit + "_" + view]))
+
+
+static func acc_image(cs: Dictionary, entry: Dictionary, outfit: String) -> Image:
+	var f: String = entry.get("file_" + outfit, entry["file"])
+	return image(str(cs["dir"]) + f)
+
+
+static func landmark(cs: Dictionary, view: String, key: String) -> Vector2:
+	var l: Dictionary = cs["landmarks"][view]
+	if l.has(key):
+		return Vector2(l[key][0], l[key][1])
+	return Vector2(l["cx"][0], (l["top"][1] + l["foot_bottom"][1]) * 0.5)
+
+
+## 발끝에서 정수리까지의 그림 높이(픽셀)
+static func figure_px(cs: Dictionary) -> float:
+	var l: Dictionary = cs["landmarks"]["front"]
+	return float(l["foot_bottom"][1]) - float(l["top"][1])
+
+
+## 자리(anchor) 이름 -> 발바닥에서 잰 높이 비율 (0 = 발, 1 = 정수리)
+static func anchor_height(cs: Dictionary, anchor: String) -> float:
+	var l: Dictionary = cs["landmarks"]["front"]
+	# 샴쌍둥이(104번) 둘째 몸의 자리는 이름 뒤에 _b
+	var who := "_b" if anchor.ends_with("_b") else ""
+	var base := anchor.trim_suffix("_b") if who != "" else anchor
+	var key: String = str({
+		"head_top": "head", "hair_back": "head", "hair_side_r": "head", "hair_side_l": "head",
+		"face": "eyes", "ear_back_r": "ear_r", "ear_back_l": "ear_l", "body": "belly",
+		"arm": "arm_upper_r", "hand": "wrist_r", "collar": "neck",
+	}.get(base, base)) + who
+	if not l.has(key) and cs["landmarks"]["back"].has(key):
+		# 뒤에서만 보이는 자리 (105번 뒷머리 헤어 커프)
+		var lb: Dictionary = cs["landmarks"]["back"]
+		return clamp((float(lb["foot_bottom"][1]) - float(lb[key][1])) / maxf(1.0, float(lb["foot_bottom"][1]) - float(lb["top"][1])), 0.0, 1.0)
+	if not l.has(key):
+		key = key.trim_suffix("_b") if (who != "" and l.has(key.trim_suffix("_b"))) else "belly"
+	return clamp((float(l["foot_bottom"][1]) - float(l[key][1])) / figure_px(cs), 0.0, 1.0)

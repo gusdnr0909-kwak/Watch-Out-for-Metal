@@ -6,7 +6,9 @@ extends RefCounted
 const SIDES := {"r": "우", "l": "좌"}
 
 
-static func make(seed_value: int, day: int, stage: int, weird := false) -> Dictionary:
+## char_tag 를 주면 그 캐릭터로 고정 (점검·스크린샷용)
+## cast: 그날 나올 수 있는 캐릭터 수 (DB.cast_size). -1 이면 전부
+static func make(seed_value: int, day: int, stage: int, weird := false, char_tag := "", cast := -1) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var p := {
@@ -14,15 +16,33 @@ static func make(seed_value: int, day: int, stage: int, weird := false) -> Dicti
 		"items": [], "reasons": [], "refer": false, "important": [],
 		"cards": [], "card_note": "", "labs": {}, "quest": [], "history": [],
 		"contrast": false, "changed": false, "touches": 0,
+		"vendor": {"need": false, "ok": false, "called": false, "say": ""},
 	}
-	_appearance(p, rng)
+	# 이상한 캐릭터는 사용자가 준 후드 쓴 그림(특별 세트)으로만 나옵니다.
+	_appearance(p, rng, CharLib.WEIRD_TAG if weird else char_tag, cast)
 	if weird:
 		_weird(p, rng)
 		return p
+	if str(p.get("char", "")).get_slice("_", 0) in DB.SHY_CHARS:
+		p["shy"] = true          # 첫 환복 시도를 한 번 버팀
 	_job(p, rng, stage)
 	_exam(p, rng, stage)
-	_items(p, rng, stage, day)
-	_risks(p, rng, stage)
+	if DB.special(str(p.get("char", ""))).get("robot", false):
+		_robot(p, rng, stage)
+		return p
+	# 깨끗한 환자 (2026-12-10 사용자: 2%): 환복만 하면 바로 촬영. 치울 물건·틀니·이관·장비회사 콜 대상 없음.
+	# 따로 굴린 주사위라 다른 환자들의 뽑기 순서는 그대로입니다. 무해한 과거력(미끼)은 그대로 섞임.
+	var clean_rng := RandomNumberGenerator.new()
+	clean_rng.seed = hash(str(seed_value) + ":clean")
+	p["clean"] = clean_rng.randf() < DB.CLEAN_CHANCE
+	if not p["clean"]:
+		_items(p, rng, stage, day)
+		_risks(p, rng, stage)
+	else:
+		# 깨끗한 환자는 지팡이·목걸이도 없이
+		for sid in CharLib.SWAP_ITEMS:
+			if CharLib.get_set(str(p["char"])).has(CharLib.SWAP_ITEMS[sid][0]):
+				p[CharLib.SWAP_ITEMS[sid][1]] = true
 	_decoys(p, rng, stage)
 	_questionnaire(p, rng, stage)
 	_shuffle(p["history"], rng)
@@ -44,78 +64,51 @@ static func _pick(arr: Array, rng: RandomNumberGenerator):
 
 # ------------------------------------------------------------------ 외모
 
-static func _appearance(p: Dictionary, rng: RandomNumberGenerator) -> void:
-	var sex := "F" if rng.randf() < 0.5 else "M"
+static func _appearance(p: Dictionary, rng: RandomNumberGenerator, char_tag := "", cast := -1) -> void:
+	# 환자 그림은 캐릭터 세트(assets/characters)에서 고릅니다.
+	# 캐릭터의 이름·나이·성별만 물려받고, 나머지 차트 정보는 매번 새로 뽑습니다.
+	var cs := CharLib.pick(rng, cast)
+	if char_tag != "" and not CharLib.get_set(char_tag).is_empty():
+		cs = CharLib.get_set(char_tag)
+	p["char"] = str(cs.get("tag", ""))
+	var sex: String = str(cs.get("sex", "F"))
 	p["sex"] = sex
-	p["age"] = rng.randi_range(19, 86)
-	p["name"] = _pick(DB.SURNAMES, rng) + _pick(DB.GIVEN_F if sex == "F" else DB.GIVEN_M, rng)
+	p["age"] = int(cs.get("age", 30))
+	p["name"] = str(cs.get("name", "환자"))
 	var by := 2026 - int(p["age"])
 	p["birth"] = "%d-%02d-%02d" % [by, rng.randi_range(1, 12), rng.randi_range(1, 28)]
-	# 체형 0 마름 1 보통 2 통통 3 근육 4 고도비만
-	var build := 1
-	var r := rng.randf()
-	if r < 0.25:
-		build = 0
-	elif r < 0.7:
-		build = 1
-	else:
-		build = 2
-	p["build"] = build
-	var h := rng.randi_range(150, 172) if sex == "F" else rng.randi_range(162, 188)
+	# 키·몸무게는 그림 체형에서 크게 벗어나지 않는 범위에서 조금씩 다르게
+	var hr: Array = cs.get("height_range", [155, 170] if sex == "F" else [165, 183])
+	var h := rng.randi_range(int(hr[0]), int(hr[1]))
 	p["height"] = h
-	var bmi: float = [17.8, 22.3, 29.0][build] + rng.randf_range(-1.5, 1.5)
+	var bmi: float = float(cs.get("bmi", 20.0)) + rng.randf_range(-1.2, 1.2)
 	p["weight"] = int(round(bmi * pow(h / 100.0, 2)))
-	p["skin"] = rng.randi_range(0, 4)
 	var age: int = p["age"]
-	p["age_band"] = 0 if age < 35 else (1 if age < 52 else (2 if age < 68 else 3))
-	var styles_f := ["long", "bob", "ponytail", "bun", "short", "long", "bob"]
-	var styles_m := ["short", "short", "buzz", "side", "bald", "short", "curly"]
-	p["hair"] = _pick(styles_f if sex == "F" else styles_m, rng)
-	if p["age_band"] < 3 and p["hair"] == "bald" and rng.randf() < 0.6:
-		p["hair"] = "short"
-	var hc := rng.randi_range(0, 5)
-	if p["age_band"] == 3 or (p["age_band"] == 2 and rng.randf() < 0.5):
-		hc = 6
-	p["hair_color"] = hc
-	# 수염 4종. 남성 25%, 여성 5% (확정)
-	p["beard"] = rng.randi_range(1, 4) if rng.randf() < (0.25 if sex == "M" else 0.05) else 0
-	p["top"] = rng.randi_range(0, 7)
-	p["top_color"] = rng.randi_range(0, 9)
-	p["bottom"] = rng.randi_range(0, 3)
-	p["bottom_color"] = rng.randi_range(0, 9)
-	_korean_look(p, sex)
 	p["voice"] = (rng.randf_range(1.15, 1.5) if sex == "F" else rng.randf_range(0.7, 1.0)) * (0.9 if age > 65 else 1.0)
+	if age < 13:
+		p["voice"] = rng.randf_range(1.55, 1.85)
 
 
-## 한국 병원이니 대부분 한국인 외모로 (피부·머리색·머리 모양·옷). 다른 난수로 뽑아 나머지 생성 순서는 그대로
-static func _korean_look(p: Dictionary, sex: String) -> void:
-	var rk := RandomNumberGenerator.new()
-	rk.seed = int(p["seed"]) * 31 + 5
-	var band: int = p["age_band"]
-	var korean := rk.randf() < 0.88
-	p["korean"] = korean
-	# 옷: 새 디자인까지 고루 (8 줄무늬 9 가디건 10 패딩 11 카라티 12 맨투맨 13 등산복)
-	p["top"] = rk.randi_range(0, 13)
-	p["bottom"] = rk.randi_range(0, 6)
-	if band >= 2 and rk.randf() < 0.35:
-		p["top"] = 13
-	if not korean:
-		return
-	p["skin"] = _pick([0, 0, 1, 1, 1, 2], rk)
-	var hc: int = _pick([0, 0, 0, 1, 1], rk)
-	if band == 0 and rk.randf() < 0.3:
-		hc = _pick([2, 3], rk)
-	if band == 3 or (band == 2 and rk.randf() < 0.5):
-		hc = 6
-	p["hair_color"] = hc
-	if sex == "F":
-		p["hair"] = _pick(["long", "bob", "ponytail", "bun", "short", "long", "bob"], rk)
-		if band >= 2 and rk.randf() < 0.55:
-			p["hair"] = "curly"          # 뽀글 파마
-	else:
-		p["hair"] = _pick(["short", "short", "side", "side", "buzz", "short"], rk)
-		if band >= 2 and rk.randf() < 0.15:
-			p["hair"] = "bald"
+## 103번 로봇: 치울 물건도 이식물도 없고, 온몸이 금속이라 진료과로 이관만 정답 (2026-12-12 사용자: "환복해도 무조건 촬영 못하도록")
+static func _robot(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
+	p["robot"] = true
+	p["job_gimmick"] = false
+	var own := DB.char_job(str(p.get("char", "")))
+	if own != "":
+		p["job"] = own
+	p["birth"] = "%d-%02d-%02d" % [2026 - int(p["age"]), rng.randi_range(1, 12), rng.randi_range(1, 28)]
+	p["voice"] = rng.randf_range(1.9, 2.1)
+	var lines: Array = DB.ROBOT_HISTORY.duplicate()
+	var first: String = str(lines.pop_front()) % [2026 - int(p["age"]), rng.randi_range(1, 9999)]
+	_shuffle(lines, rng)
+	p["history"] = [first, lines[0], lines[1]]
+	_shuffle(p["history"], rng)
+	_add_reason(p, first, "body", "robot", DB.ROBOT_WHY)
+	p["important"].append(first)
+	p["refer"] = true
+	_questionnaire(p, rng, stage)
+	if not p["quest"].is_empty():
+		p["quest"][0][1] = "예 (전부)"
 
 
 static func _weird(p: Dictionary, rng: RandomNumberGenerator) -> void:
@@ -126,15 +119,8 @@ static func _weird(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	p["job"] = "?"
 	p["exam"] = "전부"
 	p["exam_anchor"] = "body"
-	p["hair"] = "side"
-	p["hair_color"] = 0
-	p["build"] = 1
-	p["height"] = 176
 	p["weight"] = 70
 	p["voice"] = 0.55
-	p["top"] = 4
-	p["bottom"] = 1
-	p["beard"] = 0
 	var mixed := []
 	for i in 5:
 		var s: String = _pick(DB.DECOYS, rng)
@@ -151,22 +137,49 @@ static func _weird(p: Dictionary, rng: RandomNumberGenerator) -> void:
 # ------------------------------------------------------------------ 직업, 검사
 
 static func _job(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
+	var age: int = p["age"]
 	var r := rng.randf()
-	if stage >= 5 and r < 0.18:
-		p["job"] = _pick(DB.JOBS_METAL, rng) + " %d년" % rng.randi_range(3, 30)
+	# 학생: 직업 칸에 학교. 어르신: 은퇴 위주 (나이에 안 맞는 직업이 적히지 않게)
+	# 전용 대사 속 인물 설정에 맞춘 직업 (2026-12-12). 금속 직업·미끼 직업이 뽑힌 방문만 예전처럼 무작위(그때는 전용 대사를 쉼).
+	var own := DB.char_job(str(p.get("char", "")))
+	if own != "" and DB.is_special(str(p.get("char", ""))):
+		p["job"] = own          # 특수 캐릭터(수인·요정·로봇…)는 언제나 설정 직업 그대로
+		return
+	if age < 19:
+		p["job"] = own if own != "" else DB.school_job(age)
+	elif age >= 68:
+		var senior: String = _pick(DB.JOBS_SENIOR, rng)
+		p["job"] = own if own != "" else senior
+	elif stage >= 5 and r < 0.18 and age >= 22:
+		p["job"] = _metal_job(p, rng)
 		p["job_metal"] = true
-	elif r < 0.27:
+		p["job_gimmick"] = true
+	elif r < 0.27 and age >= 22:
 		p["job"] = _pick(DB.JOBS_DECOY, rng)
+		p["job_gimmick"] = true
+	elif own != "":
+		p["job"] = own
 	else:
-		p["job"] = _pick(DB.JOBS_PLAIN, rng)
-	if p["job"] == "군인":
-		p["hair"] = "buzz" if p["sex"] == "M" else "bun"
+		var pool := []
+		for j in DB.JOBS_PLAIN:
+			var span: Array = DB.JOB_AGE.get(j, [20, 67])
+			if age >= int(span[0]) and age <= int(span[1]):
+				pool.append(j)
+		p["job"] = _pick(pool, rng)
+
+
+## 금속 직업 + 경력. 경력은 스무 살부터 일한 것보다 길 수 없음
+static func _metal_job(p: Dictionary, rng: RandomNumberGenerator) -> String:
+	var most: int = clampi(int(p["age"]) - 20, 2, 30)
+	return _pick(DB.JOBS_METAL, rng) + " %d년" % rng.randi_range(min(3, most), most)
 
 
 static func _exam(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
 	var options := []
 	for e in DB.EXAMS:
 		if e.size() > 2 and e[2] != p["sex"]:
+			continue
+		if e.size() > 3 and int(p["age"]) < int(e[3]):
 			continue
 		options.append(e)
 	var e: Array = _pick(options, rng)
@@ -178,37 +191,131 @@ static func _exam(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void
 
 # ------------------------------------------------------------------ 치울 물건
 
+## 같이 붙으면 그림이 겹치는 자리 (하나가 차지하면 나머지는 비움)
+const CLASH := {"face": ["eyes", "brow"], "eyes": ["face"], "brow": ["face"]}
+
+
 static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: int) -> void:
-	var counts := [[1, 3], [1, 3], [2, 4], [2, 4], [2, 5], [2, 5], [2, 5], [3, 6], [3, 6]]
+	var cs := CharLib.get_set(str(p.get("char", "")))
+	# 2026-12-12 사용자: 22일부터는 "무조건 3~6개" 대신 많으면 5개까지(2~5개). 25일 이후·방사선사 모드(단계 8)도 같음("당연하지").
+	var counts := [[1, 3], [1, 3], [2, 4], [2, 4], [2, 5], [2, 5], [2, 5], [2, 5], [2, 5]]
 	var c: Array = counts[stage]
 	var n := rng.randi_range(c[0], c[1])
+	var used := {}
+	var sp := DB.special(str(p.get("char", "")))
+	var twin: bool = sp.get("twin", false)
+	if twin:
+		n = rng.randi_range(int(DB.TWIN_ITEMS[0]), int(DB.TWIN_ITEMS[1]))      # 두 사람 몫 (2026-12-12 사용자: 발찌 여러 개, 목걸이 2개 이상)
+	# 틀니: 50대 이상만. 그림에도 차트에도 없고, 입이 3초마다 꾸물거립니다 (2026-12-09 사용자)
+	if stage >= DB.DENTURE_STAGE and int(p["age"]) >= DB.DENTURE_MIN_AGE and rng.randf() < DB.DENTURE_CHANCE:
+		p["items"].append({"kind": "item", "id": "denture", "name": "틀니", "anchor": "lip", "layer": "outer",
+			"destroy": "projectile", "action": "remove", "removed": false, "hidden": true})
+		used["lip"] = true
+		n = max(1, n - 1)
+	# 의수: 그림에 의수가 준비된 캐릭터(한쪽 팔 없음)만
+	if CharLib.has_acc(cs, "prosthesis", "arm_stump") and rng.randf() < DB.PROSTHESIS_CHANCE:
+		var pr: Dictionary = DB.PROSTHESIS
+		p["items"].append({"kind": "item", "id": pr["id"], "name": pr["name"], "anchor": "arm_stump", "layer": pr["layer"],
+			"destroy": pr["destroy"], "action": pr["action"], "removed": false})
+		used["arm_stump"] = true
+		n = max(1, n - 1)
+	# 지팡이: 지팡이 그림이 있는 캐릭터(86번)만. 안 들고 오면 처음부터 지팡이 없는 그림 세트
+	var cane_ok := {}
+	if cs.has("cane_free"):
+		if CharLib.has_acc(cs, "cane", "cane") and rng.randf() < DB.CANE_CHANCE:
+			var cn: Dictionary = DB.CANE
+			p["items"].append({"kind": "item", "id": cn["id"], "name": cn["name"], "anchor": "cane", "layer": cn["layer"],
+				"destroy": cn["destroy"], "action": cn["action"], "removed": false})
+			used["cane"] = true
+			n = max(1, n - 1)
+			# 지팡이를 치우면 그림이 통째로 바뀌므로, 두 벌에서 같은 자리에 놓이는 물건만
+			for k in cs.get("cane_ok", []):
+				cane_ok[k] = true
+		else:
+			p["cane_off"] = true
+			cs = CharLib.set_for(p)
+	# 목걸이(금속 버클 목줄): 목걸이 그림이 있는 캐릭터(101번)만. 안 하고 오면 처음부터 목걸이 없는 그림 세트 (2026-12-12 사용자)
+	if cs.has("collar_free"):
+		if CharLib.has_acc(cs, "collar", "collar") and rng.randf() < DB.COLLAR_CHANCE:
+			var cl: Dictionary = DB.COLLAR
+			p["items"].append({"kind": "item", "id": cl["id"], "name": cl["name"], "anchor": "collar", "layer": cl["layer"],
+				"destroy": cl["destroy"], "action": cl["action"], "removed": false})
+			used["collar"] = true
+			n = max(1, n - 1)
+			# 목걸이를 빼면 그림이 통째로 바뀌므로 두 벌에서 같은 자리인 물건만, 목 자리 물건은 빼고
+			for k in cs.get("collar_ok", []):
+				cane_ok[k] = true
+		else:
+			p["collar_off"] = true
+			cs = CharLib.set_for(p)
+	# 105번: 수염·머리카락에 숨은 금속 링 (자리 이름 beard_N / lock_N, tools/accessories.py). 올 때마다 몇 개씩
+	if sp.get("hair", false):
+		var spots := []
+		for a in cs.get("accessories", []):
+			for pre in DB.HAIR_ITEMS:
+				var key := "%s:%s" % [DB.HAIR_ITEMS[pre]["id"], a["anchor"]]
+				if str(a["anchor"]).begins_with(pre) and str(a["item"]) == str(DB.HAIR_ITEMS[pre]["id"]) and not spots.has(key):
+					spots.append(key)
+		_shuffle(spots, rng)
+		var hn: int = mini(spots.size(), rng.randi_range(int(DB.HAIR_ITEMS_N[0]), int(DB.HAIR_ITEMS_N[1])))
+		for k in hn:
+			var an: String = str(spots[k]).get_slice(":", 1)
+			var hi: Dictionary = DB.HAIR_ITEMS["beard_" if an.begins_with("beard_") else "lock_"]
+			p["items"].append({"kind": "item", "id": hi["id"], "name": hi["name"], "anchor": an, "layer": hi["layer"],
+				"destroy": hi["destroy"], "action": hi["action"], "removed": false})
+			used[an] = true
+		n = hn + clampi(n - hn + 1, 0, 3)
 	var pool := []
 	for it in DB.ITEMS:
-		if int(it["stage"]) <= stage:
+		if int(it["stage"]) <= stage and int(p["age"]) >= int(it.get("min_age", 0)):
 			pool.append(it)
-	var used := {}
+			if p["sex"] == "F":
+				for k in int(it.get("female_boost", 1)) - 1:
+					pool.append(it)
+			if twin and str(it["id"]) in DB.TWIN_BOOST:
+				for k in DB.TWIN_BOOST_N - 1:
+					pool.append(it)
 	var tries := 0
-	while p["items"].size() < n and tries < 60:
+	while p["items"].size() < n and tries < (240 if twin else 80):
 		tries += 1
 		var it: Dictionary = _pick(pool, rng)
 		var anchors: Array = it["anchors"]
 		var anchor: String = _pick(anchors, rng)
-		if used.has(anchor) or used.has("id_" + it["id"]):
+		# 샴쌍둥이: 둘째 몸의 자리는 이름 뒤에 _b. 같은 물건도 사람마다 하나씩, 발찌는 발목마다 몇 개든
+		var idk: String = "id_" + str(it["id"])
+		var who := ""
+		if twin:
+			if rng.randf() < 0.5:
+				who = "_b"
+			anchor += who
+			idk += who
+			if str(it["id"]).begins_with("anklet"):
+				idk = "id_free_" + anchor
+		if used.has(anchor) or used.has(idk):
+			continue
+		if p["sex"] == "M" and it.has("male_rate") and rng.randf() > float(it["male_rate"]):
+			continue
+		# 이 캐릭터 그림에 맞춰 만들어 둔 액세서리만 (tools/prep_character.py)
+		if not CharLib.has_acc(cs, it["id"], anchor):
+			continue
+		if not cane_ok.is_empty() and not cane_ok.has("%s:%s" % [it["id"], anchor]):
 			continue
 		used[anchor] = true
-		used["id_" + it["id"]] = true
+		for other in CLASH.get(anchor.trim_suffix(who) if who != "" else anchor, []):
+			used[other + who] = true
+		used[idk] = true
 		p["items"].append({"kind": "item", "id": it["id"], "name": it["name"], "anchor": anchor,
-			"layer": it["layer"], "shape": it["shape"], "color": it["color"],
-			"destroy": it["destroy"], "action": it["action"], "removed": false,
+			"layer": it["layer"], "destroy": it["destroy"], "action": it["action"], "removed": false,
 			"gown_only": it.get("gown_only", false)})
 	# 브래지어는 아예 나오지 않음 (확정, 고증)
-	# 겹쳐 입기
-	var lc := DB.layered_chance(day) if day <= 31 else 0.35
-	if rng.randf() < lc:
-		var l: Dictionary = _pick(DB.LAYERED, rng)
-		p["items"].append({"kind": "layered", "id": l["id"], "name": l["name"], "anchor": "chest" if l["top"] else "thigh",
-			"layer": "under", "shape": "layered", "color": l["color"], "destroy": "burn", "action": "remove",
-			"removed": false, "top": l["top"], "sleeve": l.get("sleeve", ""), "leg": l.get("leg", ""), "protrude": l["protrude"]})
+	# 겹쳐 입기: 기능만 남겨 두고 꺼 둠. 신체+검사복 합성 그림을 받으면 DB.LAYERED_ENABLED 를 켭니다 (2026-12-09 사용자)
+	if DB.LAYERED_ENABLED:
+		var lc := DB.layered_chance(day) if day <= 31 else 0.35
+		if rng.randf() < lc:
+			var l: Dictionary = _pick(DB.LAYERED, rng)
+			p["items"].append({"kind": "layered", "id": l["id"], "name": l["name"], "anchor": "chest" if l["top"] else "thigh",
+				"layer": "under", "shape": "layered", "color": l["color"], "destroy": "burn", "action": "remove",
+				"removed": false, "top": l["top"], "sleeve": l.get("sleeve", ""), "leg": l.get("leg", ""), "protrude": l["protrude"]})
 
 
 # ------------------------------------------------------------------ 협진 사유와 위험
@@ -217,20 +324,38 @@ static func _add_reason(p: Dictionary, text: String, anchor: String, destroy: St
 	p["reasons"].append({"text": text, "anchor": anchor, "destroy": destroy, "why": why})
 
 
-static func _year(rng: RandomNumberGenerator) -> int:
-	return rng.randi_range(1988, 2025)
+const NOW_YEAR := 2026
+
+## 그 일을 겪은 연도. span = 그때 나이 [최소, 최대]. 태어나기 전이나 올해 이후는 나오지 않음.
+## 맞는 해가 없으면 -1.
+static func _year(p: Dictionary, rng: RandomNumberGenerator, span: Array = [3, 99]) -> int:
+	var by: int = NOW_YEAR - int(p["age"])
+	var lo: int = max(1988, by + int(span[0]))
+	var hi: int = min(NOW_YEAR - 1, by + int(span[1]))
+	if lo > hi:
+		return -1
+	return rng.randi_range(lo, hi)
 
 
-static func _implant_line(imp: Dictionary, rng: RandomNumberGenerator) -> String:
+## 이 환자 나이에 있을 수 있는 이식물·사고인지
+static func _fits_age(p: Dictionary, imp: Dictionary) -> bool:
+	return _year(p, RandomNumberGenerator.new(), imp.get("age", [3, 99])) >= 0
+
+
+static func _implant_line(p: Dictionary, imp: Dictionary, rng: RandomNumberGenerator) -> String:
 	var line: String = imp["line"]
-	var y := _year(rng)
+	var y := _year(p, rng, imp.get("age", [3, 99]))
 	if line.count("%") >= 2:
 		return line % [y, SIDES["r" if rng.randf() < 0.5 else "l"]]
 	return line % y
 
 
 static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
-	if stage < 3:
+	if stage < DB.REFER_STAGE:
+		return
+	# 마이크로칩 캐릭터(101번)는 다른 이식물·사고 이력 대신 언제나 칩 확인이 숙제 (2026-12-12 사용자)
+	if stage >= DB.VENDOR_STAGE and str(p.get("char", "")).get_slice("_", 0) in DB.MICROCHIP_CHARS:
+		_add_microchip(p, rng)
 		return
 	var refer_chance: float = [0, 0, 0, 0.2, 0.25, 0.3, 0.3, 0.3, 0.32][stage]
 	var wants_refer := rng.randf() < refer_chance
@@ -245,6 +370,8 @@ static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> voi
 		if stage >= 8:
 			cats.append_array(["fake", "fake"])
 		var cat: String = _pick(cats, rng)
+		if not _has_kind(p, cat):
+			cat = "passive"
 		match cat:
 			"passive":
 				_add_passive(p, rng, stage, true)
@@ -265,12 +392,23 @@ static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> voi
 		pass # 직업만 있고 눈 이력 없음 = 촬영 가능 (미끼)
 
 
+static func _has_kind(p: Dictionary, kind: String) -> bool:
+	if not kind in ["active", "foreign"]:
+		return true
+	for imp in DB.IMPLANTS:
+		if imp["kind"] == kind and _fits_age(p, imp):
+			return true
+	return false
+
+
 static func _passive_pool(p: Dictionary, stage: int) -> Array:
 	var out := []
 	for imp in DB.IMPLANTS:
 		if imp["kind"] != "passive" or int(imp["stage"]) > stage:
 			continue
 		if imp.has("sex") and imp["sex"] != p["sex"]:
+			continue
+		if not _fits_age(p, imp):
 			continue
 		out.append(imp)
 	return out
@@ -282,12 +420,14 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 	for imp in pool:
 		if not imp.get("refer", false) and not imp.has("force_label"):
 			safe_pool.append(imp)
+	if pool.is_empty() or (not refer and safe_pool.is_empty()):
+		return
 	var imp: Dictionary
 	if refer:
 		imp = _pick(pool, rng)
 	else:
 		imp = _pick(safe_pool, rng)
-	var line := _implant_line(imp, rng)
+	var line := _implant_line(p, imp, rng)
 	var model := ""
 	if imp.get("model", "") != "":
 		model = imp["model"] % rng.randi_range(1, 9) if "%d" in imp["model"] else imp["model"]
@@ -309,10 +449,16 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 				has_card = false
 	if imp.get("refer", false):
 		has_card = false
+	# 장비회사가 콜에서 이 이식물을 이름으로 언급 (첫 번째 수동 이식물 기준)
+	if str(p.get("vendor_ctx", "none")) != "passive" and _vrank(p, "passive"):
+		p["vendor_dev"] = imp["name"]
+		p["vendor_dev_id"] = imp["id"]
+		p["vendor_card"] = has_card
+	_vctx(p, "passive")
 	var card := {}
 	if has_card:
 		card = {"holder": p["name"], "birth": p["birth"], "device": imp["name"], "model": model, "label": label,
-			"issued": "%d-%02d" % [rng.randi_range(2005, 2025), rng.randi_range(1, 12)], "flaw": ""}
+			"issued": "%d-%02d" % [rng.randi_range(max(2005, NOW_YEAR - int(p["age"]) + 1), 2025), rng.randi_range(1, 12)], "flaw": ""}
 		if fake:
 			var flaws := ["name", "birth", "model", "ai", "cat"]
 			if model == "":
@@ -355,28 +501,90 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 static func _add_active(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	var pool := []
 	for imp in DB.IMPLANTS:
-		if imp["kind"] == "active":
+		if imp["kind"] == "active" and _fits_age(p, imp):
 			pool.append(imp)
 	var imp: Dictionary = _pick(pool, rng)
-	var line := _implant_line(imp, rng)
+	var line := _implant_line(p, imp, rng)
 	p["history"].append(line)
+	# 카드가 MR Conditional 인 전기 이식기기 = 장비회사 콜 대상 (2026-12-10 사용자).
+	# 직원이 된다고 하면 촬영이 정답, 안 된다고 하면 이관이 정답. 구형(MR Unsafe)·카드 없음은 콜 없이 이관.
+	var label := "MR Conditional"
+	if imp.get("card", false) and rng.randf() < DB.LEGACY_UNSAFE_CHANCE:
+		label = "MR Unsafe"
 	if imp.get("card", false):
 		var model: String = imp["model"] % rng.randi_range(1, 9) if "%d" in imp["model"] else imp["model"]
 		p["cards"].append({"holder": p["name"], "birth": p["birth"], "device": imp["name"], "model": model,
-			"label": "MR Conditional", "issued": "%d-%02d" % [rng.randi_range(2010, 2025), rng.randi_range(1, 12)], "flaw": ""})
-	_add_reason(p, line, imp["anchor"], "explode", "전기 이식기기")
+			"label": label, "issued": "%d-%02d" % [rng.randi_range(max(2010, NOW_YEAR - int(p["age"]) + 1), 2025), rng.randi_range(1, 12)], "flaw": ""})
 	p["important"].append(line)
+	if imp.get("card", false) and label == "MR Conditional" and DB.VENDOR_LINES.has(imp["id"]):
+		var ok := rng.randf() < DB.VENDOR_OK_CHANCE
+		var lines: Array = []
+		for l in DB.VENDOR_LINES[imp["id"]]["ok" if ok else "no"]:
+			# "[머리 말고]" = 머리 MRI 가 아닐 때만 맞는 말 (2026-12-10 사용자: 장비회사 대답이 상황과 안 맞음)
+			var t := str(l)
+			if t.ends_with("[머리 말고]"):
+				if str(p.get("exam_anchor", "")) == "head":
+					continue
+				t = t.trim_suffix(" [머리 말고]")
+			lines.append(t)
+		p["vendor"] = {"need": true, "ok": ok, "called": false, "device": imp["name"], "say": _pick(lines, rng)}
+		if not ok:
+			_add_reason(p, line, imp["anchor"], "explode", "장비회사 확인: 촬영 불가")
+		return
+	_vctx(p, "unsafe" if imp.get("card", false) else "leads")
+	_add_reason(p, line, imp["anchor"], "explode", "전기 이식기기")
+
+
+## 반려동물 마이크로칩: 카드는 언제나 MR Conditional → 장비회사 콜. 칩 옆(경추) 검사면 불가(이관), 떨어진 부위면 가능(촬영).
+## 답이 반반 나오도록 검사 부위를 답에 맞춰 다시 고름.
+static func _add_microchip(p: Dictionary, rng: RandomNumberGenerator) -> void:
+	var imp: Dictionary = DB.MICROCHIP
+	var line := _implant_line(p, imp, rng)
+	p["history"].append(line)
+	p["important"].append(line)
+	p["cards"].append({"holder": p["name"], "birth": p["birth"], "device": imp["name"], "model": imp["model"],
+		"label": "MR Conditional", "issued": "%s-%02d" % [line.substr(0, 4), rng.randi_range(1, 12)], "flaw": ""})
+	var ok := rng.randf() < DB.VENDOR_OK_CHANCE
+	if (str(p.get("exam_anchor", "")) in DB.MICROCHIP_NEAR) == ok:
+		var options := []
+		for e in DB.EXAMS:
+			if e.size() > 2 and e[2] != p["sex"]:
+				continue
+			if e.size() > 3 and int(p["age"]) < int(e[3]):
+				continue
+			if (e[1] in DB.MICROCHIP_NEAR) != ok:
+				options.append(e)
+		var e: Array = _pick(options, rng)
+		p["exam"] = e[0]
+		p["exam_anchor"] = e[1]
+	p["vendor"] = {"need": true, "ok": ok, "called": false, "device": imp["name"], "say": _pick(DB.MICROCHIP_LINES["ok" if ok else "no"], rng)}
+	if not ok:
+		_add_reason(p, line, imp["anchor"], "medical", DB.MICROCHIP_WHY)
+
+
+static func _vrank(p: Dictionary, k: String) -> bool:
+	var rank := {"none": 0, "foreign": 1, "passive": 2, "leads": 3, "unsafe": 3}
+	return int(rank.get(k, 0)) > int(rank.get(str(p.get("vendor_ctx", "none")), 0))
+
+
+## 콜이 필요 없는 환자에게 장비회사가 할 말의 상황 (전기기기 > 이식물 > 파편 순으로 우선)
+static func _vctx(p: Dictionary, k: String) -> void:
+	var rank := {"none": 0, "foreign": 1, "passive": 2, "leads": 3, "unsafe": 3}
+	if int(rank.get(k, 0)) > int(rank.get(str(p.get("vendor_ctx", "none")), 0)):
+		p["vendor_ctx"] = k
 
 
 static func _add_foreign(p: Dictionary, rng: RandomNumberGenerator) -> void:
+	_vctx(p, "foreign")
 	var pool := []
 	for imp in DB.IMPLANTS:
-		if imp["kind"] == "foreign":
+		if imp["kind"] == "foreign" and _fits_age(p, imp):
 			pool.append(imp)
 	var imp: Dictionary = _pick(pool, rng)
-	var line := _implant_line(imp, rng)
+	var line := _implant_line(p, imp, rng)
 	if imp["id"] == "eyemetal":
-		p["job"] = _pick(DB.JOBS_METAL, rng) + " %d년" % rng.randi_range(5, 30)
+		p["job"] = _metal_job(p, rng)
+		p["job_gimmick"] = true
 		p["job_metal"] = true
 	p["history"].append(line)
 	_add_reason(p, line, imp["anchor"], "projectile", "몸속 금속 파편")
@@ -385,7 +593,7 @@ static func _add_foreign(p: Dictionary, rng: RandomNumberGenerator) -> void:
 
 static func _add_condition(p: Dictionary, rng: RandomNumberGenerator, refer: bool) -> void:
 	var opts := ["egfr", "dialysis", "anaphylaxis", "claustro"]
-	if p["sex"] == "F" and int(p["age"]) < 50:
+	if p["sex"] == "F" and int(p["age"]) >= 19 and int(p["age"]) < 50:
 		opts.append_array(["pregnant", "preg_unknown"])
 	var c: String = _pick(opts, rng)
 	match c:
@@ -406,7 +614,7 @@ static func _add_condition(p: Dictionary, rng: RandomNumberGenerator, refer: boo
 					_add_reason(p, line, "belly", "medical", "조영 + 투석")
 					p["important"].append(line)
 			else:
-				var line := "%d년 조영제 주사 후 아나필락시스 (응급실)" % _year(rng)
+				var line := "%d년 조영제 주사 후 아나필락시스 (응급실)" % _year(p, rng)
 				if not refer and not p["contrast"]:
 					p["history"].append(line)
 				elif refer:
@@ -452,12 +660,32 @@ static func _decoys(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> vo
 		n = rng.randi_range(2, 4)
 	elif stage >= 3:
 		n = rng.randi_range(1, 3)
-	for i in n:
+	var added := 0
+	var tries := 0
+	while added < n and tries < 40:
+		tries += 1
 		var s: String = _pick(DB.DECOYS, rng)
+		# 나이·성별에 안 맞는 과거력은 건너뜀 (8살의 제왕절개, 남성의 제왕절개 등)
+		var span: Array = [3, 99]
+		var skip := false
+		for key in DB.DECOY_AGE:
+			if key in s:
+				span = DB.DECOY_AGE[key]
+		for key in DB.DECOY_SEX:
+			if key in s and DB.DECOY_SEX[key] != p["sex"]:
+				skip = true
+		if skip:
+			continue
 		if "%d" in s:
-			s = s % _year(rng)
+			var y := _year(p, rng, span)
+			if y < 0:
+				continue
+			s = s % y
+		elif int(p["age"]) < int(span[0]) or int(p["age"]) > int(span[1]):
+			continue
 		if not s in p["history"]:
 			p["history"].append(s)
+			added += 1
 	if p["history"].is_empty():
 		p["history"].append("특이사항 없음")
 
@@ -484,7 +712,7 @@ static func _questionnaire(p: Dictionary, rng: RandomNumberGenerator, stage: int
 				eye = true
 		q.append(["눈에 금속 조각이 튄 적이 있습니까?", "예" if (eye and rng.randf() < 0.5) else "아니오"])
 	if stage >= 6:
-		if p["sex"] == "F" and int(p["age"]) < 55:
+		if p["sex"] == "F" and int(p["age"]) >= 12 and int(p["age"]) < 55:
 			var pv: String = p.get("preg", "no")
 			q.append(["임신 중이거나 가능성이 있습니까?", {"yes": "예", "no": "아니오", "unknown": "모름"}[pv]])
 		q.append(["좁은 곳에서 많이 불안합니까?", "예" if p.get("claustro", false) else ("조금" if rng.randf() < 0.2 else "아니오")])
@@ -494,10 +722,16 @@ static func _questionnaire(p: Dictionary, rng: RandomNumberGenerator, stage: int
 # ------------------------------------------------------------------ 판정
 
 ## 촬영했을 때 결과. {"ok": bool, "hits": [ {anchor, destroy, name} ], "medical": bool}
+## 일상복 그대로 들어가면 무조건 전체가 박살납니다 (destroy "whole").
 static func judge_scan(p: Dictionary) -> Dictionary:
 	var hits := []
 	if p.get("weird", false):
 		return {"ok": true, "hits": [], "medical": false}
+	if p.get("robot", false):
+		# 로봇은 환복했든 안 했든 기계에 들어가면 폭발 (패널티 없음: work_screen._on_scan_done)
+		return {"ok": false, "hits": [{"anchor": "body", "destroy": "robot", "name": DB.ROBOT_WHY}], "medical": false, "robot": true}
+	if not p.get("changed", false):
+		hits.append({"anchor": "body", "destroy": "whole", "name": "검사복 환복 안 함"})
 	if p["refer"]:
 		var r: Dictionary = p["reasons"][0]
 		hits.append({"anchor": r["anchor"], "destroy": r["destroy"], "name": r["why"]})
@@ -510,6 +744,8 @@ static func judge_scan(p: Dictionary) -> Dictionary:
 ## 남은 리스크 이름 목록 (급여명세서용)
 static func missed_names(p: Dictionary) -> Array:
 	var out := []
+	if not p.get("changed", false) and not p.get("weird", false):
+		out.append("검사복 환복 안 함")
 	if p["refer"]:
 		out.append(p["reasons"][0]["why"])
 	for it in p["items"]:

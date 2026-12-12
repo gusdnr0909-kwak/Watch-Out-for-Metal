@@ -1,0 +1,19 @@
+{
+  "height": [28, 32],
+  "bmi": 19.5,
+  "skip_anchors": ["calf_l"],
+  "front": {
+    "shoulder_y": [434, 448], "shoulder_r": [322, 448], "shoulder_l": [552, 448],
+    "chest": [440, 520], "back_upper": [440, 480], "spine": [440, 600], "belly": [446, 668],
+    "hip_r": [352, 738], "hip_l": [540, 738],
+    "ankle_r": [407, 1400], "ankle_w_r": [44, 0], "calf_r": [374, 1215], "calf_w_r": [84, 0],
+    "ankle_l": [476, 1066], "ankle_w_l": [46, 0]
+  },
+  "back": {
+    "shoulder_y": [436, 450], "shoulder_l": [318, 450], "shoulder_r": [555, 450],
+    "chest": [436, 520], "back_upper": [436, 485], "spine": [436, 600], "belly": [436, 668],
+    "hip_l": [332, 740], "hip_r": [556, 740],
+    "ankle_r": [468, 1400], "ankle_w_r": [44, 0], "calf_r": [474, 1225], "calf_w_r": [84, 0],
+    "ankle_l": [376, 1040], "ankle_w_l": [44, 0]
+  }
+}

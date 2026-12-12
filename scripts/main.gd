@@ -5,6 +5,7 @@ extends Control
 const WorkScreen := preload("res://scripts/work/work_screen.gd")
 const StoryPlayer := preload("res://scripts/story/story_player.gd")
 const ManualScreen := preload("res://scripts/screens/manual_screen.gd")
+const SettingsPanel := preload("res://scripts/screens/settings_panel.gd")
 
 var cur: Control = null
 var shots_dir := ""
@@ -49,6 +50,7 @@ func _screen() -> Control:
 
 func _title() -> void:
 	var c := _screen()
+	Sfx.music("title")
 	var logo := TextureRect.new()
 	logo.texture = UI.wordmark()
 	logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -58,6 +60,12 @@ func _title() -> void:
 	c.add_child(logo)
 	var kr := UI.label(c, "금속을 조심해!", 26, UI.INK, UI.bold())
 	kr.position = Vector2(560, 300)
+	# 히든 칭호: 도감을 전부 채우면 (2026-12-11 사용자)
+	if Game.dex_complete():
+		var tl := UI.label(c, "칭호 · " + DB.DEX_TITLE, 14, UI.TEAL_D, UI.bold())
+		tl.position = Vector2(0, 330)
+		tl.size = Vector2(1280, 18)
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var v := UI.vbox(c, 12)
 	v.position = Vector2(470, 352)
 	v.custom_minimum_size = Vector2(340, 0)
@@ -69,32 +77,27 @@ func _title() -> void:
 	var b1 := UI.button(v, career_txt, "primary", 22)
 	b1.custom_minimum_size = Vector2(340, 54)
 	b1.pressed.connect(_start_career)
+	# 저장이 있을 때만: 이어하기 바로 아래 작은 버튼 (2026-12-10 사용자: 오른쪽 아래에선 면책 글과 겹침)
+	if Game.has_career():
+		var nb := UI.button(v, "출근 모드 처음부터", "plain", 13)
+		nb.custom_minimum_size = Vector2(340, 28)
+		nb.pressed.connect(func(): _confirm("저장된 출근 기록을 지우고 1일차부터 시작할까요?", func():
+			Game.delete_career()
+			_start_career()))
 	var b2 := UI.button(v, "방사선사 모드", "plain", 22)
 	b2.custom_minimum_size = Vector2(340, 54)
 	b2.pressed.connect(_start_radio)
 	var b3 := UI.button(v, "랭킹", "plain", 20)
 	b3.custom_minimum_size = Vector2(340, 46)
 	b3.pressed.connect(_ranking)
-	var row := UI.hbox(v, 10)
-	var b4 := UI.button(row, "엔딩 기록", "plain", 16)
-	b4.custom_minimum_size = Vector2(110, 38)
-	b4.pressed.connect(_album)
-	var b5 := UI.button(row, "전체 화면", "plain", 16)
-	b5.custom_minimum_size = Vector2(110, 38)
-	b5.pressed.connect(func():
-		var fs := DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fs else DisplayServer.WINDOW_MODE_WINDOWED)
-		Game.profile["fullscreen"] = fs
-		Game.save_profile())
-	var b6 := UI.button(row, "종료", "danger", 16)
-	b6.custom_minimum_size = Vector2(100, 38)
-	b6.pressed.connect(func(): get_tree().quit())
-	if Game.has_career():
-		var nb := UI.button(c, "출근 모드 처음부터", "plain", 13)
-		UI.place(nb, Vector2(1080, 640), Vector2(180, 30))
-		nb.pressed.connect(func(): _confirm("저장된 출근 기록을 지우고 1일차부터 시작할까요?", func():
-			Game.delete_career()
-			_start_career()))
+	# 아래 줄: 엔딩 기록 · 도감 · 크레딧 · 설정 · 종료 (2026-12-11: 전체 화면 버튼은 설정 창 안으로)
+	var row := UI.hbox(v, 6)
+	var small := [["엔딩 기록", 82, "plain"], ["도감", 56, "plain"], ["크레딧", 66, "plain"], ["설정", 56, "plain"], ["종료", 56, "danger"]]
+	var acts := [_album, _dex.bind(0, 0), _credits.bind(""), func(): _open_settings(c), func(): get_tree().quit()]
+	for i in small.size():
+		var sb := UI.button(row, small[i][0], small[i][2], 14)
+		sb.custom_minimum_size = Vector2(small[i][1], 38)
+		sb.pressed.connect(acts[i])
 	var disc := UI.label(c, DB.DISCLAIMER, 13, UI.MUTED, UI.small())
 	disc.position = Vector2(140, 664)
 	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -103,6 +106,13 @@ func _title() -> void:
 	disc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ver := UI.label(c, "v" + Ranking.VERSION, 12, UI.MUTED, UI.small())
 	ver.position = Vector2(16, 696)
+
+
+func _open_settings(c: Control) -> void:
+	var sp: Control = SettingsPanel.new()
+	c.add_child(sp)
+	sp.open()
+	sp.closed.connect(func(): sp.queue_free())
 
 
 func _confirm(text: String, yes: Callable) -> void:
@@ -153,7 +163,84 @@ func _resume() -> void:
 	elif s.get("started_day", false) and float(s.get("time_left", 0.0)) > 0.0:
 		_work(false)
 	else:
+		_weekend_then_begin()
+
+
+## 주말: 플레이 없이 날마다 한 줄 자막 (2026-12-11 사용자). Space·클릭으로 넘기고, 가만히 있어도 3.5초 뒤 넘어감
+func _weekend_then_begin() -> void:
+	var off: Array = Game.s.get("weekend", [])
+	if off.is_empty():
 		_begin_day()
+		return
+	_weekend_card(off, 0)
+
+
+func _weekend_card(off: Array, i: int) -> void:
+	if i >= off.size():
+		Game.s["weekend"] = []
+		Game.save_career()
+		_begin_day()
+		return
+	var day := int(off[i])
+	var wd := DB.weekday(day)
+	var c := Control.new()
+	_show(c)
+	Sfx.music("")
+	var bg := ColorRect.new()
+	bg.color = Color("#0b0f12")
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(bg)
+	c.add_child(bg)
+	var top := UI.label(c, "%d일차 · %s요일" % [day, wd], 18, Color("#9aa8ad"), UI.small())
+	top.position = Vector2(0, 250)
+	top.size = Vector2(1280, 24)
+	top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var pool: Array = DB.WEEKEND_LINES.get(wd, DB.WEEKEND_LINES["토"]).duplicate()
+	if wd == "일":
+		if int(Game.s.get("discipline", 0)) >= 5:
+			pool += DB.WEEKEND_LINES["worry"]
+		if int(Game.s.get("total", 0)) < DB.rent(day + 1) * 2:
+			pool += DB.WEEKEND_LINES["broke"]
+	var sub := UI.label(c, str(pool[randi() % pool.size()]), 26, Color("#f4f7f7"))
+	sub.position = Vector2(0, 330)
+	sub.size = Vector2(1280, 40)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.modulate.a = 0.0
+	c.create_tween().tween_property(sub, "modulate:a", 1.0, 0.5)
+	# 첫 주말 자막 아래에 이번 주 근무 한 줄 요약 (2026-12-11 사용자)
+	var ws: Dictionary = Game.s.get("week_sum", {})
+	if i == 0 and not ws.is_empty():
+		var miss := int(ws.get("miss", 0))
+		var sum := UI.label(c, "이번 주 환자 %d명, %s" % [int(ws.get("n", 0)), ("실수 %d번" % miss) if miss > 0 else "실수 없음"], 16, Color("#7fd6cf"), UI.small())
+		sum.position = Vector2(0, 392)
+		sum.size = Vector2(1280, 24)
+		sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sum.modulate.a = 0.0
+		var stw := c.create_tween()
+		stw.tween_interval(0.5)
+		stw.tween_property(sum, "modulate:a", 1.0, 0.5)
+	var hint := UI.label(c, "Space ▶", 14, Color("#6b7c84"), UI.small())
+	hint.position = Vector2(1280 - 120, 720 - 40)
+	var done := [false]
+	var cid := c.get_instance_id()   # 넘긴 뒤 c 가 지워져도 타이머가 안전하게 비교하도록 id 로
+	var go := func():
+		if done[0] or not is_instance_valid(cur) or cur.get_instance_id() != cid:
+			return
+		done[0] = true
+		_weekend_card(off, i + 1)
+	c.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
+			go.call())
+	c.set_meta("advance", go)
+	get_tree().create_timer(3.5).timeout.connect(go)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# 주말 자막: Space·Enter 로 넘김
+	if cur and cur.has_meta("advance") and event is InputEventKey and event.pressed and not event.echo \
+			and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		(cur.get_meta("advance") as Callable).call()
 
 
 func _begin_day() -> void:
@@ -170,8 +257,9 @@ func _begin_day() -> void:
 func _briefing(day: int) -> void:
 	var b: Dictionary = DB.BRIEFINGS[day] if day > 0 else DB.RADIO_GUIDE
 	var c := _screen()
+	Sfx.music("title")
 	var box := UI.panel(c, Rect2(160, 60, 960, 600))
-	var d := UI.label(box, ("%d일차 아침 브리핑" % day) if day > 0 else "방사선사 모드 안내", 16, UI.MUTED, UI.small())
+	var d := UI.label(box, ("%d일차 (%s) 아침 브리핑" % [day, DB.weekday(day)]) if day > 0 else "방사선사 모드 안내", 16, UI.MUTED, UI.small())
 	d.position = Vector2(40, 30)
 	var t := UI.label(box, b["title"], 34, UI.INK, UI.bold())
 	t.position = Vector2(40, 54)
@@ -233,40 +321,67 @@ func _on_day_over() -> void:
 	_payslip()
 
 
-func _payslip() -> void:
+func _payslip(quiet := false) -> void:
 	var s: Dictionary = Game.s
 	var c := _screen()
+	Sfx.music("title")
 	var box := UI.panel(c, Rect2(300, 30, 680, 660), Color.WHITE)
 	var t := UI.label(box, "급여명세서" if Game.mode == "career" else "일일 결산", 30, UI.INK, UI.bold())
 	t.position = Vector2(40, 26)
-	var d := UI.label(box, "%d일차   ·   %s" % [int(s["day"]), "출근 모드" if Game.mode == "career" else "방사선사 모드"], 16, UI.MUTED, UI.small())
+	var d := UI.label(box, ("%d일차 (%s)   ·   출근 모드" % [int(s["day"]), DB.weekday(int(s["day"]))]) if Game.mode == "career" else ("%d일차   ·   방사선사 모드" % int(s["day"])), 16, UI.MUTED, UI.small())
 	d.position = Vector2(42, 72)
+	var rent := int(s.get("day_rent", 0))
+	var fee := int(s.get("day_fee", 0))
 	var rows := [
 		["오늘 수당", "+" + Game.won(int(s["day_income"]))],
 		["오늘 차감", "-" + Game.won(int(s["day_deduct"]))],
-		["오늘 합계", Game.won(int(s["day_income"]) - int(s["day_deduct"]))],
+	]
+	# 콤보 보너스 (2026-12-11 사용자): 실수 없이 연속 5명마다
+	var bonus := int(s.get("day_bonus", 0))
+	if bonus > 0:
+		rows.append(["콤보 보너스 (%d회)" % int(s.get("day_combo_n", 0)), "+" + Game.won(bonus)])
+	# 일급 받자마자 빠지는 돈 (2026-12-10 사용자)
+	if Game.mode == "career":
+		rows.append(["숙소 임대료", ("-" + Game.won(rent)) if rent > 0 or int(s.get("skip_day", 0)) != int(s["day"]) else "0원 (하루 스킵)"])
+	elif fee > 0:
+		rows.append(["보수교육비", "-" + Game.won(fee)])
+	rows.append_array([
+		["오늘 합계", Game.won(int(s["day_income"]) + bonus - int(s["day_deduct"]) - rent - fee)],
 		["누적 소득", Game.won(int(s["total"]))],
 		["패널티", "%d회" % int(s["penalties"])],
 		["징계", ("%d / 10" % int(s["discipline"])) if Game.mode == "career" else ("%d / 1" % int(s["discipline"]))],
-	]
+	])
+	if Game.mode == "career" and int(s["day"]) < Game.LAST_DAY:
+		# 다음 근무일 임대료. 주말을 건너면 "월요일 임대료" (주말엔 안 빠짐)
+		var nd := DB.workday_on_or_after(int(s["day"]) + 1)
+		rows.append(["내일 임대료" if nd == int(s["day"]) + 1 else "%s요일 임대료 (주말 없음)" % DB.weekday(nd), "-" + Game.won(DB.rent(nd))])
 	if Game.mode == "radio":
 		rows.append(["불필요 이관", "%d / 3" % int(s["unneeded"])])
-	var y := 110
+		if not bool(s.get("broke", false)):
+			var next_fee := (int(s["day"]) / DB.EDU_EVERY + 1) * DB.EDU_EVERY
+			rows.append(["다음 보수교육비", "%d일차  -%s" % [next_fee, Game.won(DB.EDU_FEE)]])
+	var y := 108
+	var step := 32 if rows.size() <= 8 else 28
 	for r in rows:
-		var k := UI.label(box, r[0], 19, UI.MUTED)
+		var k := UI.label(box, r[0], 19 if step == 32 else 18, UI.MUTED)
 		k.position = Vector2(48, y)
-		var v := UI.label(box, r[1], 19, UI.INK, UI.bold())
+		var v := UI.label(box, r[1], 19 if step == 32 else 18, UI.INK, UI.bold())
 		v.position = Vector2(300, y)
-		y += 32
+		y += step
 	if Game.mode == "career":
 		# 출근 모드만 놓친 리스크 표시 (확정)
 		var h := UI.label(box, "오늘 놓친 것", 18, UI.RED_D, UI.bold())
-		h.position = Vector2(48, y + 12)
+		h.position = Vector2(48, y + 10)
+		# 오답 노트 (2026-12-11 사용자): 줄을 누르면 왜 위험한지 실제 MRI 안전 지식이 펼쳐짐
+		var hh := UI.label(box, "줄을 누르면 오답 노트", 13, UI.MUTED, UI.small())
+		hh.position = Vector2(170, y + 15)
 		var sc := ScrollContainer.new()
-		sc.position = Vector2(48, y + 44)
-		sc.size = Vector2(590, 560 - y - 70)
+		sc.position = Vector2(48, y + 40)
+		sc.size = Vector2(590, 578 - (y + 40))
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		box.add_child(sc)
-		var list := UI.vbox(sc, 4)
+		var list := UI.vbox(sc, 2)
+		list.custom_minimum_size = Vector2(572, 0)
 		var any := false
 		for e in s["log"]:
 			var missed: Array = e.get("missed", [])
@@ -278,21 +393,35 @@ func _payslip() -> void:
 				parts.append("잘못된 터치")
 			if e["kind"] == "left":
 				parts.append("환자 퇴장")
-			var l := UI.label(list, "%s  ·  %s  (%s)" % [e["name"], ", ".join(parts), Game.won(int(e["delta"]))], 16)
-			l.custom_minimum_size = Vector2(570, 0)
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_miss_row(list, "%s  ·  %s  (%s)" % [e["name"], ", ".join(parts), Game.won(int(e["delta"]))], parts)
 		if not any:
+			hh.visible = false
 			UI.label(list, "없음. 깔끔한 하루였습니다.", 16, UI.TEAL_D)
-	Sfx.play("stamp")
+	if not quiet:
+		Sfx.play("stamp")
 	var ending := Game.after_day_end() if Game.mode == "career" else ""
+	# 원장 뇌물: 다음 출근 전, 돈을 내고 징계 1회 삭제. 하루 횟수는 DB.BRIBE_PER_DAY (2026-12-10 사용자)
+	if Game.mode == "career" and ending == "":
+		var used: bool = Game.bribe_limit_hit()
+		var bribe := UI.button(box, "뇌물 완료" if used else "원장 뇌물  -%s" % Game.won(DB.BRIBE_COST), "danger", 18)
+		UI.place(bribe, Vector2(200, 594), Vector2(240, 44))
+		bribe.disabled = not Game.can_bribe()
+		bribe.pressed.connect(func():
+			if Game.bribe():
+				Sfx.play("coin_down")
+				_payslip(true))
 	var btn_txt := "출근" if ending == "" else "근무 평가 보기"
+	var broke: bool = Game.mode == "radio" and bool(s.get("broke", false))
 	if Game.mode == "radio":
-		btn_txt = "다음 날"
+		btn_txt = "결과 보기" if broke else "다음 날"
 	var ok := UI.button(box, btn_txt, "primary", 22)
 	UI.place(ok, Vector2(480, 590), Vector2(160, 50))
 	ok.pressed.connect(func():
 		if ending != "":
 			_ending(ending)
+			return
+		if broke:
+			_result("broke")
 			return
 		var e2 := Game.on_clock_in()
 		if e2 != "":
@@ -300,14 +429,188 @@ func _payslip() -> void:
 		elif Game.mode == "radio":
 			_work(true)
 		else:
-			_begin_day())
+			_weekend_then_begin())
 	var home := UI.button(box, "타이틀로", "plain", 16)
 	UI.place(home, Vector2(40, 598), Vector2(120, 40))
 	home.pressed.connect(func():
 		if Game.mode == "radio":
-			_result("quit")
+			_result("broke" if broke else "quit")
 		else:
 			_title())
+
+
+## 급여명세서 '오늘 놓친 것' 한 줄. 누르면 아래에 오답 노트(DB.why_for)가 펼쳐졌다 접힘
+func _miss_row(list: Control, text: String, parts: Array) -> void:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = "▸ " + text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(570, 26)
+	b.add_theme_font_size_override("font_size", 16)
+	for st in ["normal", "pressed", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("hover", UI.box(Color(UI.TEAL, 0.12), Color(0, 0, 0, 0), 0))
+	(b.get_theme_stylebox("hover") as StyleBoxFlat).set_content_margin_all(0)
+	list.add_child(b)
+	var note := UI.label(list, "", 14, UI.TEAL_D)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(548, 0)
+	note.add_theme_stylebox_override("normal", UI.box(Color(UI.TEAL, 0.08), UI.TEAL_D, 1))
+	note.visible = false
+	var lines := []
+	var seen := {}
+	for nm in parts:
+		var why := DB.why_for(str(nm))
+		if why != "" and not seen.has(why):
+			seen[why] = true
+			lines.append("%s: %s" % [nm, why])
+	note.text = "\n".join(lines)
+	b.pressed.connect(func():
+		if lines.is_empty():
+			return
+		note.visible = not note.visible
+		b.text = ("▾ " if note.visible else "▸ ") + text
+		Sfx.play("page"))
+
+
+# ------------------------------------------------------------------ 도감 (2026-12-11 사용자: 만난 환자·찾은 금속 수집, 전부 모으면 히든 칭호)
+
+const DEX_PER_PAGE := 27
+
+## tab 0 = 환자, 1 = 금속
+func _dex(tab := 0, page := 0) -> void:
+	var c := _screen()
+	Sfx.music("title")
+	var box := UI.panel(c, Rect2(140, 24, 1000, 672), Color.WHITE)
+	var t := UI.label(box, "도감", 30, UI.INK, UI.bold())
+	t.position = Vector2(36, 20)
+	var cnt: Array = Game.dex_counts()
+	var done: bool = Game.dex_complete()
+	var sub := UI.label(box, "환자 %d / %d (특수 %d / %d)   ·   금속 %d / %d   ·   히든 칭호: %s" % [cnt[0], cnt[1], cnt[4], cnt[5], cnt[2], cnt[3], DB.DEX_TITLE if done else "???"],
+		15, UI.TEAL_D if done else UI.MUTED, UI.small())
+	sub.position = Vector2(120, 34)
+	var tabs := UI.hbox(box, 8)
+	tabs.position = Vector2(36, 68)
+	for i in 2:
+		var tb := UI.button(tabs, ["환자", "금속"][i], "plain", 17)
+		tb.custom_minimum_size = Vector2(110, 38)
+		if i == tab:
+			tb.add_theme_stylebox_override("normal", UI.box(UI.TEAL, UI.INK, 2, 0))
+			tb.add_theme_color_override("font_color", Color.WHITE)
+		tb.pressed.connect(_dex.bind(i, 0))
+	var back := UI.button(box, "돌아가기", "plain", 18)
+	UI.place(back, Vector2(824, 612), Vector2(140, 44))
+	back.pressed.connect(_title)
+	if tab == 1:
+		_dex_items(box)
+		return
+	var dc: Dictionary = Game.profile.get("dex_chars", {})
+	var tags: Array = _dex_order()
+	var pages := int(ceil(float(tags.size()) / DEX_PER_PAGE))
+	page = clampi(page, 0, pages - 1)
+	for k in DEX_PER_PAGE:
+		var idx := page * DEX_PER_PAGE + k
+		if idx >= tags.size():
+			break
+		var tag: String = str(tags[idx])
+		var cell := Vector2(36 + (k % 9) * 104, 118 + (k / 9) * 162)
+		_dex_cell(box, cell, tag, _dex_no(tag), int(dc.get(tag, 0)))
+	var pl := UI.label(box, "%d / %d" % [page + 1, pages], 17, UI.INK, UI.bold())
+	pl.position = Vector2(470, 622)
+	pl.size = Vector2(60, 24)
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var prev := UI.button(box, "◀", "plain", 18)
+	UI.place(prev, Vector2(410, 612), Vector2(50, 44))
+	prev.disabled = page <= 0
+	prev.pressed.connect(_dex.bind(0, page - 1))
+	var nxt := UI.button(box, "▶", "plain", 18)
+	UI.place(nxt, Vector2(540, 612), Vector2(50, 44))
+	nxt.disabled = page >= pages - 1
+	nxt.pressed.connect(_dex.bind(0, page + 1))
+
+
+## 도감 순서: 번호순. 100번 칸은 이상한 캐릭터, 그 뒤로 특수 캐릭터 101번~ (둘 다 칭호 조건에는 안 들어감)
+func _dex_order() -> Array:
+	var tags: Array = CharLib.tags().duplicate()
+	tags.append(CharLib.WEIRD_TAG)
+	tags.sort_custom(func(a, b): return _dex_no(str(a)) < _dex_no(str(b)))
+	return tags
+
+
+## 도감 번호: 폴더 이름 맨 앞 숫자. 이상한 캐릭터는 100번.
+func _dex_no(tag: String) -> int:
+	return 100 if tag == CharLib.WEIRD_TAG else int(tag.get_slice("_", 0))
+
+
+## 환자 한 칸: 얼굴 사진(일상복 정면에서 얼굴만), 이름, 만난 횟수. 아직 못 만났으면 검은 실루엣과 ???
+func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> void:
+	var cs: Dictionary = CharLib.get_set(tag)
+	var frame := UI.panel(box, Rect2(pos, Vector2(96, 96)), Color("#eef3f4") if met > 0 else Color("#d9e0e2"), UI.INK, 0)
+	frame.clip_contents = true
+	if not cs.is_empty():
+		var files: Dictionary = cs.get("files", {})
+		var f := str(files.get("street_front", files.get("gown_front", "")))
+		var path := str(cs["dir"]) + f
+		if f != "" and ResourceLoader.exists(path):
+			var tex: Texture2D = load(path)
+			var l: Dictionary = cs["landmarks"]["front"]
+			var top := float(l["top"][1])
+			var chin := float(l.get("chin", l.get("neck", [0, top + 380.0]))[1])
+			var side := (chin - top) * 1.2
+			var cx := float(l.get("face", l["top"])[0])
+			var at := AtlasTexture.new()
+			at.atlas = tex
+			var r := Rect2(cx - side * 0.5, top - side * 0.06, side, side)
+			r.position.x = clampf(r.position.x, 0.0, maxf(0.0, tex.get_width() - side))
+			r.position.y = maxf(0.0, r.position.y)
+			at.region = r
+			var tr := TextureRect.new()
+			tr.texture = at
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			tr.position = Vector2(4, 4)
+			tr.size = Vector2(88, 88)
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if met <= 0:
+				tr.modulate = Color(0.12, 0.16, 0.18, 1.0)      # 실루엣
+			frame.add_child(tr)
+	var weird := tag == CharLib.WEIRD_TAG
+	var nm := "???"
+	if met > 0:
+		nm = "???" if weird else str(cs.get("name", "?"))
+	var nl := UI.label(box, nm, 13, UI.INK if met > 0 else UI.MUTED, UI.bold())
+	nl.position = pos + Vector2(-4, 100)
+	nl.size = Vector2(104, 18)
+	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nl.clip_text = true
+	var info := "No.%03d" % no
+	if met > 0:
+		info += "  ×%d" % met
+	var il := UI.label(box, info, 11, UI.MUTED, UI.small())
+	il.position = pos + Vector2(-4, 119)
+	il.size = Vector2(104, 14)
+	il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _dex_items(box: Control) -> void:
+	var di: Dictionary = Game.profile.get("dex_items", {})
+	var items: Array = DB.dex_items()
+	var per_col := int(ceil(items.size() / 3.0))
+	for k in items.size():
+		var id: String = items[k][0]
+		var n := int(di.get(id, 0))
+		var x := 40 + (k / per_col) * 312
+		var y := 120 + (k % per_col) * 25
+		var l := UI.label(box, ("·  %s" % items[k][1]) if n > 0 else "·  ???", 15, UI.INK if n > 0 else UI.MUTED)
+		l.position = Vector2(x, y)
+		l.size = Vector2(250, 20)
+		l.clip_text = true
+		if n > 0:
+			var nl := UI.label(box, "×%d" % n, 13, UI.TEAL_D, UI.small())
+			nl.position = Vector2(x + 254, y + 2)
 
 
 # ------------------------------------------------------------------ 방사선사 모드
@@ -320,13 +623,16 @@ func _start_radio() -> void:
 func _result(why: String) -> void:
 	var s: Dictionary = Game.s
 	var c := _screen()
+	Sfx.music("title")
 	var box := UI.panel(c, Rect2(340, 90, 600, 540), Color.WHITE)
 	var t := UI.label(box, "근무 종료", 32, UI.INK, UI.bold())
 	t.position = Vector2(40, 30)
 	var reason := "스스로 퇴근했습니다."
 	if why == "gameover":
 		reason = "징계 1회 또는 불필요 이관 3회로 근무가 끝났습니다."
-	var r := UI.label(box, reason, 17, UI.RED_D if why == "gameover" else UI.MUTED)
+	elif why == "broke":
+		reason = "보수교육비를 내고 나니 남은 돈이 없어 근무가 끝났습니다."
+	var r := UI.label(box, reason, 17, UI.RED_D if why in ["gameover", "broke"] else UI.MUTED)
 	r.position = Vector2(42, 82)
 	var big := UI.label(box, Game.won(int(s["total"])), 44, UI.TEAL_D, UI.bold())
 	big.position = Vector2(40, 130)
@@ -355,6 +661,7 @@ func _result(why: String) -> void:
 
 func _ranking() -> void:
 	var c := _screen()
+	Sfx.music("title")
 	var box := UI.panel(c, Rect2(240, 40, 800, 640), Color.WHITE)
 	var t := UI.label(box, "랭킹", 32, UI.INK, UI.bold())
 	t.position = Vector2(40, 26)
@@ -385,6 +692,7 @@ func _ranking() -> void:
 func _story(cuts: Array, title: String, can_skip: bool, then: Callable, glasses := false) -> void:
 	var sp: Control = StoryPlayer.new()
 	_show(sp)
+	Sfx.music("")
 	sp.finished.connect(then)
 	sp.play(cuts, title, can_skip, glasses)
 
@@ -400,32 +708,81 @@ func _ending(id: String) -> void:
 		_credits(id), glasses)
 
 
+var credit_dolls := []
+
+
 func _credits(id: String) -> void:
 	var c := _screen()
-	var box := UI.panel(c, Rect2(290, 50, 700, 620), Color.WHITE)
-	var t := UI.label(box, DB.ENDINGS[id]["title"], 28, UI.INK, UI.bold())
-	t.position = Vector2(40, 30)
-	var n := UI.label(box, "엔딩 %d / %d 달성" % [Game.profile["seen"].size(), DB.ENDING_ORDER.size()], 16, UI.TEAL_D)
-	n.position = Vector2(42, 76)
-	var v := UI.vbox(box, 4)
-	v.position = Vector2(42, 120)
-	for line in DB.CREDITS:
-		UI.label(v, line, 17, UI.INK if line != "" else UI.MUTED)
-	var disc := UI.label(box, DB.DISCLAIMER, 14, UI.MUTED, UI.small())
-	disc.position = Vector2(42, 470)
-	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	disc.custom_minimum_size = Vector2(616, 0)
-	disc.size = Vector2(616, 60)
+	Sfx.music("title")
+	# 세로형 작은 창 (2026-12-10 사용자: 창은 작게, 캐릭터 위·글 아래, 캐릭터와 글 사이 넉넉히)
+	const W := 540.0
+	var box := UI.panel(c, Rect2((1280.0 - W) * 0.5, 48, W, 624), Color.WHITE)
+	# id 가 "" 이면 메인 화면의 크레딧 버튼에서 연 것
+	var t := UI.label(box, DB.ENDINGS[id]["title"] if id != "" else "만든 사람들", 22, UI.INK, UI.bold())
+	t.position = Vector2(0, 16)
+	t.size = Vector2(W, 30)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var n := UI.label(box, "엔딩 %d / %d 달성" % [Game.profile["seen"].size(), DB.ENDING_ORDER.size()], 13, UI.TEAL_D)
+	n.position = Vector2(0, 46)
+	n.size = Vector2(W, 18)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if id == "dumbworld":
-		var g := UI.label(box, "새로 열림: 출근 모드 화면 오른쪽 위 안경집", 17, Color("#13a89e"), UI.bold())
-		g.position = Vector2(42, 430)
-	var ok := UI.button(box, "타이틀로", "primary", 20)
-	UI.place(ok, Vector2(520, 556), Vector2(140, 46))
+		n.text += "   ·   새로 열림: 출근 모드 책상 위 AI 글라스"
+	# 만든 사람: 캐릭터가 위, 글이 아래 (A/D 는 같이, 끌기·터치는 각자 돎)
+	var dolls := []
+	for i in DB.CREDIT_PEOPLE.size():
+		var cp: Dictionary = DB.CREDIT_PEOPLE[i]
+		var cx := W * (0.25 + 0.5 * i)
+		var doll := preload("res://scripts/ui/credit_doll.gd").new()
+		doll.setup(cp["front"], cp["back"])
+		doll.position = Vector2(cx - 62, 78)
+		doll.size = Vector2(124, 180)
+		box.add_child(doll)
+		dolls.append(doll)
+		# 캐릭터 발밑 그림자에서 30px 넘게 띄움
+		var role := UI.label(box, cp["role"], 12, UI.TEAL_D, UI.bold())
+		role.position = Vector2(cx - 120, 290)
+		role.size = Vector2(240, 16)
+		role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var nm := UI.label(box, cp["name"], 18, UI.INK, UI.bold())
+		nm.position = Vector2(cx - 120, 308)
+		nm.size = Vector2(240, 24)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var ds := UI.label(box, cp["desc"], 12, UI.MUTED, UI.small())
+		ds.position = Vector2(cx - 116, 340)
+		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ds.custom_minimum_size = Vector2(232, 0)
+		ds.size = Vector2(232, 96)
+	credit_dolls = dolls
+	var sep := ColorRect.new()
+	sep.color = Color(UI.INK, 0.12)
+	sep.position = Vector2(28, 452)
+	sep.size = Vector2(W - 56, 2)
+	box.add_child(sep)
+	# 근거 자료·폰트·면책 (작게)
+	var src := []
+	for line in DB.CREDITS:
+		if line != "" and line != "금속을 조심해!" and line != "주요 근거":
+			src.append(line)
+	var sl := UI.label(box, "주요 근거  " + "  ·  ".join(src), 11, UI.INK, UI.small())
+	sl.position = Vector2(28, 464)
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sl.custom_minimum_size = Vector2(W - 56, 0)
+	sl.size = Vector2(W - 56, 60)
+	var disc := UI.label(box, DB.DISCLAIMER, 10, UI.MUTED, UI.small())
+	disc.position = Vector2(28, 540)
+	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	disc.custom_minimum_size = Vector2(360, 0)
+	disc.size = Vector2(360, 60)
+	var ok := UI.button(box, "타이틀로" if id != "" else "돌아가기", "primary", 16)
+	UI.place(ok, Vector2(W - 124, 568), Vector2(96, 36))
 	ok.pressed.connect(_title)
 
 
 func _album() -> void:
 	var c := _screen()
+	Sfx.music("title")
 	var box := UI.panel(c, Rect2(240, 40, 800, 640), Color.WHITE)
 	var t := UI.label(box, "엔딩 기록", 30, UI.INK, UI.bold())
 	t.position = Vector2(40, 26)
@@ -447,12 +804,569 @@ func _album() -> void:
 
 func _selftest() -> void:
 	var ok := true
-	for day in [1, 7, 13, 27, 31]:
-		for i in 30:
+	if CharLib.tags().is_empty():
+		print("캐릭터 세트가 없습니다")
+		ok = false
+	for tag in CharLib.tags():
+		var cs := CharLib.get_set(tag)
+		for sk in CharLib.SWAP_KEYS:
+			if cs.has(sk):
+				var fs := CharLib.get_set(str(cs[sk]))
+				if fs.is_empty() or CharLib.outfit_image(fs, "gown", "back").get_size() != CharLib.outfit_image(cs, "gown", "back").get_size():
+					print("바꿔 낄 그림 세트가 없거나 틀이 다름 ", tag, " ", sk)
+					ok = false
+		for o in ["body", "gown", "street"]:
+			for v in ["front", "back"]:
+				var im := CharLib.outfit_image(cs, o, v)
+				if im == null or im.is_empty():
+					print("그림 없음 ", tag, " ", o, " ", v)
+					ok = false
+	var n_items := 0
+	var seen_chars := {}
+	var year_rx := RegEx.new()
+	year_rx.compile("(19|20)\\d\\d년")
+	for day in [1, 3, 7, 13, 27, 31]:
+		for i in 150:
 			var p := PatientGen.make(day * 777 + i, day, DB.stage_of(day))
-			var b := VoxelBody.new(p)
-			if b.body_cells().is_empty():
+			var cs := CharLib.set_for(p)
+			if cs.is_empty():
 				ok = false
+				continue
+			seen_chars[p["char"]] = true
+			# 나이 규칙: 태어나기 전 연도, 나이에 안 맞는 물건·직업이 없어야 함
+			var age: int = p["age"]
+			for line in p["history"]:
+				for m in year_rx.search_all(str(line)):
+					if int(m.get_string().substr(0, 4)) < 2026 - age:
+						print("태어나기 전 과거력 ", p["name"], " ", age, " ", line)
+						ok = false
+			for it in p["items"]:
+				for d in DB.ITEMS:
+					if d["id"] == it["id"] and age < int(d.get("min_age", 0)):
+						print("나이에 안 맞는 물건 ", p["name"], " ", it["id"])
+						ok = false
+			# 특수 캐릭터(수인·로봇)는 사람 나이 규칙 밖: 전용 직업 그대로
+			if age < 19 and not DB.is_special(str(p["char"])) and (p.get("job_metal", false) or not ("학생" in str(p["job"]) or p["job"] == "미취학")):
+				print("나이에 안 맞는 직업 ", p["name"], " ", p["job"])
+				ok = false
+			if age < 19 and p.get("preg", "no") != "no":
+				ok = false
+			for it in p["items"]:
+				n_items += 1
+				if it.get("hidden", false):
+					if int(p["age"]) < DB.DENTURE_MIN_AGE:
+						ok = false
+					continue
+				if it["kind"] == "layered" and not DB.LAYERED_ENABLED:
+					ok = false
+				if it["kind"] == "item" and not CharLib.has_acc(cs, it["id"], it["anchor"]):
+					print("액세서리 그림 없음 ", it["id"], " ", it["anchor"])
+					ok = false
+			# 일상복 그대로 촬영하면 무조건 전체 파괴
+			var j := PatientGen.judge_scan(p)
+			if j["ok"] or j["hits"][0]["destroy"] != ("robot" if p.get("robot", false) else "whole"):
+				print("일상복 촬영 판정 오류 ", p["name"])
+				ok = false
+			p["changed"] = true
+			for it in p["items"]:
+				it["removed"] = true
+			if PatientGen.judge_scan(p)["ok"] == p["refer"]:
+				print("환복·제거 뒤 촬영 판정이 이관 정답과 어긋남 ", p["name"])
+				ok = false
+	if n_items == 0:
+		ok = false
+	# 장비회사 콜: 대상 환자는 직원 답이 OK 면 촬영이 정답, 아니면 이관이 정답
+	var n_vendor := 0
+	for i in 600:
+		var vp := PatientGen.make(9000 + i, 31, 8)
+		var v: Dictionary = vp["vendor"]
+		if not v["need"]:
+			continue
+		n_vendor += 1
+		# 불가 답이면 이관이 정답. 가능 답이면 장비 때문에 이관할 이유는 없음 (다른 사유로 이관일 수는 있음)
+		var vendor_reason := false
+		for rr in vp["reasons"]:
+			if str(rr["why"]).begins_with("장비회사"):
+				vendor_reason = true
+		if (not v["ok"] and not vp["refer"]) or v["ok"] == vendor_reason or str(v["say"]) == "":
+			print("장비회사 콜 정답 불일치 ", vp["name"], " ", v)
+			ok = false
+	if n_vendor < 10:
+		print("장비회사 콜 대상이 너무 적음 ", n_vendor)
+		ok = false
+	for i in 200:
+		if PatientGen.make(9000 + i, 7, 3)["vendor"]["need"]:
+			print("11일차 전에 장비회사 콜 대상이 나옴")
+			ok = false
+	# 이관 버튼이 잠겨 있는 동안(7일차 전)에는 이관이 정답인 환자가 없어야 함
+	for d in [1, 3, 5]:
+		for i in 300:
+			if PatientGen.make(31000 + i, d, DB.stage_of(d), false, "", DB.cast_size(d))["refer"]:
+				print("%d일차에 이관이 정답인 환자가 나옴" % d)
+				ok = false
+				break
+	# 버튼은 처음부터 세 개. 이관은 7일차, 장비회사 콜은 11일차 전까지 어둡게 잠김 (2026-12-10 사용자)
+	var lock_board: Control = preload("res://scripts/work/board.gd").new()
+	lock_board.size = Vector2(780, 660)
+	add_child(lock_board)
+	for row in [[1, true, true], [5, true, true], [8, true, true], [9, false, true], [10, false, true], [11, false, false], [31, false, false]]:
+		lock_board.set_patient(PatientGen.make(31500, int(row[0]), DB.stage_of(int(row[0]))), DB.stage_of(int(row[0])))
+		if not lock_board.vendor_btn.visible or lock_board.scan_btn.disabled \
+				or lock_board.refer_btn.disabled != row[1] or lock_board.vendor_btn.disabled != row[2] \
+				or lock_board.refer_btn.text != "진료과로 이관" or lock_board.vendor_btn.text != "장비회사 콜":
+			print("버튼 잠금 상태가 다름: ", row[0], "일차")
+			ok = false
+	lock_board.queue_free()
+	# 깨끗한 환자 2% (2026-12-10 사용자): 물건·틀니·이관·콜 대상이 하나도 없어야 함
+	var n_clean := 0
+	var n_all := 0
+	var n_denture := {}
+	for d in [1, 7, 11, 31]:
+		for i in 2500:
+			var cp := PatientGen.make(40000 + d * 5000 + i, d, DB.stage_of(d))
+			n_all += 1
+			# 틀니는 3일차부터 (2026-12-10 사용자)
+			for it in cp["items"]:
+				if it["id"] == "denture":
+					n_denture[d] = int(n_denture.get(d, 0)) + 1
+			if cp.get("clean", false):
+				n_clean += 1
+				if not cp["items"].is_empty() or cp["refer"] or cp["vendor"]["need"]:
+					print("깨끗한 환자인데 기믹이 있음 ", cp["items"].size(), " ", cp["refer"])
+					ok = false
+			elif cp["items"].is_empty() and not cp["refer"] and not cp["vendor"]["need"]:
+				print("깨끗한 환자 표시 없이 기믹이 없음")
+				ok = false
+	var clean_rate := float(n_clean) / n_all
+	print("틀니 수 (일차별) ", n_denture)
+	if n_denture.has(1) or int(n_denture.get(7, 0)) == 0:
+		print("틀니가 3일차 전에 나오거나 아예 안 나옴")
+		ok = false
+	print("깨끗한 환자 비율 %.3f" % clean_rate)
+	if clean_rate < 0.012 or clean_rate > 0.028:
+		ok = false
+	# 헤어집게·자석 속눈썹·진주 헤어핀·초커: 여성에게 자주, 남성에게 드물게 (2026-12-10 사용자)
+	var by_sex := {"F": [0, 0], "M": [0, 0]}
+	for i in 3000:
+		var gp := PatientGen.make(20000 + i, 31, 8)
+		if int(gp["age"]) < 15:
+			continue
+		by_sex[gp["sex"]][1] += 1
+		for it in gp["items"]:
+			if it["id"] in ["hairclaw", "maglash", "pearlpin", "choker"]:
+				by_sex[gp["sex"]][0] += 1
+	var rate_f: float = float(by_sex["F"][0]) / max(1, by_sex["F"][1])
+	var rate_m: float = float(by_sex["M"][0]) / max(1, by_sex["M"][1])
+	print("헤어집게·속눈썹·헤어핀·초커 빈도  여 %.3f  남 %.3f" % [rate_f, rate_m])
+	if rate_m <= 0.0 or rate_f < rate_m * 4.0:
+		ok = false
+	# 확인 누락 패널티와 원장 뇌물
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+	Game.s = Game._blank()
+	Game.s["day"] = 12
+	var r1: Dictionary = Game.finish_patient("skip_check", {"name": "시험"})
+	if int(r1["delta"]) >= 0 or int(Game.s["penalties"]) != 1 or int(Game.s["discipline"]) != 0:
+		print("확인 누락 패널티 ", r1)
+		ok = false
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 5
+	Game.s["total"] = 700000
+	Game.s["discipline"] = 2
+	var b_ok: bool = Game.can_bribe()
+	Game.s["bribe_day"] = 5
+	Game.s["bribe_n"] = 1
+	# 하루 횟수 제한이 있으면 두 번째는 막힘, 무제한이면 열림
+	var b_twice: bool = Game.can_bribe() != (DB.BRIBE_PER_DAY <= 0 or DB.BRIBE_PER_DAY > 1)
+	Game.s["bribe_day"] = 4
+	Game.s["total"] = DB.BRIBE_COST - 1
+	var b_poor: bool = Game.can_bribe()
+	Game.s["total"] = 700000
+	Game.s["discipline"] = 0
+	var b_clean: bool = Game.can_bribe()
+	if not b_ok or b_twice or b_poor or b_clean:
+		print("원장 뇌물 조건 ", b_ok, b_twice, b_poor, b_clean)
+		ok = false
+	# 숙소 임대료 (출근 모드): 1일차·10일차·30일차 기준점, 31일차는 30일차와 같음, 계속 오르거나 같음
+	var rents := [DB.rent(1), DB.rent(10), DB.rent(30), DB.rent(31)]
+	if rents != [DB.RENT_1, DB.RENT_10, DB.RENT_30, DB.RENT_30]:
+		print("숙소 임대료 기준점이 다름 ", rents)
+		ok = false
+	for d in range(1, 31):
+		if DB.rent(d + 1) < DB.rent(d):
+			print("숙소 임대료가 줄어듦 ", d)
+			ok = false
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 4
+	Game.s["total"] = 200000
+	Game.end_day()
+	Game.end_day()      # 다시 열어도 두 번 빠지지 않음
+	if int(Game.s["total"]) != 200000 - DB.rent(4) or int(Game.s["day_rent"]) != DB.rent(4):
+		print("숙소 임대료 차감 오류 ", Game.s["total"])
+		ok = false
+	# 주말 (2026-12-11 사용자): 1일차 월요일, 토·일은 건너뜀, 근무 23일, 31일차(수) 마지막
+	var cal_ok := DB.workdays_until(31) == 23 and DB.weekday(1) == "월" and DB.weekday(31) == "수" and not DB.is_weekend(31)
+	for sd in DB.STAGE_DAYS:
+		cal_ok = cal_ok and not DB.is_weekend(sd)
+	for bd in DB.BRIEFINGS:
+		cal_ok = cal_ok and not DB.is_weekend(int(bd))
+	for row in [[5, 8, [6, 7]], [26, 29, [27, 28]], [8, 9, []], [12, 15, [13, 14]]]:
+		Game.s = Game._blank()
+		Game.s["day"] = row[0]
+		Game.s["total"] = 100
+		Game.on_clock_in()
+		if int(Game.s["day"]) != int(row[1]) or Game.s["weekend"] != row[2]:
+			print("주말 건너뛰기 오류 ", row, " → ", Game.s["day"], " ", Game.s["weekend"])
+			cal_ok = false
+	for t in 40:
+		Game._pick_weird_plan()
+		cal_ok = cal_ok and int(Game.s["weird_day"]) in [10, 11, 12]
+	print("calendar ", cal_ok)
+	ok = ok and cal_ok
+	# 운영자 모드 하루 스킵: 그날 임대료 없음
+	Game.s = Game._blank()
+	Game.s["day"] = 6
+	Game.s["total"] = 200000
+	Game.s["skip_day"] = 6
+	Game.end_day()
+	if int(Game.s["total"]) != 200000 or int(Game.s["day_rent"]) != 0:
+		print("하루 스킵인데 임대료가 빠짐 ", Game.s["total"])
+		ok = false
+	# 출근 모드 등장 (2026-12-10·11 사용자): 연속 없음, 하루 최대 2번, 엔딩에 가까울수록 처음 보는 얼굴 위주
+	Game.mode = "career"
+	Game.s = Game._blank()
+	var last_tag := ""
+	var repeat := 0
+	var near := 0
+	var over := 0
+	var new_late := 0
+	var late_n := 0
+	var seq := []
+	for d in range(1, 32):
+		if DB.is_weekend(d):
+			continue
+		Game.s["day"] = d
+		var cast := DB.cast_size(d, false)
+		var cnt := {}
+		for i in 14:
+			var before: Dictionary = Game.s["seen_chars"].duplicate()
+			var tg := Game.draw_char(hash("deck:%d:%d" % [d, i]), cast)
+			if tg == last_tag:
+				repeat += 1
+			if seq.slice(maxi(0, seq.size() - 3)).has(tg):
+				near += 1
+			if d >= 25:
+				late_n += 1
+				if not before.has(tg):
+					new_late += 1
+			seq.append(tg)
+			last_tag = tg
+			cnt[tg] = int(cnt.get(tg, 0)) + 1
+		for k in cnt:
+			if cnt[k] > DB.SAME_FACE_PER_DAY:
+				over += 1
+	var met: int = Game.s["seen_chars"].size()
+	print("캐릭터 뽑기: 연속 %d번, 3명 안에 다시 %d번, 하루 3번 이상 %d, 만난 얼굴 %d/85, 마지막 주 새 얼굴 %d/%d" % [repeat, near, over, met, new_late, late_n])
+	if repeat > 0 or near > 0 or over > 0 or met < 78:
+		ok = false
+	# 가중치: 처음 보는 얼굴 1, 본 얼굴은 D1 1.0 → D23 0.25 (+ 나온 횟수만큼 더 낮게)
+	if absf(DB.old_face_weight(1, 1) - 1.0 / 1.3) > 0.001 or absf(DB.old_face_weight(31, 1) - 0.25 / 1.3) > 0.001 or DB.old_face_weight(31, 0) != 1.0:
+		print("본 얼굴 가중치 오류")
+		ok = false
+	# 방사선사 모드 등장 (2026-12-11 사용자): 99명이 한 번씩 다 나와야 다음 바퀴, 바퀴가 바뀔 때도 연속 없음.
+	# 날이 바뀌어도 덱은 이어짐 (start_day 가 덱을 지우지 않음)
+	Game.mode = "radio"
+	Game.s = Game._blank()
+	# 특수 캐릭터(101번~, 2026-12-12 사용자)는 한 바퀴마다 3분의 1 확률로만 섞임: 한 바퀴에 많아야 1번, 여러 바퀴 평균은 3분의 1 언저리.
+	var rcast := DB.cast_size(1, true)
+	var rseq := []
+	var radio_ok := rcast == 99 + DB.SPECIAL_CAST.size()
+	var laps := 0
+	var sp_seen := {}
+	var sp_n := 0
+	var lap := {}
+	var drawn := 0
+	while laps < 60:
+		if drawn % 23 == 0:
+			Game.s["day"] = 1 + drawn / 23
+			Game.start_day()
+		var rt := Game.draw_char(hash("radio:%d" % drawn), rcast)
+		drawn += 1
+		if laps < 4:
+			rseq.append(rt)
+		if lap.has(rt):
+			print("방사선사 덱 %d바퀴째에 겹침: %s" % [laps + 1, rt])
+			radio_ok = false
+		lap[rt] = true
+		if DB.is_special(rt):
+			sp_n += 1
+			sp_seen[rt] = true
+		if (Game.s["char_deck"] as Array).is_empty():
+			var regular := 0
+			for k in lap:
+				if not DB.is_special(str(k)):
+					regular += 1
+			if regular != 99:
+				print("방사선사 덱 %d바퀴째 일반 캐릭터 %d/99" % [laps + 1, regular])
+				radio_ok = false
+			lap = {}
+			laps += 1
+	var sp_rate := float(sp_n) / (60.0 * DB.SPECIAL_CAST.size())
+	if sp_seen.size() != DB.SPECIAL_CAST.size() or absf(sp_rate - DB.SPECIAL_RATE) > 0.12:
+		print("특수 캐릭터 등장 비율 오류: ", sp_seen.size(), "명, 비율 ", sp_rate)
+		radio_ok = false
+	for i in range(1, rseq.size()):
+		if rseq.slice(maxi(0, i - 8), i).has(rseq[i]):
+			print("방사선사 덱: %d번째가 8명 안에 다시 나옴 %s" % [i, rseq[i]])
+			radio_ok = false
+	print("radio deck ", radio_ok, "  특수 캐릭터 한 바퀴 등장 비율 %.2f (목표 %.2f)" % [sp_rate, DB.SPECIAL_RATE])
+	ok = ok and radio_ok
+	# 보수교육비 (방사선사 모드): 5일마다 50만 원, 내고 0원 이하면 종료
+	for row in [[4, 600000, 600000, false], [5, 600000, 100000, false], [10, 500000, 0, true], [15, 300000, -200000, true]]:
+		Game.s = Game._blank()
+		Game.s["day"] = row[0]
+		Game.s["total"] = row[1]
+		Game.end_day()
+		if int(Game.s["total"]) != row[2] or bool(Game.s["broke"]) != row[3]:
+			print("보수교육비 오류 ", row, " → ", Game.s["total"], " ", Game.s["broke"])
+			ok = false
+	Game.mode = keep_mode
+	Game.s = keep_s
+	if seen_chars.size() != CharLib.tags().size():
+		print("한 번도 안 나온 캐릭터가 있음 ", seen_chars.size(), "/", CharLib.tags().size())
+		ok = false
+	# 등장 캐릭터 수 (2026-12-11 사용자): 근무일마다 D1 15 → D19 85명, 방사선사 모드 전부
+	var cast_ok := true
+	for row in [[1, 15], [2, 18], [5, 27], [6, 27], [8, 31], [12, 47], [15, 52], [19, 72], [22, 76], [25, 85], [31, 85]]:
+		if DB.cast_size(int(row[0])) != int(row[1]):
+			cast_ok = false
+	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 99 + DB.SPECIAL_CAST.size():
+		cast_ok = false
+	var order_set := {}
+	for cid in DB.CAST_ORDER:
+		order_set[cid] = true
+	if order_set.size() != DB.CAST_ORDER.size():
+		print("등장 순서표에 같은 번호가 두 번")
+		cast_ok = false
+	for row in [[1, false], [8, false], [15, false], [22, false], [29, false], [3, true]]:
+		var n := DB.cast_size(int(row[0]), bool(row[1]))
+		var allowed := {}
+		for t in CharLib.cast_pool(n):
+			allowed[t] = true
+		var seen := {}
+		for i in n * 40:
+			var cp := PatientGen.make(80000 + int(row[0]) * 1000 + i, int(row[0]), 8 if row[1] else DB.stage_of(int(row[0])), false, "", n)
+			seen[str(cp["char"])] = true
+			if not allowed.has(str(cp["char"])):
+				print("그날 나오면 안 되는 캐릭터 ", row, " ", cp["char"])
+				cast_ok = false
+				break
+		if seen.size() != allowed.size():
+			print("그날 나와야 할 캐릭터가 덜 나옴 ", row, " ", seen.size(), "/", allowed.size())
+			cast_ok = false
+	# 특수 캐릭터(101번~)는 방사선사 모드 전용: 출근 모드 최대 인원(85명)엔 없고 방사선사 모드엔 있음
+	for sid in DB.SPECIAL_CAST:
+		var tsp := CharLib.tag_of(str(sid))
+		if tsp == "" or CharLib.cast_pool(85).has(tsp) or not CharLib.cast_pool(DB.CAST_ORDER.size()).has(tsp):
+			print("특수 캐릭터가 방사선사 전용이 아님 ", sid)
+			cast_ok = false
+	# 105번: 수염·머리카락에 덮인 자리(목·배·발목·등·뒤쪽 귀)의 물건은 어느 옷에서도 안 보이고 돋보기로만 보임 (2026-12-12 사용자)
+	var cs105 := CharLib.get_set(CharLib.tag_of("105"))
+	var lens_n := 0
+	for a105 in cs105.get("accessories", []):
+		if a105.get("lens", false):
+			lens_n += 1
+			if a105["shows"].get("street", "") != "none" or a105["shows"].get("gown", "") != "none":
+				print("105번 돋보기 전용 물건이 옷 위로 보임 ", a105["item"], " ", a105["anchor"])
+				cast_ok = false
+	var lens_visits := 0
+	var lens_most := 0
+	for i in 200:
+		var p105 := PatientGen.make(71000 + i, 31, DB.stage_of(31), false, CharLib.tag_of("105"))
+		var nl := 0
+		for it in p105["items"]:
+			if it.get("kind", "item") != "item":
+				continue
+			var pr := CharLib.acc(cs105, str(it["id"]), str(it["anchor"]))
+			var all_lens := not pr.is_empty()
+			for v in pr:
+				all_lens = all_lens and pr[v].get("lens", false)      # 앞에서는 보이는 귀걸이는 세지 않음
+			if all_lens:
+				nl += 1
+		lens_most = maxi(lens_most, nl)
+		if nl > 0:
+			lens_visits += 1
+	print("105번 돋보기 전용: 그림 %d개, 200번 방문 중 %d번에 하나 이상, 한 번에 가장 많이 %d개" % [lens_n, lens_visits, lens_most])
+	if lens_n < 30 or lens_visits < 30:
+		cast_ok = false
+	print("cast steps ", cast_ok, " pool sizes ", CharLib.cast_pool(15).size(), "/", CharLib.cast_pool(35).size(), "/", CharLib.cast_pool(85).size(), "/", CharLib.cast_pool(DB.CAST_ORDER.size()).size())
+	ok = ok and cast_ok
+	# 대사: 나이대·성별마다 상황별 대사가 나오고, 어린이에게는 어른용 잘못된 터치 대사가 안 나옴
+	var lines_ok := true
+	for age in [8, 16, 25, 45, 70]:
+		for sx in ["F", "M"]:
+			for kind in ["enter", "change", "item", "wrong", "angry", "refer", "idle"]:
+				if DB.line_for(kind, {"age": age, "sex": sx}) == "":
+					print("대사 없음 ", kind, " ", age, sx)
+					lines_ok = false
+	for i in 200:
+		var kl := DB.line_for("wrong", {"age": 8, "sex": "F"})
+		if kl in DB.TOUCH_LINES and not kl in DB.TOUCH_LINES_CHILD:
+			print("어린이에게 어른 대사 ", kl)
+			lines_ok = false
+			break
+	# 캐릭터 전용 대사 (2026-12-12): 100번(이상한 캐릭터)만 빼고 전원, 상황 7가지 × 3줄. 공통 대사와 섞여 나옴
+	var own_n := 0
+	for tag in CharLib.tags():
+		for kind in ["enter", "change", "item", "wrong", "angry", "refer", "idle"]:
+			var own: Array = DB.char_lines(str(tag), kind)
+			own_n += own.size()
+			if own.size() != 3:
+				print("전용 대사가 3줄이 아님 ", tag, " ", kind, " ", own.size())
+				lines_ok = false
+	var t01 := CharLib.tag_of("01")
+	var own_hit := 0
+	for i in 400:
+		if DB.line_for("enter", {"age": 22, "sex": "F", "char": t01}) in DB.char_lines(t01, "enter"):
+			own_hit += 1
+	if own_hit < 120 or own_hit > 280 or not DB.char_lines(CharLib.WEIRD_TAG, "enter").is_empty():
+		print("전용 대사 섞이는 비율이 이상함 ", own_hit, "/400")
+		lines_ok = false
+	# 차트 직업은 전용 대사 속 인물 설정과 같거나, 금속·미끼 직업(그 방문엔 전용 대사를 쉼)
+	for i in 600:
+		var jp := PatientGen.make(72000 + i, 31, 8)
+		var want := DB.char_job(str(jp["char"]))
+		if want != "" and not jp.get("job_gimmick", false) and str(jp["job"]) != want:
+			print("차트 직업이 인물 설정과 다름 ", jp["name"], " ", jp["job"], " / ", want)
+			lines_ok = false
+			break
+		if jp.get("job_gimmick", false) and DB.line_for("enter", jp) in DB.char_lines(str(jp["char"]), "enter"):
+			print("금속·미끼 직업인데 전용 대사가 나옴 ", jp["name"])
+			lines_ok = false
+			break
+	print("char lines ", own_n, " own share ", own_hit, "/400")
+	# 22일부터 끝까지·방사선사 모드 (2026-12-12): 물건은 많아야 5개. 쓸데없는 전화는 22~24일만 하루 1~3번
+	var max7 := 0
+	for i in 400:
+		var ip := PatientGen.make(71000 + i, 22 if i % 2 == 0 else 31, DB.stage_of(22) if i % 2 == 0 else 8)
+		if DB.is_special(str(ip["char"])):
+			continue        # 특수 캐릭터(샴쌍둥이·수염 링)는 물건 수 규칙이 따로
+		var shown_items := 0
+		for it in ip["items"]:
+			if it.get("kind", "") == "item":
+				shown_items += 1
+		max7 = max(max7, shown_items)
+	if DB.stage_of(22) != 7 or DB.stage_of(24) != 7 or max7 > 5:
+		print("22~24일 물건 개수가 5개를 넘음 ", max7)
+		lines_ok = false
+	var junk_keep_mode: String = Game.mode
+	var junk_keep_s: Dictionary = Game.s
+	var jw: Control = WorkScreen.new()
+	add_child(jw)
+	var junk_ok := true
+	for row in [["career", 21, 0, 0], ["career", 22, 1, 3], ["career", 23, 1, 3], ["career", 24, 1, 3], ["career", 25, 0, 0], ["radio", 23, 0, 0]]:
+		Game.mode = str(row[0])
+		Game.s = Game._blank()
+		Game.s["day"] = int(row[1])
+		for i in 40:
+			jw.time_left = 300.0
+			jw._plan_junk_calls()
+			var jn: int = jw.junk_times.size()
+			if jn < int(row[2]) or jn > int(row[3]):
+				print("쓸데없는 전화 횟수가 이상함 ", row, " ", jn)
+				junk_ok = false
+			for k in range(1, jn):
+				if float(jw.junk_times[k]) >= float(jw.junk_times[k - 1]):
+					junk_ok = false
+	jw.queue_free()
+	Game.mode = junk_keep_mode
+	Game.s = junk_keep_s
+	var lover_n := 0
+	for i in 600:
+		if DB.junk_caller()["lover"]:
+			lover_n += 1
+	if lover_n < 120 or lover_n > 250:
+		junk_ok = false
+	print("junk calls ", junk_ok, " lover ", lover_n, "/600 max items d22 ", max7)
+	lines_ok = lines_ok and junk_ok
+	var n_lines := 0
+	for kind in DB.LINES:
+		for g in DB.LINES[kind]:
+			n_lines += DB.LINES[kind][g].size()
+	print("lines ", lines_ok, " count ", n_lines)
+	# 의수: 한쪽 팔 없는 캐릭터(37)에게만, 절반 넘게
+	var pt := CharLib.tag_of("37")
+	var with_p := 0
+	var tot_p := 0
+	var other_p := 0
+	for i in 400:
+		var pp := PatientGen.make(60000 + i, 20, DB.stage_of(20), false, pt)
+		if pp.get("clean", false):
+			continue
+		tot_p += 1
+		for it in pp["items"]:
+			if it["id"] == "prosthesis":
+				with_p += 1
+		var op := PatientGen.make(61000 + i, 20, DB.stage_of(20))
+		for it in op["items"]:
+			if it["id"] == "prosthesis" and str(op["char"]) != pt:
+				other_p += 1
+	var prate: float = float(with_p) / maxf(1.0, float(tot_p))
+	print("prosthesis rate ", snappedf(prate, 0.01), " others ", other_p)
+	if prate < 0.45 or prate > 0.65 or other_p > 0:
+		ok = false
+	# 장비회사 대사: 기기마다 가능 4줄+·불가 3줄+, 콜 불필요 상황 5종이 실제로 나옴
+	var v_ok := true
+	var v_n := 0
+	for dev in DB.VENDOR_LINES:
+		var vl: Dictionary = DB.VENDOR_LINES[dev]
+		v_n += vl["ok"].size() + vl["no"].size()
+		if vl["ok"].size() < 4 or vl["no"].size() < 3:
+			v_ok = false
+	var ctx_seen := {}
+	for i in 1500:
+		var vp := PatientGen.make(70000 + i, 31, DB.stage_of(31))
+		if vp["vendor"]["need"]:
+			var say := str(vp["vendor"]["say"])
+			if "[" in say or (vp["exam_anchor"] == "head" and "머리" in say and "촬영만" in say):
+				print("장비회사 대답이 검사 부위와 안 맞음: ", vp["exam"], " → ", say)
+				v_ok = false
+		if not vp["vendor"]["need"]:
+			var cx_: String = str(vp.get("vendor_ctx", "none"))
+			if cx_ == "passive":
+				if not vp.has("vendor_dev"):
+					print("수동 이식물 콜인데 기기 이름이 없음")
+					v_ok = false
+				if not vp.get("vendor_card", false):
+					cx_ = "passive_nocard"
+				elif str(vp.get("vendor_dev_id", "")) in ["hip", "knee", "spine", "plate"]:
+					ctx_seen["passive_ortho"] = true
+			ctx_seen[cx_] = true
+			# 장비회사 대답이 그 환자 상황과 맞는지 (2026-12-10 사용자: 정맥 포트에 '인공관절이요?')
+			for t in 6:
+				var vline := DB.vendor_none_line(vp)
+				var dev_id := str(vp.get("vendor_dev_id", ""))
+				if "%s" in vline or ("관절" in vline and not dev_id in ["hip", "knee"]) or ("정형외과" in vline and not dev_id in ["hip", "knee", "spine", "plate"]) \
+						or ("카드에" in vline and cx_ == "passive_nocard"):
+					print("장비회사 대답이 상황과 안 맞음: ", dev_id, " ", cx_, " → ", vline)
+					v_ok = false
+	for k in DB.VENDOR_NONE_LINES:
+		v_n += DB.VENDOR_NONE_LINES[k].size()
+		if not ctx_seen.has(k):
+			v_ok = false
+	print("vendor lines ", v_ok, " count ", v_n, " ctx ", ctx_seen.keys())
+	ok = ok and v_ok
+	ok = ok and lines_ok
+	var secs := []
+	for d in [1, 5, 8, 12, 15, 31]:
+		secs.append(int(DB.round_seconds(d)))
+	if secs != [180, 180, 240, 240, 300, 300]:
+		print("라운드 시간 ", secs)
+		ok = false
+	ok = _selftest_polish() and ok
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
@@ -460,7 +1374,149 @@ func _selftest() -> void:
 	get_tree().quit(0 if ok else 1)
 
 
-## 개발용: 남자 체형 5종 (평상복 앞/뒤, 검사복, 맨몸)
+## 다듬기 묶음 점검 (2026-12-11): 콤보 · 접수 마감 · 단골 · 주말 요약 · 오답 노트 · 도감 · 배경음
+func _selftest_polish() -> bool:
+	var ok := true
+	var keep_mode := Game.mode
+	var keep_s := Game.s
+	var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
+	var keep_di: Dictionary = Game.profile.get("dex_items", {}).duplicate()
+	# 콤보: 5명 연속 깔끔하면 그날 1명분의 절반, 실수하면 0부터 다시. 시간 종료는 세지도 끊지도 않음
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 1
+	Game.start_day()
+	var unit := Game.pay_unit()
+	var fake := {"name": "시험", "items": [], "reasons": [], "refer": false, "touches": 0}
+	var bonuses := []
+	for i in 12:
+		if i == 7:
+			Game.finish_patient("timeout", fake)
+		var r: Dictionary = Game.finish_patient("ok", fake)
+		bonuses.append(int(r["bonus"]))
+	var want := int(round(unit * DB.COMBO_BONUS_RATE))
+	if bonuses != [0, 0, 0, 0, want, 0, 0, 0, 0, want, 0, 0] or int(Game.s["day_bonus"]) != want * 2 or int(Game.s["total"]) != unit * 12 + want * 2:
+		print("콤보 보너스 오류 ", bonuses, " ", Game.s["day_bonus"], " ", Game.s["total"])
+		ok = false
+	Game.finish_patient("unneeded", fake)
+	var after: Dictionary = Game.finish_patient("ok", fake)
+	var touched := fake.duplicate()
+	Game.wrong_touch(touched)
+	if int(after["combo"]) != 1 or int(Game.s["combo"]) != 0 or int(Game.s["day_combo_n"]) != 2:
+		print("콤보 끊김 오류 ", after, " ", Game.s["combo"])
+		ok = false
+	# 주말 요약: 금요일 [출근] 때 이번 주 환자 수·실수 횟수를 넘겨주고 0으로
+	Game.s["day"] = 5
+	Game.s["total"] = 100000
+	var wn := int(Game.s["week_n"])
+	var wm := int(Game.s["week_miss"])
+	Game.on_clock_in()
+	var ws: Dictionary = Game.s["week_sum"]
+	if wn != 14 or wm != 2 or int(ws.get("n", -1)) != 14 or int(ws.get("miss", -1)) != 2 or int(Game.s["week_n"]) != 0 or Game.s["weekend"] != [6, 7]:
+		print("주말 요약 오류 ", wn, " ", wm, " ", ws, " ", Game.s["weekend"])
+		ok = false
+	# 접수 마감: 그날 등장 인원의 2배. 단골: 두 번째 방문부터 revisit, 같은 날이면 revisit_today
+	for m in ["career", "radio"]:
+		Game.mode = m
+		Game.s = Game._blank()
+		Game.s["day"] = 1
+		Game.start_day()
+		var cap := Game.day_cap()
+		var n := 0
+		var first_ok := true
+		var re := 0
+		var re_today := 0
+		while not Game.day_cap_hit() and n < 400:
+			var p := Game.next_patient()
+			n += 1
+			var times := int(Game.s["seen_chars"].get(str(p["char"]), 0))
+			if int(p.get("revisit", -1)) != times - 1:
+				first_ok = false
+			if int(p["revisit"]) > 0:
+				re += 1
+			if p.get("revisit_today", false):
+				re_today += 1
+			Game.finish_patient("ok", p)
+		var want_cap := 30 if m == "career" else 200
+		if cap != want_cap or n != want_cap or not first_ok or re != n - (15 if m == "career" else int(Game.s["seen_chars"].size())) or re_today != re:
+			print("접수 마감·단골 오류 ", m, " cap ", cap, " n ", n, " ", first_ok, " re ", re, " today ", re_today)
+			ok = false
+	for age in [8, 16, 25, 45, 70]:
+		for sx in ["F", "M"]:
+			for kind in ["revisit", "revisit_today"]:
+				if DB.line_for(kind, {"age": age, "sex": sx}) == "":
+					print("단골 대사 없음 ", kind, " ", age, sx)
+					ok = false
+	# 오답 노트: 급여명세서에 나올 수 있는 모든 이름에 설명이 있어야 함
+	var names := {"잘못된 터치": true, "환자 퇴장": true, "불필요 이관": true, "장비회사 확인 누락": true}
+	for i in 3000:
+		var np := PatientGen.make(90000 + i, 31, 8)
+		for nm in PatientGen.missed_names(np):
+			names[str(nm)] = true
+	for it in DB.dex_items():
+		names[str(it[1])] = true
+	var no_note := []
+	for nm in names:
+		if DB.why_for(str(nm)) == "":
+			no_note.append(nm)
+	for k in DB.WHY_BY_NAME.values() + DB.WHY_BY_ID.values() + DB.WHY_BY_SHAPE.values():
+		if not DB.WHY.has(k):
+			no_note.append("key:" + str(k))
+	print("오답 노트: 이름 %d개, 설명 없는 것 %s" % [names.size(), str(no_note)])
+	if not no_note.is_empty():
+		ok = false
+	# 도감: 환자·금속을 다 채우면 칭호
+	Game.profile["dex_chars"] = {}
+	Game.profile["dex_items"] = {}
+	var c0: Array = Game.dex_counts()
+	for t in CharLib.tags():
+		Game.dex_char(str(t))
+	var half: bool = Game.dex_complete()
+	for it in DB.dex_items():
+		Game.dex_item(str(it[0]))
+	var c1: Array = Game.dex_counts()
+	if c0[0] != 0 or c0[2] != 0 or c0[1] != 99 or half or not Game.dex_complete() or c1[0] != 99 or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
+		print("도감 오류 ", c0, " ", c1, " ", half)
+		ok = false
+	print("도감: 환자 %d명 + 특수 %d명, 금속 %d종" % [c1[1], c1[5], c1[3]])
+	Game.profile["dex_chars"] = keep_dc
+	Game.profile["dex_items"] = keep_di
+	Game.save_profile()
+	# 배경음: 10일마다 바뀌고 근무일 D20(26일차)부터 마지막 주 곡. 파일이 실제로 읽혀야 함
+	var tr := []
+	for d in [1, 10, 11, 19, 22, 25, 26, 31]:
+		tr.append(Sfx.work_track(d))
+	if tr != ["work1", "work1", "work2", "work2", "work3", "work3", "final", "final"] or Sfx.work_track(11, true) != "work2" or Sfx.work_track(31, true) != "work1":
+		print("배경음 순서 오류 ", tr)
+		ok = false
+	for k in Sfx.BGM:
+		var st = load(Sfx.BGM[k])
+		if not (st is AudioStream) or (st as AudioStream).get_length() < 20.0 or not Sfx.BGM_GAIN.has(k):
+			print("배경음 파일 오류 ", k)
+			ok = false
+	if DB.workdays_until(26) != DB.FINAL_WEEK_D:
+		print("마지막 주 시작일 오류 ", DB.workdays_until(26))
+		ok = false
+	print("polish ", ok)
+	Game.mode = keep_mode
+	Game.s = keep_s
+	return ok
+
+
+## 캐릭터별 스크린샷은 첫 15명(1일차부터 나오는 얼굴, 원래 7명 포함)만. 99명 전부 찍으면 테스트가 너무 길어짐
+func _shot_cast() -> Array:
+	# SHOT_CAST=76,77,78 처럼 번호를 주면 그 캐릭터만 찍음 (점검용)
+	var only := OS.get_environment("SHOT_CAST")
+	if only != "":
+		var tags := []
+		for cid in only.split(","):
+			var t := CharLib.tag_of(cid.strip_edges())
+			if t != "":
+				tags.append(t)
+		return tags
+	return CharLib.cast_pool(DB.cast_size(1))
+
+
 func _snap(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
@@ -472,90 +1528,1537 @@ func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, true).timeout
 
 
+## 스크린샷용 환자: 물건을 직접 골라 붙임
+func _shot_patient(seed_value: int, day: int, ids: Array, exam := "", char_tag := "") -> Dictionary:
+	var p := PatientGen.make(seed_value, day, DB.stage_of(day), false, char_tag)
+	var cs := CharLib.get_set(str(p["char"]))
+	p["items"] = []
+	p["reasons"] = []
+	p["refer"] = false
+	for pair in ids:
+		if CharLib.SWAP_ITEMS.has(pair[0]):
+			p.erase(CharLib.SWAP_ITEMS[pair[0]][1])
+			cs = CharLib.set_for(p)
+		for it in DB.ITEMS + [DB.PROSTHESIS, DB.CANE, DB.COLLAR]:
+			if it["id"] == pair[0] and CharLib.has_acc(cs, pair[0], pair[1]):
+				p["items"].append({"kind": "item", "id": it["id"], "name": it["name"], "anchor": pair[1], "layer": it["layer"],
+					"destroy": it["destroy"], "action": it["action"], "removed": false, "gown_only": it.get("gown_only", false)})
+	if exam != "":
+		for e in DB.EXAMS:
+			if e[1] == exam:
+				p["exam"] = e[0]
+				p["exam_anchor"] = e[1]
+				break
+	return p
+
+
 func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(shots_dir)
+	if OS.get_environment("SHOT_ONLY") == "polish":
+		await _shots_polish()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "junk":
+		await _shots_junk()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "fit":
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var fw: Control = WorkScreen.new()
+		_show(fw)
+		fw.begin(true)
+		await _wait(1.0)
+		print("INPUT earrings and refit: ", await _shots_fit(fw))
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "special":
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var sw: Control = WorkScreen.new()
+		_show(sw)
+		sw.begin(true)
+		await _wait(1.0)
+		print("INPUT special characters: ", await _shots_special(sw))
+		# 도감 마지막 쪽: 특수 캐릭터 칸
+		var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
+		var dc2: Dictionary = keep_dc.duplicate()
+		for sid in DB.SPECIAL_CAST:
+			dc2[CharLib.tag_of(str(sid))] = 1
+		Game.profile["dex_chars"] = dc2
+		_dex(0, 3)
+		await _wait(0.6)
+		await _snap("39q_dex_special")
+		Game.profile["dex_chars"] = keep_dc
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "collar":
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var cw: Control = WorkScreen.new()
+		_show(cw)
+		cw.begin(true)
+		await _wait(0.6)
+		print("INPUT collar: ", await _shots_collar(cw))
+		_dex(0, 3)
+		await _wait(0.6)
+		await _snap("34b_dex_last_page")
+		get_tree().quit()
+		return
 	_title()
 	await _wait(0.6)
 	await _snap("01_title")
-	# 출근 모드 7일차
 	Game.mode = "career"
 	Game.s = Game._blank()
-	Game.s["day"] = 7
+	Game.s["day"] = 9
 	var w: Control = WorkScreen.new()
 	_show(w)
 	w.begin(true)
-	await _wait(2.6)
+	w.stage.scan_finished.disconnect(w._on_scan_done)
+	var st: Control = w.stage
+	var p := _shot_patient(4242, 9, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
+		["hairclaw", "hair_back"], ["navelpierce", "belly"], ["ring", "hand_r"], ["anklet", "ankle_r"], ["nicotine", "arm_upper_r"], ["pocketphone", "hip_l"]], "knee", str(CharLib.tags()[0]))
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(9))
+	st.walk_in(func(): w.busy = false)
+	await _wait(1.6)
 	await _snap("02_work_street")
-	w.stage.spinning = true
-	w.stage.yaw = 0.95
-	await _wait(0.2)
-	await _snap("02b_spin")
-	w.stage._end_spin()
-	await _wait(0.8)
-	w.stage.change_clothes()
-	w.board.set_scan_enabled(true)
-	w.stage.rotate_step(1)
-	await _wait(0.6)
-	await _snap("03_work_gown")
-	w.stage.zoom_in(w.stage.size * Vector2(0.5, 0.35))
-	await _wait(0.8)
-	# 돋보기를 실제로 끌어 와서 확인 (트레이 → 캐릭터 → 다시 트레이)
-	var from: Vector2 = w.mag.position + w.mag.size * Vector2(0.8, 0.5)
-	await _drag(from, w.stage.position + w.stage.size * Vector2(0.5, 0.5) + Vector2(260, 0))
-	print("MAG out: docked=", w.mag.docked, " lens_on=", w.stage.lens_on)
+	await _input_test(w)
+	p = _shot_patient(4242, 9, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
+		["hairclaw", "hair_back"], ["navelpierce", "belly"], ["ring", "hand_r"], ["anklet", "ankle_r"], ["nicotine", "arm_upper_r"], ["pocketphone", "hip_l"]], "knee", str(CharLib.tags()[0]))
+	w.p = p
+	st.set_patient(p)
+	w.busy = false
 	await _wait(0.3)
-	await _snap("04_zoom_lens")
-	var back: Vector2 = w.mag.position + Vector2(300, 132)
-	await _drag(back, w.mag.tray_rect.get_center())
-	print("MAG back: docked=", w.mag.docked, " lens_on=", w.stage.lens_on)
+	# 돌리는 중: 판의 두께가 보임
+	st.left_down = true
+	st.drag_mode = "spin"
+	for a in [[0.7, "03a_spin"], [1.25, "03b_spin"], [1.5, "03c_spin_edge"], [2.3, "03d_spin_back"]]:
+		st.yaw = a[0]
+		st.yaw_target = a[0]
+		await _wait(0.15)
+		await _snap(a[1])
+	st.left_down = false
+	st.drag_mode = ""
+	st.yaw_target = PI
+	await _wait(0.5)
+	await _snap("04_back_street")
+	st.rotate_step(1)
+	await _wait(0.5)
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	# 자동 맞춤 확인: 얼굴·손·발 액세서리 확대 컷
+	st._zoom_to(4.2, st.size * Vector2(0.5, 0.165))
+	await _wait(0.6)
+	await _snap("05a_fit_face")
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.4)
+	# 확대해도 돋보기 크기는 그대로
+	st._zoom_to(2.6, st.size * Vector2(0.5, 0.16))
+	await _wait(0.6)
+	await _snap("05_zoom_face")
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.6)
+	# 환복 섬광 (느리게 돌려 장면마다 찍음)
+	Engine.time_scale = 0.05
+	w._on_touched("change", -1)
+	for a in [[0.05, "06a_change_flash"], [0.10, "06b_change_bulge"], [0.24, "06c_change_wipe"], [0.34, "06d_change_wipe"]]:
+		while st.change_t >= 0.0 and st.change_t < a[0]:
+			await get_tree().process_frame
+		await _snap(a[1])
+	Engine.time_scale = 1.0
+	await _wait(0.8)
+	await _snap("07_gown")
+	# 돋보기: 렌즈 안은 신체 그림
+	w.mag.place_lens_at(st.position + st.size * Vector2(0.52, 0.42))
+	await _wait(0.3)
+	await _snap("08_lens_body")
+	st._zoom_to(2.2, st.size * Vector2(0.5, 0.42))
+	await _wait(0.6)
+	await _snap("08b_lens_zoomed")
+	st._zoom_to(1.0, st.size * 0.5)
+	w.mag.dock()
+	await _wait(0.6)
+	# 액세서리 떼기: 있던 쪽으로 커지며 사라짐
+	for i in p["items"].size():
+		if p["items"][i]["id"] in ["watch", "necklace"]:
+			w._on_touched("item", i)
+	await _wait(0.3)
+	await _snap("09a_remove_fly")
+	await _wait(0.4)
+	await _snap("09b_remove_fly")
+	await _wait(0.6)
+	# 물건 뺌 알림과 환자 말풍선이 같이 나와도 겹치지 않아야 함 (알림은 상단 바)
+	for i in p["items"].size():
+		if not p["items"][i]["removed"] and p["items"][i].get("action", "remove") == "remove":
+			w._on_touched("item", i)
+			break
+	st.say(DB.line_for("item", p), 1.6)
+	await _wait(0.25)
+	await _snap("09c_toast_and_bubble")
+	var tr := Rect2()
+	for c in w.toasts.get_children():
+		tr = c.get_global_rect()
+	print("INPUT toast clear of bubble: ", w.toasts.get_child_count() <= 1 and tr.size.x > 0 and not tr.intersects(st.bubble.get_global_rect()) and tr.end.y <= 52.0)
+	await _wait(1.8)
+	# 안경 치트
+	Game.profile["glasses"] = true
+	w.desk_glasses.visible = true
+	await _wait(0.3)
+	await _snap("10_glasses_on_desk")
+	# 책상 위 안경을 눌러서 씀
+	await _tap(w.desk_glasses.position + w.desk_glasses.size * 0.5)
+	await _wait(0.15)
+	await _snap("10_glasses_lifting")
+	print("INPUT desk glasses wear: ", w.glasses_on)
+	await _wait(0.7)
+	await _snap("10_glasses")
+	await _wait(0.45)
+	await _snap("10a_glasses_frame2")
+	# 아직 일상복인 환자: 사람 윤곽 전체가 빛남
+	var gp := _shot_patient(4243, 11, [["watch", "wrist_l"], ["earring", "ear_r"], ["necklace", "neck"]], "knee")
+	w.p = gp
+	st.set_patient(gp)
+	w.board.set_patient(gp, DB.stage_of(11))
+	await _wait(1.2)
+	await _snap("10b_glasses_street")
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(9))
+	w._toggle_glasses()
+	# 글씨 크기 3단계
+	var keep := int(Game.profile.get("font_size", 1))
+	for i in 3:
+		Game.profile["font_size"] = i
+		w.board.apply_font()
+		await _wait(0.2)
+		await _snap("11_font_%d" % i)
+	Game.profile["font_size"] = keep
+	w.board.apply_font()
+	w._set_paused(true)
+	await _wait(0.2)
+	await _snap("11d_pause_menu")
+	w._set_paused(false)
+	# 촬영: 금속 하나를 놓침 (그 부위에 구멍)
+	for it in p["items"]:
+		it["removed"] = it["id"] != "ring"
+	st._compose()
+	await _scan_shots(w, "12_hole", [0.5, 1.2, 2.6, 4.2, 5.2, 6.4, 7.6])
+	# 촬영: 깨끗이 준비 (머리 검사 = 머리만 기계 안)
+	p = _shot_patient(4243, 9, [], "head")
+	p["changed"] = true
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(9))
+	await _wait(0.3)
+	await _scan_shots(w, "13_ok_head", [1.2, 3.0, 5.5])
+	# 촬영: 다리 검사 = 몸이 다 들어감
+	p = _shot_patient(4244, 9, [], "foot")
+	p["changed"] = true
+	w.p = p
+	st.set_patient(p)
+	await _wait(0.3)
+	await _scan_shots(w, "14_ok_foot", [3.5, 6.2])
+	# 촬영: 일상복 그대로 = 전체 박살
+	p = _shot_patient(4245, 9, [["watch", "wrist_l"]], "belly")
+	w.p = p
+	st.set_patient(p)
+	await _wait(0.3)
+	await _scan_shots(w, "15_whole", [1.2, 2.6, 3.0, 3.4, 4.2, 5.6])
+	# 화상과 폭발
+	p = _shot_patient(4246, 9, [["tattoo_arm", "forearm_r"], ["smartwatch", "wrist_l"]], "chest")
+	p["changed"] = true
+	w.p = p
+	st.set_patient(p)
+	await _wait(0.3)
+	await _scan_shots(w, "16_burn_explode", [3.4, 4.2, 5.4])
+	w._set_dim(false)
+	# 틀니: 50대 이상, 입이 꾸물거림
+	p = _shot_patient(4247, 9, [])
+	p["age"] = 67
+	p["changed"] = true
+	p["items"].append({"kind": "item", "id": "denture", "name": "틀니", "anchor": "lip", "layer": "outer", "destroy": "projectile", "action": "remove", "removed": false, "hidden": true})
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	st._zoom_to(3.4, st.size * Vector2(0.5, 0.17))
+	await _wait(0.7)
+	Engine.time_scale = 0.05
+	st.wiggle_t = 0.0
+	for a in [[0.04, "17a_denture_wiggle"], [0.10, "17b_denture_wiggle"]]:
+		while st.wiggle_t < a[0]:
+			await get_tree().process_frame
+		await _snap(a[1])
+	Engine.time_scale = 1.0
+	w._on_touched("item", 0)
+	await _wait(0.25)
+	await _snap("17c_denture_pop")
+	await _wait(1.0)
+	# 캐릭터 전원: 일상복·검사복 모습과 차트
+	var cast_items := [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"], ["ring", "hand_r"],
+		["anklet", "ankle_r"], ["bracelet", "wrist_r"], ["headband", "head_top"], ["pocketphone", "hip_l"]]
+	for tag in _shot_cast():
+		p = _shot_patient(5000, 9, cast_items, "knee", tag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		await _snap("21_cast_%s_street" % str(tag).substr(0, 2))
+		p["changed"] = true
+		st._compose()
+		await _wait(0.3)
+		await _snap("21_cast_%s_gown" % str(tag).substr(0, 2))
+	# 새 문신 4종 (2026-12-10): 캐릭터마다 검사복 위로 보이는 것은 바로 누르고, 검사복 속은 돋보기로
+	var tat_items := [["tattoo_tribal", "arm_upper_r"], ["tattoo_swallow", "chest"], ["tattoo_snake", "calf_l"], ["tattoo_rose", "neck_side_r"]]
+	var tat_ok := true
+	for tag in _shot_cast():
+		var cs_t := CharLib.get_set(str(tag))
+		if int(cs_t.get("age", 30)) < 19:
+			continue      # 문신은 19세부터라 어린이에게는 나오지 않음
+		p = _shot_patient(5002, 9, tat_items, "knee", tag)
+		var tat_room := 0     # 그림에 자리가 있는 문신 수 (자리 없는 곳은 도구가 비워 둠)
+		for ti2 in tat_items:
+			if CharLib.has_acc(cs_t, ti2[0], ti2[1]):
+				tat_room += 1
+		if p["items"].size() != tat_room or tat_room < 2:
+			print("문신이 다 안 붙음 ", tag, " ", p["items"].size(), "/", tat_room)
+			tat_ok = false
+		p["changed"] = true
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.4)
+		var sw_acc = CharLib.acc(st.cs, "tattoo_swallow", "chest")
+		if sw_acc:
+			var r2: Rect2 = st._item_screen_rect(sw_acc["front"], "front")
+			w.mag.place_lens_at(st.position + r2.get_center())
+		await _wait(0.3)
+		await _snap("25_tattoo_%s_front" % str(tag).substr(0, 2))
+		# 장미(목, 검사복 밖)는 바로 눌러 찬 물수건
+		var ri := -1
+		for i in p["items"].size():
+			if p["items"][i]["id"] == "tattoo_rose":
+				ri = i
+		var rose_acc = CharLib.acc(st.cs, "tattoo_rose", "neck_side_r")
+		if ri >= 0 and rose_acc:
+			w.mag.dock()
+			await _wait(0.2)
+			var rr: Rect2 = st._item_screen_rect(rose_acc["front"], "front")
+			await _tap(st.position + rr.get_center())
+			await _wait(0.4)
+			if not p["items"][ri]["removed"]:
+				print("장미 문신이 안 눌림 ", tag)
+				tat_ok = false
+		st.rotate_step(1)
+		await _wait(0.9)
+		var sn_acc = CharLib.acc(st.cs, "tattoo_snake", "calf_l")
+		if sn_acc and sn_acc.has("back"):
+			var r3: Rect2 = st._item_screen_rect(sn_acc["back"], "back")
+			w.mag.place_lens_at(st.position + r3.get_center())
+		await _wait(0.3)
+		await _snap("25_tattoo_%s_back" % str(tag).substr(0, 2))
+		w.mag.dock()
+		st.rotate_step(-1)
+		await _wait(0.9)
+	print("INPUT tattoos: ", tat_ok)
+	# 초커·안경 3종·진주 헤어핀 (2026-12-10): 캐릭터마다 붙고, 눌러서 빠지는지
+	var acc_ok := true
+	var styles := ["glasses_round", "glasses_horn", "glasses_aviator"]
+	var ti := 0
+	for tag in _shot_cast():
+		var cs_a := CharLib.get_set(str(tag))
+		var want := [[styles[ti % 3], "face"], ["pearlpin", "hair_side_r"]]
+		if int(cs_a.get("age", 30)) >= 13:
+			want.append(["choker", "neck"])
+		ti += 1
+		p = _shot_patient(5003, 9, want, "knee", tag)
+		if p["items"].size() != want.size():
+			print("새 액세서리가 다 안 붙음 ", tag, " ", p["items"].size(), "/", want.size())
+			acc_ok = false
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.4)
+		await _snap("26_acc_%s" % str(tag).substr(0, 2))
+		# 옷(스카프·목도리 등)에 가린 초커도 있으니 검사복으로 갈아입힌 뒤 누름
+		p["changed"] = true
+		st._compose()
+		await _wait(0.3)
+		for i in p["items"].size():
+			var it: Dictionary = p["items"][i]
+			var ac = CharLib.acc(st.cs, str(it["id"]), str(it["anchor"]))
+			if not ac or not ac.has("front"):
+				continue
+			var ra: Rect2 = st._item_screen_rect(ac["front"], "front")
+			var at_a := ra.get_center()
+			if str(it["id"]).begins_with("glasses"):
+				# 두 알 사이(코)가 아니라 오른쪽 눈 앞 알 한가운데를 누름 (유리도 눌림)
+				at_a = st._world_to_screen(st._px_to_local("front", CharLib.landmark(st.cs, "front", "eye_r")))
+			await _tap(st.position + at_a)
+			await _wait(0.35)
+			if not it["removed"]:
+				print("눌러도 안 빠짐 ", tag, " ", it["id"])
+				acc_ok = false
+	print("INPUT choker glasses pin: ", acc_ok)
+	# 의수 (2026-12-10): 한쪽 팔 없는 캐릭터. 일상복·검사복에서 보이고, 누르면 빠짐
+	var pro_ok := false
+	var ptag := CharLib.tag_of("37")
+	if ptag != "" and CharLib.has_acc(CharLib.get_set(ptag), "prosthesis", "arm_stump"):
+		p = _shot_patient(5004, 9, [["prosthesis", "arm_stump"]], "knee", ptag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		await _snap("29a_prosthesis_street")
+		p["changed"] = true
+		st._compose()
+		await _wait(0.3)
+		await _snap("29b_prosthesis_gown")
+		var pac = CharLib.acc(st.cs, "prosthesis", "arm_stump")
+		var pr: Rect2 = st._item_screen_rect(pac["front"], "front")
+		await _tap(st.position + pr.get_center() + Vector2(0, pr.size.y * 0.15))
+		await _wait(0.4)
+		pro_ok = p["items"].size() == 1 and p["items"][0]["removed"]
+		await _snap("29c_prosthesis_removed")
+	print("INPUT prosthesis: ", pro_ok)
+	# 지팡이 (2026-12-10): 86번. 지팡이를 누르면 치워지고 지팡이 없는 그림 세트로 바뀜
+	var cane_ok := false
+	var ctag := CharLib.tag_of("86")
+	if ctag != "" and CharLib.has_acc(CharLib.get_set(ctag), "cane", "cane"):
+		p = _shot_patient(5005, 27, [["cane", "cane"], ["earring", "ear_l"], ["watch", "wrist_l"]], "knee", ctag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(27))
+		await _wait(0.5)
+		await _snap("29d_cane_street")
+		var cac = CharLib.acc(st.cs, "cane", "cane")
+		var cr: Rect2 = st._item_screen_rect(cac["front"], "front")
+		var before: String = str(st.cs["tag"])
+		await _tap(st.position + cr.get_center() + Vector2(0, cr.size.y * 0.2))
+		await _wait(0.5)
+		cane_ok = p["items"][0]["removed"] and str(st.cs["tag"]) != before and p.get("cane_off", false)
+		await _snap("29e_cane_removed")
+		p["changed"] = true
+		st._compose()
+		st._swap_cores()
+		await _wait(0.3)
+		await _snap("29f_cane_free_gown")
+	# 지팡이를 든 날과 안 든 날이 섞여 나오는지, 지팡이와 같이 나오는 물건은 두 벌 모두 맞는 자리인지
+	var with_cane := 0
+	var n86 := 0
+	if ctag != "":
+		var base := CharLib.get_set(ctag)
+		var okset := {}
+		for k in base.get("cane_ok", []):
+			okset[k] = true
+		for i in 120:
+			var cp := PatientGen.make(9100 + i, 27, DB.stage_of(27), false, ctag)
+			n86 += 1
+			var has_cane := false
+			for it in cp["items"]:
+				if it["id"] == "cane":
+					has_cane = true
+			if has_cane:
+				with_cane += 1
+				for it in cp["items"]:
+					if it.get("kind", "") == "item" and it["id"] != "cane" and not it.get("hidden", false) and not okset.has("%s:%s" % [it["id"], it["anchor"]]):
+						print("지팡이와 안 맞는 물건 ", it["id"], ":", it["anchor"])
+						cane_ok = false
+			elif not cp.get("cane_off", false):
+				print("지팡이 없는데 지팡이 그림 ", i)
+				cane_ok = false
+			else:
+				var fs := CharLib.set_for(cp)
+				for it in cp["items"]:
+					if it.get("kind", "") == "item" and not it.get("hidden", false) and not CharLib.has_acc(fs, it["id"], it["anchor"]):
+						print("지팡이 없는 그림에 없는 물건 ", it["id"])
+						cane_ok = false
+	print("INPUT cane: ", cane_ok, " (", with_cane, "/", n86, " with cane)")
+	var collar_ok: bool = await _shots_collar(w)
+	print("INPUT earrings and refit: ", await _shots_fit(w))
+	var keep_mode_sp: String = Game.mode
+	var keep_s_sp: Dictionary = Game.s
+	Game.mode = "radio"            # 특수 캐릭터는 방사선사 모드 전용 (로봇 폭발 뒤에도 근무가 이어지는지 봄)
+	Game.s = Game._blank()
+	Game.start_day()
+	print("INPUT special characters: ", await _shots_special(w))
+	Game.mode = keep_mode_sp
+	Game.s = keep_s_sp
+	var with_collar := 0
+	var n101 := 0
+	var chip_scan := 0
+	var ltag := CharLib.tag_of("101")
+	if ltag != "":
+		var lbase := CharLib.get_set(ltag)
+		var lok := {}
+		for k in lbase.get("collar_ok", []):
+			lok[k] = true
+		for i in 120:
+			var cp := PatientGen.make(9300 + i, 27, DB.stage_of(27), false, ltag)
+			n101 += 1
+			# 마이크로칩: 깨끗한 환자만 빼고 언제나 콜 대상. 경추면 불가(이관), 다른 부위면 가능(촬영)
+			if not cp.get("clean", false):
+				var cv: Dictionary = cp["vendor"]
+				var near: bool = str(cp["exam_anchor"]) in DB.MICROCHIP_NEAR
+				if not cv["need"] or cp["cards"].size() != 1 or bool(cv["ok"]) == near or cp["refer"] == bool(cv["ok"]):
+					print("마이크로칩 판정이 어긋남 ", i, " ", cp["exam"], " ", cv)
+					collar_ok = false
+				if cv["ok"]:
+					chip_scan += 1
+			var has_collar := false
+			for it in cp["items"]:
+				if it["id"] == "collar":
+					has_collar = true
+			if has_collar:
+				with_collar += 1
+				for it in cp["items"]:
+					if it.get("kind", "") == "item" and it["id"] != "collar" and not it.get("hidden", false) and not lok.has("%s:%s" % [it["id"], it["anchor"]]):
+						print("목걸이와 안 맞는 물건 ", it["id"], ":", it["anchor"])
+						collar_ok = false
+			elif not cp.get("collar_off", false):
+				print("목걸이 없는데 목걸이 그림 ", i)
+				collar_ok = false
+			else:
+				var lfs := CharLib.set_for(cp)
+				for it in cp["items"]:
+					if it.get("kind", "") == "item" and not it.get("hidden", false) and not CharLib.has_acc(lfs, it["id"], it["anchor"]):
+						print("목걸이 없는 그림에 없는 물건 ", it["id"])
+						collar_ok = false
+	# 다른 캐릭터에는 마이크로칩이 나오지 않음
+	for i in 300:
+		var op := PatientGen.make(9500 + i, 27, DB.stage_of(27), false, "", 100)
+		if str(op["char"]) != ltag:
+			for h in op["history"]:
+				if str(h).find("마이크로칩") >= 0:
+					print("다른 캐릭터에 마이크로칩 ", op["char"])
+					collar_ok = false
+	print("INPUT collar: ", collar_ok, " (", with_collar, "/", n101, " with collar, chip scan ok ", chip_scan, ")")
+	# 가장 큰 체형과 가장 작은 체형이 기계에 들어가는 모습
+	for tag in CharLib.tags():
+		if not (str(tag).begins_with("61") or str(tag).begins_with("14")):
+			continue
+		p = _shot_patient(5001, 9, [], "belly", tag)
+		p["changed"] = true
+		w.p = p
+		st.set_patient(p)
+		await _wait(0.3)
+		await _scan_shots(w, "22_scan_%s" % str(tag).substr(0, 2), [1.4, 3.2, 5.0])
+	w._set_dim(false)
+	# 장비회사 콜: 버튼 세 개, 통화 결과
+	Game.s["day"] = 11
+	var vseed := 0
+	for i in 4000:
+		var cand := PatientGen.make(7000 + i, 11, DB.stage_of(11))
+		if cand["vendor"]["need"] and cand["vendor"]["ok"]:
+			vseed = 7000 + i
+			break
+	p = PatientGen.make(vseed, 11, DB.stage_of(11))
+	Game.s["day"] = 11
+	p["changed"] = true
+	for it in p["items"]:
+		it["removed"] = true
+	w.p = p
+	w.running = true
+	w.paused = false
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(11))
 	w.board.tab = "card"
 	w.board.refresh()
-	Game.profile["glasses"] = true
-	w._toggle_glasses()
-	await _wait(1.0)
-	await _snap("05_glasses")
-	w._toggle_glasses()
-	# 검사실 파괴
-	var p: Dictionary = w.p
-	p["changed"] = true
-	if p["items"].is_empty():
-		p["items"].append({"kind": "item", "id": "watch", "name": "손목시계", "anchor": "wrist_r", "layer": "outer", "shape": "watch", "color": "#c9ced3", "destroy": "projectile", "action": "remove", "removed": false})
-	w.busy = true
-	w.scan.run(p)
+	await _wait(0.4)
+	await _snap("23a_vendor_buttons")
+	w._on_vendor()
 	await _wait(0.9)
-	await _snap("06a_scan_start")
-	await _wait(2.3)
-	await _snap("06_scan_destroy")
-	await _wait(3.0)
+	var phone_up: bool = w.phone.visible and w.phone.position.y < 720.0 - w.phone.size.y * 0.5
+	await _snap("23c_vendor_calling")
+	await _wait(DB.VENDOR_CALL_SEC - 0.4)
+	print("INPUT vendor call: called=", p["vendor"]["called"], " ok=", p["vendor"]["ok"], " btn=", w.board.vendor_btn.text)
+	var bub_near: bool = w.phone_bubble.visible and w.phone_bubble.get_global_rect().end.y <= w.phone.position.y and absf(w.phone_bubble.get_global_rect().get_center().x - (w.phone.position.x + w.phone.size.x * 0.5)) < 200.0
+	await _snap("23b_vendor_answer")
+	await _wait(5.2)
+	print("INPUT vendor phone: up_while_calling=", phone_up, " bubble_by_phone=", bub_near, " gone_after=", not w.phone.visible and not w.phone_bubble.visible)
+	# 안경: 콜 "촬영 가능" 뒤엔 촬영 버튼 테두리가 흐름
+	w.board.set_glasses(true)
+	await _wait(0.3)
+	var sb: StyleBoxFlat = w.board.scan_btn.get_theme_stylebox("normal")
+	var scan_glow: bool = sb.border_width_left >= 4 and w.board.scan_btn in w.board.glow_btns
+	await _snap("23d_glasses_scan_glow")
+	w.board.set_glasses(false)
+	await _wait(0.1)
+	var sb2: StyleBoxFlat = w.board.scan_btn.get_theme_stylebox("normal")
+	print("INPUT glasses scan glow: ", scan_glow and sb2.border_width_left < 4 and w.board.glow_btns.is_empty())
+	# 1일차: 버튼 세 개, 이관과 장비회사 콜은 어둡게 잠겨 있고 눌러도 반응 없음
+	Game.s["day"] = 1
+	var p1 := _shot_patient(4260, 1, [["watch", "wrist_l"], ["necklace", "neck"]], "knee")
+	w.p = p1
+	w.busy = false
+	st.set_patient(p1)
+	w.board.set_patient(p1, DB.stage_of(1))
+	var pats0: int = int(Game.s["patients_total"])
+	w._on_refer()
+	w._on_vendor()
+	await _wait(0.5)
+	print("INPUT locked buttons day 1: refer_dark=", w.board.refer_btn.disabled, " vendor_dark=", w.board.vendor_btn.disabled,
+		" ignored=", not w.busy and w.board.vendor_btn.text == "장비회사 콜" and int(Game.s["patients_total"]) == pats0 and int(Game.s["unneeded"]) == 0)
+	await _snap("24a_day1_buttons")
+	Game.s["day"] = 9
+	w.board.set_patient(p1, DB.stage_of(9))
+	await _wait(0.3)
+	await _snap("24b_day7_buttons")
+	w.p = p
+	st.set_patient(p)
+	w.running = false
+	Game.s["day"] = 9
+	w.board.set_patient(p, DB.stage_of(9))
 	# 이상한 캐릭터
 	var wp := PatientGen.make(99, 12, DB.stage_of(12), true)
-	w.stage.set_patient(wp)
+	w.p = wp
+	st.set_patient(wp)
 	w.board.set_patient(wp, DB.stage_of(12))
 	await _wait(0.6)
-	await _snap("07_weird")
-	# 급여명세서
-	Game.s["log"] = [{"name": "김민수", "kind": "destroyed", "missed": ["손목시계"], "delta": -18000}]
+	await _snap("18_weird")
+	# 이상한 캐릭터 실제 입장: 사용자 그림(후드), 촬영 잠김, 두 번 눌러 환복하면 붉게 반짝 + 거부, 옷은 그대로
+	var keep_run: bool = w.running
+	Game.s["weird_at"] = int(Game.s["patient_index"])
+	Game.s["weird_seen"] = false
+	w.time_left = maxf(w.time_left, 120.0)
+	w.running = true
+	w.paused = false
+	w.busy = false
+	for c in w.toasts.get_children():
+		c.queue_free()
+	w._next()
+	await _wait(0.45)
+	await _snap("28_walk_in")
+	var g2 := 0
+	while w.busy and g2 < 80:
+		g2 += 1
+		await _wait(0.1)
+	var wp2: Dictionary = w.p
+	await _wait(1.0)      # 첫 그림 불러오기로 프레임이 튀면 더블클릭 간격이 넘어가므로 잠깐 기다림
+	var chest: Vector2 = st.position + st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest"))
+	await _tap(chest)
+	await _wait(0.12)
+	await _tap(chest)
+	await _wait(0.25)
+	var red_on: bool = float(st.refuse_t) >= 0.0
+	await _snap("27_weird_refuse")
+	await _wait(1.4)
+	await _tap(chest)
+	await _wait(0.12)
+	await _tap(chest)
+	await _wait(0.2)
+	var red_again: bool = float(st.refuse_t) >= 0.0
+	await _snap("27b_weird_refuse_again")
+	print("INPUT weird refuse: art=", str(st.cs.get("tag", "")) == CharLib.WEIRD_TAG, " weird=", wp2.get("weird", false),
+		" scan_locked=", w.board.scan_btn.disabled, " refer_open=", not w.board.refer_btn.disabled,
+		" red=", red_on and red_again," (", red_on, "/", red_again, ")", " still_street=", not wp2.get("changed", false) and st.outfit() == "street")
+	w.board.set_glasses(true)
+	await _wait(0.3)
+	var rb: StyleBoxFlat = w.board.refer_btn.get_theme_stylebox("normal")
+	print("INPUT glasses weird refer glow: ", rb.border_width_left >= 4 and w.board.refer_btn in w.board.glow_btns)
+	await _snap("27c_weird_glasses")
+	w.board.set_glasses(false)
+	await _wait(1.5)
+	w.running = keep_run
+	# 촬영 뒤 다음 환자: 화면이 기본 배율로 돌아오고 확대가 먹어야 함. 뒤돌아 있어도 정면으로 눕는지도 확인
+	p = _shot_patient(4250, 9, [], "knee")
+	p["changed"] = true
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(9))
+	w.stage.scan_finished.connect(w._on_scan_done)
+	Game.s["in_patient"] = true
+	w.running = true
+	w.paused = false
+	w.busy = false
+	w.time_left = 200.0
+	st.rotate_step(1)
+	await _wait(0.5)
+	var was_back: bool = st.facing == "back"
+	w._on_scan()
+	await _wait(0.8)
+	print("INPUT scan lies face-up: ", was_back and st.facing == "front", "  (was_back=", was_back, " facing=", st.facing, ")")
+	await _snap("18b_scan_from_back")
+	Engine.time_scale = 3.0
+	var guard := 0.0
+	while st.scan.active and guard < 40.0:
+		await get_tree().process_frame
+		guard += get_process_delta_time()
+	Engine.time_scale = 1.0
+	await _wait(2.2)
+	print("INPUT next patient default view: ", st.shown and st.view_override == 0.0 and is_equal_approx(st.zoom, 1.0),
+		"  (override=", st.view_override, " zoom=", st.zoom, " view=", snapped(st._cur_view_cm(), 0.1), ")")
+	await _snap("18c_next_patient_default")
+	w.busy = false
+	st._zoom_to(0.4, st.size * 0.5)
+	await _wait(0.3)
+	var zmin: float = st.zoom
+	st._zoom_to(99.0, st.size * Vector2(0.5, 0.2))
+	await _wait(0.6)
+	print("INPUT zoom limits: min=", zmin, " max=", st.zoom, "  ok=", is_equal_approx(zmin, 1.0) and is_equal_approx(st.zoom, st.ZOOM_MAX) and is_equal_approx(st.ZOOM_MAX, 3.75))
+	await _snap("18d_zoom_max")
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.4)
+	# 운영자 모드: 하루 스킵 버튼 → 바로 근무 종료
+	var skipped := [false]
+	w.day_over.connect(func(): skipped[0] = true)
+	w.running = true
+	w.busy = false
+	if w.skip_btn:
+		await _tap(w.skip_btn.global_position + w.skip_btn.size * 0.5)
+		await _wait(0.9)
+	print("INPUT day skip button: ", skipped[0], "  running=", w.running)
+	# 급여명세서, 브리핑, 매뉴얼
+	Game.s["log"] = [{"name": "서하윤", "kind": "destroyed", "missed": ["검사복 환복 안 함", "손목시계"], "delta": -18000}]
 	Game.s["day_income"] = 54000
 	Game.s["day_deduct"] = 18000
+	Game.s["day"] = 9
+	Game.s["charged_day"] = 0
+	print("INPUT day skip marks no rent: ", int(Game.s.get("skip_day", 0)) > 0)
+	Game.s["skip_day"] = 0
+	Game.s["day"] = 9
+	Game.s["total"] = 812000 + DB.rent(9)
+	Game.s["discipline"] = 3
+	Game._charge_day()
 	_payslip()
 	await _wait(0.5)
-	await _snap("08_payslip")
-	_story(DB.OPENING, "", true, func(): pass)
-	await _wait(1.6)
-	await _snap("09_opening")
-	_story(DB.ENDINGS["dumbworld"]["cuts"].slice(2), "엔딩 · 멍청이 월드에서 탈출", true, func(): pass)
-	await _wait(1.2)
-	await _snap("10_glasses_cut")
+	await _snap("19_payslip")
+	var could: bool = Game.can_bribe()
+	var paid: bool = Game.bribe()
+	_payslip(true)
+	await _wait(0.3)
+	print("INPUT bribe: ", could and paid and int(Game.s["discipline"]) == 2 and int(Game.s["total"]) == 812000 - DB.BRIBE_COST and Game.can_bribe() == not Game.bribe_limit_hit())
+	await _snap("19b_payslip_bribed")
+	# 방사선사 모드 일일 결산: 5일차 보수교육비, 내고 나서 0원 이하면 결과 화면으로
+	var keep_s2: Dictionary = Game.s
+	Game.mode = "radio"
+	Game.s = Game._blank()
+	Game.s["day"] = 5
+	Game.s["day_income"] = 396000
+	Game.s["day_deduct"] = 19800
+	Game.s["total"] = 1650000
+	Game._charge_day()
+	_payslip()
+	await _wait(0.4)
+	await _snap("19c_radio_fee")
+	Game.s = Game._blank()
+	Game.s["day"] = 10
+	Game.s["day_income"] = 198000
+	Game.s["day_deduct"] = 39600
+	Game.s["total"] = 420000
+	Game._charge_day()
+	_payslip(true)
+	await _wait(0.4)
+	print("INPUT radio fee broke: ", bool(Game.s["broke"]), " total=", Game.s["total"])
+	await _snap("19d_radio_broke")
+	Game.mode = "career"
+	Game.s = keep_s2
 	_briefing(1)
 	await _wait(0.4)
-	await _snap("11_briefing")
-	_briefing(0)
-	await _wait(0.4)
-	await _snap("12_radio_guide")
+	await _snap("20_briefing")
+	# 시네마틱 컷 (사용자 그림)
+	_story(DB.OPENING, "", true, func(): pass)
+	await _wait(2.6)
+	await _snap("30a_story_opening")
+	_story(DB.ENDINGS["jail"]["cuts"], "엔딩 · " + DB.ENDINGS["jail"]["title"], true, func(): pass)
+	await _wait(2.6)
+	await _snap("30b_story_jail")
+	# 크레딧 이스터에그: A/D 는 둘 다 같은 방향, 끌기는 각자
+	_credits("promo")
+	await _wait(0.6)
+	await _snap("31a_credits")
+	var kd := InputEventKey.new()
+	kd.keycode = KEY_D
+	kd.pressed = true
+	Input.parse_input_event(kd)
+	var ku := InputEventKey.new()
+	ku.keycode = KEY_D
+	ku.pressed = false
+	Input.parse_input_event(ku)
+	await _wait(0.18)
+	await _snap("31b_credits_turning")
+	await _wait(1.2)
+	var both_back: bool = credit_dolls.size() == 2 and absf(credit_dolls[0].yaw - PI) < 0.05 and absf(credit_dolls[1].yaw - PI) < 0.05
+	await _snap("31c_credits_back")
+	# 첫 번째 사람만 끌어서 돌림
+	var d0: Control = credit_dolls[0]
+	var c0: Vector2 = d0.get_global_rect().get_center()
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = c0
+	ev.global_position = c0
+	Input.parse_input_event(ev)
+	await _wait(0.05)
+	for k in 6:
+		var mv := InputEventMouseMotion.new()
+		mv.position = c0 + Vector2(30.0 * (k + 1), 0)
+		mv.global_position = mv.position
+		mv.button_mask = MOUSE_BUTTON_MASK_LEFT
+		Input.parse_input_event(mv)
+		await _wait(0.03)
+	var up := ev.duplicate()
+	up.pressed = false
+	up.position = c0 + Vector2(180, 0)
+	up.global_position = up.position
+	Input.parse_input_event(up)
+	await _wait(1.0)
+	var solo: bool = absf(credit_dolls[0].yaw - TAU) < 0.05 and absf(credit_dolls[1].yaw - PI) < 0.05
+	await _snap("31d_credits_drag_one")
+	print("INPUT credits turn: ad_both=", both_back, " drag_one=", solo, " (", snappedf(credit_dolls[0].yaw, 0.01), "/", snappedf(credit_dolls[1].yaw, 0.01), ")")
+	# 메인 화면: 크레딧 버튼, "출근 모드 처음부터" 는 이어하기 바로 아래 (2026-12-10 사용자)
+	Game.save_career()
+	_title()
+	await _wait(0.5)
+	await _snap("31e_title_buttons")
+	_credits("")
+	await _wait(0.6)
+	await _snap("31f_credits_from_title")
+	# 주말 자막 (2026-12-11): 금요일 결산 뒤 출근 → 토·일 한 줄씩 → 월요일 브리핑
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 12
+	Game.s["total"] = 300000
+	Game.s["discipline"] = 6
+	Game.end_day()
+	_payslip(true)
+	await _wait(0.5)
+	await _snap("32a_payslip_friday")
+	Game.on_clock_in()
+	_weekend_then_begin()
+	await _wait(1.0)
+	await _snap("32b_weekend_sat")
+	var key_ev := InputEventKey.new()
+	key_ev.keycode = KEY_SPACE
+	key_ev.pressed = true
+	Input.parse_input_event(key_ev)
+	await _wait(1.0)
+	await _snap("32c_weekend_sun")
+	await _wait(3.8)
+	await _snap("32d_monday_briefing")
+	print("INPUT weekend to monday: ", int(Game.s["day"]) == 15 and Game.s.get("weekend", [0]).is_empty())
+	await _shots_polish()
 	get_tree().quit()
 
 
+## 다듬기 묶음 화면 (2026-12-11): 설정 · 도감 · 오답 노트 · 주말 요약 · 마지막 주 · 콤보 · 접수 마감
+func _shots_polish() -> void:
+	var keep_pf: Dictionary = Game.profile.duplicate(true)
+	var tags: Array = CharLib.tags().duplicate()
+	tags.sort()
+	# 도감: 일부만 모은 상태
+	var dc := {}
+	for i in tags.size():
+		if i < 31 and i % 4 != 3:
+			dc[tags[i]] = 1 + (i * 7) % 5
+	dc[tags[95]] = 2
+	Game.profile["dex_chars"] = dc
+	var di := {}
+	var all_items: Array = DB.dex_items()
+	for i in all_items.size():
+		if i % 3 != 1:
+			di[all_items[i][0]] = 1 + (i * 5) % 9
+	Game.profile["dex_items"] = di
+	_dex(0, 0)
+	await _wait(0.6)
+	await _snap("34a_dex_patients")
+	_dex(0, 3)
+	await _wait(0.6)
+	await _snap("34b_dex_last_page")
+	_dex(1, 0)
+	await _wait(0.4)
+	await _snap("34c_dex_items")
+	# 전부 모으면 칭호
+	for t in tags:
+		dc[t] = 3
+	dc[CharLib.WEIRD_TAG] = 1
+	for it in all_items:
+		di[it[0]] = 4
+	_dex(0, 3)
+	await _wait(0.6)
+	await _snap("34d_dex_complete")
+	_title()
+	await _wait(0.5)
+	await _snap("33a_title_badge")
+	print("INPUT title music: ", Sfx.music_name == "title")
+	_open_settings(cur)
+	await _wait(0.4)
+	await _snap("33b_settings_sound")
+	var sp: Control = cur.get_child(cur.get_child_count() - 1)
+	sp._show_tab(1)
+	await _wait(0.3)
+	await _snap("33c_settings_keys")
+	# 음소거·볼륨이 버스에 적용되는지
+	Game.profile["mute"] = true
+	Game.profile["vol_bgm"] = 0.5
+	Sfx.apply_volumes()
+	var mi := AudioServer.get_bus_index("Music")
+	print("INPUT mute and bgm volume: ", AudioServer.is_bus_mute(0) and absf(AudioServer.get_bus_volume_db(mi) - linear_to_db(0.5)) < 0.01)
+	Game.profile["mute"] = false
+	Game.profile["vol_bgm"] = 0.7
+	Sfx.apply_volumes()
+	# 급여명세서: 콤보 보너스 줄 + 오답 노트 펼침
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 16
+	Game.s["total"] = 1250000
+	Game.s["day_income"] = 216000
+	Game.s["day_deduct"] = 86400
+	Game.s["day_bonus"] = 13500
+	Game.s["day_combo_n"] = 2
+	Game.s["penalties"] = 4
+	Game.s["discipline"] = 2
+	Game.s["log"] = [
+		{"name": "강도현", "kind": "destroyed", "missed": ["니코틴 패치", "실핀"], "delta": -28800},
+		{"name": "김순례", "kind": "destroyed", "missed": ["틀니"], "delta": -28800},
+		{"name": "한지호", "kind": "unneeded", "missed": ["불필요 이관"], "delta": -17280},
+		{"name": "서하윤", "kind": "ok", "missed": [], "touch": true, "delta": 14400},
+		{"name": "오미란", "kind": "skip_check", "missed": ["장비회사 확인 누락"], "delta": -14400},
+	]
+	Game._charge_day()
+	_payslip(true)
+	await _wait(0.5)
+	await _snap("35a_payslip_combo")
+	var rows: Array = cur.find_children("", "Button", true, false).filter(func(b): return (b as Button).flat)
+	if rows.size() >= 2:
+		await _tap((rows[0] as Button).global_position + Vector2(60, 12))
+		await _wait(0.3)
+		await _tap((rows[1] as Button).global_position + Vector2(60, 12))
+		await _wait(0.4)
+	var open_notes := cur.find_children("", "Label", true, false).filter(func(l): return (l as Label).visible and "FDA 2009" in (l as Label).text).size()
+	print("INPUT payslip note opens: ", rows.size() == 5 and open_notes == 1)
+	await _snap("35b_payslip_notes")
+	# 주말 자막 + 이번 주 요약
+	Game.s["day"] = 19
+	Game.s["week_n"] = 62
+	Game.s["week_miss"] = 3
+	Game.on_clock_in()
+	_weekend_then_begin()
+	await _wait(1.6)
+	await _snap("35c_weekend_summary")
+	print("INPUT weekend summary: ", int(Game.s["week_sum"]["n"]) == 62 and int(Game.s["week_sum"]["miss"]) == 3 and int(Game.s["week_n"]) == 0)
+	# 마지막 주 (26일차 = 근무일 D20): 긴장된 곡 + 원장 한마디
+	Game.s = Game._blank()
+	Game.s["day"] = 26
+	Game.s["total"] = 3200000
+	var w: Control = WorkScreen.new()
+	_show(w)
+	w.begin(true)
+	await _wait(1.75)
+	await _snap("36a0_director_walking_in")
+	await _wait(1.0)
+	print("INPUT final week music and director: ", Sfx.music_name == "final" and w.boss_bubble.visible and w.boss.visible and w.boss.texture == w.BOSS_FRONT)
+	await _snap("36a_final_week_director")
+	await _wait(2.65)
+	await _snap("36a2_director_leaving")
+	await _wait(0.8)
+	print("INPUT director gone: ", not w.boss.visible and not w.boss_bubble.visible)
+	w._combo_toast({"bonus": 9900, "combo": 5})
+	await _wait(1.3)
+	await _snap("36b_combo_toast")
+	w._set_paused(true)
+	await _wait(0.3)
+	await _snap("36c_pause_menu")
+	w._open_settings()
+	await _wait(0.3)
+	await _snap("36d_pause_settings")
+	w.settings_layer.closed.emit()
+	w._set_paused(false)
+	# 접수 마감: 그날 등장 인원의 2배를 받으면 다음 환자 대신 근무 종료
+	Game.s["day_patients"] = Game.day_cap()
+	Game.s["in_patient"] = false
+	w.p = {}
+	w._next()
+	await _wait(0.5)
+	print("INPUT day cap ends the day: ", not w.running and Game.day_cap() == 170)
+	await _snap("36e_day_cap")
+	await _wait(1.5)
+	await _shots_junk()
+	Sfx.music("")
+	Game.profile = keep_pf
+	Game.save_profile()
+	Sfx.apply_volumes()
+
+
+## 쓸데없는 전화 (2026-12-12): 출근 모드 22~24일. 폰이 울리면 촬영이 잠기고, 폰을 눌러 끊으면 풀림. 곽소년이면 문자가 옴.
+func _shots_junk() -> void:
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	Game.mode = "radio"            # 저장 파일을 건드리지 않도록 만든 뒤 출근 모드 값으로
+	Game.s = Game._blank()
+	Game.mode = "career"
+	Game.s["day"] = 22
+	var w: Control = WorkScreen.new()
+	_show(w)
+	w.begin(true)
+	await _wait(1.2)
+	var planned: int = w.junk_times.size()
+	w.busy = false
+	w.junk_times = [w.time_left + 1.0]
+	await _wait(0.8)
+	w.junk_caller = {"who": DB.JUNK_LOVER, "lover": true, "after": DB.JUNK_LOVER_TEXTS[1]}
+	w._phone_say("전화: " + DB.JUNK_LOVER, UI.RED_D)
+	var ringing: bool = w.junk_on and w.phone.visible and w.board.scan_btn.disabled
+	w._on_scan()
+	var blocked: bool = not w.stage.scan.active
+	await _wait(3.4)
+	await _snap("37a_junk_call_ringing")
+	await _tap(w.phone.position + w.phone.size * 0.5)
+	await _wait(0.5)
+	var hung: bool = not w.junk_on and not w.board.scan_btn.disabled and w.phone_bubble.visible
+	await _snap("37b_junk_call_lover_text")
+	await _wait(3.6)
+	print("INPUT junk call: ", planned >= 1 and planned <= 3 and ringing and blocked and hung and not w.phone.visible,
+		"  (planned=", planned, " ringing=", ringing, " blocked=", blocked, " hung=", hung, ")")
+	# 환복 버티기: 61번은 첫 환복 시도에 말풍선만, 두 번째에 갈아입음. 다른 캐릭터는 바로 갈아입음
+	var shy_tag := CharLib.tag_of("61")
+	var sp: Dictionary = PatientGen.make(5061, 31, 8, false, shy_tag)
+	w.p = sp
+	w.busy = false
+	w.stage.set_patient(sp)
+	w.board.set_patient(sp, 8)
+	await _wait(0.4)
+	w._on_touched("change", -1)
+	await _wait(0.3)
+	var held: bool = not sp.get("changed", false) and w.stage.bubble.visible
+	await _snap("37c_shy_holds_out")
+	w._on_touched("change", -1)
+	await _wait(0.9)
+	var other: Dictionary = PatientGen.make(5062, 31, 8, false, CharLib.tag_of("08"))
+	print("INPUT shy change: ", sp.get("shy", false) and held and sp.get("changed", false) and not other.get("shy", false))
+	await _snap("37d_shy_changed")
+	w.running = false
+	Sfx.music("")
+	Game.mode = keep_mode
+	Game.s = keep_s
+
+
+## 목걸이 (2026-12-12): 101번(방사선사 모드 전용). 버클은 뒤에 있음. 누르면 풀리고 목걸이 없는 그림 세트로 바뀜
+
+## 새 귀걸이 2종 + 맞춤 엔진(옷 그림에 따로 맞춘 자리, 턱수염 아래 목걸이) 점검 컷 (2026-12-12)
+func _shots_fit(w: Control) -> bool:
+	var st: Control = w.stage
+	var ok := true
+	var p: Dictionary
+	# 귀걸이: 얼굴을 크게 당겨 찍음
+	for num in ["01", "71"]:
+		var tag := CharLib.tag_of(num)
+		if tag == "":
+			continue
+		p = _shot_patient(5010, 9, [["earring_chandelier", "ear_r"], ["earring_heart", "ear_l"]], "knee", tag)
+		if p["items"].size() != 2:
+			print("새 귀걸이가 다 안 붙음 ", tag, " ", p["items"].size(), "/2")
+			ok = false
+			continue
+		p["changed"] = true
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		await _snap("38a_earrings_%s" % num)
+		st._zoom_to(3.0, st.px_to_screen("front", CharLib.landmark(st.cs, "front", "eyes")))
+		await _wait(0.9)
+		await _snap("38b_earrings_%s_zoom" % num)
+		var er: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "earring_heart", "ear_l")["front"], "front")
+		await _tap(st.position + er.get_center())
+		await _wait(0.3)
+		ok = ok and p["items"][1]["removed"]
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.7)
+	# 옷 그림에 따로 맞춘 물건(pos_gown / pos_street): 그 옷 그림의 손 위에 놓이고, 그 자리를 눌러 뗄 수 있어야 함
+	var moved_tag := ""
+	var moved_item := []
+	var moved_outfit := ""
+	for tag2 in CharLib.tags():
+		var cs2 := CharLib.get_set(str(tag2))
+		for a in cs2.get("accessories", []):
+			if a["view"] != "front" or not (str(a["item"]) in ["ring", "couplering", "watch", "bangle"]):
+				continue
+			for o2 in ["gown", "street"]:
+				if a.has("pos_" + o2) and moved_tag == "":
+					moved_tag = str(tag2)
+					moved_item = [str(a["item"]), str(a["anchor"])]
+					moved_outfit = o2
+			if moved_tag != "":
+				break
+		if moved_tag != "":
+			break
+	if moved_tag != "":
+		p = _shot_patient(5011, 9, [moved_item], "knee", moved_tag)
+		p["changed"] = moved_outfit == "gown"
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		var mr: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, moved_item[0], moved_item[1])["front"], "front")
+		st._zoom_to(3.0, mr.get_center())
+		await _wait(0.9)
+		await _snap("38c_refit_%s_%s" % [moved_outfit, moved_tag.substr(0, 2)])
+		mr = st._item_screen_rect(CharLib.acc(st.cs, moved_item[0], moved_item[1])["front"], "front")
+		await _tap(st.position + mr.get_center())
+		await _wait(0.3)
+		ok = ok and p["items"].size() == 1 and p["items"][0]["removed"]
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.7)
+	# 턱수염: 목걸이가 수염 아래 목에 걸림
+	var btag := CharLib.tag_of("77")
+	if btag != "":
+		p = _shot_patient(5012, 9, [["necklace", "neck"]], "knee", btag)
+		p["changed"] = true
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		st._zoom_to(3.0, st.px_to_screen("front", CharLib.landmark(st.cs, "front", "neck")))
+		await _wait(0.9)
+		await _snap("38d_beard_necklace_77")
+		var nk := CharLib.landmark(st.cs, "front", "neck")
+		var ch := CharLib.landmark(st.cs, "front", "lip")
+		ok = ok and nk.y - ch.y > 30.0
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.7)
+	return ok
+
+
+## 특수 캐릭터 101~105 (2026-12-12): 수컷 표기, 요정 비행·확대, 로봇 나사·폭발(패널티 없음), 샴쌍둥이 발찌·목걸이, 수염 링
+func _shots_special(w: Control) -> bool:
+	var st: Control = w.stage
+	var ok := true
+	var p: Dictionary
+	var stage8 := 8
+	w.running = true
+	# 101: 차트 성별 칸 "수컷", 18세
+	var t101 := CharLib.tag_of("101")
+	p = PatientGen.make(6101, 31, stage8, false, t101)
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39a_101_chart")
+	if DB.sex_label(p) != "수컷" or int(p["age"]) != 18:
+		print("101번 성별·나이 표기 오류 ", DB.sex_label(p), " ", p["age"])
+		ok = false
+	for line in p["history"]:
+		if str(line).begins_with("-") or "-1년" in str(line):
+			print("101번 과거력 연도 오류 ", line)
+			ok = false
+	# 102 요정: 날아 들어옴 → 제자리 비행 → 확대해서 물건 떼기 → 뒷모습(날개가 몸 위로) → 촬영
+	var t102 := CharLib.tag_of("102")
+	p = _shot_patient(6102, 31, [["necklace", "neck"], ["watch", "wrist_l"], ["anklet", "ankle_l"], ["earring_heart", "ear_r"], ["hairclaw", "hair_back"]], "knee", t102)
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	st.walk_in(func(): pass)
+	await _wait(0.62)
+	await _snap("39b_fairy_fly_in")
+	await _wait(1.2)
+	await _snap("39c_fairy_hover")
+	if not st.fairy or st.wing.size() != 2 or int(p["height"]) > 40:
+		print("요정 설정 오류 ", st.fairy, " ", st.wing.size(), " ", p["height"])
+		ok = false
+	st._zoom_to(3.0, st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest")))
+	await _wait(0.9)
+	await _snap("39d_fairy_zoom_a")
+	var wf: int = st.wing_frame
+	var guard := 0
+	while st.wing_frame == wf and guard < 30:
+		guard += 1
+		await _wait(0.02)
+	await _snap("39d_fairy_zoom_b")
+	var fr: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "watch", "wrist_l")["front"], "front")
+	await _tap(st.position + fr.get_center())
+	await _wait(0.3)
+	if not p["items"][1]["removed"]:
+		print("요정: 확대해서 누른 시계가 안 빠짐")
+		ok = false
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	await _snap("39e_fairy_gown_zoom")
+	st.yaw = PI
+	st.yaw_target = PI
+	await _wait(0.4)
+	await _snap("39f_fairy_back_zoom")
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	st._zoom_to(1.0, st.size * 0.5)
+	for it in p["items"]:
+		it["removed"] = true
+	st._compose()
+	await _wait(0.6)
+	await _scan_shots(w, "39g_fairy_scan", [0.5, 1.4, 2.6])
+	await _wait(0.4)
+	# 103 로봇: 차트 "로봇", 환복 뒤 누르면 나사만(패널티 없음), 촬영하면 폭발하지만 징계 없이 근무 계속
+	var t103 := CharLib.tag_of("103")
+	p = PatientGen.make(6103, 31, stage8, false, t103)
+	w.p = p
+	w.busy = false
+	w.running = true
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39h_robot_street")
+	if not p.get("robot", false) or not p["refer"] or not p["items"].is_empty() or DB.sex_label(p) != "로봇":
+		print("로봇 설정 오류")
+		ok = false
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	var pen0: int = int(Game.s["penalties"])
+	var disc0: int = int(Game.s["discipline"])
+	var total0: int = int(Game.s["total"])
+	var body_c: Vector2 = st.position + st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest"))
+	for i in 7:
+		await _tap(body_c + Vector2((i % 3 - 1) * 26.0, (i % 4) * 34.0 - 30.0))
+		await _wait(0.12)
+	await _snap("39i_robot_bits")
+	if st.bits.is_empty() or int(Game.s["penalties"]) != pen0 or int(Game.s["total"]) != total0 or int(p.get("touches", 0)) != 0:
+		print("로봇: 나사가 안 나오거나 패널티가 붙음 ", st.bits.size(), " ", Game.s["penalties"], " ", p.get("touches", 0))
+		ok = false
+	await _wait(1.2)
+	await _scan_shots(w, "39j_robot_boom", [1.0, 2.0, 2.3, 2.7, 3.4])
+	await _wait(1.2)
+	if int(Game.s["penalties"]) != pen0 or int(Game.s["discipline"]) != disc0 or int(Game.s["total"]) != total0 or not w.running:
+		print("로봇 폭발 뒤 패널티·징계·중단 ", Game.s["penalties"], " ", Game.s["discipline"], " ", Game.s["total"], " ", w.running)
+		ok = false
+	# 로봇은 이관이 정답 (수당을 받음)
+	var rp := PatientGen.make(6104, 31, stage8, false, t103)
+	var rr: Dictionary = Game.finish_patient("refer_ok" if rp["refer"] else "unneeded", rp)
+	if int(rr["delta"]) <= 0:
+		print("로봇 이관이 정답이 아님")
+		ok = false
+	# 104 샴쌍둥이: 두 목에 목걸이, 네 발목에 발찌
+	var t104 := CharLib.tag_of("104")
+	p = _shot_patient(6105, 31, [["necklace", "neck"], ["cross", "neck_b"], ["anklet", "ankle_r"], ["anklet", "ankle_l"],
+		["anklet_charm", "ankle_r_b"], ["anklet_double", "ankle_l_b"], ["glasses_round", "face_b"], ["watch", "wrist_r"]], "knee", t104)
+	p["changed"] = true
+	w.p = p
+	w.busy = false
+	w.running = true
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39k_twins_gown")
+	if p["items"].size() != 8:
+		print("샴쌍둥이: 물건이 다 안 붙음 ", p["items"].size(), "/8")
+		ok = false
+	st._zoom_to(2.0, (st.px_to_screen("front", CharLib.landmark(st.cs, "front", "ankle_l")) + st.px_to_screen("front", CharLib.landmark(st.cs, "front", "ankle_r_b"))) * 0.5)
+	await _wait(0.9)
+	await _snap("39l_twins_anklets")
+	for idx in [3, 5]:
+		var it: Dictionary = p["items"][idx] if idx < p["items"].size() else {}
+		if it.is_empty():
+			continue
+		var tr: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, str(it["id"]), str(it["anchor"]))["front"], "front")
+		await _tap(st.position + tr.get_center())
+		await _wait(0.3)
+		if not it["removed"]:
+			print("샴쌍둥이: 발찌가 안 빠짐 ", it["anchor"])
+			ok = false
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.6)
+	# 저절로 뽑힌 쌍둥이 200명: 발찌·목걸이가 여러 개인 방문이 꽤 있어야 함
+	var multi_ank := 0
+	var multi_neck := 0
+	var max_items := 0
+	for i in 200:
+		var tp := PatientGen.make(61000 + i, 31, stage8, false, t104)
+		var na := 0
+		var nn := 0
+		for it in tp["items"]:
+			if str(it["id"]).begins_with("anklet"):
+				na += 1
+			if str(it["anchor"]).begins_with("neck"):
+				nn += 1
+		max_items = maxi(max_items, tp["items"].size())
+		if na >= 2:
+			multi_ank += 1
+		if nn >= 2:
+			multi_neck += 1
+	print("샴쌍둥이 200명: 발찌 2개 이상 %d, 목걸이 2개 %d, 가장 많은 물건 %d" % [multi_ank, multi_neck, max_items])
+	if multi_ank < 20 or multi_neck < 10:
+		ok = false
+	# 105: 수염 링·헤어 커프 (앞·뒤), 눌러서 뗌
+	var t105 := CharLib.tag_of("105")
+	var hp := {}
+	for i in 60:
+		var cand := PatientGen.make(62000 + i, 31, stage8, false, t105)
+		var nb := 0
+		var nl_back := 0
+		for it in cand["items"]:
+			if str(it["id"]) == "beardring":
+				nb += 1
+			if str(it["id"]) == "haircuff" and not CharLib.acc(CharLib.get_set(t105), "haircuff", str(it["anchor"])).has("front"):
+				nl_back += 1
+		if nb >= 1 and nl_back >= 1 and not cand.get("clean", false):
+			hp = cand
+			break
+	if hp.is_empty():
+		print("105번: 수염 링과 뒷머리 커프가 함께 나온 방문이 없음")
+		return false
+	p = hp
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39m_hair_street")
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	await _snap("39n_hair_gown")
+	for it in p["items"]:
+		if str(it["id"]) != "beardring":
+			continue
+		var br: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "beardring", str(it["anchor"]))["front"], "front")
+		st._zoom_to(3.0, br.get_center())
+		await _wait(0.9)
+		await _snap("39o_hair_ring_zoom")
+		br = st._item_screen_rect(CharLib.acc(st.cs, "beardring", str(it["anchor"]))["front"], "front")
+		await _tap(st.position + br.get_center())
+		await _wait(0.3)
+		if not it["removed"]:
+			print("105번: 수염 링이 안 빠짐")
+			ok = false
+		break
+	st._zoom_to(1.0, st.size * 0.5)
+	st.yaw = PI
+	st.yaw_target = PI
+	await _wait(0.7)
+	await _snap("39p_hair_back")
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	await _wait(0.3)
+	# 105: 수염·머리카락에 덮인 자리(목·배·발목·귀 뒤…)의 물건은 돋보기로만 보이고, 돋보기 속에서 눌러 뗌 (2026-12-12 사용자)
+	p = _shot_patient(5105, 31, [["necklace", "neck"], ["anklet", "ankle_r"], ["navelpierce", "belly"], ["hearingaid", "ear_back_l"]], "knee", t105)
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	var lens_ok: bool = p["items"].size() == 4
+	lens_ok = lens_ok and st.hits["front_show"].is_empty() and st.hits["back_show"].is_empty()      # 일상복: 아무것도 안 보임
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	lens_ok = lens_ok and st.hits["front_show"].is_empty() and st.hits["back_show"].is_empty()      # 검사복: 돋보기 없이는 안 보임
+	lens_ok = lens_ok and st.hits["front_lens"].size() == 4
+	await _snap("39r_hair_lens_off")
+	for pair in [["necklace", "neck", "39s_hair_lens_necklace"], ["anklet", "ankle_r", "39t_hair_lens_anklet"]]:
+		var la: Dictionary = CharLib.acc(st.cs, pair[0], pair[1])["front"]
+		var lr: Rect2 = st._item_screen_rect(la, "front")
+		st._zoom_to(2.4, lr.get_center())
+		await _wait(0.9)
+		lr = st._item_screen_rect(la, "front")
+		w.mag.place_lens_at(st.position + lr.get_center())
+		await _wait(0.4)
+		await _snap(pair[2])
+		# 사슬처럼 가운데가 빈 물건도 있어서, 그림에서 가운데에 가장 가까운 칸을 누름
+		var limg: Image = CharLib.acc_image(st.cs, la, "body")
+		var lc := Vector2(limg.get_size()) * 0.5
+		var lbest := lc
+		var lbd := INF
+		for yy in limg.get_height():
+			for xx in limg.get_width():
+				if limg.get_pixel(xx, yy).a > 0.5 and Vector2(xx + 0.5, yy + 0.5).distance_to(lc) < lbd:
+					lbd = Vector2(xx + 0.5, yy + 0.5).distance_to(lc)
+					lbest = Vector2(xx + 0.5, yy + 0.5)
+		await _tap(st.position + st.px_to_screen("front", Vector2(float(la["pos"][0]), float(la["pos"][1])) + lbest))
+		await _wait(0.3)
+		for it in p["items"]:
+			if str(it["id"]) == pair[0] and not it["removed"]:
+				print("105번: 돋보기 속 ", pair[0], " 이(가) 안 빠짐")
+				lens_ok = false
+		w.mag.dock()
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.6)
+	print("INPUT 105 lens-only items: ", lens_ok)
+	ok = ok and lens_ok
+	return ok
+
+
+func _shots_collar(w: Control) -> bool:
+	var collar_ok := false
+	var st: Control = w.stage
+	var p: Dictionary
+	var ltag := CharLib.tag_of("101")
+	if ltag != "" and CharLib.has_acc(CharLib.get_set(ltag), "collar", "collar"):
+		p = _shot_patient(5006, 27, [["collar", "collar"], ["watch", "wrist_l"]], "knee", ltag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(27))
+		# 마이크로칩: 과거력 + 등록 카드 + 장비회사 콜
+		var chip: Dictionary = DB.MICROCHIP
+		var cline: String = chip["line"] % 2016
+		p["history"] = [cline, "2023년 건강검진 (이상 없음)"]
+		p["cards"] = [{"holder": p["name"], "birth": p["birth"], "device": chip["name"], "model": chip["model"], "label": "MR Conditional", "issued": "2016-05", "flaw": ""}]
+		p["card_note"] = ""
+		p["vendor"] = {"need": true, "ok": true, "called": false, "device": chip["name"], "say": DB.MICROCHIP_LINES["ok"][1]}
+		w.board.set_patient(p, DB.stage_of(27))
+		await _wait(0.5)
+		await _snap("29g_collar_street")
+		w.board.tab = "card"
+		w.board.refresh()
+		await _wait(0.2)
+		await _snap("29g2_chip_card")
+		w._on_vendor()
+		await _wait(DB.VENDOR_CALL_SEC + 0.8)
+		await _snap("29g3_chip_call_ok")
+		w.board.tab = "chart"
+		w.board.refresh()
+		st.yaw = PI
+		st.yaw_target = PI
+		st._apply_camera()
+		await _wait(0.3)
+		await _snap("29h_collar_back")
+		st.yaw = 0.0
+		st.yaw_target = 0.0
+		p["changed"] = true
+		st._compose()
+		st._swap_cores()
+		st._apply_camera()
+		await _wait(0.3)
+		await _snap("29i_collar_gown")
+		var lac = CharLib.acc(st.cs, "collar", "collar")
+		var lr: Rect2 = st._item_screen_rect(lac["front"], "front")
+		var lbefore: String = str(st.cs["tag"])
+		await _tap(st.position + lr.get_center())
+		await _wait(0.25)
+		await _snap("29j_collar_flying")
+		await _wait(1.2)
+		collar_ok = p["items"][0]["removed"] and str(st.cs["tag"]) != lbefore and p.get("collar_off", false)
+		await _snap("29k_collar_removed")
+	return collar_ok
+
+
+func _scan_shots(w: Control, name: String, times: Array) -> void:
+	w.busy = true
+	w.mag.dock()
+	w._set_dim(true)
+	w.stage.start_scan(PatientGen.judge_scan(w.p))
+	var t0 := 0.0
+	for i in times.size():
+		await _wait(times[i] - t0)
+		t0 = times[i]
+		await _snap("%s_%d" % [name, i])
+	var guard := 0
+	while w.stage.scan.active and w.stage.scan.phase != "end" and guard < 200:
+		guard += 1
+		await _wait(0.1)
+	w.stage.clear()
+
+
+func _tap(at: Vector2) -> void:
+	get_viewport().warp_mouse(at)
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		Input.parse_input_event(ev)
+		await _wait(0.04)
+
+
+## 실제 입력(클릭·더블클릭·끌기·휠·키)이 제대로 먹는지 확인
+func _input_test(w: Control) -> void:
+	var st: Control = w.stage
+	var p: Dictionary = w.p
+	var ok := true
+	# 1) 액세서리 클릭: 그림 위 = 빠짐, 살짝 옆(보정 범위 밖) = 안 빠짐
+	var wi := -1
+	for i in p["items"].size():
+		if p["items"][i]["id"] == "earring":
+			wi = i
+	for _i in 40:
+		if not w.busy:
+			break
+		await _wait(0.1)
+	var r: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "earring", "ear_r")["front"], "front")
+	await _tap(st.position + r.get_center() + Vector2(-r.size.x * 0.5 - 22.0, 0))
+	await _wait(0.5)
+	print("INPUT far click keeps item: ", not p["items"][wi]["removed"], "  touches=", p["touches"])
+	ok = ok and not p["items"][wi]["removed"]
+	# 걸어 들어오는 중이면 자리가 바뀌므로 누르기 직전에 다시 잼 (스크린샷 테스트가 가끔 빗나가던 원인)
+	r = st._item_screen_rect(CharLib.acc(st.cs, "earring", "ear_r")["front"], "front")
+	await _tap(st.position + r.get_center())
+	await _wait(0.2)
+	print("INPUT click removes item: ", p["items"][wi]["removed"])
+	ok = ok and p["items"][wi]["removed"]
+	# 2) 더블클릭 = 환복
+	p["touches"] = 0
+	var body_at: Vector2 = st.position + st.size * Vector2(0.5, 0.5)
+	await _tap(body_at)
+	await _tap(body_at)
+	await _wait(0.8)
+	print("INPUT double click changes clothes: ", p["changed"], "  touches=", p["touches"])
+	ok = ok and p["changed"] and int(p["touches"]) == 0
+	# 2b) 몸 가장자리 살짝 바깥, 두 번째는 조금 어긋나게 눌러도 환복 (2026-12-10 테스터)
+	p["changed"] = false
+	st._compose()
+	await _wait(0.9)
+	var edge_at := Vector2.ZERO
+	var gkey: String = st.facing + "_show"
+	for dx in range(0, 200, 2):
+		var cand: Vector2 = st.position + st.size * Vector2(0.5, 0.55) + Vector2(-dx, 0)
+		if not st._opaque(gkey, st._to_pixel(cand - st.position)):
+			edge_at = cand + Vector2(-3, 0)
+			break
+	p["touches"] = 0
+	await _tap(edge_at)
+	await _tap(edge_at + Vector2(6, 5))
+	await _wait(0.8)
+	print("INPUT edge double click changes clothes: ", p["changed"], "  touches=", p["touches"])
+	ok = ok and p["changed"] and int(p["touches"]) == 0
+	# 3) 휠 확대, D 키 회전
+	var wh := InputEventMouseButton.new()
+	wh.button_index = MOUSE_BUTTON_WHEEL_UP
+	wh.pressed = true
+	wh.position = body_at
+	wh.global_position = body_at
+	Input.parse_input_event(wh)
+	var wh2 := wh.duplicate()
+	wh2.pressed = false
+	Input.parse_input_event(wh2)
+	await _wait(0.4)
+	print("INPUT wheel zoom: ", st.zoom)
+	ok = ok and st.zoom > 1.1
+	st._zoom_to(1.0, st.size * 0.5)
+	var key := InputEventKey.new()
+	key.keycode = KEY_D
+	key.pressed = true
+	Input.parse_input_event(key)
+	await _wait(0.5)
+	print("INPUT D key turns: ", st.facing)
+	ok = ok and st.facing == "back"
+	# 4) 옆으로 끌어 돌리기 (뒤 -> 앞)
+	await _drag(body_at + Vector2(-90, 0), body_at + Vector2(120, 10))
+	await _wait(0.6)
+	print("INPUT swipe turns: ", st.facing, " yaw=", snapped(st.yaw, 0.01))
+	# 5) 돋보기: 끌어 오면 렌즈 켜짐, 제자리 근처에 놓으면 붙음
+	var from: Vector2 = w.mag.position + w.mag.size * Vector2(0.85, 0.85)
+	await _drag(from, st.position + st.size * 0.5 + Vector2(150, 150))
+	await _wait(0.2)
+	print("INPUT magnifier out: docked=", w.mag.docked, " lens_on=", st.lens_on)
+	ok = ok and not w.mag.docked and st.lens_on
+	var handle: Vector2 = w.mag.position + Vector2(300, 240)
+	await _drag(handle, w.mag.tray_rect.get_center() + Vector2(30, 40))
+	await _wait(0.2)
+	print("INPUT magnifier snaps back: docked=", w.mag.docked)
+	ok = ok and w.mag.docked
+	print("INPUT TEST ", "OK" if ok else "FAIL")
+
+
 func _drag(a: Vector2, b: Vector2) -> void:
+	get_viewport().warp_mouse(a)
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = true
@@ -563,10 +3066,14 @@ func _drag(a: Vector2, b: Vector2) -> void:
 	ev.global_position = a
 	Input.parse_input_event(ev)
 	await _wait(0.05)
+	var prev := a
 	for i in 8:
 		var mm := InputEventMouseMotion.new()
 		mm.position = a.lerp(b, (i + 1) / 8.0)
 		mm.global_position = mm.position
+		mm.relative = mm.position - prev
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		prev = mm.position
 		get_viewport().warp_mouse(mm.position)
 		Input.parse_input_event(mm)
 		await _wait(0.03)
