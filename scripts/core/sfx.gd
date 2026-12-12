@@ -135,6 +135,19 @@ func _build() -> void:
 	streams["glasses"] = _tone([[659, 0.05], [988, 0.05], [1319, 0.05], [1976, 0.15]], "tri", 0.25)
 	for i in 8:
 		streams["syl%d" % i] = _syllable(i)
+	# 손맛 (2026-12-13 사용자): 물건을 뗄 때 금속 소리. 차갑고 짧게, 물건 모양마다 다르게
+	streams["m_chain"] = _metal([[0.0, 2637.0, 0.11], [0.05, 3322.0, 0.10], [0.10, 2960.0, 0.17]], 0.26)
+	streams["m_ring"] = _metal([[0.0, 3136.0, 0.24]], 0.26, 2.41)
+	streams["m_band"] = _metal([[0.0, 2093.0, 0.10], [0.06, 2794.0, 0.19]], 0.26)
+	streams["m_glasses"] = _metal([[0.0, 1397.0, 0.05], [0.07, 1109.0, 0.09]], 0.3, 3.1)
+	streams["m_pin"] = _metal([[0.0, 3520.0, 0.08]], 0.2)
+	streams["m_clunk"] = _metal([[0.0, 311.0, 0.10], [0.0, 196.0, 0.14], [0.05, 1865.0, 0.07]], 0.34, 1.5)
+	streams["m_denture"] = _metal([[0.0, 932.0, 0.04], [0.08, 784.0, 0.06]], 0.3, 3.4)
+	streams["peel"] = _peel()
+	# 콤보가 이어질 때 한 음씩 올라가는 짧은 음, 보너스 때 반짝이는 소리, 폭발에 실리는 낮은 울림
+	streams["combo"] = _tone([[1568, 0.045], [2093, 0.05]], "tri", 0.2)
+	streams["sparkle"] = _metal([[0.0, 2093.0, 0.08], [0.06, 2637.0, 0.08], [0.12, 3136.0, 0.08], [0.18, 3520.0, 0.3]], 0.2)
+	streams["thud"] = _thud()
 
 
 func play(name: String, pitch := 1.0, vol_db := 0.0) -> void:
@@ -147,6 +160,48 @@ func play(name: String, pitch := 1.0, vol_db := 0.0) -> void:
 			pl.volume_db = vol_db
 			pl.play()
 			return
+
+
+## 물건을 뗄 때 나는 소리. 모양(shape)·조치(action)에 따라 고름: 사슬은 짤랑, 반지는 띵, 패치는 찌익
+const ITEM_SOUND := {"chain": "m_chain", "pendant": "m_chain", "ring": "m_ring", "hoop": "m_ring", "stud": "m_pin",
+	"band": "m_band", "watch": "m_band", "headband": "m_band", "glasses": "m_glasses", "pin": "m_pin", "clip": "m_glasses",
+	"lashes": "m_pin", "device": "m_clunk", "phone": "m_clunk"}
+const ITEM_SOUND_ID := {"denture": "m_denture", "collar": "m_chain", "ribkey": "m_chain", "ribcoin": "m_ring",
+	"beardring": "m_ring", "haircuff": "m_ring", "ribphone": "m_clunk", "cane": "m_clunk", "prosthesis": "m_clunk",
+	"colorlens": "m_pin"}
+
+
+var _item_shape := {}      # 물건 id -> 모양 (DB.ITEMS 에서 한 번만 읽음)
+
+
+func item_sound_name(it: Dictionary) -> String:
+	if str(it.get("kind", "")) == "layered":
+		return "gown"
+	match str(it.get("action", "remove")):
+		"peel":
+			return "peel"
+		"cool":
+			return "gown"
+	var id := str(it.get("id", ""))
+	if ITEM_SOUND_ID.has(id):
+		return ITEM_SOUND_ID[id]
+	if _item_shape.is_empty():
+		for d in DB.ITEMS:
+			_item_shape[str(d["id"])] = str(d.get("shape", ""))
+	return str(ITEM_SOUND.get(str(it.get("shape", _item_shape.get(id, ""))), "m_band"))
+
+
+func item_sound(it: Dictionary) -> void:
+	var n := item_sound_name(it)
+	if n == "gown":
+		play("gown", 1.4 if str(it.get("action", "")) == "cool" else 1.0)
+	else:
+		play(n, randf_range(0.95, 1.07))
+
+
+## 콤보가 이어질 때: 다음 보너스에 가까울수록 높은 음 (step 1~COMBO_EVERY)
+func combo_step(step: int) -> void:
+	play("combo", pow(2.0, float(clampi(step, 1, 8) - 1) * 2.0 / 12.0), -5.0)
 
 
 ## 동물의 숲풍 옹알이. pitch로 사람마다 목소리가 달라짐
@@ -236,6 +291,55 @@ func _noise(dur: float, vol: float, cutoff: float) -> AudioStreamWAV:
 		y += (hold - y) * a
 		var env := pow(1.0 - float(i) / count, 1.6)
 		out.append(y * vol * env * 1.6)
+	return _wav(out)
+
+
+## 금속 소리: 높은 세모파에 어긋난 배음(네모파)을 얹어 짧게 울림. strikes = [[시작 초, 주파수, 길이 초], …]
+func _metal(strikes: Array, vol: float, ratio := 2.76) -> AudioStreamWAV:
+	var total := 0.0
+	for st in strikes:
+		total = maxf(total, float(st[0]) + float(st[2]))
+	var out := PackedFloat32Array()
+	out.resize(int(total * RATE) + 1)
+	for st in strikes:
+		var start := int(float(st[0]) * RATE)
+		var f: float = st[1]
+		var n := int(float(st[2]) * RATE)
+		var ph1 := 0.0
+		var ph2 := 0.0
+		for i in n:
+			var k := float(i) / n
+			var env := pow(1.0 - k, 2.6) * minf(1.0, i / 10.0)
+			ph1 += f / RATE
+			ph2 += minf(f * ratio, RATE * 0.45) / RATE
+			out[start + i] += (_osc("tri", ph1) * 0.62 + _osc("square", ph2) * 0.24 * (1.0 - k)) * vol * env
+	return _wav(out)
+
+
+## 패치를 떼는 소리: 점점 높아지는 거친 잡음
+func _peel() -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	var count := int(0.16 * RATE)
+	var y := 0.0
+	var hold := 0.0
+	for i in count:
+		var k := float(i) / count
+		if i % int(lerpf(6.0, 2.0, k)) == 0:
+			hold = randf_range(-1.0, 1.0)
+		y += (hold - y) * lerpf(0.25, 0.9, k)
+		out.append(y * 0.3 * sin(k * PI) * (0.6 + 0.4 * k))
+	return _wav(out)
+
+
+## 폭발에 실리는 낮은 울림: 뚝 떨어지는 네모파
+func _thud() -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	var count := int(0.4 * RATE)
+	var phase := 0.0
+	for i in count:
+		var k := float(i) / count
+		phase += lerpf(150.0, 38.0, sqrt(k)) / RATE
+		out.append((_osc("square", phase) * 0.5 + _osc("tri", phase * 0.5) * 0.5) * 0.5 * pow(1.0 - k, 1.8))
 	return _wav(out)
 
 

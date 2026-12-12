@@ -21,13 +21,21 @@ func _ready() -> void:
 
 func _load_profile() -> void:
 	profile = {"seen": [], "glasses": false, "opening_seen": false, "volume": 0.8, "vol_bgm": 0.7, "vol_sfx": 1.0, "mute": false,
-		"fullscreen": false, "stains": true, "dex_chars": {}, "dex_items": {}}
+		"fullscreen": false, "stains": true, "dex_chars": {}, "dex_items": {},
+		# 보기 편하게 (2026-12-13 사용자: 색약 모드 · 글씨 크기 · 화면 흔들림 끄기). font_size 0~3 = 작게/보통/크게/아주 크게
+		"cb": false, "shake": true, "font_size": 1}
 	var d = _read_json(PROFILE_PATH)
 	if d is Dictionary:
 		for k in d:
 			profile[k] = d[k]
 	AudioServer.set_bus_volume_db(0, linear_to_db(max(0.001, float(profile["volume"]))))
 	AudioServer.set_bus_mute(0, bool(profile.get("mute", false)))
+	UI.apply_palette(bool(profile.get("cb", false)))
+
+
+## 화면 흔들림을 켜 뒀는지 (설정 > 보기 편하게). 끄면 폭발·촬영 때 화면과 카메라가 흔들리지 않음
+func shake_on() -> bool:
+	return bool(profile.get("shake", true))
 
 
 func save_profile() -> void:

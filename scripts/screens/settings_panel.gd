@@ -4,6 +4,9 @@ extends Control
 
 signal closed
 signal font_changed
+signal look_changed           # 색약 모드가 바뀜: 이미 만든 화면의 색을 다시 칠해야 함
+
+var ok_btn: Button
 
 var body: Control
 var tab_btns: Array = []
@@ -21,8 +24,8 @@ func _init() -> void:
 	title.position = Vector2(32, 20)
 	var tabs := UI.hbox(box, 8)
 	tabs.position = Vector2(32, 70)
-	for i in 2:
-		var tb := UI.button(tabs, ["소리 · 화면", "키 안내"][i], "plain", 17)
+	for i in 3:
+		var tb := UI.button(tabs, ["소리 · 화면", "보기 편하게", "키 안내"][i], "plain", 17)
 		tb.custom_minimum_size = Vector2(130, 40)
 		var idx: int = i
 		tb.pressed.connect(func(): _show_tab(idx))
@@ -31,9 +34,9 @@ func _init() -> void:
 	body.position = Vector2(32, 128)
 	body.size = Vector2(536, 370)
 	box.add_child(body)
-	var ok := UI.button(box, "닫기", "primary", 20)
-	UI.place(ok, Vector2(440, 512), Vector2(128, 46))
-	ok.pressed.connect(func(): closed.emit())
+	ok_btn = UI.button(box, "닫기", "primary", 20)
+	UI.place(ok_btn, Vector2(440, 512), Vector2(128, 46))
+	ok_btn.pressed.connect(func(): closed.emit())
 
 
 func open() -> void:
@@ -58,6 +61,8 @@ func _show_tab(i: int) -> void:
 		c.queue_free()
 	if i == 0:
 		_sound_tab()
+	elif i == 1:
+		_access_tab()
 	else:
 		_keys_tab()
 
@@ -128,13 +133,19 @@ func _sound_tab() -> void:
 			_mark(win_btns, 1 if fs else 0))
 	_mark(win_btns, 1 if bool(pf.get("fullscreen", false)) else 0)
 	y += 56.0
-	# 글씨 크기 3단계 (2026-12-09 사용자): 보드판 서류 글씨에 적용
-	var fl := UI.label(body, "서류 글씨", 19)
+
+
+## 보기 편하게 (2026-12-13 사용자: 색약 모드 · 글씨 크기 · 화면 흔들림 끄기)
+func _access_tab() -> void:
+	var pf: Dictionary = Game.profile
+	var y := 0.0
+	# 글씨 크기 4단계: 차트(보드판 서류)·말풍선·알림·매뉴얼 글씨
+	var fl := UI.label(body, "글씨 크기", 19)
 	fl.position = Vector2(0, y + 8)
 	var fs_btns: Array = []
-	for i in 3:
-		var fb := UI.button(body, ["작게", "보통", "크게"][i], "plain", [14, 17, 20][i])
-		UI.place(fb, Vector2(130 + i * 122, y), Vector2(112, 40))
+	for i in 4:
+		var fb := UI.button(body, ["작게", "보통", "크게", "아주 크게"][i], "plain", [13, 15, 17, 19][i])
+		UI.place(fb, Vector2(130 + i * 102, y), Vector2(96, 40))
 		fs_btns.append(fb)
 		var idx: int = i
 		fb.pressed.connect(func():
@@ -142,7 +153,72 @@ func _sound_tab() -> void:
 			Game.save_profile()
 			_mark(fs_btns, idx)
 			font_changed.emit())
-	_mark(fs_btns, int(pf.get("font_size", 1)))
+	_mark(fs_btns, clampi(int(pf.get("font_size", 1)), 0, 3))
+	_note("차트·말풍선·알림·매뉴얼 글씨에 적용됩니다.", y + 46.0)
+	y += 96.0
+	_sep(y - 14.0)
+	# 색약 모드: 좋은 일·나쁜 일 색을 파랑·주황으로 바꾸고, 색 말고 기호로도 알려 줌
+	var cl := UI.label(body, "색약 모드", 19)
+	cl.position = Vector2(0, y + 8)
+	var cb_btns: Array = []
+	for i in 2:
+		var cbb := UI.button(body, ["끔", "켬"][i], "plain", 17)
+		UI.place(cbb, Vector2(130 + i * 102, y), Vector2(96, 40))
+		cb_btns.append(cbb)
+		var on: bool = i == 1
+		cbb.pressed.connect(func():
+			if bool(Game.profile.get("cb", false)) == on:
+				return
+			Game.profile["cb"] = on
+			Game.save_profile()
+			UI.apply_palette(on)
+			var root := get_tree().current_scene if is_inside_tree() else null
+			if root is Control:
+				(root as Control).theme = UI.theme()
+			UI.restyle(ok_btn, "primary")
+			look_changed.emit()
+			_show_tab(1))
+	_mark(cb_btns, 1 if bool(pf.get("cb", false)) else 0)
+	# 지금 쓰는 색 한 쌍을 미리 보여 줌
+	for i in 2:
+		var good: bool = i == 0
+		var sw := UI.label(body, UI.mark(good) + ["좋은 일", "나쁜 일"][i], 15, Color.WHITE, UI.bold())
+		sw.add_theme_stylebox_override("normal", UI.box(UI.TEAL_D if good else UI.RED_D, UI.INK, 2))
+		sw.position = Vector2(350 + i * 94, y + 4)
+	_note("좋은 일은 파랑, 나쁜 일은 주황으로 바꾸고 알림 앞에 ○ ✕ 기호를 붙입니다.", y + 46.0)
+	y += 112.0
+	_sep(y - 14.0)
+	# 화면 흔들림: 끄면 폭발·촬영 때 화면이 흔들리거나 번쩍이지 않음
+	var sl := UI.label(body, "화면 흔들림", 19)
+	sl.position = Vector2(0, y + 8)
+	var sh_btns: Array = []
+	for i in 2:
+		var shb := UI.button(body, ["켬", "끔"][i], "plain", 17)
+		UI.place(shb, Vector2(130 + i * 102, y), Vector2(96, 40))
+		sh_btns.append(shb)
+		var on2: bool = i == 0
+		shb.pressed.connect(func():
+			Game.profile["shake"] = on2
+			Game.save_profile()
+			_mark(sh_btns, 0 if on2 else 1))
+	_mark(sh_btns, 0 if bool(pf.get("shake", true)) else 1)
+	_note("끄면 폭발하거나 촬영할 때 화면이 흔들리거나 번쩍이지 않습니다. 소리와 반짝이는 그대로입니다.", y + 46.0)
+
+
+func _note(text: String, y: float) -> void:
+	var n := UI.label(body, text, 14, UI.MUTED, UI.small())
+	n.position = Vector2(130, y)
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	n.custom_minimum_size = Vector2(404, 0)
+	n.size = Vector2(404, 0)
+
+
+func _sep(y: float) -> void:
+	var sep := ColorRect.new()
+	sep.color = Color(UI.INK, 0.14)
+	sep.position = Vector2(0, y)
+	sep.size = Vector2(536, 2)
+	body.add_child(sep)
 
 
 func _keys_tab() -> void:

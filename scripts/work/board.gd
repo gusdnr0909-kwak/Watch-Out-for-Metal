@@ -27,7 +27,7 @@ var tab_buttons := {}
 var stamp: Label
 
 
-const FONT_SIZES := [16, 18, 22]          # 옵션의 글씨 크기 3단계: 작게 / 보통 / 크게
+const FONT_SIZES := [16, 18, 22, 24]      # 설정의 글씨 크기 4단계: 작게 / 보통 / 크게 / 아주 크게
 ## 돋보기 자리는 캐릭터 바로 옆(화면 가운데), 보드판은 오른쪽 끝 (2026-12-10 사용자: 크기는 그대로, 위치만 서로 바꾸기)
 ## 2026-12-10 사용자 "중앙 영역을 더 줄여줘, 버튼들이 너무 먼 느낌": 가운데 칸을 좁히고 줄어든 만큼 보드판·버튼을 넓힘
 const TRAY_X := 12.0
@@ -121,8 +121,15 @@ func set_vendor_result(word: String) -> void:
 	vendor_btn.text = VENDOR_TEXT if word == "" else word
 
 
+## 색약 모드를 바꾼 뒤: 촬영(좋은 색)·이관(나쁜 색) 버튼을 새 색으로 다시 칠함
+func apply_palette() -> void:
+	UI.restyle(scan_btn, "primary")
+	UI.restyle(refer_btn, "danger")
+	btn_fx.queue_redraw()
+
+
 func apply_font() -> void:
-	var fs: int = FONT_SIZES[clamp(int(Game.profile.get("font_size", 1)), 0, 2)]
+	var fs: int = FONT_SIZES[clamp(int(Game.profile.get("font_size", 1)), 0, FONT_SIZES.size() - 1)]
 	text.add_theme_font_size_override("normal_font_size", fs)
 	text.add_theme_font_size_override("bold_font_size", fs)
 	text.add_theme_constant_override("line_separation", int(round(fs * 0.34)))

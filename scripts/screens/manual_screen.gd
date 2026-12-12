@@ -46,9 +46,17 @@ func open(stage: int, new_stage := -1) -> void:
 			nl.add_theme_stylebox_override("normal", UI.box(UI.TEAL_D, UI.INK, 2))
 			nl.position = Vector2(830, 10)
 		var rows := [["어디", page["where"]], ["어떻게", page["how"]], ["놓치면", page["miss"]]]
+		# 글씨 크기 설정 반영: 긴 줄은 카드 안에서 줄바꿈하고 카드 높이를 그만큼 늘림
+		var fs := UI.fs(15)
+		var y := 38.0
 		for i in rows.size():
-			var k := UI.label(card, rows[i][0], 15, UI.MUTED, UI.small())
-			k.position = Vector2(18, 40 + i * 18)
-			var v := UI.label(card, rows[i][1], 15, UI.INK)
-			v.position = Vector2(90, 38 + i * 18)
-		card.custom_minimum_size = Vector2(910, 100)
+			var k := UI.label(card, rows[i][0], fs, UI.MUTED, UI.small())
+			k.position = Vector2(18, y + 2)
+			var v := UI.label(card, rows[i][1], fs, UI.INK)
+			v.position = Vector2(18 + fs * 4.8, y)
+			v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			v.custom_minimum_size = Vector2(880.0 - fs * 4.8, 0)
+			v.size = Vector2(880.0 - fs * 4.8, 0)
+			var lines := maxi(1, int(ceil(UI.font().get_string_size(str(rows[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / (870.0 - fs * 4.8))))
+			y += lines * (fs + 3.0)
+		card.custom_minimum_size = Vector2(910, maxf(100.0, y + 12.0))

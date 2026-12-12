@@ -9,10 +9,23 @@ const WALL2 := Color("#cfdadc")
 const INK := Color("#1e2b31")
 const MUTED := Color("#6b7c84")
 const LINE := Color("#b9c7cb")
-const TEAL := Color("#5fa8a0")
-const TEAL_D := Color("#3f8077")
-const RED := Color("#d9463b")
-const RED_D := Color("#a8322a")
+## 좋은 일(청록)·나쁜 일(빨강) 한 쌍. 색약 모드(설정 > 보기 편하게)에서는 파랑·주황으로 바뀜 → apply_palette()
+const TEAL_BASE := Color("#5fa8a0")
+const TEAL_D_BASE := Color("#3f8077")
+const RED_BASE := Color("#d9463b")
+const RED_D_BASE := Color("#a8322a")
+## 색약 모드: 적록 색약(1·2형)·청황 색약(3형) 모두 구별되는 파랑·주황 (Okabe-Ito 색상표 계열)
+const CB_GOOD := Color("#3b86c8")
+const CB_GOOD_D := Color("#1f5f9e")
+const CB_BAD := Color("#e0730a")
+const CB_BAD_D := Color("#a85200")
+static var TEAL := TEAL_BASE
+static var TEAL_D := TEAL_D_BASE
+static var RED := RED_BASE
+static var RED_D := RED_D_BASE
+static var cb := false          # 색약 모드가 켜져 있는지 (색 말고 기호도 같이 붙일 때 봄)
+## 글씨 크기 단계별 배율 (설정 > 보기 편하게): 작게 / 보통 / 크게 / 아주 크게. 말풍선·알림·매뉴얼에 적용
+const TEXT_SCALE := [0.9, 1.0, 1.2, 1.4]
 const GLASS := Color("#2de0c8")
 const DESK := Color("#c9c2b6")
 const BOARD := Color("#b7aa95")
@@ -55,6 +68,29 @@ static func small() -> Font:
 	if _small == null:
 		_small = load("res://assets/fonts/Galmuri9.ttf")
 	return _small
+
+
+## 설정의 색약 모드를 색에 반영. 이미 만들어진 화면은 다시 그려야 바뀜 (타이틀·근무 화면이 알아서 다시 칠함)
+static func apply_palette(on: bool) -> void:
+	cb = on
+	TEAL = CB_GOOD if on else TEAL_BASE
+	TEAL_D = CB_GOOD_D if on else TEAL_D_BASE
+	RED = CB_BAD if on else RED_BASE
+	RED_D = CB_BAD_D if on else RED_D_BASE
+	_theme = null
+
+
+## 색약 모드에서만 알림 앞에 붙는 기호: 색이 아니라 모양으로도 좋음·나쁨을 알 수 있게
+static func mark(good: bool) -> String:
+	if not cb:
+		return ""
+	return "○ " if good else "✕ "
+
+
+## 글씨 크기 설정을 반영한 크기 (말풍선·알림 등 읽는 글씨용)
+static func fs(n: int) -> int:
+	var lv := clampi(int(Game.profile.get("font_size", 1)), 0, TEXT_SCALE.size() - 1)
+	return int(round(n * float(TEXT_SCALE[lv])))
 
 
 static func box(bg: Color, border := INK, bw := 2, shadow := 0) -> StyleBoxFlat:
@@ -117,6 +153,15 @@ static func button(parent: Node, text: String, kind := "plain", size := 18) -> B
 	b.text = text
 	b.add_theme_font_size_override("font_size", size)
 	b.focus_mode = Control.FOCUS_NONE
+	restyle(b, kind)
+	b.pressed.connect(func(): Sfx.play("click"))
+	if parent:
+		parent.add_child(b)
+	return b
+
+
+## 버튼 색을 종류대로 칠함. 색약 모드를 바꾼 뒤 이미 만든 버튼을 다시 칠할 때도 씀
+static func restyle(b: Button, kind: String) -> void:
 	match kind:
 		"primary":
 			_style_button(b, TEAL, INK, Color.WHITE)
@@ -124,10 +169,6 @@ static func button(parent: Node, text: String, kind := "plain", size := 18) -> B
 			_style_button(b, PAPER, RED, RED_D)
 		"dark":
 			_style_button(b, INK, INK, PAPER)
-	b.pressed.connect(func(): Sfx.play("click"))
-	if parent:
-		parent.add_child(b)
-	return b
 
 
 static func _style_button(b: Button, bg: Color, border: Color, fc: Color) -> void:

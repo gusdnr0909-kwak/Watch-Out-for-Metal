@@ -112,7 +112,11 @@ func _open_settings(c: Control) -> void:
 	var sp: Control = SettingsPanel.new()
 	c.add_child(sp)
 	sp.open()
-	sp.closed.connect(func(): sp.queue_free())
+	var cb0 := UI.cb
+	sp.closed.connect(func():
+		sp.queue_free()
+		if UI.cb != cb0:
+			_title())          # 색약 모드를 바꿨으면 타이틀을 새 색으로 다시 그림
 
 
 func _confirm(text: String, yes: Callable) -> void:
@@ -1435,11 +1439,68 @@ func _selftest() -> void:
 		print("라운드 시간 ", secs)
 		ok = false
 	ok = _selftest_polish() and ok
+	ok = _selftest_juice() and ok
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 손맛·보기 편하게 점검 (2026-12-13): 물건마다 떼는 소리가 있는지, 색약 모드 색, 글씨 배율, 흔들림 끄기
+func _selftest_juice() -> bool:
+	var ok := true
+	var kinds := {}
+	for it in DB.ITEMS + [DB.PROSTHESIS, DB.CANE, DB.COLLAR, DB.COLORLENS] + DB.BONE_ITEMS.values() + DB.HAIR_ITEMS.values():
+		var n := Sfx.item_sound_name(it)
+		kinds[n] = true
+		if not Sfx.streams.has(n):
+			print("떼는 소리 없음 ", it["id"], " ", n)
+			ok = false
+	if Sfx.item_sound_name({"id": "denture", "hidden": true}) != "m_denture" or Sfx.item_sound_name({"id": "necklace"}) != "m_chain" \
+			or Sfx.item_sound_name({"id": "ring"}) != "m_ring" or Sfx.item_sound_name({"id": "nicotine", "action": "peel"}) != "peel" or kinds.size() < 6:
+		print("떼는 소리 종류 ", kinds.keys())
+		ok = false
+	for n in ["combo", "sparkle", "thud"]:
+		if not Sfx.streams.has(n):
+			ok = false
+	# 색약 모드: 좋은 색·나쁜 색 한 쌍이 통째로 바뀌고, 끄면 원래대로
+	var keep := {"cb": Game.profile.get("cb", false), "shake": Game.profile.get("shake", true), "font_size": Game.profile.get("font_size", 1)}
+	UI.apply_palette(true)
+	var cb_on: bool = UI.TEAL == UI.CB_GOOD and UI.RED == UI.CB_BAD and UI.mark(true) != "" and UI.mark(false) != UI.mark(true)
+	UI.apply_palette(false)
+	if not cb_on or UI.TEAL != UI.TEAL_BASE or UI.RED_D != UI.RED_D_BASE or UI.mark(true) != "":
+		print("색약 모드 색 오류")
+		ok = false
+	# 색약 모드 색이 실제로 구별되는지: 적록 색약에서도 남는 파랑-노랑 축과 밝기 차이가 충분해야 함
+	var by: float = absf((UI.CB_GOOD.b - (UI.CB_GOOD.r + UI.CB_GOOD.g) * 0.5) - (UI.CB_BAD.b - (UI.CB_BAD.r + UI.CB_BAD.g) * 0.5))
+	if by < 0.6:
+		print("색약 모드 색 차이 부족 ", by)
+		ok = false
+	# 글씨 크기 4단계, 화면 흔들림 끄기
+	var sizes := []
+	for lv in 4:
+		Game.profile["font_size"] = lv
+		sizes.append(UI.fs(20))
+	if sizes != [18, 20, 24, 28]:
+		print("글씨 배율 ", sizes)
+		ok = false
+	var j: Control = preload("res://scripts/work/juice.gd").new()
+	Game.profile["shake"] = false
+	j.impact(1.0)
+	j.jolt(0.5)
+	var off: bool = j.shake == 0.0 and j.flash == 0.0
+	Game.profile["shake"] = true
+	j.impact(1.0)
+	if not off or j.shake < 0.9 or not Game.shake_on():
+		print("화면 흔들림 설정 오류")
+		ok = false
+	j.free()
+	for k in keep:
+		Game.profile[k] = keep[k]
+	UI.apply_palette(bool(keep["cb"]))
+	print("juice ", ok)
+	return ok
 
 
 ## 다듬기 묶음 점검 (2026-12-11): 콤보 · 접수 마감 · 단골 · 주말 요약 · 오답 노트 · 도감 · 배경음
@@ -1624,6 +1685,10 @@ func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(shots_dir)
 	if OS.get_environment("SHOT_ONLY") == "polish":
 		await _shots_polish()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "juice":
+		await _shots_juice()
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "junk":
@@ -2463,7 +2528,7 @@ func _shots_polish() -> void:
 	await _wait(0.4)
 	await _snap("33b_settings_sound")
 	var sp: Control = cur.get_child(cur.get_child_count() - 1)
-	sp._show_tab(1)
+	sp._show_tab(2)
 	await _wait(0.3)
 	await _snap("33c_settings_keys")
 	# 음소거·볼륨이 버스에 적용되는지
@@ -3210,6 +3275,154 @@ func _tap(at: Vector2) -> void:
 		ev.global_position = at
 		Input.parse_input_event(ev)
 		await _wait(0.04)
+
+
+## 손맛·보기 편하게 (2026-12-13): 물건 반짝이, 콤보 가장자리 빛, 폭발 흔들림, 설정의 색약 모드·글씨 크기·화면 흔들림
+func _shots_juice() -> void:
+	var keep := {}
+	for k in ["cb", "shake", "font_size"]:
+		keep[k] = Game.profile.get(k)
+	Game.profile["cb"] = false
+	Game.profile["shake"] = true
+	Game.profile["font_size"] = 1
+	UI.apply_palette(false)
+	Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+	Game.s = Game._blank()
+	var w: Control = WorkScreen.new()
+	_show(w)
+	w.begin(true)
+	w.stage.scan_finished.disconnect(w._on_scan_done)
+	var st: Control = w.stage
+	var tag := str(CharLib.tags()[0])
+	var ids := [["necklace", "neck"], ["watch", "wrist_l"], ["ring", "hand_r"], ["glasses", "face"], ["earring", "ear_r"]]
+	var p := _shot_patient(4242, 9, ids, "knee", tag)
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, 8)
+	st.walk_in(func(): w.busy = false)
+	await _wait(1.6)
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	# 1) 물건을 떼는 순간: 반짝이 + 물건마다 다른 소리
+	var names := []
+	for i in p["items"].size():
+		names.append(Sfx.item_sound_name(p["items"][i]))
+	w._on_touched("item", 0)
+	await _wait(0.12)
+	var sparks_n: int = w.juice.sparks.size()
+	await _snap("40a_item_sparkle")
+	w._on_touched("item", 1)
+	await _wait(0.1)
+	await _snap("40b_item_sparkle_2")
+	print("INPUT item sparkle: ", sparks_n >= 5, "  sounds=", names)
+	# 2) 콤보: 2명 연속부터 가장자리 빛 + HUD 콤보 숫자, 5명째 보너스는 빛줄기
+	Game.s["combo"] = 2
+	w._combo_toast({"bonus": 0, "combo": 3})
+	Game.s["combo"] = 3
+	w._refresh_hud()
+	await _wait(0.08)
+	var glint_on: bool = w.juice.glint > 0.3 and w.l_combo.text == "콤보 3"
+	await _snap("40c_combo_glint")
+	await _wait(0.6)
+	Game.s["combo"] = 5
+	w._combo_toast({"bonus": 9900, "combo": 5})
+	await _wait(1.12)
+	var sweep_on: bool = w.juice.sweep >= 0.0
+	await _snap("40d_combo_bonus_sweep")
+	print("INPUT combo glint: ", glint_on and sweep_on and w.l_combo.text == "콤보 5")
+	await _wait(1.0)
+	# 3) 폭발: 화면 전체가 흔들림. 흔들림을 끄면 그대로
+	var p2 := _shot_patient(4243, 9, [["smartwatch", "wrist_l"]], "wrist", tag)
+	w.p = p2
+	st.set_patient(p2)
+	w.board.set_patient(p2, 8)
+	st.walk_in(func(): w.busy = false)
+	await _wait(1.4)
+	w._on_touched("change", -1)
+	await _wait(0.9)
+	w.mag.dock()
+	w._set_dim(true)
+	st.start_scan(PatientGen.judge_scan(p2))
+	var moved := 0.0
+	var guard := 0
+	while st.scan.active and guard < 400:
+		guard += 1
+		await get_tree().process_frame
+		if w.position.length() > moved:
+			moved = w.position.length()
+			if moved > 3.0 and guard < 399:
+				guard = 399
+				await _snap("40e_explosion_shake")
+	await _wait(1.2)
+	var settled: bool = w.position == Vector2.ZERO
+	st.clear()
+	w._set_dim(false)
+	Game.profile["shake"] = false
+	w.juice.impact(1.0)
+	w.juice.jolt(0.5)
+	st.scan.shake = 1.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var still: bool = w.position == Vector2.ZERO and w.juice.flash == 0.0
+	Game.profile["shake"] = true
+	print("INPUT screen shake: ", moved > 3.0 and settled and still, "  (moved=", moved, " settled=", settled, " still=", still, ")")
+	# 4) 설정 > 보기 편하게, 색약 모드, 아주 큰 글씨
+	var p3 := _shot_patient(4244, 9, ids, "knee", tag)
+	w.p = p3
+	st.set_patient(p3)
+	w.board.set_patient(p3, 8)
+	st.walk_in(func(): w.busy = false)
+	await _wait(1.4)
+	w._set_paused(true)
+	w._open_settings()
+	w.settings_layer._show_tab(1)
+	await _wait(0.3)
+	await _snap("41a_settings_access")
+	Game.profile["cb"] = true
+	UI.apply_palette(true)
+	theme = UI.theme()
+	UI.restyle(w.settings_layer.ok_btn, "primary")
+	w.settings_layer.look_changed.emit()
+	w.settings_layer._show_tab(1)
+	await _wait(0.3)
+	await _snap("41b_settings_colorblind_on")
+	w.settings_layer.closed.emit()
+	w._set_paused(false)
+	w.toast("+%s  촬영 완료" % Game.won(19800), UI.TEAL_D, 3.0)
+	await _wait(0.3)
+	await _snap("41c_colorblind_good_toast")
+	w.toast("%s  잘못된 터치" % Game.won(-19800), UI.RED, 3.0)
+	w.time_left = 25.0
+	w._refresh_hud()
+	await _wait(0.3)
+	var cb_ok: bool = w.l_time.text.ends_with("!") and UI.TEAL == UI.CB_GOOD
+	await _snap("41d_colorblind_bad_toast")
+	Game.profile["cb"] = false
+	UI.apply_palette(false)
+	theme = UI.theme()
+	w._apply_look()
+	for lv in [3, 0]:
+		Game.profile["font_size"] = lv
+		w.board.apply_font()
+		st.say(DB.line_for("enter", p3), 3.0)
+		w.toast("%s 뺌" % "목걸이", UI.MUTED, 3.0)
+		await _wait(0.3)
+		await _snap("41e_font_%s" % ("huge" if lv == 3 else "small"))
+	w._open_manual()
+	Game.profile["font_size"] = 3
+	w.manual_layer.open(8)
+	await _wait(0.3)
+	await _snap("41f_manual_huge")
+	print("INPUT accessibility: ", cb_ok and UI.fs(20) == 28)
+	for k in keep:
+		if keep[k] == null:
+			Game.profile.erase(k)
+		else:
+			Game.profile[k] = keep[k]
+	Game.save_profile()
+	UI.apply_palette(bool(Game.profile.get("cb", false)))
+	w.running = false
+	Sfx.music("")
 
 
 ## 실제 입력(클릭·더블클릭·끌기·휠·키)이 제대로 먹는지 확인

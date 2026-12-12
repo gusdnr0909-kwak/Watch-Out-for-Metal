@@ -7,6 +7,8 @@ extends Control
 
 signal touched(kind: String, index: int)   # item / change / wrong / weird
 signal scan_finished(judge: Dictionary)
+signal item_popped(at: Vector2)            # 물건이 떨어져 나온 자리 (무대 좌표): 반짝이 연출용
+signal impact(power: float)                # 촬영 사고의 세기 0~1: 화면 흔들림용
 
 const BG := Color("#d3dee0")
 const LENS_R := 92.0
@@ -597,6 +599,7 @@ func _fly(image: Image, at: Vector2, start_scale: float, pop: bool) -> void:
 	if pop:
 		s0 = 110.0 / big
 	flyers.append({"tex": ImageTexture.create_from_image(image), "from": at, "dir": dir, "t": 0.0, "s0": s0, "pop": pop})
+	item_popped.emit(at)
 
 
 # ------------------------------------------------------------------ 카메라, 좌표
@@ -1010,9 +1013,10 @@ func walk_out(angry: bool, done: Callable) -> void:
 
 func say(text: String, sec := 1.8) -> void:
 	bubble_label.text = text
+	bubble_label.add_theme_font_size_override("font_size", UI.fs(18))      # 글씨 크기 설정 반영
 	var long := text.length() > 18
 	bubble_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
-	bubble_label.custom_minimum_size = Vector2(380 if long else 0, 0)
+	bubble_label.custom_minimum_size = Vector2(minf(380.0 * UI.fs(18) / 18.0, size.x - 40.0) if long else 0.0, 0)
 	bubble.custom_minimum_size = Vector2.ZERO
 	bubble.size = Vector2.ZERO
 	bubble.visible = true

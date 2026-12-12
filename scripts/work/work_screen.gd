@@ -20,6 +20,9 @@ var l_today: Label
 var l_total: Label
 var l_pen: Label
 var l_disc: Label
+var l_combo: Label              # 이어지는 콤보 (2명 연속부터 보임)
+var juice: Control              # 손맛 연출 층: 반짝이·가장자리 빛·화면 흔들림 (juice.gd)
+var _combo_shown := 0
 var save_icon: Label
 var desk_glasses: Control     # 안경 치트: 돋보기 아래 책상 위에 놓인 AI 글라스 (desk_glasses.gd)
 var skip_btn: Button
@@ -72,6 +75,8 @@ func _ready() -> void:
 	stage.size = Vector2(STAGE_W, 668)
 	add_child(stage)
 	stage.touched.connect(_on_touched)
+	stage.item_popped.connect(func(at: Vector2): juice.pop(stage.position + at))
+	stage.impact.connect(func(power: float): juice.impact(power))
 	stage.scan_finished.connect(_on_scan_done)
 	board = preload("res://scripts/work/board.gd").new()
 	board.position = Vector2(STAGE_W, HUD_H)
@@ -141,6 +146,9 @@ func _ready() -> void:
 	toasts.position = Vector2(560, 9)
 	toasts.size = Vector2(10, 34)
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	juice = preload("res://scripts/work/juice.gd").new()
+	juice.target = self
+	add_child(juice)
 	_build_pause()
 
 
@@ -155,6 +163,8 @@ func _build_hud() -> void:
 	l_total = UI.label(row, "", 16)
 	l_pen = UI.label(row, "", 16, UI.MUTED)
 	l_disc = UI.label(row, "", 16, UI.RED_D)
+	l_combo = UI.label(row, "", 16, UI.TEAL_D, UI.bold())
+	l_combo.custom_minimum_size = Vector2(62, 0)       # 자리는 늘 잡아 둠: 알림이 콤보 숫자를 덮지 않게
 	save_icon = UI.label(hud, "▣", 18, UI.MUTED)
 	save_icon.position = Vector2(1280 - 92, 13)
 	var man := UI.button(hud, "?", "plain", 16)
@@ -213,6 +223,7 @@ func _build_pause() -> void:
 	settings_layer.visible = false
 	add_child(settings_layer)
 	settings_layer.font_changed.connect(func(): board.apply_font())
+	settings_layer.look_changed.connect(_apply_look)
 	settings_layer.closed.connect(func(): settings_layer.visible = false)
 
 
@@ -225,6 +236,14 @@ func _set_paused(on: bool) -> void:
 	else:
 		note.text = "출근 모드는 일시 정지 중 시간이 멈춥니다. 진료 중에 나가면 지금 환자는 다음에 불필요 이관으로 처리됩니다."
 	Sfx.play("click")
+
+
+## 색약 모드를 바꾸면 이미 만들어 둔 버튼·글자 색을 다시 칠함
+func _apply_look() -> void:
+	board.apply_palette()
+	l_disc.add_theme_color_override("font_color", UI.RED_D)
+	l_combo.add_theme_color_override("font_color", UI.TEAL_D)
+	_refresh_hud()
 
 
 func _open_settings() -> void:
@@ -333,6 +352,7 @@ func _boss_pass() -> void:
 func boss_say(text: String) -> void:
 	if boss_tw:
 		boss_tw.kill()
+	boss_bubble.add_theme_font_size_override("font_size", mini(UI.fs(16), 19))
 	boss_bubble.text = "원장\n" + _wrap(text, 10)
 	boss_bubble.size = Vector2.ZERO
 	boss_bubble.reset_size()
@@ -378,15 +398,21 @@ func _boss_leave() -> void:
 
 
 ## 콤보 보너스 알림 (촬영 완료·이관 알림 조금 뒤에)
+## 손맛 (2026-12-13 사용자): 콤보가 이어지면(2명 연속부터) 화면 가장자리가 반짝이고 한 음씩 올라감
 func _combo_toast(r: Dictionary) -> void:
 	var bonus := int(r.get("bonus", 0))
-	if bonus <= 0:
-		return
 	var n := int(r.get("combo", 0))
+	if bonus <= 0:
+		if n >= 2:
+			juice.combo(n, false)
+			get_tree().create_timer(0.14).timeout.connect(func(): Sfx.combo_step((n - 1) % DB.COMBO_EVERY + 1))
+		return
 	var praise := str(DB.COMBO_LINES[randi() % DB.COMBO_LINES.size()])
 	get_tree().create_timer(0.9).timeout.connect(func():
 		toast("+%s  %d명 연속 %s 콤보 보너스" % [Game.won(bonus), n, praise], UI.TEAL_D, 2.4)
 		Sfx.play("badge", 1.0, -3.0)
+		Sfx.play("sparkle", 1.0, -4.0)
+		juice.combo(n, true)
 		_refresh_hud())
 
 
@@ -421,12 +447,9 @@ func _on_touched(kind: String, index: int) -> void:
 			match it.get("action", "remove"):
 				"peel":
 					verb = "뗌"
-					Sfx.play("remove", 0.8)
 				"cool":
 					verb = "찬 물수건 조치"
-					Sfx.play("gown", 1.4)
-				_:
-					Sfx.play("remove")
+			Sfx.item_sound(it)       # 물건 모양마다 다른 소리: 사슬은 짤랑, 반지는 띵, 패치는 찌익
 			if it["kind"] == "layered":
 				verb = "벗김"
 			toast("%s %s" % [it["name"], verb], UI.MUTED, 1.6)
@@ -439,6 +462,7 @@ func _on_touched(kind: String, index: int) -> void:
 			var r: Dictionary = Game.wrong_touch(p)
 			Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 3)
 			Sfx.play("buzz", 1.4, -6.0)
+			juice.jolt(0.34)
 			if r.get("left", false):
 				busy = true
 				stage.say(DB.line_for("angry", p), 2.2)
@@ -583,7 +607,10 @@ func _phone_pos(shown: bool) -> Vector2:
 
 ## 폰 위 말풍선. 폰이 올라와 있는 동안만 보임
 func _phone_say(text: String, col: Color) -> void:
+	if UI.cb and col in [UI.TEAL, UI.TEAL_D, UI.RED, UI.RED_D] and text.begins_with("장비회사"):
+		text = UI.mark(col in [UI.TEAL, UI.TEAL_D]) + text        # 색약 모드: 가능·불가를 기호로도
 	phone_bubble.text = _wrap(text, 22)
+	phone_bubble.add_theme_font_size_override("font_size", mini(UI.fs(17), 20))
 	phone_bubble.add_theme_color_override("font_color", UI.INK)
 	var bg := UI.box(Color.WHITE, col, 3, 2)
 	bg.content_margin_left = 10
@@ -803,7 +830,12 @@ func toast(text: String, col: Color, sec := 2.0) -> void:
 		c.queue_free()
 	var left := hud_row.position.x + hud_row.get_combined_minimum_size().x + 28.0
 	var right := (skip_btn.position.x if skip_btn else 1280.0 - 100.0) - 12.0
-	var fs := 17
+	var fs := mini(UI.fs(17), 21)
+	# 색약 모드: 좋은 알림·나쁜 알림을 색 말고 기호로도 구별
+	if UI.cb and col in [UI.TEAL, UI.TEAL_D]:
+		text = UI.mark(true) + text
+	elif UI.cb and col in [UI.RED, UI.RED_D]:
+		text = UI.mark(false) + text
 	var l := UI.label(null, text, fs, col, UI.bold())
 	var bg := UI.box(Color(UI.PAPER, 0.96), col, 2, 2)
 	bg.content_margin_left = 10
@@ -832,6 +864,17 @@ func _refresh_hud() -> void:
 	var sec := int(ceil(max(0.0, time_left)))
 	l_time.text = "%d:%02d" % [sec / 60, sec % 60]
 	l_time.add_theme_color_override("font_color", UI.RED if sec <= 30 else UI.INK)
+	if UI.cb and sec <= 30:
+		l_time.text += " !"          # 색약 모드: 마감 임박을 색 말고 느낌표로도
+	var cmb := int(s.get("combo", 0))
+	l_combo.text = ("콤보 %d" % cmb) if cmb >= 2 else ""
+	if cmb != _combo_shown:
+		if cmb > _combo_shown and cmb >= 2:
+			# 숫자가 오를 때 한 번 통 튐
+			l_combo.pivot_offset = l_combo.size * 0.5
+			l_combo.scale = Vector2(1.5, 1.5)
+			l_combo.create_tween().tween_property(l_combo, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_combo_shown = cmb
 	l_today.text = "오늘 +%s" % Game.won(int(s["day_income"]) + int(s.get("day_bonus", 0))).trim_suffix("원")
 	l_total.text = "누계 %s" % Game.won(int(s["total"]))
 	l_pen.text = "패널티 %d" % int(s["penalties"])

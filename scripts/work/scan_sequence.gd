@@ -50,6 +50,7 @@ var frags: Array = []
 var frag_root: Node3D
 var fmat := {}
 var shake := 0.0
+var hitstop := 0.0                               # 폭발 순간 화면이 아주 잠깐 멈춤 (손맛, 실제 시간 초)
 var alarm := false
 var alarm_beat := 0.0
 var knock_t := 0.0
@@ -67,6 +68,7 @@ func setup(stage: Control) -> void:
 
 func reset() -> void:
 	active = false
+	hitstop = 0.0
 	phase = ""
 	alarm = false
 	triggered = false
@@ -185,6 +187,10 @@ func _process(delta: float) -> void:
 		return
 	var hold := Input.is_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	Engine.time_scale = FAST if hold else 1.0
+	if hitstop > 0.0:
+		hitstop -= delta / maxf(0.01, Engine.time_scale)
+		queue_redraw()
+		return
 	t += delta
 	ph_t += delta
 	while not events.is_empty() and t >= events[0][0]:
@@ -237,6 +243,8 @@ func _process(delta: float) -> void:
 		view_to = lerp(view_to, view_goal, min(1.0, delta * 7.0))
 		st.view_override = view_to
 	shake = max(0.0, shake - delta * 1.6)
+	if not Game.shake_on():
+		shake = 0.0          # 설정에서 화면 흔들림을 끔
 	if shake > 0.0:
 		var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 6.0
 		st.center = cam_to + off
@@ -344,6 +352,11 @@ func _anchor_local(anchor: String) -> Vector2:
 func _destroy(h: Dictionary) -> void:
 	var kind: String = h["destroy"]
 	shake = 1.0
+	# 손맛: 사고의 세기만큼 화면 전체가 흔들리고(근무 화면이 받음), 큰 폭발은 아주 잠깐 멈췄다 터짐
+	st.impact.emit(float({"whole": 1.0, "robot": 1.0, "explode": 0.9, "projectile": 0.55, "burn": 0.35, "medical": 0.3}.get(kind, 0.5)))
+	if kind in ["whole", "robot", "explode"]:
+		hitstop = 0.07
+		Sfx.play("thud", 1.0, -2.0)
 	if kind == "whole":
 		_break(Vector2(0, st.height_cm * 0.6), 1.0e6, "blast", 1.0)
 		Sfx.play("boom")
