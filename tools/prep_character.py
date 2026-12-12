@@ -1145,8 +1145,9 @@ def main():
         #   "no_accessories": true  = 액세서리를 굽지 않음 (103번 로봇: 몸 전체가 금속이라 따로 붙일 물건이 없음)
         #   "twin": {"split": x}     = 샴쌍둥이. 가운데(x, 없으면 그림 한가운데)에서 갈라 두 사람을 따로 찾고, 둘째의 자리는 이름 뒤에 _b
         #   "skip_anchors": [...]    = 이 자리에는 아무것도 굽지 않음 (105번: 머리카락에 묻힌 발목 등). "ear_r@back" 처럼 한쪽 면만도 가능
+        #   "lens_only": [...]       = 수염·머리카락에 덮인 자리: 물건은 있지만 돋보기로만 보임 (105번, 2026-12-12 사용자). "ear_r@back" 꼴도 가능
         #   "height": [a, b]         = 차트 키 범위 직접 지정 (102번 요정)
-        opt = {k: ov[k] for k in ("no_accessories", "twin", "skip_anchors", "height") if k in ov}
+        opt = {k: ov[k] for k in ("no_accessories", "twin", "skip_anchors", "lens_only", "height") if k in ov}
     h = lms["front"]["foot_bottom"][1] - lms["front"]["top"][1]
     art_px = float(lms["front"].get("art_px", [ART_PX])[0])
     # 키·체형: 그림 크기에서 어림 (같은 틀이라 캐릭터끼리 키 차이가 그대로 살아남)
@@ -1200,6 +1201,8 @@ def main():
             covers[(o, "back")] = covers[(o, "back")] | wu
     skip_set = set(opt.get("skip_anchors", []))
     skip_fn = (lambda an: an in skip_set) if skip_set else None
+    lens_set = set(opt.get("lens_only", []))
+    lens_fn = (lambda an: an in lens_set) if lens_set else None
     twin_b = None
     if opt.get("no_accessories"):
         # 굽지 않아도 틀니 그림(acc/denture.png)과 빈 보고서는 남김
@@ -1224,9 +1227,9 @@ def main():
             A[v]["belly"] = lms[v]["belly"]
         skip_a = lambda an: an in skip_set or (an.startswith(arm) and an.endswith("_l"))
         skip_b = lambda an: an in skip_set or an == "belly" or (an.startswith(arm) and an.endswith("_r"))
-        placed = ACC.build_all(out_dir, A, art_px, imgs, covers, acc_ov, skin_mask, olms, skip=skip_a)
+        placed = ACC.build_all(out_dir, A, art_px, imgs, covers, acc_ov, skin_mask, olms, skip=skip_a, lens=lens_fn)
         rep_a = (list(ACC.build_all.report), list(ACC.build_all.skipped), dict(ACC.build_all.stats))
-        placed += ACC.build_all(out_dir, twin_b, art_px, imgs, covers, acc_ov, skin_mask, olms, suffix="_b", skip=skip_b, clear=False)
+        placed += ACC.build_all(out_dir, twin_b, art_px, imgs, covers, acc_ov, skin_mask, olms, suffix="_b", skip=skip_b, clear=False, lens=lens_fn)
         ACC.build_all.report = rep_a[0] + ACC.build_all.report
         ACC.build_all.skipped = rep_a[1] + ACC.build_all.skipped
         ACC.build_all.stats = {k: rep_a[2].get(k, 0) + ACC.build_all.stats.get(k, 0) for k in ACC.build_all.stats}
@@ -1242,7 +1245,7 @@ def main():
                 if k not in keep:
                     lms[v][k + "_b"] = val
     else:
-        placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask, olms, skip=skip_fn)
+        placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask, olms, skip=skip_fn, lens=lens_fn)
     st_ = getattr(ACC.build_all, "stats", {})
     print("  크기 줄여 맞춤 %d, 옷 그림에 따로 맞춤 %d, 일상복에서는 가려짐 %d" % (st_.get("scaled", 0), st_.get("refit", 0), st_.get("hidden_street", 0)))
     if want_prosthesis:

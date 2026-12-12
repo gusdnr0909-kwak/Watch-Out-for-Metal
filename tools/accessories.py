@@ -1277,13 +1277,15 @@ def _window(mask2d, x, y, shape):
     return out
 
 
-def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=None, suffix="", skip=None, clear=True):
+def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=None, suffix="", skip=None, clear=True, lens=None):
     """액세서리를 구워 acc/ 에 저장하고 배치 정보를 돌려줍니다.
 
     shows[옷] = "full"(다 보임) / "part"(옷에 일부 가림: 가려진 부분을 지운 그림 file_<옷> 사용) / "none"(옷 속)
     pos_<옷>  = 그 옷 그림에서만 쓰는 자리 (손 자세가 신체 그림과 달라 따로 맞춘 경우). 없으면 pos.
     olms[(옷, 면)] = 옷 입은 그림에서 다시 찾은 손목·손·손끝 기준점 (prep_character.outfit_hands)
     suffix = 자리 이름 뒤에 붙일 말 (샴쌍둥이의 둘째 "_b"), skip(자리) 가 참이면 그 자리는 안 만듦, clear=False 면 앞서 구운 그림을 안 지움
+    lens(자리) 가 참이면 돋보기 전용: 수염·머리카락에 덮인 자리라 살에 맞추지 않고 기준점에 그대로 놓고,
+           어느 옷에서도 안 보이게(shows 모두 "none") 함. 게임에서는 돋보기 속 신체 그림에만 그려짐 (2026-12-12 사용자, 105번)
     """
     acc_dir = os.path.join(out_dir, "acc")
     os.makedirs(acc_dir, exist_ok=True)
@@ -1326,6 +1328,9 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
     for item, anchor, view, pz, pivot, (ax, ay), outline, fit, lkey in specs(lms, P):
         if skip is not None and (skip(anchor) or skip(anchor + "@" + view)):
             continue
+        only_lens = lens is not None and (lens(anchor) or lens(anchor + "@" + view))
+        if only_lens and fit != "paint":
+            fit = None          # 덮인 자리에는 맞출 살이 없음. 문신만은 살이 있어야 하므로 그대로 맞춰 보고 안 되면 빠짐
         base_anchor = anchor
         anchor = anchor + suffix
         key = "%s@%s@%s" % (item, anchor, view)
@@ -1434,7 +1439,12 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
             return None
 
         floats = ""
-        for outfit in ("street", "gown"):
+        if only_lens:
+            entry["shows"] = {"street": "none", "gown": "none"}
+            entry["lens"] = True
+            note = (note + " 돋보기 전용").strip()
+            stats["lens_only"] = stats.get("lens_only", 0) + 1
+        for outfit in (() if only_lens else ("street", "gown")):
             if item == "pocketphone":
                 entry["shows"][outfit] = "full" if outfit == "gown" else "none"
                 continue

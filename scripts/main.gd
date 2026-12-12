@@ -1173,6 +1173,35 @@ func _selftest() -> void:
 		if tsp == "" or CharLib.cast_pool(85).has(tsp) or not CharLib.cast_pool(DB.CAST_ORDER.size()).has(tsp):
 			print("특수 캐릭터가 방사선사 전용이 아님 ", sid)
 			cast_ok = false
+	# 105번: 수염·머리카락에 덮인 자리(목·배·발목·등·뒤쪽 귀)의 물건은 어느 옷에서도 안 보이고 돋보기로만 보임 (2026-12-12 사용자)
+	var cs105 := CharLib.get_set(CharLib.tag_of("105"))
+	var lens_n := 0
+	for a105 in cs105.get("accessories", []):
+		if a105.get("lens", false):
+			lens_n += 1
+			if a105["shows"].get("street", "") != "none" or a105["shows"].get("gown", "") != "none":
+				print("105번 돋보기 전용 물건이 옷 위로 보임 ", a105["item"], " ", a105["anchor"])
+				cast_ok = false
+	var lens_visits := 0
+	var lens_most := 0
+	for i in 200:
+		var p105 := PatientGen.make(71000 + i, 31, DB.stage_of(31), false, CharLib.tag_of("105"))
+		var nl := 0
+		for it in p105["items"]:
+			if it.get("kind", "item") != "item":
+				continue
+			var pr := CharLib.acc(cs105, str(it["id"]), str(it["anchor"]))
+			var all_lens := not pr.is_empty()
+			for v in pr:
+				all_lens = all_lens and pr[v].get("lens", false)      # 앞에서는 보이는 귀걸이는 세지 않음
+			if all_lens:
+				nl += 1
+		lens_most = maxi(lens_most, nl)
+		if nl > 0:
+			lens_visits += 1
+	print("105번 돋보기 전용: 그림 %d개, 200번 방문 중 %d번에 하나 이상, 한 번에 가장 많이 %d개" % [lens_n, lens_visits, lens_most])
+	if lens_n < 30 or lens_visits < 30:
+		cast_ok = false
 	print("cast steps ", cast_ok, " pool sizes ", CharLib.cast_pool(15).size(), "/", CharLib.cast_pool(35).size(), "/", CharLib.cast_pool(85).size(), "/", CharLib.cast_pool(DB.CAST_ORDER.size()).size())
 	ok = ok and cast_ok
 	# 대사: 나이대·성별마다 상황별 대사가 나오고, 어린이에게는 어른용 잘못된 터치 대사가 안 나옴
@@ -2173,7 +2202,7 @@ func _shots() -> void:
 	var zmin: float = st.zoom
 	st._zoom_to(99.0, st.size * Vector2(0.5, 0.2))
 	await _wait(0.6)
-	print("INPUT zoom limits: min=", zmin, " max=", st.zoom, "  ok=", is_equal_approx(zmin, 1.0) and is_equal_approx(st.zoom, 3.0))
+	print("INPUT zoom limits: min=", zmin, " max=", st.zoom, "  ok=", is_equal_approx(zmin, 1.0) and is_equal_approx(st.zoom, st.ZOOM_MAX) and is_equal_approx(st.ZOOM_MAX, 3.75))
 	await _snap("18d_zoom_max")
 	st._zoom_to(1.0, st.size * 0.5)
 	await _wait(0.4)
@@ -2808,6 +2837,50 @@ func _shots_special(w: Control) -> bool:
 	st.yaw = 0.0
 	st.yaw_target = 0.0
 	await _wait(0.3)
+	# 105: 수염·머리카락에 덮인 자리(목·배·발목·귀 뒤…)의 물건은 돋보기로만 보이고, 돋보기 속에서 눌러 뗌 (2026-12-12 사용자)
+	p = _shot_patient(5105, 31, [["necklace", "neck"], ["anklet", "ankle_r"], ["navelpierce", "belly"], ["hearingaid", "ear_back_l"]], "knee", t105)
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	var lens_ok: bool = p["items"].size() == 4
+	lens_ok = lens_ok and st.hits["front_show"].is_empty() and st.hits["back_show"].is_empty()      # 일상복: 아무것도 안 보임
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	lens_ok = lens_ok and st.hits["front_show"].is_empty() and st.hits["back_show"].is_empty()      # 검사복: 돋보기 없이는 안 보임
+	lens_ok = lens_ok and st.hits["front_lens"].size() == 4
+	await _snap("39r_hair_lens_off")
+	for pair in [["necklace", "neck", "39s_hair_lens_necklace"], ["anklet", "ankle_r", "39t_hair_lens_anklet"]]:
+		var la: Dictionary = CharLib.acc(st.cs, pair[0], pair[1])["front"]
+		var lr: Rect2 = st._item_screen_rect(la, "front")
+		st._zoom_to(2.4, lr.get_center())
+		await _wait(0.9)
+		lr = st._item_screen_rect(la, "front")
+		w.mag.place_lens_at(st.position + lr.get_center())
+		await _wait(0.4)
+		await _snap(pair[2])
+		# 사슬처럼 가운데가 빈 물건도 있어서, 그림에서 가운데에 가장 가까운 칸을 누름
+		var limg: Image = CharLib.acc_image(st.cs, la, "body")
+		var lc := Vector2(limg.get_size()) * 0.5
+		var lbest := lc
+		var lbd := INF
+		for yy in limg.get_height():
+			for xx in limg.get_width():
+				if limg.get_pixel(xx, yy).a > 0.5 and Vector2(xx + 0.5, yy + 0.5).distance_to(lc) < lbd:
+					lbd = Vector2(xx + 0.5, yy + 0.5).distance_to(lc)
+					lbest = Vector2(xx + 0.5, yy + 0.5)
+		await _tap(st.position + st.px_to_screen("front", Vector2(float(la["pos"][0]), float(la["pos"][1])) + lbest))
+		await _wait(0.3)
+		for it in p["items"]:
+			if str(it["id"]) == pair[0] and not it["removed"]:
+				print("105번: 돋보기 속 ", pair[0], " 이(가) 안 빠짐")
+				lens_ok = false
+		w.mag.dock()
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.6)
+	print("INPUT 105 lens-only items: ", lens_ok)
+	ok = ok and lens_ok
 	return ok
 
 
