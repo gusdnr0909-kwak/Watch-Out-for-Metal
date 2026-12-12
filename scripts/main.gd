@@ -3107,21 +3107,24 @@ func _shots_special2(w: Control) -> bool:
 	await _snap("39zf_head_gown")
 	for it in p["items"]:
 		it["removed"] = true
-	# 징계 한 번에 근무가 끝나는 방사선사 모드 대신 출근 모드 장부로 판정만 확인
-	var keep_mode: String = Game.mode
+	# 방사선사 모드는 징계 한 번에 근무가 끝남: 빈 장부로 판정만 보고, 종료 신호는 잠깐 끊어 둠 (저장 파일은 안 건드림)
 	var keep_s: Dictionary = Game.s
-	Game.mode = "career"
 	Game.s = Game._blank()
-	Game.s["day"] = 22
 	Game.start_day()
-	var disc0: int = int(Game.s["discipline"])
+	var conns: Array = w.stopped.get_connections()
+	for c in conns:
+		w.stopped.disconnect(c["callable"])
 	await _scan_shots(w, "39zg_head_coil", [1.4, 3.0, 4.4])
-	await _wait(1.0)
-	if int(Game.s["discipline"]) != disc0 + 1:
-		print("108번: 뇌 검사를 그대로 찍었는데 징계가 없음 ", Game.s["discipline"])
+	await _wait(1.4)
+	# 전체 점검에서는 촬영 결과 신호를 끊어 둔 채로 여기를 지나므로(그림만 찍음), 신호가 이어진 빠른 실행에서만 장부를 확인
+	if w.stage.scan_finished.is_connected(w._on_scan_done) and (int(Game.s["discipline"]) != 1 or w.running):
+		print("108번: 뇌 검사를 그대로 찍었는데 징계·근무 종료가 없음 ", Game.s["discipline"], " ", w.running)
 		ok = false
-	Game.mode = keep_mode
+	for c in conns:
+		w.stopped.connect(c["callable"])
 	Game.s = keep_s
+	w.running = true
+	w.busy = false
 	return ok
 
 
