@@ -1824,63 +1824,6 @@
    }
   },
   {
-   "item": "necklace",
-   "anchor": "neck",
-   "view": "front",
-   "file": "acc/necklace_neck_front.png",
-   "pos": [
-    249,
-    329
-   ],
-   "size": [
-    104,
-    72
-   ],
-   "shows": {
-    "street": "none",
-    "gown": "none"
-   },
-   "lens": true
-  },
-  {
-   "item": "choker",
-   "anchor": "neck",
-   "view": "front",
-   "file": "acc/choker_neck_front.png",
-   "pos": [
-    265,
-    306
-   ],
-   "size": [
-    72,
-    38
-   ],
-   "shows": {
-    "street": "none",
-    "gown": "none"
-   },
-   "lens": true
-  },
-  {
-   "item": "cross",
-   "anchor": "neck",
-   "view": "front",
-   "file": "acc/cross_neck_front.png",
-   "pos": [
-    249,
-    329
-   ],
-   "size": [
-    104,
-    82
-   ],
-   "shows": {
-    "street": "none",
-    "gown": "none"
-   },
-   "lens": true
-  },
-  {
    "item": "navelpierce",
    "anchor": "belly",
    "view": "front",
@@ -2981,63 +2924,6 @@
     "street": "full",
     "gown": "full"
    }
-  },
-  {
-   "item": "necklace",
-   "anchor": "neck",
-   "view": "back",
-   "file": "acc/necklace_neck_back.png",
-   "pos": [
-    266,
-    315
-   ],
-   "size": [
-    77,
-    22
-   ],
-   "shows": {
-    "street": "none",
-    "gown": "none"
-   },
-   "lens": true
-  },
-  {
-   "item": "choker",
-   "anchor": "neck",
-   "view": "back",
-   "file": "acc/choker_neck_back.png",
-   "pos": [
-    269,
-    306
-   ],
-   "size": [
-    72,
-    11
-   ],
-   "shows": {
-    "street": "none",
-    "gown": "none"
-   },
-   "lens": true
-  },
-  {
-   "item": "cross",
-   "anchor": "neck",
-   "view": "back",
-   "file": "acc/cross_neck_back.png",
-   "pos": [
-    266,
-    315
-   ],
-   "size": [
-    77,
-    22
-   ],
-   "shows": {
-    "street": "none",
-    "gown": "none"
-   },
-   "lens": true
   },
   {
    "item": "hairclaw",

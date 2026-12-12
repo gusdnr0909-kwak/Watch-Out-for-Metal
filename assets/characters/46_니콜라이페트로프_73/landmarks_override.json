@@ -31,10 +31,8 @@
    0
   ]
  },
- "lens_only": [
-  "neck"
- ],
  "skip_anchors": [
+  "neck",
   "neck_side_r",
   "neck_side_l"
  ]
