@@ -190,11 +190,18 @@ static func figure_px(cs: Dictionary) -> float:
 ## 자리(anchor) 이름 -> 발바닥에서 잰 높이 비율 (0 = 발, 1 = 정수리)
 static func anchor_height(cs: Dictionary, anchor: String) -> float:
 	var l: Dictionary = cs["landmarks"]["front"]
-	var key: String = {
+	# 샴쌍둥이(104번) 둘째 몸의 자리는 이름 뒤에 _b
+	var who := "_b" if anchor.ends_with("_b") else ""
+	var base := anchor.trim_suffix("_b") if who != "" else anchor
+	var key: String = str({
 		"head_top": "head", "hair_back": "head", "hair_side_r": "head", "hair_side_l": "head",
 		"face": "eyes", "ear_back_r": "ear_r", "ear_back_l": "ear_l", "body": "belly",
 		"arm": "arm_upper_r", "hand": "wrist_r", "collar": "neck",
-	}.get(anchor, anchor)
+	}.get(base, base)) + who
+	if not l.has(key) and cs["landmarks"]["back"].has(key):
+		# 뒤에서만 보이는 자리 (105번 뒷머리 헤어 커프)
+		var lb: Dictionary = cs["landmarks"]["back"]
+		return clamp((float(lb["foot_bottom"][1]) - float(lb[key][1])) / maxf(1.0, float(lb["foot_bottom"][1]) - float(lb["top"][1])), 0.0, 1.0)
 	if not l.has(key):
-		key = "belly"
+		key = key.trim_suffix("_b") if (who != "" and l.has(key.trim_suffix("_b"))) else "belly"
 	return clamp((float(l["foot_bottom"][1]) - float(l[key][1])) / figure_px(cs), 0.0, 1.0)

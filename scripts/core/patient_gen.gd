@@ -27,6 +27,9 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		p["shy"] = true          # 첫 환복 시도를 한 번 버팀
 	_job(p, rng, stage)
 	_exam(p, rng, stage)
+	if DB.special(str(p.get("char", ""))).get("robot", false):
+		_robot(p, rng, stage)
+		return p
 	# 깨끗한 환자 (2026-12-10 사용자: 2%): 환복만 하면 바로 촬영. 치울 물건·틀니·이관·장비회사 콜 대상 없음.
 	# 따로 굴린 주사위라 다른 환자들의 뽑기 순서는 그대로입니다. 무해한 과거력(미끼)은 그대로 섞임.
 	var clean_rng := RandomNumberGenerator.new()
@@ -86,6 +89,28 @@ static func _appearance(p: Dictionary, rng: RandomNumberGenerator, char_tag := "
 		p["voice"] = rng.randf_range(1.55, 1.85)
 
 
+## 103번 로봇: 치울 물건도 이식물도 없고, 온몸이 금속이라 진료과로 이관만 정답 (2026-12-12 사용자: "환복해도 무조건 촬영 못하도록")
+static func _robot(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
+	p["robot"] = true
+	p["job_gimmick"] = false
+	var own := DB.char_job(str(p.get("char", "")))
+	if own != "":
+		p["job"] = own
+	p["birth"] = "%d-%02d-%02d" % [2026 - int(p["age"]), rng.randi_range(1, 12), rng.randi_range(1, 28)]
+	p["voice"] = rng.randf_range(1.9, 2.1)
+	var lines: Array = DB.ROBOT_HISTORY.duplicate()
+	var first: String = str(lines.pop_front()) % [2026 - int(p["age"]), rng.randi_range(1, 9999)]
+	_shuffle(lines, rng)
+	p["history"] = [first, lines[0], lines[1]]
+	_shuffle(p["history"], rng)
+	_add_reason(p, first, "body", "robot", DB.ROBOT_WHY)
+	p["important"].append(first)
+	p["refer"] = true
+	_questionnaire(p, rng, stage)
+	if not p["quest"].is_empty():
+		p["quest"][0][1] = "예 (전부)"
+
+
 static func _weird(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	p["name"] = "???"
 	p["age"] = 0
@@ -117,6 +142,9 @@ static func _job(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
 	# 학생: 직업 칸에 학교. 어르신: 은퇴 위주 (나이에 안 맞는 직업이 적히지 않게)
 	# 전용 대사 속 인물 설정에 맞춘 직업 (2026-12-12). 금속 직업·미끼 직업이 뽑힌 방문만 예전처럼 무작위(그때는 전용 대사를 쉼).
 	var own := DB.char_job(str(p.get("char", "")))
+	if own != "" and DB.is_special(str(p.get("char", ""))):
+		p["job"] = own          # 특수 캐릭터(수인·요정·로봇…)는 언제나 설정 직업 그대로
+		return
 	if age < 19:
 		p["job"] = own if own != "" else DB.school_job(age)
 	elif age >= 68:
@@ -174,6 +202,10 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 	var c: Array = counts[stage]
 	var n := rng.randi_range(c[0], c[1])
 	var used := {}
+	var sp := DB.special(str(p.get("char", "")))
+	var twin: bool = sp.get("twin", false)
+	if twin:
+		n = rng.randi_range(int(DB.TWIN_ITEMS[0]), int(DB.TWIN_ITEMS[1]))      # 두 사람 몫 (2026-12-12 사용자: 발찌 여러 개, 목걸이 2개 이상)
 	# 틀니: 50대 이상만. 그림에도 차트에도 없고, 입이 3초마다 꾸물거립니다 (2026-12-09 사용자)
 	if stage >= DB.DENTURE_STAGE and int(p["age"]) >= DB.DENTURE_MIN_AGE and rng.randf() < DB.DENTURE_CHANCE:
 		p["items"].append({"kind": "item", "id": "denture", "name": "틀니", "anchor": "lip", "layer": "outer",
@@ -216,6 +248,23 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 		else:
 			p["collar_off"] = true
 			cs = CharLib.set_for(p)
+	# 105번: 수염·머리카락에 숨은 금속 링 (자리 이름 beard_N / lock_N, tools/accessories.py). 올 때마다 몇 개씩
+	if sp.get("hair", false):
+		var spots := []
+		for a in cs.get("accessories", []):
+			for pre in DB.HAIR_ITEMS:
+				var key := "%s:%s" % [DB.HAIR_ITEMS[pre]["id"], a["anchor"]]
+				if str(a["anchor"]).begins_with(pre) and str(a["item"]) == str(DB.HAIR_ITEMS[pre]["id"]) and not spots.has(key):
+					spots.append(key)
+		_shuffle(spots, rng)
+		var hn: int = mini(spots.size(), rng.randi_range(int(DB.HAIR_ITEMS_N[0]), int(DB.HAIR_ITEMS_N[1])))
+		for k in hn:
+			var an: String = str(spots[k]).get_slice(":", 1)
+			var hi: Dictionary = DB.HAIR_ITEMS["beard_" if an.begins_with("beard_") else "lock_"]
+			p["items"].append({"kind": "item", "id": hi["id"], "name": hi["name"], "anchor": an, "layer": hi["layer"],
+				"destroy": hi["destroy"], "action": hi["action"], "removed": false})
+			used[an] = true
+		n = hn + clampi(n - hn + 1, 0, 3)
 	var pool := []
 	for it in DB.ITEMS:
 		if int(it["stage"]) <= stage and int(p["age"]) >= int(it.get("min_age", 0)):
@@ -223,13 +272,26 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 			if p["sex"] == "F":
 				for k in int(it.get("female_boost", 1)) - 1:
 					pool.append(it)
+			if twin and str(it["id"]) in DB.TWIN_BOOST:
+				for k in DB.TWIN_BOOST_N - 1:
+					pool.append(it)
 	var tries := 0
-	while p["items"].size() < n and tries < 80:
+	while p["items"].size() < n and tries < (240 if twin else 80):
 		tries += 1
 		var it: Dictionary = _pick(pool, rng)
 		var anchors: Array = it["anchors"]
 		var anchor: String = _pick(anchors, rng)
-		if used.has(anchor) or used.has("id_" + it["id"]):
+		# 샴쌍둥이: 둘째 몸의 자리는 이름 뒤에 _b. 같은 물건도 사람마다 하나씩, 발찌는 발목마다 몇 개든
+		var idk: String = "id_" + str(it["id"])
+		var who := ""
+		if twin:
+			if rng.randf() < 0.5:
+				who = "_b"
+			anchor += who
+			idk += who
+			if str(it["id"]).begins_with("anklet"):
+				idk = "id_free_" + anchor
+		if used.has(anchor) or used.has(idk):
 			continue
 		if p["sex"] == "M" and it.has("male_rate") and rng.randf() > float(it["male_rate"]):
 			continue
@@ -239,9 +301,9 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 		if not cane_ok.is_empty() and not cane_ok.has("%s:%s" % [it["id"], anchor]):
 			continue
 		used[anchor] = true
-		for other in CLASH.get(anchor, []):
-			used[other] = true
-		used["id_" + it["id"]] = true
+		for other in CLASH.get(anchor.trim_suffix(who) if who != "" else anchor, []):
+			used[other + who] = true
+		used[idk] = true
 		p["items"].append({"kind": "item", "id": it["id"], "name": it["name"], "anchor": anchor,
 			"layer": it["layer"], "destroy": it["destroy"], "action": it["action"], "removed": false,
 			"gown_only": it.get("gown_only", false)})
@@ -665,6 +727,9 @@ static func judge_scan(p: Dictionary) -> Dictionary:
 	var hits := []
 	if p.get("weird", false):
 		return {"ok": true, "hits": [], "medical": false}
+	if p.get("robot", false):
+		# 로봇은 환복했든 안 했든 기계에 들어가면 폭발 (패널티 없음: work_screen._on_scan_done)
+		return {"ok": false, "hits": [{"anchor": "body", "destroy": "robot", "name": DB.ROBOT_WHY}], "medical": false, "robot": true}
 	if not p.get("changed", false):
 		hits.append({"anchor": "body", "destroy": "whole", "name": "검사복 환복 안 함"})
 	if p["refer"]:

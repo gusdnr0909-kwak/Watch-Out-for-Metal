@@ -488,7 +488,7 @@ func _dex(tab := 0, page := 0) -> void:
 	t.position = Vector2(36, 20)
 	var cnt: Array = Game.dex_counts()
 	var done: bool = Game.dex_complete()
-	var sub := UI.label(box, "환자 %d / %d   ·   금속 %d / %d   ·   히든 칭호: %s" % [cnt[0], cnt[1], cnt[2], cnt[3], DB.DEX_TITLE if done else "???"],
+	var sub := UI.label(box, "환자 %d / %d (특수 %d / %d)   ·   금속 %d / %d   ·   히든 칭호: %s" % [cnt[0], cnt[1], cnt[4], cnt[5], cnt[2], cnt[3], DB.DEX_TITLE if done else "???"],
 		15, UI.TEAL_D if done else UI.MUTED, UI.small())
 	sub.position = Vector2(120, 34)
 	var tabs := UI.hbox(box, 8)
@@ -531,7 +531,7 @@ func _dex(tab := 0, page := 0) -> void:
 	nxt.pressed.connect(_dex.bind(0, page + 1))
 
 
-## 도감 순서: 번호순. 100번 칸은 이상한 캐릭터 (칭호 조건에는 안 들어감), 그 뒤로 101번~
+## 도감 순서: 번호순. 100번 칸은 이상한 캐릭터, 그 뒤로 특수 캐릭터 101번~ (둘 다 칭호 조건에는 안 들어감)
 func _dex_order() -> Array:
 	var tags: Array = CharLib.tags().duplicate()
 	tags.append(CharLib.WEIRD_TAG)
@@ -845,7 +845,8 @@ func _selftest() -> void:
 					if d["id"] == it["id"] and age < int(d.get("min_age", 0)):
 						print("나이에 안 맞는 물건 ", p["name"], " ", it["id"])
 						ok = false
-			if age < 19 and (p.get("job_metal", false) or not ("학생" in str(p["job"]) or p["job"] == "미취학")):
+			# 특수 캐릭터(수인·로봇)는 사람 나이 규칙 밖: 전용 직업 그대로
+			if age < 19 and not DB.is_special(str(p["char"])) and (p.get("job_metal", false) or not ("학생" in str(p["job"]) or p["job"] == "미취학")):
 				print("나이에 안 맞는 직업 ", p["name"], " ", p["job"])
 				ok = false
 			if age < 19 and p.get("preg", "no") != "no":
@@ -863,12 +864,14 @@ func _selftest() -> void:
 					ok = false
 			# 일상복 그대로 촬영하면 무조건 전체 파괴
 			var j := PatientGen.judge_scan(p)
-			if j["ok"] or j["hits"][0]["destroy"] != "whole":
+			if j["ok"] or j["hits"][0]["destroy"] != ("robot" if p.get("robot", false) else "whole"):
+				print("일상복 촬영 판정 오류 ", p["name"])
 				ok = false
 			p["changed"] = true
 			for it in p["items"]:
 				it["removed"] = true
 			if PatientGen.judge_scan(p)["ok"] == p["refer"]:
+				print("환복·제거 뒤 촬영 판정이 이관 정답과 어긋남 ", p["name"])
 				ok = false
 	if n_items == 0:
 		ok = false
@@ -898,7 +901,7 @@ func _selftest() -> void:
 	# 이관 버튼이 잠겨 있는 동안(7일차 전)에는 이관이 정답인 환자가 없어야 함
 	for d in [1, 3, 5]:
 		for i in 300:
-			if PatientGen.make(31000 + i, d, DB.stage_of(d))["refer"]:
+			if PatientGen.make(31000 + i, d, DB.stage_of(d), false, "", DB.cast_size(d))["refer"]:
 				print("%d일차에 이관이 정답인 환자가 나옴" % d)
 				ok = false
 				break
@@ -1077,26 +1080,49 @@ func _selftest() -> void:
 	# 날이 바뀌어도 덱은 이어짐 (start_day 가 덱을 지우지 않음)
 	Game.mode = "radio"
 	Game.s = Game._blank()
+	# 특수 캐릭터(101번~, 2026-12-12 사용자)는 한 바퀴마다 3분의 1 확률로만 섞임: 한 바퀴에 많아야 1번, 여러 바퀴 평균은 3분의 1 언저리.
 	var rcast := DB.cast_size(1, true)
 	var rseq := []
-	for i in rcast * 4:
-		if i % 23 == 0:
-			Game.s["day"] = 1 + i / 23
+	var radio_ok := rcast == 99 + DB.SPECIAL_CAST.size()
+	var laps := 0
+	var sp_seen := {}
+	var sp_n := 0
+	var lap := {}
+	var drawn := 0
+	while laps < 60:
+		if drawn % 23 == 0:
+			Game.s["day"] = 1 + drawn / 23
 			Game.start_day()
-		rseq.append(Game.draw_char(hash("radio:%d" % i), rcast))
-	var radio_ok := rcast == 100
-	for c in 4:
-		var block := {}
-		for t in rseq.slice(c * rcast, (c + 1) * rcast):
-			block[t] = true
-		if block.size() != rcast:
-			print("방사선사 덱 %d바퀴째에 겹침: %d/%d" % [c + 1, block.size(), rcast])
+		var rt := Game.draw_char(hash("radio:%d" % drawn), rcast)
+		drawn += 1
+		if laps < 4:
+			rseq.append(rt)
+		if lap.has(rt):
+			print("방사선사 덱 %d바퀴째에 겹침: %s" % [laps + 1, rt])
 			radio_ok = false
+		lap[rt] = true
+		if DB.is_special(rt):
+			sp_n += 1
+			sp_seen[rt] = true
+		if (Game.s["char_deck"] as Array).is_empty():
+			var regular := 0
+			for k in lap:
+				if not DB.is_special(str(k)):
+					regular += 1
+			if regular != 99:
+				print("방사선사 덱 %d바퀴째 일반 캐릭터 %d/99" % [laps + 1, regular])
+				radio_ok = false
+			lap = {}
+			laps += 1
+	var sp_rate := float(sp_n) / (60.0 * DB.SPECIAL_CAST.size())
+	if sp_seen.size() != DB.SPECIAL_CAST.size() or absf(sp_rate - DB.SPECIAL_RATE) > 0.12:
+		print("특수 캐릭터 등장 비율 오류: ", sp_seen.size(), "명, 비율 ", sp_rate)
+		radio_ok = false
 	for i in range(1, rseq.size()):
 		if rseq.slice(maxi(0, i - 8), i).has(rseq[i]):
 			print("방사선사 덱: %d번째가 8명 안에 다시 나옴 %s" % [i, rseq[i]])
 			radio_ok = false
-	print("radio deck ", radio_ok)
+	print("radio deck ", radio_ok, "  특수 캐릭터 한 바퀴 등장 비율 %.2f (목표 %.2f)" % [sp_rate, DB.SPECIAL_RATE])
 	ok = ok and radio_ok
 	# 보수교육비 (방사선사 모드): 5일마다 50만 원, 내고 0원 이하면 종료
 	for row in [[4, 600000, 600000, false], [5, 600000, 100000, false], [10, 500000, 0, true], [15, 300000, -200000, true]]:
@@ -1117,7 +1143,7 @@ func _selftest() -> void:
 	for row in [[1, 15], [2, 18], [5, 27], [6, 27], [8, 31], [12, 47], [15, 52], [19, 72], [22, 76], [25, 85], [31, 85]]:
 		if DB.cast_size(int(row[0])) != int(row[1]):
 			cast_ok = false
-	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 100:
+	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 99 + DB.SPECIAL_CAST.size():
 		cast_ok = false
 	var order_set := {}
 	for cid in DB.CAST_ORDER:
@@ -1141,12 +1167,13 @@ func _selftest() -> void:
 		if seen.size() != allowed.size():
 			print("그날 나와야 할 캐릭터가 덜 나옴 ", row, " ", seen.size(), "/", allowed.size())
 			cast_ok = false
-	# 101번(목걸이)은 방사선사 모드 전용: 출근 모드 최대 인원(85명)엔 없고 방사선사 모드엔 있음
-	var t101 := CharLib.tag_of("101")
-	if t101 == "" or CharLib.cast_pool(85).has(t101) or not CharLib.cast_pool(100).has(t101):
-		print("101번이 방사선사 전용이 아님")
-		cast_ok = false
-	print("cast steps ", cast_ok, " pool sizes ", CharLib.cast_pool(15).size(), "/", CharLib.cast_pool(35).size(), "/", CharLib.cast_pool(85).size(), "/", CharLib.cast_pool(100).size())
+	# 특수 캐릭터(101번~)는 방사선사 모드 전용: 출근 모드 최대 인원(85명)엔 없고 방사선사 모드엔 있음
+	for sid in DB.SPECIAL_CAST:
+		var tsp := CharLib.tag_of(str(sid))
+		if tsp == "" or CharLib.cast_pool(85).has(tsp) or not CharLib.cast_pool(DB.CAST_ORDER.size()).has(tsp):
+			print("특수 캐릭터가 방사선사 전용이 아님 ", sid)
+			cast_ok = false
+	print("cast steps ", cast_ok, " pool sizes ", CharLib.cast_pool(15).size(), "/", CharLib.cast_pool(35).size(), "/", CharLib.cast_pool(85).size(), "/", CharLib.cast_pool(DB.CAST_ORDER.size()).size())
 	ok = ok and cast_ok
 	# 대사: 나이대·성별마다 상황별 대사가 나오고, 어린이에게는 어른용 잘못된 터치 대사가 안 나옴
 	var lines_ok := true
@@ -1196,6 +1223,8 @@ func _selftest() -> void:
 	var max7 := 0
 	for i in 400:
 		var ip := PatientGen.make(71000 + i, 22 if i % 2 == 0 else 31, DB.stage_of(22) if i % 2 == 0 else 8)
+		if DB.is_special(str(ip["char"])):
+			continue        # 특수 캐릭터(샴쌍둥이·수염 링)는 물건 수 규칙이 따로
 		var shown_items := 0
 		for it in ip["items"]:
 			if it.get("kind", "") == "item":
@@ -1380,7 +1409,7 @@ func _selftest_polish() -> bool:
 				re_today += 1
 			Game.finish_patient("ok", p)
 		var want_cap := 30 if m == "career" else 200
-		if cap != want_cap or n != want_cap or not first_ok or re != n - (15 if m == "career" else 100) or re_today != re:
+		if cap != want_cap or n != want_cap or not first_ok or re != n - (15 if m == "career" else int(Game.s["seen_chars"].size())) or re_today != re:
 			print("접수 마감·단골 오류 ", m, " cap ", cap, " n ", n, " ", first_ok, " re ", re, " today ", re_today)
 			ok = false
 	for age in [8, 16, 25, 45, 70]:
@@ -1417,10 +1446,10 @@ func _selftest_polish() -> bool:
 	for it in DB.dex_items():
 		Game.dex_item(str(it[0]))
 	var c1: Array = Game.dex_counts()
-	if c0[0] != 0 or c0[2] != 0 or c0[1] != 100 or half or not Game.dex_complete() or c1[0] != 100 or c1[2] != c1[3]:
+	if c0[0] != 0 or c0[2] != 0 or c0[1] != 99 or half or not Game.dex_complete() or c1[0] != 99 or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
 		print("도감 오류 ", c0, " ", c1, " ", half)
 		ok = false
-	print("도감: 환자 %d명, 금속 %d종" % [c1[1], c1[3]])
+	print("도감: 환자 %d명 + 특수 %d명, 금속 %d종" % [c1[1], c1[5], c1[3]])
 	Game.profile["dex_chars"] = keep_dc
 	Game.profile["dex_items"] = keep_di
 	Game.save_profile()
@@ -1512,6 +1541,26 @@ func _shots() -> void:
 		fw.begin(true)
 		await _wait(1.0)
 		print("INPUT earrings and refit: ", await _shots_fit(fw))
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "special":
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var sw: Control = WorkScreen.new()
+		_show(sw)
+		sw.begin(true)
+		await _wait(1.0)
+		print("INPUT special characters: ", await _shots_special(sw))
+		# 도감 마지막 쪽: 특수 캐릭터 칸
+		var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
+		var dc2: Dictionary = keep_dc.duplicate()
+		for sid in DB.SPECIAL_CAST:
+			dc2[CharLib.tag_of(str(sid))] = 1
+		Game.profile["dex_chars"] = dc2
+		_dex(0, 3)
+		await _wait(0.6)
+		await _snap("39q_dex_special")
+		Game.profile["dex_chars"] = keep_dc
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "collar":
@@ -1904,6 +1953,14 @@ func _shots() -> void:
 	print("INPUT cane: ", cane_ok, " (", with_cane, "/", n86, " with cane)")
 	var collar_ok: bool = await _shots_collar(w)
 	print("INPUT earrings and refit: ", await _shots_fit(w))
+	var keep_mode_sp: String = Game.mode
+	var keep_s_sp: Dictionary = Game.s
+	Game.mode = "radio"            # 특수 캐릭터는 방사선사 모드 전용 (로봇 폭발 뒤에도 근무가 이어지는지 봄)
+	Game.s = Game._blank()
+	Game.start_day()
+	print("INPUT special characters: ", await _shots_special(w))
+	Game.mode = keep_mode_sp
+	Game.s = keep_s_sp
 	var with_collar := 0
 	var n101 := 0
 	var chip_scan := 0
@@ -2541,6 +2598,216 @@ func _shots_fit(w: Control) -> bool:
 		ok = ok and nk.y - ch.y > 30.0
 		st._zoom_to(1.0, st.size * 0.5)
 		await _wait(0.7)
+	return ok
+
+
+## 특수 캐릭터 101~105 (2026-12-12): 수컷 표기, 요정 비행·확대, 로봇 나사·폭발(패널티 없음), 샴쌍둥이 발찌·목걸이, 수염 링
+func _shots_special(w: Control) -> bool:
+	var st: Control = w.stage
+	var ok := true
+	var p: Dictionary
+	var stage8 := 8
+	w.running = true
+	# 101: 차트 성별 칸 "수컷", 18세
+	var t101 := CharLib.tag_of("101")
+	p = PatientGen.make(6101, 31, stage8, false, t101)
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39a_101_chart")
+	if DB.sex_label(p) != "수컷" or int(p["age"]) != 18:
+		print("101번 성별·나이 표기 오류 ", DB.sex_label(p), " ", p["age"])
+		ok = false
+	for line in p["history"]:
+		if str(line).begins_with("-") or "-1년" in str(line):
+			print("101번 과거력 연도 오류 ", line)
+			ok = false
+	# 102 요정: 날아 들어옴 → 제자리 비행 → 확대해서 물건 떼기 → 뒷모습(날개가 몸 위로) → 촬영
+	var t102 := CharLib.tag_of("102")
+	p = _shot_patient(6102, 31, [["necklace", "neck"], ["watch", "wrist_l"], ["anklet", "ankle_l"], ["earring_heart", "ear_r"], ["hairclaw", "hair_back"]], "knee", t102)
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	st.walk_in(func(): pass)
+	await _wait(0.62)
+	await _snap("39b_fairy_fly_in")
+	await _wait(1.2)
+	await _snap("39c_fairy_hover")
+	if not st.fairy or st.wing.size() != 2 or int(p["height"]) > 40:
+		print("요정 설정 오류 ", st.fairy, " ", st.wing.size(), " ", p["height"])
+		ok = false
+	st._zoom_to(3.0, st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest")))
+	await _wait(0.9)
+	await _snap("39d_fairy_zoom_a")
+	var wf: int = st.wing_frame
+	var guard := 0
+	while st.wing_frame == wf and guard < 30:
+		guard += 1
+		await _wait(0.02)
+	await _snap("39d_fairy_zoom_b")
+	var fr: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "watch", "wrist_l")["front"], "front")
+	await _tap(st.position + fr.get_center())
+	await _wait(0.3)
+	if not p["items"][1]["removed"]:
+		print("요정: 확대해서 누른 시계가 안 빠짐")
+		ok = false
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	await _snap("39e_fairy_gown_zoom")
+	st.yaw = PI
+	st.yaw_target = PI
+	await _wait(0.4)
+	await _snap("39f_fairy_back_zoom")
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	st._zoom_to(1.0, st.size * 0.5)
+	for it in p["items"]:
+		it["removed"] = true
+	st._compose()
+	await _wait(0.6)
+	await _scan_shots(w, "39g_fairy_scan", [0.5, 1.4, 2.6])
+	await _wait(0.4)
+	# 103 로봇: 차트 "로봇", 환복 뒤 누르면 나사만(패널티 없음), 촬영하면 폭발하지만 징계 없이 근무 계속
+	var t103 := CharLib.tag_of("103")
+	p = PatientGen.make(6103, 31, stage8, false, t103)
+	w.p = p
+	w.busy = false
+	w.running = true
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39h_robot_street")
+	if not p.get("robot", false) or not p["refer"] or not p["items"].is_empty() or DB.sex_label(p) != "로봇":
+		print("로봇 설정 오류")
+		ok = false
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	var pen0: int = int(Game.s["penalties"])
+	var disc0: int = int(Game.s["discipline"])
+	var total0: int = int(Game.s["total"])
+	var body_c: Vector2 = st.position + st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest"))
+	for i in 7:
+		await _tap(body_c + Vector2((i % 3 - 1) * 26.0, (i % 4) * 34.0 - 30.0))
+		await _wait(0.12)
+	await _snap("39i_robot_bits")
+	if st.bits.is_empty() or int(Game.s["penalties"]) != pen0 or int(Game.s["total"]) != total0 or int(p.get("touches", 0)) != 0:
+		print("로봇: 나사가 안 나오거나 패널티가 붙음 ", st.bits.size(), " ", Game.s["penalties"], " ", p.get("touches", 0))
+		ok = false
+	await _wait(1.2)
+	await _scan_shots(w, "39j_robot_boom", [1.0, 2.0, 2.3, 2.7, 3.4])
+	await _wait(1.2)
+	if int(Game.s["penalties"]) != pen0 or int(Game.s["discipline"]) != disc0 or int(Game.s["total"]) != total0 or not w.running:
+		print("로봇 폭발 뒤 패널티·징계·중단 ", Game.s["penalties"], " ", Game.s["discipline"], " ", Game.s["total"], " ", w.running)
+		ok = false
+	# 로봇은 이관이 정답 (수당을 받음)
+	var rp := PatientGen.make(6104, 31, stage8, false, t103)
+	var rr: Dictionary = Game.finish_patient("refer_ok" if rp["refer"] else "unneeded", rp)
+	if int(rr["delta"]) <= 0:
+		print("로봇 이관이 정답이 아님")
+		ok = false
+	# 104 샴쌍둥이: 두 목에 목걸이, 네 발목에 발찌
+	var t104 := CharLib.tag_of("104")
+	p = _shot_patient(6105, 31, [["necklace", "neck"], ["cross", "neck_b"], ["anklet", "ankle_r"], ["anklet", "ankle_l"],
+		["anklet_charm", "ankle_r_b"], ["anklet_double", "ankle_l_b"], ["glasses_round", "face_b"], ["watch", "wrist_r"]], "knee", t104)
+	p["changed"] = true
+	w.p = p
+	w.busy = false
+	w.running = true
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39k_twins_gown")
+	if p["items"].size() != 8:
+		print("샴쌍둥이: 물건이 다 안 붙음 ", p["items"].size(), "/8")
+		ok = false
+	st._zoom_to(2.0, (st.px_to_screen("front", CharLib.landmark(st.cs, "front", "ankle_l")) + st.px_to_screen("front", CharLib.landmark(st.cs, "front", "ankle_r_b"))) * 0.5)
+	await _wait(0.9)
+	await _snap("39l_twins_anklets")
+	for idx in [3, 5]:
+		var it: Dictionary = p["items"][idx] if idx < p["items"].size() else {}
+		if it.is_empty():
+			continue
+		var tr: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, str(it["id"]), str(it["anchor"]))["front"], "front")
+		await _tap(st.position + tr.get_center())
+		await _wait(0.3)
+		if not it["removed"]:
+			print("샴쌍둥이: 발찌가 안 빠짐 ", it["anchor"])
+			ok = false
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.6)
+	# 저절로 뽑힌 쌍둥이 200명: 발찌·목걸이가 여러 개인 방문이 꽤 있어야 함
+	var multi_ank := 0
+	var multi_neck := 0
+	var max_items := 0
+	for i in 200:
+		var tp := PatientGen.make(61000 + i, 31, stage8, false, t104)
+		var na := 0
+		var nn := 0
+		for it in tp["items"]:
+			if str(it["id"]).begins_with("anklet"):
+				na += 1
+			if str(it["anchor"]).begins_with("neck"):
+				nn += 1
+		max_items = maxi(max_items, tp["items"].size())
+		if na >= 2:
+			multi_ank += 1
+		if nn >= 2:
+			multi_neck += 1
+	print("샴쌍둥이 200명: 발찌 2개 이상 %d, 목걸이 2개 %d, 가장 많은 물건 %d" % [multi_ank, multi_neck, max_items])
+	if multi_ank < 20 or multi_neck < 10:
+		ok = false
+	# 105: 수염 링·헤어 커프 (앞·뒤), 눌러서 뗌
+	var t105 := CharLib.tag_of("105")
+	var hp := {}
+	for i in 60:
+		var cand := PatientGen.make(62000 + i, 31, stage8, false, t105)
+		var nb := 0
+		var nl_back := 0
+		for it in cand["items"]:
+			if str(it["id"]) == "beardring":
+				nb += 1
+			if str(it["id"]) == "haircuff" and not CharLib.acc(CharLib.get_set(t105), "haircuff", str(it["anchor"])).has("front"):
+				nl_back += 1
+		if nb >= 1 and nl_back >= 1 and not cand.get("clean", false):
+			hp = cand
+			break
+	if hp.is_empty():
+		print("105번: 수염 링과 뒷머리 커프가 함께 나온 방문이 없음")
+		return false
+	p = hp
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39m_hair_street")
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	await _snap("39n_hair_gown")
+	for it in p["items"]:
+		if str(it["id"]) != "beardring":
+			continue
+		var br: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "beardring", str(it["anchor"]))["front"], "front")
+		st._zoom_to(3.0, br.get_center())
+		await _wait(0.9)
+		await _snap("39o_hair_ring_zoom")
+		br = st._item_screen_rect(CharLib.acc(st.cs, "beardring", str(it["anchor"]))["front"], "front")
+		await _tap(st.position + br.get_center())
+		await _wait(0.3)
+		if not it["removed"]:
+			print("105번: 수염 링이 안 빠짐")
+			ok = false
+		break
+	st._zoom_to(1.0, st.size * 0.5)
+	st.yaw = PI
+	st.yaw_target = PI
+	await _wait(0.7)
+	await _snap("39p_hair_back")
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	await _wait(0.3)
 	return ok
 
 

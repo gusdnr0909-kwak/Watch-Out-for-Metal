@@ -97,6 +97,20 @@ var walk_done: Callable = Callable()
 var bob := 0.0
 var wiggle_t := 0.0
 var flyers: Array = []          # 떼어낸 액세서리가 커지며 사라지는 연출
+## 특수 캐릭터 (2026-12-12 사용자)
+const FAIRY_LIFT := 100.0       # 요정(102번)이 떠 있는 높이 (cm). 키가 30cm 라 확대해야 물건이 보임
+const WING_Z := 0.7             # 날개 판: 등 바로 뒤 (앞에서는 몸에 가리고, 뒤에서는 몸 위로)
+var fairy := false
+var robot := false
+var lift := 0.0                 # 지금 떠 있는 높이 (촬영 때는 베드로 내려앉음)
+var wing: Array = []            # 날개 판 [앞에서 보이는 면, 뒤에서 보이는 면]
+var wing_mat: Array = []
+var wing_tex: Array = []        # 날갯짓 두 장 [A 올림, B 내림]
+var wing_frame := -1
+var flap_i := 0
+var bits: Array = []            # 로봇(103번)을 누르면 튀어나오는 나사 조각
+var bits_layer: Control
+static var _bit_tex: Array = []
 var scan: Node = null
 
 static var _core_cache := {}    # 윤곽선 계산은 캐릭터·옷·방향마다 한 번만
@@ -148,6 +162,12 @@ func _ready() -> void:
 	UI.full(overlay)
 	overlay.draw.connect(_draw_overlay)
 	add_child(overlay)
+	bits_layer = Control.new()
+	bits_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bits_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST      # 도트 조각은 또렷하게
+	UI.full(bits_layer)
+	bits_layer.draw.connect(_draw_bits)
+	add_child(bits_layer)
 	bubble = PanelContainer.new()
 	bubble.add_theme_stylebox_override("panel", UI.box(Color.WHITE, UI.INK, 2, 2))
 	bubble_label = UI.label(bubble, "", 18)
@@ -194,6 +214,10 @@ func set_patient(patient: Dictionary) -> void:
 		org[v] = Vector2(float(l["cx"][0]), float(l["foot_bottom"][1]))
 	# 지팡이 없는 세트는 같은 틀로 잘려 있어서, 자리·크기는 기본 세트 것을 그대로 씀 (바꿔 끼워도 안 움직임)
 	cs = CharLib.set_for(p)
+	var sp := DB.special(str(p.get("char", "")))
+	fairy = sp.get("fairy", false) and cs.get("wings", []).size() >= 2
+	robot = p.get("robot", false)
+	lift = FAIRY_LIFT if fairy else 0.0
 	view_cm = max(VIEW_CM_MIN, height_cm + 24.0)
 	view_override = 0.0
 	yaw = 0.0
@@ -225,6 +249,16 @@ func clear() -> void:
 	shown = false
 	lens_on = false
 	flyers.clear()
+	bits.clear()
+	if bits_layer:
+		bits_layer.queue_redraw()
+	fairy = false
+	robot = false
+	lift = 0.0
+	wing.clear()
+	wing_mat.clear()
+	wing_tex.clear()
+	wing_frame = -1
 	if scan:
 		scan.reset()
 	for c in pivot.get_children():
@@ -239,6 +273,7 @@ func clear() -> void:
 	if bubble:
 		bubble.visible = false
 	rig.position = Vector3.ZERO
+	pivot.position = Vector3.ZERO
 	pivot.rotation = Vector3.ZERO
 	pivot.scale = Vector3.ONE
 	queue_redraw()
@@ -319,6 +354,61 @@ func _build_board() -> void:
 	var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
 	mat_front.set_shader_parameter("mouth", Vector4(lip.x / img_size.x, lip.y / img_size.y, mw * 1.7 / img_size.x, mw * 1.1 / img_size.y))
 	_swap_cores()
+	if fairy:
+		_build_wings()
+		pivot.position = Vector3(0, lift, 0)
+
+
+## 요정 날개 (102번): 몸 그림과 같은 틀로 잘린 두 장(A 올림, B 내림)을 등 뒤 판 하나에 번갈아 그림.
+## 판이 등 바로 뒤에 있어서 앞에서 보면 몸에 가리고, 돌려서 뒤에서 보면 몸 위로 겹침.
+func _build_wings() -> void:
+	for f in cs.get("wings", []):
+		var im: Image = CharLib.image(str(cs["dir"]) + str(f)).duplicate()
+		im.generate_mipmaps()
+		wing_tex.append(ImageTexture.create_from_image(im))
+	var z := -THICK * 0.5 - WING_Z
+	for spec in [["front", 1.0], ["back", -1.0]]:
+		var m := BoardShaders.material(BoardShaders.FACE)
+		m.set_shader_parameter("tex", wing_tex[0])
+		m.set_shader_parameter("mono", 0.0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = _quad(str(spec[0]), z, float(spec[1]))
+		mi.material_override = m
+		pivot.add_child(mi)
+		wing.append(mi)
+		wing_mat.append(m)
+	wing_frame = 0
+
+
+## 날갯짓 한 장 바꾸기 + 떠 있는 움직임. 걸어 들어오는 대신 날아 들어옴 (기울어진 채 한 번 출렁).
+func _tick_fairy(delta: float) -> void:
+	var flying := walk_dir != 0.0
+	var beat := t * (13.0 if flying else 9.0)          # 초당 날갯짓 횟수 (빠를수록 급하게 나는 느낌)
+	var fr := 0 if fmod(beat, 1.0) < 0.5 else 1
+	if scan.active:
+		fr = 1                                           # 베드에 누우면 날개를 내려 접음
+	if fr != wing_frame and wing_tex.size() >= 2:
+		wing_frame = fr
+		for m in wing_mat:
+			m.set_shader_parameter("tex", wing_tex[fr])
+		if flying and fr == 0 and not scan.active:
+			flap_i += 1
+			if flap_i % 2 == 0:
+				Sfx.play("tick", 2.6, -21.0)
+	lift = lerp(lift, 0.0 if scan.active else FAIRY_LIFT, min(1.0, delta * 7.0))
+	var hx := 0.0
+	var hy := 0.0
+	var lean := 0.0
+	if not scan.active:
+		# 제자리 비행: 느린 흔들림 두 겹 + 날갯짓마다 아주 살짝 들썩
+		hx = sin(t * 1.3) * 0.8 + sin(t * 2.7 + 1.0) * 0.3
+		hy = sin(t * 2.2) * 1.0 + (0.2 if wing_frame == 1 else -0.2)
+		if flying:
+			var k := clampf(abs(walk), 0.0, 1.0)
+			hy += sin(k * PI) * 15.0 - k * 9.0
+			lean = -signf(walk_dir) * 0.24 * clampf(k * 3.0, 0.0, 1.0)
+	pivot.position = Vector3(hx, lift + hy, 0)
+	pivot.rotation.z = lerp_angle(pivot.rotation.z, lean, min(1.0, delta * 10.0))
 
 
 ## 판의 속과 옆면은 지금 입은 옷의 윤곽을 따릅니다 (옷이 바뀌면 다시 만듦)
@@ -528,13 +618,13 @@ func _apply_camera() -> void:
 
 func _world_to_screen(w: Vector2) -> Vector2:
 	var ppc := _px_per_cm()
-	return size * 0.5 + Vector2(w.x - center.x + rig.position.x, -(w.y - center.y + rig.position.y)) * ppc
+	return size * 0.5 + Vector2(w.x - center.x + rig.position.x + pivot.position.x, -(w.y - center.y + rig.position.y + pivot.position.y)) * ppc
 
 
 func _screen_to_world(s: Vector2) -> Vector2:
 	var ppc := _px_per_cm()
 	var d := (s - size * 0.5) / ppc
-	return Vector2(center.x + d.x - rig.position.x, center.y - d.y - rig.position.y)
+	return Vector2(center.x + d.x - rig.position.x - pivot.position.x, center.y - d.y - rig.position.y - pivot.position.y)
 
 
 func _clamp_center(c: Vector2, z: float) -> Vector2:
@@ -543,7 +633,7 @@ func _clamp_center(c: Vector2, z: float) -> Vector2:
 	var home := _home()
 	var half_w: float = img_size.x * k_cm * 0.5
 	var lo_y: float = min(home.y, vh * 0.5 - 9.0)
-	var hi_y: float = max(home.y, height_cm + 12.0 - vh * 0.5)
+	var hi_y: float = max(home.y, height_cm + lift + 12.0 - vh * 0.5)
 	var ex: float = max(0.0, half_w + 6.0 - vw * 0.5)
 	return Vector2(clamp(c.x, -ex, ex), clamp(c.y, min(lo_y, hi_y), max(lo_y, hi_y)))
 
@@ -559,8 +649,9 @@ func _draw() -> void:
 		return
 	var ppc := _px_per_cm()
 	# 키 재는 눈금 (10cm 마다)
-	var foot := _world_to_screen(Vector2(0, 0))
-	var rx: float = size.x * 0.5 - (center.x * ppc) - (img_size.x * k_cm * 0.5 + 10.0) * ppc
+	var foot := _world_to_screen(Vector2(0, -pivot.position.y))      # 떠 있어도(요정) 눈금·그림자는 바닥에
+	# 눈금 자리: 그림 왼쪽 바깥. 아주 작은 환자(요정)라도 보통 환자 때 자리에서 너무 안쪽으로 들어오지 않게
+	var rx: float = size.x * 0.5 - (center.x * ppc) - (max(img_size.x * k_cm * 0.5, 34.0 if fairy else 0.0) + 10.0) * ppc
 	draw_rect(Rect2(rx - 6, foot.y - 200 * ppc, 12, 200 * ppc), Color("#eef3f4"))
 	for i in 21:
 		var yy := foot.y - i * 10 * ppc
@@ -569,7 +660,7 @@ func _draw() -> void:
 	# 바닥 그림자
 	var w: float = img_size.x * k_cm * ppc * 0.36 * max(0.25, abs(cos(yaw)))
 	draw_set_transform(Vector2(foot.x, foot.y - 2.0), 0, Vector2(1, 0.16))
-	draw_circle(Vector2.ZERO, w, Color(0.42, 0.5, 0.53, 0.35))
+	draw_circle(Vector2.ZERO, w, Color(0.42, 0.5, 0.53, 0.22 if fairy else 0.35))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -785,6 +876,12 @@ func _click(at: Vector2) -> void:
 			pending_click = 0.0
 			pending_pos = at
 		return
+	if robot and p.get("changed", false):
+		# 로봇(103번): 환복한 뒤에는 어디를 눌러도 나사 같은 조각만 끝없이 튀어나옴 (2026-12-12 사용자). 잘못된 터치로 안 침
+		if _opaque(facing + "_show", px) and Time.get_ticks_msec() - last_change_ms >= 450:
+			pop_bits(at)
+			touched.emit("bits", -1)
+		return
 	var in_lens := _in_lens(at)
 	var key := facing + ("_lens" if in_lens else "_show")
 	# 환복 더블클릭의 두 번째 터치는 물건 판정보다 먼저 (2026-12-10 테스터: 환복 터치가 잘 안 먹음).
@@ -795,6 +892,9 @@ func _click(at: Vector2) -> void:
 		return
 	# 액세서리가 먼저: 보이지 않는 판정 테두리(마우스는 얇게, 터치는 넉넉하게) 안이면 액세서리
 	var tol_screen := TOL_TOUCH if _is_touch() else TOL_MOUSE
+	if fairy:
+		# 요정(102번): 판정 테두리도 몸 크기만큼 줄어듦 → 확대하지 않으면 깨알 같은 물건을 정확히 눌러야 함 (2026-12-12 사용자: 꼭 확대해서 작업하게)
+		tol_screen *= clampf(height_cm * _px_per_cm() / 320.0, 0.2, 1.0)      # 끝까지 확대하면 보통 환자와 같은 너그러움
 	var tol_px: float = tol_screen / (_px_per_cm() * k_cm)
 	var best := -1
 	var best_d := INF
@@ -956,7 +1056,7 @@ func _process(delta: float) -> void:
 			if anchor_on:
 				var ppc := size.y / (view_cm / zoom)
 				var d := (anchor_s - size * 0.5) / ppc
-				center_target = _clamp_center(Vector2(anchor_w.x - d.x, anchor_w.y + d.y), zoom)
+				center_target = _clamp_center(Vector2(anchor_w.x - d.x, anchor_w.y + d.y + lift), zoom)
 				center = center_target
 		elif anchor_on:
 			anchor_on = false
@@ -973,12 +1073,18 @@ func _process(delta: float) -> void:
 		walk += walk_dir * delta * slow
 		var arrived := (walk_dir > 0 and walk >= walk_target) or (walk_dir < 0 and walk <= walk_target)
 		var stride := t * 10.0
-		bob = abs(sin(stride)) * 3.2
-		rig.rotation.z = sin(stride) * 0.035
-		if int(stride / PI) != step_i:
-			step_i = int(stride / PI)
-			if not scan.active:
-				Sfx.play("steps", 1.0 + randf() * 0.15, -9.0)
+		if fairy:
+			bob = 0.0           # 날아서 들어오고 나감 (_tick_fairy)
+		else:
+			bob = abs(sin(stride)) * 3.2
+			rig.rotation.z = sin(stride) * 0.035
+			if int(stride / PI) != step_i:
+				step_i = int(stride / PI)
+				if not scan.active:
+					if robot:
+						Sfx.play("clink", 0.55 + randf() * 0.1, -13.0)      # 쇠 발소리
+					else:
+						Sfx.play("steps", 1.0 + randf() * 0.15, -9.0)
 		if arrived:
 			walk = walk_target
 			walk_dir = 0.0
@@ -994,6 +1100,8 @@ func _process(delta: float) -> void:
 			jit = 1.2
 		var span := view_cm * size.x / size.y
 		rig.position = Vector3(walk * span, bob + jit, 0)
+	if fairy:
+		_tick_fairy(delta)
 	# 환복 연출
 	_tick_change(delta)
 	_tick_refuse(delta)
@@ -1008,6 +1116,7 @@ func _process(delta: float) -> void:
 	_apply_camera()
 	_update_lens()
 	queue_redraw()
+	_tick_bits(delta)
 	# 떼어낸 액세서리
 	if not flyers.is_empty():
 		for f in flyers:
@@ -1099,6 +1208,43 @@ func _item_screen_rect(a: Dictionary, v: String) -> Rect2:
 	var p0 := px_to_screen(v, pos)
 	var p1 := px_to_screen(v, pos + sz)
 	return Rect2(Vector2(min(p0.x, p1.x), min(p0.y, p1.y)), (p1 - p0).abs())
+
+
+## 로봇 조각: 누른 자리에서 서너 개가 튀어 올라 빙글 돌며 떨어짐. 개수 제한 없이 계속.
+func pop_bits(at: Vector2, n := -1) -> void:
+	if _bit_tex.is_empty():
+		for i in DB.ROBOT_BITS:
+			_bit_tex.append(load("res://assets/fx/robot_bit_%d.png" % i))
+	if n < 0:
+		n = randi_range(3, 5)
+	for i in n:
+		bits.append({"tex": _bit_tex[randi() % _bit_tex.size()], "pos": at + Vector2(randf_range(-5, 5), randf_range(-5, 5)),
+			"vel": Vector2(randf_range(-210, 210), randf_range(-430, -190)), "rot": randf() * TAU, "spin": randf_range(-11.0, 11.0),
+			"t": 0.0, "life": randf_range(0.9, 1.3), "sc": float(randi_range(2, 3))})
+	Sfx.play("clink", randf_range(1.1, 1.7), -9.0)
+	if bits.size() > 260:
+		bits = bits.slice(bits.size() - 260)       # 아무리 눌러도 느려지지 않게 오래된 것부터 지움
+
+
+func _tick_bits(delta: float) -> void:
+	if bits.is_empty():
+		return
+	for b in bits:
+		b["t"] += delta
+		b["vel"].y += 980.0 * delta
+		b["pos"] += b["vel"] * delta
+		b["rot"] += b["spin"] * delta
+	bits = bits.filter(func(b): return b["t"] < b["life"] and b["pos"].y < size.y + 40.0)
+	bits_layer.queue_redraw()
+
+
+func _draw_bits() -> void:
+	for b in bits:
+		var tx: Texture2D = b["tex"]
+		var a: float = 1.0 - smoothstep(0.7, 1.0, b["t"] / b["life"])
+		bits_layer.draw_set_transform(b["pos"], b["rot"], Vector2.ONE * float(b["sc"]))
+		bits_layer.draw_texture(tx, -tx.get_size() * 0.5, Color(1, 1, 1, a))
+	bits_layer.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_overlay() -> void:

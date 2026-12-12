@@ -264,6 +264,7 @@ func _set_clip(on: bool) -> void:
 			all.append(core.get_meta("core_mat"))
 			all.append(core.get_meta("wall_mat"))
 	all.append(bed_top.material_override)
+	all.append_array(st.wing_mat)       # 요정 날개도 보어 안에서는 가려짐
 	for k in fmat:
 		if str(k).begins_with("s_"):
 			all.append(fmat[k])
@@ -278,7 +279,7 @@ func _should_trigger(k: float) -> bool:
 	var h: Dictionary = judge["hits"][0]
 	if h["destroy"] == "medical":
 		return k >= 1.0
-	var y: float = st.height_cm * (0.72 if h["destroy"] == "whole" else CharLib.anchor_height(st.cs, str(h["anchor"])))
+	var y: float = st.height_cm * (0.72 if h["destroy"] in ["whole", "robot"] else CharLib.anchor_height(st.cs, str(h["anchor"])))
 	# 그 부위가 보어 입구에 다다르면 (끝까지 못 미치는 부위는 다 들어간 뒤에)
 	return y + slide >= arc_top - 62.0 or k >= 1.0
 
@@ -313,7 +314,7 @@ func _trigger() -> void:
 	var hits: Array = judge["hits"]
 	_to_fragments()
 	var first: Dictionary = hits[0]
-	if first["destroy"] != "whole" and first["destroy"] != "medical":
+	if not first["destroy"] in ["whole", "medical", "robot"]:
 		# 그 부위가 잘 보이게 다가감
 		var lp := _anchor_local(str(first["anchor"]))
 		if st.facing == "back":
@@ -349,6 +350,25 @@ func _destroy(h: Dictionary) -> void:
 		Sfx.play("clink", 0.7)
 		_flash(Vector2(0, st.height_cm * 0.6), 60.0, Color(1, 1, 1))
 		return
+	if kind == "robot":
+		# 로봇(103번): 통째로 터지며 나사·톱니가 쏟아짐. 패널티는 없음 (work_screen._on_scan_done)
+		var rc := Vector2(0, st.height_cm * 0.55)
+		_break(rc, 1.0e6, "blast", 1.5)
+		Sfx.play("boom")
+		Sfx.play("clink", 0.6)
+		_flash(rc, 85.0, Color(1.0, 0.72, 0.3))
+		_flash(rc, 40.0, Color(1, 1, 1))
+		_smoke(rc, 12)
+		st.pop_bits(st._world_to_screen(rc), 16)
+		for i in 3:
+			_at(0.16 + i * 0.17, func():
+				var at := rc + Vector2(randf_range(-28, 28), randf_range(-45, 45))
+				Sfx.play("boom", randf_range(1.2, 1.7), -5.0)
+				_flash(at, 30.0, Color(1.0, 0.6, 0.25))
+				_smoke(at, 4)
+				shake = max(shake, 0.6)
+				st.pop_bits(st._world_to_screen(at), 9))
+		return
 	if kind == "medical":
 		for k in fmat:
 			(fmat[k] as ShaderMaterial).set_shader_parameter("pale", 0.75)
@@ -356,21 +376,22 @@ func _destroy(h: Dictionary) -> void:
 		shake = 0.4
 		return
 	var c := _anchor_local(str(h["anchor"]))
+	var ks := k_scale
 	match kind:
 		"projectile":
-			_break(c, 12.5, "magnet", 1.0)
+			_break(c, 12.5 * ks, "magnet", 1.0)
 			Sfx.play("clink", 0.8)
 			Sfx.play("boom", 1.6, -6.0)
-			_flash(c, 16.0, Color(1, 1, 1))
+			_flash(c, 16.0 * maxf(ks, 0.5), Color(1, 1, 1))
 		"explode":
-			_break(c, 17.0, "blast", 1.5)
+			_break(c, 17.0 * ks, "blast", 1.5)
 			Sfx.play("boom")
-			_flash(c, 34.0, Color(1.0, 0.82, 0.45))
+			_flash(c, 34.0 * maxf(ks, 0.5), Color(1.0, 0.82, 0.45))
 			_smoke(c, 5)
 		"burn":
-			_scorch(c, 13.0)
+			_scorch(c, 13.0 * ks)
 			Sfx.play("sizzle")
-			_flash(c, 14.0, Color(1.0, 0.6, 0.3))
+			_flash(c, 14.0 * maxf(ks, 0.5), Color(1.0, 0.6, 0.3))
 			_smoke(c, 7)
 
 
@@ -425,14 +446,16 @@ func _build_fragments() -> void:
 	var focus: Array = []
 	for i in min(hits.size(), 4):
 		var h: Dictionary = hits[i]
-		if h["destroy"] == "whole":
+		if h["destroy"] in ["whole", "robot"]:
 			whole = true
 		elif h["destroy"] != "medical":
 			focus.append(_anchor_local(str(h["anchor"])))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(st.p.get("seed", 1)) + 77
 	var seeds: Array[Vector2] = []
-	var step := 10.0 if whole else 17.0
+	# 아주 작은 환자(요정, 30cm)는 조각도 작게
+	k_scale = 1.0 if st.height_cm >= 80.0 else clampf(st.height_cm / 150.0, 0.2, 1.0)
+	var step := (10.0 if whole else 17.0) * k_scale
 	var y := rect.position.y + step * 0.5
 	var row := 0
 	while y < rect.end.y:
@@ -444,10 +467,10 @@ func _build_fragments() -> void:
 		row += 1
 	for c in focus:
 		# 맞는 곳 둘레는 잘게 깨짐
-		seeds = seeds.filter(func(s): return (s as Vector2).distance_to(c) > 12.0)
+		seeds = seeds.filter(func(s): return (s as Vector2).distance_to(c) > 12.0 * k_scale)
 		for i in 16:
 			var ang := rng.randf() * TAU
-			var rr := sqrt(rng.randf()) * 15.0
+			var rr := sqrt(rng.randf()) * 15.0 * k_scale
 			seeds.append(c + Vector2(cos(ang), sin(ang)) * rr)
 	var sil: Image = st._silhouette(v, st.outfit())
 	_materials()
@@ -631,6 +654,9 @@ func _to_fragments() -> void:
 	st.core_back.visible = false
 	st.core_front = null
 	st.core_back = null
+	for w in st.wing:
+		if is_instance_valid(w):
+			w.visible = false        # 요정 날개는 몸이 부서질 때 함께 사라짐
 	_set_clip(true)
 	for k in ["s_front", "s_back", "s_burn_front", "s_burn_back"]:
 		(fmat[k] as ShaderMaterial).set_shader_parameter("clip_on", true)

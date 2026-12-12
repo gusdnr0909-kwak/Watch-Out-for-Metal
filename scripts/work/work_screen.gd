@@ -291,7 +291,8 @@ func _next() -> void:
 	if junk_on:
 		board.set_scan_enabled(false)   # 전화가 울리는 동안은 촬영 잠김
 	busy = true
-	Sfx.play("steps")
+	if not stage.fairy:
+		Sfx.play("steps")       # 요정(102번)은 날아 들어와서 발소리가 없음
 	stage.walk_in(func():
 		busy = false
 		Sfx.voice(float(p.get("voice", 1.0)), 5)
@@ -446,6 +447,10 @@ func _on_touched(kind: String, index: int) -> void:
 				stage.say(DB.line_for("wrong", p), 1.6)
 				toast("%s  잘못된 터치" % Game.won(int(r["delta"])), UI.RED, 1.8)
 				_refresh_hud()
+		"bits":
+			# 로봇(103번): 환복 뒤에는 어디를 눌러도 나사만 (패널티 없음, 무대가 조각을 그림)
+			if randf() < 0.3:
+				stage.say(DB.ROBOT_TOUCH_LINES[randi() % DB.ROBOT_TOUCH_LINES.size()], 1.4)
 		"weird":
 			Sfx.play("glitch")
 			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 2.4)
@@ -672,8 +677,12 @@ func _on_scan_done(judge: Dictionary) -> void:
 		kind = "skip_check"
 	if p.get("weird", false):
 		kind = "weird"
+	if judge.get("robot", false):
+		kind = "robot_boom"     # 로봇 폭발: 패널티·징계 없음, 게임도 계속 (2026-12-12 사용자)
 	var r: Dictionary = Game.finish_patient(kind, p)
-	if kind == "destroyed":
+	if kind == "robot_boom":
+		toast("로봇 폭발 · 패널티 없음", UI.MUTED, 2.6)
+	elif kind == "destroyed":
 		var what := "신체 파괴"
 		if not judge["hits"].is_empty() and judge["hits"][0]["destroy"] == "whole":
 			what = "일상복 그대로 촬영 · 전신 파괴"

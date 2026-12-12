@@ -34,14 +34,71 @@ static func workdays_until(day: int) -> int:
 const STAGE_DAYS := [1, 3, 5, 9, 11, 15, 17, 22, 25]  # 근무일 D1·D3·D5·D7·D9·D11·D13·D16·D19 (2026-12-11 사용자: 19일 안에 전 기믹)
 
 
-## 등장 캐릭터 (2026-12-10 사용자): 출근 모드는 날이 갈수록 얼굴이 늘어남. 방사선사 모드는 전부(99명 + 2026-12-12 추가된 101번 = 100명).
+## 등장 캐릭터 (2026-12-10 사용자): 출근 모드는 날이 갈수록 얼굴이 늘어남. 방사선사 모드는 전부(일반 99명 + 특수 101~105번).
+## 특수 캐릭터는 덱 한 바퀴마다 SPECIAL_RATE 확률로만 섞임 (아래 SPECIAL_CAST).
 ## 순서는 CAST_ORDER 앞에서부터 (성별·나이대가 고르게 섞이도록 Claude 가 정한 순서, 사용자 확인 전).
 ## 2026-12-11 사용자 확정: 근무일(D, 주말 제외) 기준으로 매일 늘어남. D1 15명 → D19 85명 전원, D20~D23 은 85명.
 ## 주마다 하루 증가 +3 / +4 / +5 / +4·3·3·3
 const CAST_BY_WORKDAY := [15, 18, 21, 24, 27, 31, 35, 39, 43, 47, 52, 57, 62, 67, 72, 76, 79, 82, 85, 85, 85, 85, 85]
 ## 캐릭터 번호 순서. 86번째부터(마지막 14명)는 방사선사 모드에서만 나옴 — 이 14명은 사용자가 지정(2026-12-10).
 ## 앞 85명 순서는 Claude 가 성별·나이대를 고르게 섞은 것. 100번(이상한 캐릭터)은 따로.
-const CAST_ORDER := ["01", "02", "05", "14", "32", "80", "85", "88", "78", "47", "20", "53", "34", "48", "27", "57", "58", "68", "87", "73", "25", "77", "91", "26", "99", "30", "31", "74", "06", "95", "33", "41", "69", "22", "44", "72", "19", "98", "51", "04", "13", "15", "16", "50", "56", "89", "96", "70", "08", "39", "52", "71", "83", "18", "21", "43", "10", "36", "12", "59", "67", "76", "40", "75", "23", "03", "54", "11", "38", "07", "09", "45", "46", "35", "65", "29", "79", "42", "84", "17", "24", "55", "93", "60", "28", "61", "62", "63", "64", "37", "49", "66", "81", "82", "86", "90", "92", "94", "97", "101"]
+const CAST_ORDER := ["01", "02", "05", "14", "32", "80", "85", "88", "78", "47", "20", "53", "34", "48", "27", "57", "58", "68", "87", "73", "25", "77", "91", "26", "99", "30", "31", "74", "06", "95", "33", "41", "69", "22", "44", "72", "19", "98", "51", "04", "13", "15", "16", "50", "56", "89", "96", "70", "08", "39", "52", "71", "83", "18", "21", "43", "10", "36", "12", "59", "67", "76", "40", "75", "23", "03", "54", "11", "38", "07", "09", "45", "46", "35", "65", "29", "79", "42", "84", "17", "24", "55", "93", "60", "28", "61", "62", "63", "64", "37", "49", "66", "81", "82", "86", "90", "92", "94", "97", "101", "102", "103", "104", "105"]
+
+
+## ---------------------------------------------------------------- 특수 캐릭터 (2026-12-12 사용자)
+## "101번부터 생산되는 캐릭터들은 방사선사 모드에서만 나오되, 확률을 다른 캐릭터들보다 더 적게" → 사용자 선택 "3분의 1".
+## 일반 캐릭터는 덱 한 바퀴(약 100명)에 꼭 1번, 특수 캐릭터는 한 바퀴마다 3분의 1 확률로 1번 (각자 환자 약 300명에 1번).
+const SPECIAL_CAST := ["101", "102", "103", "104", "105"]
+const SPECIAL_RATE := 1.0 / 3.0
+## 기믹 표. sex_label = 차트 성별 칸 글자 ("101번 수인은 남성이 아니라 수컷이야")
+##  fairy = 아주 작고(차트 키 30cm 안팎) 날개로 떠 있음 / robot = 치울 물건 없음·촬영 불가·누르면 나사가 튀어나옴
+##  twin = 샴쌍둥이(둘째 몸의 자리는 이름 뒤에 _b): 발찌·목걸이가 여러 개 / hair = 긴 수염·머리카락에 금속 링이 숨어 있음
+const SPECIAL := {
+	"101": {"sex_label": "수컷"},
+	"102": {"fairy": true},
+	"103": {"robot": true, "sex_label": "로봇"},
+	"104": {"twin": true},
+	"105": {"hair": true},
+}
+
+
+static func special(char_tag: String) -> Dictionary:
+	return SPECIAL.get(char_tag.get_slice("_", 0), {})
+
+
+static func is_special(char_tag: String) -> bool:
+	return char_tag.get_slice("_", 0) in SPECIAL_CAST
+
+
+## 차트 성별 칸
+static func sex_label(p: Dictionary) -> String:
+	var sp := special(str(p.get("char", "")))
+	if sp.has("sex_label"):
+		return str(sp["sex_label"])
+	return "여" if p.get("sex", "F") == "F" else "남"
+
+
+## 103번 로봇 (2026-12-12 사용자): 환복해도 촬영 불가(온몸이 금속) → 진료과로 이관이 정답. 촬영하면 폭발하지만 패널티·징계 없음, 게임도 안 멈춤.
+## 환복한 뒤에는 어디를 눌러도 나사 같은 조각만 끝없이 튀어나옴 (잘못된 터치로 안 침). 문장·조각 종류는 Claude.
+const ROBOT_WHY := "온몸이 금속 (로봇)"
+const ROBOT_HISTORY := ["%d년 출고 (제조번호 GC-%04d)", "전신 강철 합금 외장", "양팔 스프링 관절 교체 이력", "가슴 냉각 팬 정기 점검",
+	"펌웨어 최신판 설치 완료", "출고 검사서: 자석에 붙는 재질", "리튬 이온 배터리 팩 내장", "머리 안테나 2개 (탈착 불가)"]
+const ROBOT_TOUCH_LINES := ["삐빅. 나사 풀림.", "부품 이탈 감지.", "조립은 다시 해 주세요.", "그건 중요한 나사입니다.", "나사 재고: 충분.",
+	"간지럽습니다. 삐빅.", "분해는 정비소에서.", "보증 기간이 끝나 갑니다.", "나사가 또. 삐빅."]
+const ROBOT_BITS := 6                   # assets/items/robot/bit_0..5.png (tools/make_robot_bits.py)
+
+## 104번 샴쌍둥이: 두 사람 몫이라 물건이 많고, 발찌는 네 발목 어디든·같은 종류도 여러 개, 목걸이는 목마다 (개수는 Claude)
+const TWIN_ITEMS := [4, 8]
+const TWIN_BOOST := ["anklet", "anklet_charm", "anklet_double", "necklace", "cross", "choker"]
+const TWIN_BOOST_N := 4
+
+## 105번: 바닥까지 닿는 수염·머리카락 속 금속 장식 (Claude 가 정한 기믹, 사용자 "알아서 센스있게").
+## 수염 링은 앞에서만, 헤어 커프는 앞·뒤 머리카락 곳곳(뒤쪽 것은 돌려 봐야 보임). 올 때마다 HAIR_ITEMS_N 개.
+const HAIR_ITEMS := {
+	"beard_": {"id": "beardring", "name": "금속 수염 링", "layer": "outer", "destroy": "projectile", "action": "remove"},
+	"lock_": {"id": "haircuff", "name": "금속 헤어 커프", "layer": "outer", "destroy": "projectile", "action": "remove"},
+}
+const HAIR_ITEMS_N := [2, 4]
 
 
 static func cast_size(day: int, radio := false) -> int:
@@ -238,7 +295,7 @@ static func junk_caller() -> Dictionary:
 ## 칩 주변은 영상이 넓게 지워져 판독이 안 됨 → 장비회사 콜: 칩 옆(경추) 검사면 불가(이관), 떨어진 부위면 가능(촬영).
 ## 근거: Saito 2010 J Vet Med Sci(1.5T, 경흉부 칩 주변 척수까지 판독 불가·조직 손상은 미미), Haifley·Hecht 2012 JAVMA(53마리 MRI 뒤 전부 정상 판독).
 const MICROCHIP_CHARS := ["101"]
-const MICROCHIP := {"id": "microchip", "name": "동물등록 마이크로칩", "anchor": "back_upper", "age": [19, 30],
+const MICROCHIP := {"id": "microchip", "name": "동물등록 마이크로칩", "anchor": "back_upper", "age": [0, 2],      # 강아지 때 등록 (101번이 18살로 바뀌며 조정, 2026-12-12)
 	"line": "%d년 동물등록 내장형 마이크로칩 삽입 (어깨뼈 사이)", "model": "FDX-B 134.2kHz"}
 const MICROCHIP_NEAR := ["neck"]        # 칩 바로 옆이라 영상이 지워지는 검사 부위 (경추)
 const MICROCHIP_WHY := "장비회사 확인: 칩 옆 영상 판독 불가"
@@ -713,7 +770,8 @@ static func char_lines(char_tag: String, kind: String) -> Array:
 
 static func line_for(kind: String, p: Dictionary) -> String:
 	var own := char_lines(str(p.get("char", "")), kind)
-	if not own.is_empty() and not p.get("job_gimmick", false) and randf() < CHAR_LINE_CHANCE:
+	# 특수 캐릭터(수인·요정·로봇…)는 공통 대사가 안 어울려서 전용 대사만
+	if not own.is_empty() and not p.get("job_gimmick", false) and (randf() < CHAR_LINE_CHANCE or is_special(str(p.get("char", "")))):
 		return str(own[randi() % own.size()])
 	var t: Dictionary = LINES.get(kind, {})
 	var g := age_group(int(p.get("age", 30)))
@@ -920,7 +978,10 @@ const COMBO_LINES := ["깔끔!", "정확!", "완벽!", "이 맛이지!", "손이
 
 ## 도감
 const DEX_TITLE := "인간 금속 탐지기"       # 환자 전원(100번 이상한 캐릭터 제외) + 금속 전부 모으면 타이틀 화면에 붙는 히든 칭호
-const DEX_EXTRA_ITEMS := [["denture", "틀니"], ["prosthesis", "의수"], ["cane", "지팡이"], ["collar", "금속 버클 목걸이"]]
+const DEX_EXTRA_ITEMS := [["denture", "틀니"], ["prosthesis", "의수"], ["cane", "지팡이"], ["collar", "금속 버클 목걸이"],
+	["beardring", "금속 수염 링"], ["haircuff", "금속 헤어 커프"]]
+## 특수 캐릭터(101번~)와 그들만 가진 물건은 도감에 칸은 있지만 칭호 조건에서는 빠짐 (드물게 나와서, Claude 판단)
+const DEX_BONUS_ITEMS := ["collar", "beardring", "haircuff"]
 
 ## 도감에 모을 금속 목록 [[id, 이름], …]
 static func dex_items() -> Array:
@@ -958,6 +1019,7 @@ const WHY := {
 	"denture": "틀니에는 금속 뼈대나 고리, 자석 부착 장치가 들어가기도 합니다. 영상을 일그러뜨리고 빠질 수도 있어 검사 전에 빼 둡니다.",
 	"prosthesis": "의수·의족에는 금속 뼈대와 모터·배터리가 들어 있습니다. 검사실 밖에서 빼 두고 들어갑니다.",
 	"cane": "일반 지팡이·휠체어·산소통은 MRI 사고에 자주 등장하는 물건입니다. 검사실 안에서는 자석에 끌리지 않는 MR 전용 장비로 바꿉니다.",
+	"robot": "몸 전체가 자석에 끌리는 강철이라 검사실 문턱도 넘으면 안 됩니다. 옷만 갈아입힌다고 달라지지 않으니 진료과로 이관해 다른 검사를 찾습니다.",
 	"microchip": "동물등록 마이크로칩은 배터리 없는 작은 수동 RFID 칩입니다. MRI를 찍어도 번호는 그대로 읽히고 조직 손상도 거의 없다고 보고됐지만, 칩 주변은 영상이 넓게 지워져 바로 옆 부위(경추 등)는 판독할 수 없습니다. 조건을 확인하고, 칩 옆 부위 검사라면 진료과와 다른 방법을 상의합니다.",
 	"collar": "가죽이나 천으로 된 물건도 버클·고리·징은 대부분 강철입니다. 벨트, 시곗줄, 목걸이 잠금쇠처럼 뒤쪽이나 안쪽에 숨은 금속 부속까지 돌려 보며 확인합니다.",
 	"gown": "일상복에는 지퍼·단추·와이어와 주머니 속 물건이 숨어 있고, 금속 섬유가 든 기능성 옷은 화상을 일으킨 적이 있습니다. 그래서 주머니 없는 검사복으로 갈아입힙니다.",
@@ -986,6 +1048,7 @@ const WHY_BY_NAME := {
 	"임신": "pregnant", "임신 가능성 모름": "preg_unknown", "심한 폐소공포": "claustro", "장비회사 확인 누락": "skip_check",
 	"불필요 이관": "unneeded", "잘못된 터치": "touch", "환자 퇴장": "touch", "틀니": "denture", "의수": "prosthesis", "지팡이": "cane", "금속 버클 목걸이": "collar",
 	"장비회사 확인: 칩 옆 영상 판독 불가": "microchip",
+	"금속 수염 링": "hairpin", "금속 헤어 커프": "hairpin", "온몸이 금속 (로봇)": "robot",
 }
 const WHY_BY_ID := {"magbracelet": "magnet", "magnail": "magnet", "magtherapy": "magnet", "maglash": "magnet", "cgm": "sensor",
 	"insulinpump": "sensor", "ecgpad": "ecg", "motion": "patch"}

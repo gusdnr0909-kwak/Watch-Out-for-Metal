@@ -325,7 +325,7 @@ func _row(k: String, v: String) -> String:
 func _chart() -> String:
 	var o := "MRI 검사 요청서    No. %05d\n" % (int(p["seed"]) % 100000)
 	o += rule + "\n"
-	var sex := "여" if p["sex"] == "F" else "남"
+	var sex := DB.sex_label(p)      # 101번 수인은 "수컷", 103번은 "로봇" (2026-12-12 사용자)
 	if p.get("weird", false):
 		sex = "?"
 	# 글씨 크기가 바뀌어도 줄이 어긋나지 않게 표로 맞춤 (큰 글씨는 두 칸, 나머지는 네 칸)

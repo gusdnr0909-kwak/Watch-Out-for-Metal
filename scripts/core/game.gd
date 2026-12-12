@@ -220,7 +220,10 @@ func _count_visit(tag: String) -> void:
 
 ## 하루 최대 인원 (2026-12-11 사용자): 그날 등장 인원의 DB.DAY_CAP_MULT 배를 받으면 접수 마감
 func day_cap() -> int:
-	return DB.DAY_CAP_MULT * DB.cast_size(int(s["day"]), mode == "radio")
+	if mode == "radio":
+		# 방사선사 모드: 일반 99명 + 특수 캐릭터 몫 1명 = 100명 기준 (특수 캐릭터가 늘어도 마감 인원은 그대로)
+		return DB.DAY_CAP_MULT * (DB.CAST_ORDER.size() - DB.SPECIAL_CAST.size() + 1)
+	return DB.DAY_CAP_MULT * DB.cast_size(int(s["day"]), false)
 
 
 func day_cap_hit() -> bool:
@@ -249,21 +252,33 @@ func dex_item(id: String) -> void:
 		save_profile()      # 나머지는 다음 환자 입장 때 같이 저장
 
 
-## [만난 환자 수, 전체 환자 수, 찾은 금속 수, 전체 금속 수]
+## [만난 환자 수, 전체 환자 수, 찾은 금속 수, 전체 금속 수, 만난 특수 캐릭터 수, 특수 캐릭터 수] (앞의 넷은 특수 캐릭터와 그 전용 물건을 뺀 수)
 func dex_counts() -> Array:
 	var dc: Dictionary = profile.get("dex_chars", {})
 	var di: Dictionary = profile.get("dex_items", {})
-	var tags: Array = CharLib.tags()
 	var met := 0
-	for t in tags:
+	var total := 0
+	var sp_met := 0
+	var sp_total := 0
+	for t in CharLib.tags():
+		# 특수 캐릭터(101번~)는 칸은 있지만 칭호 조건 밖
+		if DB.is_special(str(t)):
+			sp_total += 1
+			if dc.has(t):
+				sp_met += 1
+			continue
+		total += 1
 		if dc.has(t):
 			met += 1
-	var items: Array = DB.dex_items()
 	var got := 0
-	for it in items:
+	var n_items := 0
+	for it in DB.dex_items():
+		if str(it[0]) in DB.DEX_BONUS_ITEMS:
+			continue
+		n_items += 1
 		if di.has(it[0]):
 			got += 1
-	return [met, tags.size(), got, items.size()]
+	return [met, total, got, n_items, sp_met, sp_total]
 
 
 func dex_complete() -> bool:
@@ -272,7 +287,7 @@ func dex_complete() -> bool:
 
 
 ## 등장 캐릭터 뽑기: 섞은 카드 덱처럼 한 바퀴 다 나와야 다시 섞음 (2026-12-10 사용자: 같은 캐릭터 연속·편중 금지)
-## 방사선사 모드는 전원 한 덱(100명): 다 나와야 다시 섞음, 날이 바뀌어도 덱이 이어짐 (2026-12-11 사용자)
+## 방사선사 모드는 전원 한 덱(일반 99명 + 그 바퀴에 뽑힌 특수 캐릭터): 다 나와야 다시 섞음, 날이 바뀌어도 덱이 이어짐 (2026-12-11 사용자)
 ## 새로 섞을 때도 최근에 나온 캐릭터(인원의 1/3, 최대 8명)는 새 덱의 앞쪽에 오지 않게 뒤로 보냄
 func draw_char(seed_value: int, cast: int) -> String:
 	var pool: Array = CharLib.cast_pool(cast)
@@ -288,7 +303,8 @@ func draw_char(seed_value: int, cast: int) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	if deck.is_empty():
-		deck = pool.duplicate()
+		# 특수 캐릭터(101번~)는 한 바퀴마다 DB.SPECIAL_RATE 확률로만 덱에 들어감 (2026-12-12 사용자: 일반의 3분의 1)
+		deck = pool.filter(func(t): return not DB.is_special(str(t)) or rng.randf() < DB.SPECIAL_RATE)
 		for i in range(deck.size() - 1, 0, -1):
 			var j := rng.randi_range(0, i)
 			var tmp = deck[i]
@@ -417,7 +433,8 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 			s["penalties"] += 1
 			s["discipline"] += 1
 			entry["missed"] = PatientGen.missed_names(p)
-		"timeout", "weird":
+		"timeout", "weird", "robot_boom":
+			# robot_boom: 로봇(103번)을 촬영해 폭발. 패널티·징계 없음, 수당도 없음, 콤보는 세지도 끊지도 않음 (2026-12-12 사용자)
 			delta = 0
 	if kind in ["ok", "refer_ok", "unneeded", "skip_check", "destroyed", "left", "forced"]:
 		s["patients_total"] += 1

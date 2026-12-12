@@ -1049,6 +1049,28 @@ def denture():
     return p, (7, 6.5)
 
 
+def beard_ring():
+    """수염 링: 수염 타래에 끼운 금 고리 (105번처럼 수염이 긴 캐릭터)."""
+    p = Pix()
+    p.rect(0, 0, 4, 0, "Y")
+    p.rect(0, 1, 4, 1, "G")
+    p.rect(0, 2, 4, 2, "g")
+    p.set(1, 0, "W")
+    p.set(4, 2, "o")
+    return p, (2, 1)
+
+
+def hair_cuff():
+    """헤어 커프: 머리 타래를 감싼 은 띠, 가운데 청록 알."""
+    p = Pix()
+    p.rect(0, 0, 4, 0, "H")
+    p.rect(0, 1, 4, 1, "S")
+    p.rect(0, 2, 4, 2, "s")
+    p.set(1, 0, "W")
+    p.set(2, 1, "c")
+    return p, (2, 1)
+
+
 # ================================================================ 배치
 
 # 맞춤 규칙: 기준점에 놓은 뒤 그림을 보고 한 번 더 다듬는 방법
@@ -1132,11 +1154,11 @@ def specs(lms, P):
         for s in ("r", "l"):
             # 화면에서 바깥쪽 방향 (+1 = 오른쪽)
             out_dir = 1 if L["wrist_" + s][0] > cx else -1
-            ww = int(round(_wd(L, "wrist_w_" + s, P, 9)))
+            ww = max(2, int(round(_wd(L, "wrist_w_" + s, P, 9))))
             for item, fn in (("watch", watch), ("smartwatch", smartwatch), ("bracelet", bracelet), ("rosary", rosary), ("medalert", medalert),
                              ("bangle", bangle), ("magbracelet", magbracelet)):
                 add(item, "wrist_" + s, view, fn(ww, view))
-            aw = int(round(_wd(L, "ankle_w_" + s, P, 12)))
+            aw = max(2, int(round(_wd(L, "ankle_w_" + s, P, 12))))
             add("anklet", "ankle_" + s, view, anklet(aw, view), outline=False)
             add("anklet_charm", "ankle_" + s, view, anklet_charm(aw, view), outline=False)
             add("anklet_double", "ankle_" + s, view, anklet_double(aw, view), outline=False)
@@ -1202,6 +1224,12 @@ def specs(lms, P):
             add("fentanyl", "back_upper", view, patch_rect(), dx=-9)
             add("magtherapy", "back_upper", view, mag_discs(), dy=-7)
             add("tattoo_back", "back_upper", view, tattoo(27, 30, 5), dy=-2, outline=False)
+        # 수염·머리가 아주 긴 캐릭터(105번): 타래마다 손으로 찍어 둔 점에 금속 링 (2026-12-12)
+        for k in sorted(L):
+            if k.startswith("beard_"):
+                add("beardring", k, view, beard_ring())
+            elif k.startswith("lock_"):
+                add("haircuff", k, view, hair_cuff())
     return out
 
 
@@ -1249,16 +1277,17 @@ def _window(mask2d, x, y, shape):
     return out
 
 
-def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=None):
+def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=None, suffix="", skip=None, clear=True):
     """액세서리를 구워 acc/ 에 저장하고 배치 정보를 돌려줍니다.
 
     shows[옷] = "full"(다 보임) / "part"(옷에 일부 가림: 가려진 부분을 지운 그림 file_<옷> 사용) / "none"(옷 속)
     pos_<옷>  = 그 옷 그림에서만 쓰는 자리 (손 자세가 신체 그림과 달라 따로 맞춘 경우). 없으면 pos.
     olms[(옷, 면)] = 옷 입은 그림에서 다시 찾은 손목·손·손끝 기준점 (prep_character.outfit_hands)
+    suffix = 자리 이름 뒤에 붙일 말 (샴쌍둥이의 둘째 "_b"), skip(자리) 가 참이면 그 자리는 안 만듦, clear=False 면 앞서 구운 그림을 안 지움
     """
     acc_dir = os.path.join(out_dir, "acc")
     os.makedirs(acc_dir, exist_ok=True)
-    for f in os.listdir(acc_dir):
+    for f in os.listdir(acc_dir) if clear else []:
         if f.endswith(".png"):
             os.remove(os.path.join(acc_dir, f))
     placed = []
@@ -1295,6 +1324,10 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
     KO = {"street": "일상복", "gown": "검사복"}
 
     for item, anchor, view, pz, pivot, (ax, ay), outline, fit, lkey in specs(lms, P):
+        if skip is not None and (skip(anchor) or skip(anchor + "@" + view)):
+            continue
+        base_anchor = anchor
+        anchor = anchor + suffix
         key = "%s@%s@%s" % (item, anchor, view)
         im, arr, a, x, y = _render_at(pz, pivot, outline, P, ax, ay)
         note = ""
@@ -1428,7 +1461,7 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
                     break
             if vis >= 0.88 and not moved:
                 entry["shows"][outfit] = "full"
-            elif vis >= (TORSO_HIDE_BELOW if anchor in ("belly", "chest", "back_upper") else HIDE_BELOW):
+            elif vis >= (TORSO_HIDE_BELOW if base_anchor in ("belly", "chest", "back_upper") else HIDE_BELOW):
                 entry["shows"][outfit] = "part" if vis < 0.88 else "full"
                 clip = src_arr.copy()
                 if vis < 0.88:

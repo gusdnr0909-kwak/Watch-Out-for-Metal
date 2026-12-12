@@ -73,6 +73,15 @@ def tidy_mask(m, passes=3):
     return m
 
 
+def load_layer(path):
+    """겹쳐 그리는 조각(날개 등): 알파만 0/255 로 정리. 여러 덩어리여도 그대로 둠."""
+    a = np.array(Image.open(path).convert("RGBA"))
+    m = a[:, :, 3] >= 128
+    a[~m] = 0
+    a[:, :, 3] = np.where(m, 255, 0)
+    return a
+
+
 def load_clean(path):
     """알파를 0/255 로 정리하고 가장 큰 덩어리만 남긴 뒤 테두리를 다듬습니다 (가장자리 잡티·가시 제거)."""
     a = np.array(Image.open(path).convert("RGBA"))
@@ -1035,6 +1044,8 @@ def main():
                     help="지팡이 없는 6장 폴더. 지팡이를 물건(cane)으로 굽고, 지팡이 없는 세트를 assets/characters_special 에 따로 만듦 (tools/cane.py)")
     ap.add_argument("--collar-free", default=None,
                     help="목걸이(금속 버클 목줄) 없는 6장 폴더. 목걸이를 물건(collar)으로 굽고, 목걸이 없는 세트를 따로 만듦 (tools/collar.py)")
+    ap.add_argument("--wings", default=None,
+                    help="날개 두 프레임(A, B) PNG 가 든 폴더 (102번 요정). 몸 그림과 같은 틀로 잘라 <태그>_날개_A/B.png 로 저장, 게임이 번갈아 그림")
     args = ap.parse_args()
     files = []
     for i in args.inputs:
@@ -1066,8 +1077,16 @@ def main():
         if miss:
             sys.exit("함께 쓸 그림 폴더에 빠진 그림: %s" % miss)
 
+    # 날개 (2026-12-12 사용자, 102번 요정): 몸과 따로 그린 두 프레임. 같은 틀에 넣어야 몸에 붙음
+    wings = []
+    if args.wings:
+        for f in sorted(os.listdir(args.wings)):
+            if f.lower().endswith(".png"):
+                wings.append(load_layer(os.path.join(args.wings, f)))
+        if len(wings) < 2:
+            sys.exit("날개 폴더에 PNG 두 장(A, B)이 있어야 합니다")
     # 공통 틀로 자르기
-    every = list(imgs.values()) + list(extra.values())
+    every = list(imgs.values()) + list(extra.values()) + wings
     x0 = min(np.where(a[:, :, 3] > 0)[1].min() for a in every)
     x1 = max(np.where(a[:, :, 3] > 0)[1].max() for a in every)
     y0 = min(np.where(a[:, :, 3] > 0)[0].min() for a in every)
@@ -1081,6 +1100,7 @@ def main():
         imgs[k] = crop(imgs[k])
     for k in extra:
         extra[k] = crop(extra[k])
+    wings = [crop(w) for w in wings]
 
     tag = args.tag or "%s_%s_%d" % (args.id, args.name.replace(" ", ""), args.age)   # 외국 이름의 띄어쓰기는 폴더 이름에서만 뺌
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -1111,6 +1131,7 @@ def main():
     ov_path = os.path.join(out_dir, "landmarks_override.json")
     acc_ov = {}
     want_prosthesis = False
+    opt = {}
     if os.path.exists(ov_path):
         ov = json.load(open(ov_path, encoding="utf-8"))
         for v in ov:
@@ -1120,6 +1141,12 @@ def main():
         acc_ov = ov.get("accessories", {})
         # "prosthesis": true = 한쪽 팔이 없는 캐릭터. 반대쪽 팔을 뒤집은 의수를 액세서리로 구움 (tools/prosthesis.py)
         want_prosthesis = bool(ov.get("prosthesis", False))
+        # 특이 캐릭터 (2026-12-12 사용자, 102~105번)
+        #   "no_accessories": true  = 액세서리를 굽지 않음 (103번 로봇: 몸 전체가 금속이라 따로 붙일 물건이 없음)
+        #   "twin": {"split": x}     = 샴쌍둥이. 가운데(x, 없으면 그림 한가운데)에서 갈라 두 사람을 따로 찾고, 둘째의 자리는 이름 뒤에 _b
+        #   "skip_anchors": [...]    = 이 자리에는 아무것도 굽지 않음 (105번: 머리카락에 묻힌 발목 등). "ear_r@back" 처럼 한쪽 면만도 가능
+        #   "height": [a, b]         = 차트 키 범위 직접 지정 (102번 요정)
+        opt = {k: ov[k] for k in ("no_accessories", "twin", "skip_anchors", "height") if k in ov}
     h = lms["front"]["foot_bottom"][1] - lms["front"]["top"][1]
     art_px = float(lms["front"].get("art_px", [ART_PX])[0])
     # 키·체형: 그림 크기에서 어림 (같은 틀이라 캐릭터끼리 키 차이가 그대로 살아남)
@@ -1127,6 +1154,8 @@ def main():
     height_range = [int(round(fig_cm - 4)), int(round(fig_cm + 4))]
     if args.height:
         height_range = [args.height[0], args.height[1]]
+    if opt.get("height"):
+        height_range = [int(opt["height"][0]), int(opt["height"][1])]
     area = float((imgs[("body", "front")][:, :, 3] > 0).sum()) / (h * h)
     bmi = 20.0 * (area / 0.166) ** 1.25
     if args.age < 13:
@@ -1154,7 +1183,66 @@ def main():
     for (o, v), a in imgs.items():
         if o != "body":
             olms[(o, v)] = outfit_hands(a, v, lms[v]["top"][1], lms[v]["foot_bottom"][1] - lms[v]["top"][1])
-    placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask, olms)
+    # 날개: 뒷모습에서는 날개가 등을 덮음 → 옷처럼 가린 곳으로 쳐서 그 밑의 물건을 잘라 내거나 숨김
+    wing_files = []
+    if wings:
+        wu = np.zeros(wings[0].shape[:2], dtype=bool)
+        for i, w in enumerate(wings):
+            wf = "%s_날개_%s.png" % (tag, "AB"[i] if i < 2 else str(i))
+            Image.fromarray(w).save(os.path.join(out_dir, wf), optimize=True)
+            wing_files.append(wf)
+            wu |= w[:, :, 3] > 0
+            if args.keep_source:
+                os.makedirs(os.path.join(args.keep_source, tag + "_날개"), exist_ok=True)
+                src_w = sorted(f for f in os.listdir(args.wings) if f.lower().endswith(".png"))[i]
+                shutil.copyfile(os.path.join(args.wings, src_w), os.path.join(args.keep_source, tag + "_날개", src_w))
+        for o in ("street", "gown"):
+            covers[(o, "back")] = covers[(o, "back")] | wu
+    skip_set = set(opt.get("skip_anchors", []))
+    skip_fn = (lambda an: an in skip_set) if skip_set else None
+    twin_b = None
+    if opt.get("no_accessories"):
+        # 굽지 않아도 틀니 그림(acc/denture.png)과 빈 보고서는 남김
+        placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask, olms, skip=lambda an: True)
+    elif opt.get("twin") is not None:
+        W_ = imgs[("body", "front")].shape[1]
+        sx = int((opt["twin"] or {}).get("split", W_ // 2))
+        halves = []
+        for lo, hi in ((0, sx), (sx, W_)):
+            fa = imgs[("body", "front")].copy()
+            fa[:, :lo] = 0
+            fa[:, hi:] = 0
+            fb = imgs[("body", "back")].copy()      # 뒷모습은 좌우가 바뀜
+            fb[:, :W_ - hi] = 0
+            fb[:, W_ - lo:] = 0
+            lf = detect(fa, "front", hint=hint)
+            halves.append({"front": lf, "back": detect(fb, "back", ref=lf)})
+        A, twin_b = halves
+        # 배꼽은 하나(가운데): 첫째의 배 자리는 몸 전체 기준, 둘째는 배 물건 없음. 안쪽 팔은 없으므로 그쪽 자리도 뺌
+        arm = ("wrist_", "hand_", "arm_upper_", "forearm_", "hip_")
+        for v in ("front", "back"):
+            A[v]["belly"] = lms[v]["belly"]
+        skip_a = lambda an: an in skip_set or (an.startswith(arm) and an.endswith("_l"))
+        skip_b = lambda an: an in skip_set or an == "belly" or (an.startswith(arm) and an.endswith("_r"))
+        placed = ACC.build_all(out_dir, A, art_px, imgs, covers, acc_ov, skin_mask, olms, skip=skip_a)
+        rep_a = (list(ACC.build_all.report), list(ACC.build_all.skipped), dict(ACC.build_all.stats))
+        placed += ACC.build_all(out_dir, twin_b, art_px, imgs, covers, acc_ov, skin_mask, olms, suffix="_b", skip=skip_b, clear=False)
+        ACC.build_all.report = rep_a[0] + ACC.build_all.report
+        ACC.build_all.skipped = rep_a[1] + ACC.build_all.skipped
+        ACC.build_all.stats = {k: rep_a[2].get(k, 0) + ACC.build_all.stats.get(k, 0) for k in ACC.build_all.stats}
+        # 게임이 쓰는 기준점: 얼굴·목·팔다리는 첫째 것, 둘째 것은 이름 뒤에 _b (몸 전체의 가운데·키는 그대로)
+        keep = ("cx", "top", "foot", "foot_bottom", "bbox", "belly", "spine", "thigh", "knee")
+        for v in ("front", "back"):
+            whole = dict(lms[v])
+            lms[v] = dict(A[v])
+            for k in keep:
+                if k in whole:
+                    lms[v][k] = whole[k]
+            for k, val in twin_b[v].items():
+                if k not in keep:
+                    lms[v][k + "_b"] = val
+    else:
+        placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask, olms, skip=skip_fn)
     st_ = getattr(ACC.build_all, "stats", {})
     print("  크기 줄여 맞춤 %d, 옷 그림에 따로 맞춤 %d, 일상복에서는 가려짐 %d" % (st_.get("scaled", 0), st_.get("refit", 0), st_.get("hidden_street", 0)))
     if want_prosthesis:
@@ -1194,6 +1282,11 @@ def main():
         "landmarks": lms,
         "accessories": [{k: v for k, v in acc.items() if k not in ("img", "demo")} for acc in placed],
     }
+    if wing_files:
+        # 정면은 날개 → 몸, 뒷모습은 몸 → 날개 순서로 그림
+        meta["wings"] = wing_files
+    if twin_b is not None:
+        meta["twin"] = True
     if args.collar_free:
         # 목걸이 (2026-12-12 사용자, 101번): 지팡이와 같은 방식. 누르면 목걸이 없는 세트로 통째로 바뀜
         import collar
