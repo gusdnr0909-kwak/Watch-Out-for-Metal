@@ -2820,9 +2820,8 @@
    ],
    "shows": {
     "street": "none",
-    "gown": "part"
-   },
-   "file_gown": "acc/necklace_neck_back_gown.png"
+    "gown": "full"
+   }
   },
   {
    "item": "choker",
@@ -2857,9 +2856,8 @@
    ],
    "shows": {
     "street": "none",
-    "gown": "part"
-   },
-   "file_gown": "acc/cross_neck_back_gown.png"
+    "gown": "full"
+   }
   },
   {
    "item": "hairclaw",

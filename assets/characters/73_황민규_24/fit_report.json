@@ -704,7 +704,7 @@
   },
   {
    "key": "necklace@neck@back",
-   "note": "on_skin 맞춤 +0,+0 (99%)",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -716,7 +716,7 @@
   },
   {
    "key": "cross@neck@back",
-   "note": "on_skin 맞춤 +0,+0 (99%)",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },

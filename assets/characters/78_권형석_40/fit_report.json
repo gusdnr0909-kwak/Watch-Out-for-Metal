@@ -79,6 +79,12 @@
    "warn": false
   },
   {
+   "key": "tattoo_rose@neck_side_r@front",
+   "note": "paint 맞춤 -10,+11 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "tattoo_arm@forearm_r@front",
    "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
@@ -169,6 +175,12 @@
    "warn": false
   },
   {
+   "key": "tattoo_rose@neck_side_l@front",
+   "note": "paint 맞춤 +9,+11 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "tattoo_arm@forearm_l@front",
    "note": "paint 맞춤 +0,+0 (99%)",
    "off_body": 0.0,
@@ -236,7 +248,7 @@
   },
   {
    "key": "choker@neck@front",
-   "note": "on_skin 맞춤 +0,+0 (62%)",
+   "note": "on_skin 맞춤 +0,+0 (87%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -266,7 +278,7 @@
   },
   {
    "key": "tattoo_swallow@chest@front",
-   "note": "paint 맞춤 +0,+15 (97%)",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -464,13 +476,19 @@
   },
   {
    "key": "necklace@neck@back",
-   "note": "on_skin 맞춤 +0,+0 (34%)",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "choker@neck@back",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "cross@neck@back",
-   "note": "on_skin 맞춤 +0,+0 (34%)",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -541,10 +559,6 @@
    "note": "일상복 그림에서 73% 가 허공 → 자세가 달라 자리 없음"
   },
   {
-   "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 +5,+15 (46%) → 자리 없음"
-  },
-  {
    "key": "watch@wrist_l@front",
    "note": "일상복 그림에서 71% 가 허공 → 자세가 달라 자리 없음"
   },
@@ -583,10 +597,6 @@
   {
    "key": "magnail@hand_l@front",
    "note": "nail 맞춤 +3,-10 (90%) 일상복 그림에서 손끝에 24% 만 걸침 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 -5,+15 (45%) → 자리 없음"
   },
   {
    "key": "watch@wrist_r@back",
@@ -667,10 +677,6 @@
   {
    "key": "magnail@hand_l@back",
    "note": "nail 맞춤 +0,+0 (100%) 검사복 그림에서 81% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "choker@neck@back",
-   "note": "on_skin 맞춤 +0,+0 (0%) → 자리 없음"
   },
   {
    "key": "magnail@hand_r@front",

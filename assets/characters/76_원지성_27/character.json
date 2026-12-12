@@ -5,7 +5,7 @@
  "age": 27,
  "tag": "76_원지성_27",
  "size": [
-  676,
+  678,
   1494
  ],
  "art_px": 5.5,
@@ -13,7 +13,7 @@
   161,
   169
  ],
- "bmi": 34.6,
+ "bmi": 33.6,
  "tone": {
   "h": 21.429,
   "s": 0.475,
@@ -31,19 +31,19 @@
  "landmarks": {
   "front": {
    "top": [
-    337.0,
+    337.5,
     28.0
    ],
    "foot_bottom": [
-    337.0,
+    337.5,
     1465.0
    ],
    "head": [
-    337.0,
+    337.5,
     196.0
    ],
    "head_top": [
-    335.5,
+    336.5,
     138.0
    ],
    "headband_w": [
@@ -55,31 +55,31 @@
     0.0
    ],
    "hair_back": [
-    337.0,
+    337.5,
     95.2
    ],
    "hair_side_r": [
-    227.7,
+    228.7,
     173.0
    ],
    "hair_side_l": [
-    450.4,
+    451.4,
     173.0
    ],
    "face": [
-    337.8,
+    338.8,
     239.5
    ],
    "eyes": [
-    337.8,
+    338.8,
     239.5
    ],
    "eye_r": [
-    285.5,
+    286.5,
     239.5
    ],
    "eye_l": [
-    390.0,
+    391.0,
     239.5
    ],
    "eye_w": [
@@ -91,15 +91,15 @@
     0.0
    ],
    "brow": [
-    407.3,
+    408.3,
     208.0
    ],
    "nose": [
-    346.5,
+    347.5,
     283.1
    ],
    "lip": [
-    337.6,
+    338.6,
     305.5
    ],
    "mouth_w": [
@@ -111,171 +111,171 @@
     0.0
    ],
    "face_l": [
-    240.0,
+    241.0,
     239.5
    ],
    "face_r": [
-    435.0,
+    436.0,
     239.5
    ],
    "chin": [
-    337.5,
+    339.0,
     364.0
    ],
    "ear_r": [
-    209.2,
+    210.2,
     284.4
    ],
    "ear_l": [
-    465.8,
+    466.8,
     284.4
    ],
    "ear_back_r": [
-    205.6,
+    206.6,
     243.4
    ],
    "ear_back_l": [
-    469.4,
+    470.4,
     243.4
    ],
    "neck": [
-    337.5,
-    405.0
+    339.0,
+    399.0
    ],
    "neck_mid": [
-    337.5,
-    395.0
+    339.0,
+    392.0
    ],
    "neck_w": [
-    197.0,
+    198.0,
     0.0
    ],
    "neck_side_r": [
-    276.4,
-    397.5
+    277.6,
+    393.8
    ],
    "neck_side_l": [
-    398.6,
-    397.5
+    400.4,
+    393.8
    ],
    "shoulder_y": [
-    337.0,
-    470.0
+    337.5,
+    440.0
    ],
    "shoulder_r": [
-    88.0,
-    470.0
+    92.0,
+    440.0
    ],
    "shoulder_l": [
-    586.0,
-    470.0
+    584.0,
+    440.0
    ],
    "wrist_r": [
-    110.5,
-    921.0
+    100.5,
+    929.0
    ],
    "wrist_w_r": [
-    60.0,
+    58.0,
     0.0
    ],
    "hand_r": [
-    122.0,
+    105.5,
     978.1
    ],
    "hand_w_r": [
-    52.0,
+    35.0,
     0.0
    ],
    "hand_tip_r": [
-    122.0,
+    105.5,
     1027.0
    ],
    "nail_r": [
-    152.5,
+    139.0,
     1009.8
    ],
    "nail_w_r": [
-    31.0,
+    26.0,
     0.0
    ],
    "finger_r": [
-    122.0,
+    105.5,
     978.1
    ],
    "finger_w_r": [
-    52.0,
+    35.0,
     0.0
    ],
    "arm_upper_r": [
-    139.5,
-    605.3
+    133.0,
+    586.7
    ],
    "arm_upper_w_r": [
-    91.0,
-    0.0
-   ],
-   "forearm_r": [
-    82.5,
-    803.7
-   ],
-   "forearm_w_r": [
-    -1.0,
-    0.0
-   ],
-   "wrist_l": [
-    558.0,
-    870.0
-   ],
-   "wrist_w_l": [
-    47.0,
-    0.0
-   ],
-   "hand_l": [
-    540.0,
-    960.1
-   ],
-   "hand_w_l": [
-    78.0,
-    0.0
-   ],
-   "hand_tip_l": [
-    540.0,
-    1009.0
-   ],
-   "nail_l": [
-    540.0,
-    991.8
-   ],
-   "nail_w_l": [
-    78.0,
-    0.0
-   ],
-   "finger_l": [
-    559.5,
-    960.1
-   ],
-   "finger_w_l": [
-    39.0,
-    0.0
-   ],
-   "arm_upper_l": [
-    534.0,
-    590.0
-   ],
-   "arm_upper_w_l": [
     92.0,
     0.0
    ],
+   "forearm_r": [
+    104.5,
+    801.9
+   ],
+   "forearm_w_r": [
+    75.0,
+    0.0
+   ],
+   "wrist_l": [
+    576.0,
+    930.0
+   ],
+   "wrist_w_l": [
+    57.0,
+    0.0
+   ],
+   "hand_l": [
+    570.5,
+    978.1
+   ],
+   "hand_w_l": [
+    35.0,
+    0.0
+   ],
+   "hand_tip_l": [
+    570.5,
+    1027.0
+   ],
+   "nail_l": [
+    537.5,
+    1009.8
+   ],
+   "nail_w_l": [
+    25.0,
+    0.0
+   ],
+   "finger_l": [
+    570.5,
+    978.1
+   ],
+   "finger_w_l": [
+    35.0,
+    0.0
+   ],
+   "arm_upper_l": [
+    537.0,
+    587.0
+   ],
+   "arm_upper_w_l": [
+    104.0,
+    0.0
+   ],
    "forearm_l": [
-    553.5,
-    766.0
+    565.0,
+    802.6
    ],
    "forearm_w_l": [
-    93.0,
+    64.0,
     0.0
    ],
    "ankle_r": [
-    249.0,
+    250.0,
     1359.0
    ],
    "ankle_w_r": [
@@ -283,7 +283,7 @@
     0.0
    ],
    "calf_r": [
-    242.5,
+    243.5,
     1207.7
    ],
    "calf_w_r": [
@@ -291,7 +291,7 @@
     0.0
    ],
    "ankle_l": [
-    427.5,
+    428.5,
     1359.0
    ],
    "ankle_w_l": [
@@ -299,7 +299,7 @@
     0.0
    ],
    "calf_l": [
-    434.0,
+    435.0,
     1193.7
    ],
    "calf_w_l": [
@@ -307,71 +307,71 @@
     0.0
    ],
    "chest": [
-    337.0,
-    525.6
+    337.5,
+    500.7
    ],
    "back_upper": [
-    337.0,
-    535.4
+    337.5,
+    511.4
    ],
    "spine": [
-    337.0,
-    672.6
+    337.5,
+    661.2
    ],
    "belly": [
-    338.3,
+    339.3,
     724.7
    ],
    "hip_w": [
-    247.0,
+    258.0,
     0.0
    ],
    "hip_r": [
-    255.8,
+    253.0,
     746.5
    ],
    "hip_l": [
-    418.8,
+    423.3,
     746.5
    ],
    "thigh": [
-    203.5,
+    204.2,
     918.9
    ],
    "knee": [
-    203.5,
+    204.2,
     1084.2
    ],
    "foot": [
-    337.0,
+    337.5,
     1436.3
    ],
    "bbox": [
-    54.0,
+    59.0,
     28.0,
-    620.0,
+    616.0,
     1465.0
    ],
    "cx": [
-    337.0,
+    337.5,
     0.0
    ]
   },
   "back": {
    "top": [
-    337.5,
+    338.0,
     28.0
    ],
    "foot_bottom": [
-    337.5,
+    338.0,
     1465.0
    ],
    "head": [
-    337.5,
+    338.0,
     196.0
    ],
    "head_top": [
-    334.5,
+    335.5,
     169.0
    ],
    "headband_w": [
@@ -383,15 +383,15 @@
     0.0
    ],
    "hair_back": [
-    337.5,
+    338.0,
     202.7
    ],
    "hair_side_l": [
-    261.2,
+    262.2,
     212.0
    ],
    "hair_side_r": [
-    411.8,
+    412.8,
     212.0
    ],
    "face": [
@@ -447,7 +447,7 @@
     239.0
    ],
    "chin": [
-    336.5,
+    334.5,
     364.0
    ],
    "ear_l": [
@@ -467,143 +467,143 @@
     253.1
    ],
    "neck": [
-    336.5,
-    405.0
+    334.5,
+    399.0
    ],
    "neck_mid": [
-    336.5,
-    395.0
+    334.5,
+    392.0
    ],
    "neck_w": [
-    219.0,
+    225.0,
     0.0
    ],
    "neck_side_l": [
-    268.6,
-    397.5
+    264.8,
+    393.8
    ],
    "neck_side_r": [
-    404.4,
-    397.5
+    404.2,
+    393.8
    ],
    "shoulder_y": [
-    337.5,
-    472.0
+    338.0,
+    471.0
    ],
    "shoulder_l": [
-    72.0,
-    472.0
+    73.0,
+    471.0
    ],
    "shoulder_r": [
     601.0,
-    472.0
+    471.0
    ],
    "wrist_l": [
-    67.5,
-    912.0
+    55.0,
+    921.0
    ],
    "wrist_w_l": [
-    52.0,
+    51.0,
     0.0
    ],
    "hand_l": [
-    91.0,
-    977.1
+    61.5,
+    979.1
    ],
    "hand_w_l": [
-    34.0,
+    27.0,
     0.0
    ],
    "hand_tip_l": [
-    91.0,
-    1026.0
+    61.5,
+    1028.0
    ],
    "nail_l": [
-    114.0,
-    1008.8
+    97.0,
+    1010.8
    ],
    "nail_w_l": [
-    24.0,
+    22.0,
     0.0
    ],
    "finger_l": [
-    91.0,
-    977.1
+    61.5,
+    979.1
    ],
    "finger_w_l": [
-    34.0,
+    27.0,
     0.0
    ],
    "arm_upper_l": [
-    123.0,
-    604.0
+    112.0,
+    606.0
    ],
    "arm_upper_w_l": [
-    100.0,
+    106.0,
     0.0
    ],
    "forearm_l": [
-    56.5,
-    797.6
+    77.0,
+    804.0
    ],
    "forearm_w_l": [
-    -1.0,
+    64.0,
     0.0
    ],
    "wrist_r": [
-    607.5,
-    912.0
+    621.5,
+    921.0
    ],
    "wrist_w_r": [
     50.0,
     0.0
    ],
    "hand_r": [
-    584.5,
-    977.1
+    615.0,
+    979.1
    ],
    "hand_w_r": [
-    35.0,
+    26.0,
     0.0
    ],
    "hand_tip_r": [
-    584.5,
-    1026.0
+    615.0,
+    1028.0
    ],
    "nail_r": [
-    561.5,
-    1008.8
+    580.0,
+    1010.8
    ],
    "nail_w_r": [
-    25.0,
+    22.0,
     0.0
    ],
    "finger_r": [
-    584.5,
-    977.1
+    615.0,
+    979.1
    ],
    "finger_w_r": [
-    35.0,
+    26.0,
     0.0
    ],
    "arm_upper_r": [
-    552.0,
-    604.0
+    564.0,
+    606.0
    ],
    "arm_upper_w_r": [
-    100.0,
+    106.0,
     0.0
    ],
    "forearm_r": [
-    618.5,
-    797.6
+    598.5,
+    804.0
    ],
    "forearm_w_r": [
-    -1.0,
+    63.0,
     0.0
    ],
    "ankle_l": [
-    235.0,
+    236.0,
     1363.0
    ],
    "ankle_w_l": [
@@ -611,7 +611,7 @@
     0.0
    ],
    "calf_l": [
-    228.5,
+    229.5,
     1194.7
    ],
    "calf_w_l": [
@@ -619,7 +619,7 @@
     0.0
    ],
    "ankle_r": [
-    439.0,
+    440.0,
     1363.0
    ],
    "ankle_w_r": [
@@ -627,7 +627,7 @@
     0.0
    ],
    "calf_r": [
-    446.5,
+    447.5,
     1196.7
    ],
    "calf_w_r": [
@@ -635,53 +635,53 @@
     0.0
    ],
    "chest": [
-    337.5,
-    527.2
+    338.0,
+    526.4
    ],
    "back_upper": [
-    337.5,
-    537.0
+    338.0,
+    536.2
    ],
    "spine": [
-    337.5,
-    673.4
+    338.0,
+    673.0
    ],
    "belly": [
-    337.5,
-    692.9
+    338.0,
+    692.5
    ],
    "hip_w": [
-    315.0,
+    328.0,
     0.0
    ],
    "hip_l": [
-    233.9,
+    229.8,
     746.5
    ],
    "hip_r": [
-    441.8,
+    446.2,
     746.5
    ],
    "thigh": [
-    189.2,
+    187.5,
     918.9
    ],
    "knee": [
-    189.2,
+    187.5,
     1084.2
    ],
    "foot": [
-    337.5,
+    338.0,
     1436.3
    ],
    "bbox": [
     28.0,
     28.0,
-    647.0,
+    649.0,
     1465.0
    ],
    "cx": [
-    337.5,
+    338.0,
     0.0
    ]
   }
@@ -693,8 +693,8 @@
    "view": "front",
    "file": "acc/watch_wrist_r_front.png",
    "pos": [
-    75,
-    896
+    65,
+    904
    ],
    "size": [
     72,
@@ -711,8 +711,8 @@
    "view": "front",
    "file": "acc/smartwatch_wrist_r_front.png",
    "pos": [
-    75,
-    891
+    65,
+    899
    ],
    "size": [
     72,
@@ -729,8 +729,8 @@
    "view": "front",
    "file": "acc/bracelet_wrist_r_front.png",
    "pos": [
-    75,
-    910
+    65,
+    918
    ],
    "size": [
     72,
@@ -747,8 +747,8 @@
    "view": "front",
    "file": "acc/rosary_wrist_r_front.png",
    "pos": [
-    75,
-    910
+    65,
+    918
    ],
    "size": [
     72,
@@ -765,8 +765,8 @@
    "view": "front",
    "file": "acc/medalert_wrist_r_front.png",
    "pos": [
-    75,
-    899
+    65,
+    907
    ],
    "size": [
     72,
@@ -783,8 +783,8 @@
    "view": "front",
    "file": "acc/bangle_wrist_r_front.png",
    "pos": [
-    75,
-    907
+    65,
+    915
    ],
    "size": [
     72,
@@ -801,8 +801,8 @@
    "view": "front",
    "file": "acc/magbracelet_wrist_r_front.png",
    "pos": [
-    75,
-    910
+    65,
+    918
    ],
    "size": [
     72,
@@ -819,7 +819,7 @@
    "view": "front",
    "file": "acc/anklet_ankle_r_front.png",
    "pos": [
-    202,
+    203,
     1354
    ],
    "size": [
@@ -838,7 +838,7 @@
    "view": "front",
    "file": "acc/anklet_charm_ankle_r_front.png",
    "pos": [
-    202,
+    203,
     1354
    ],
    "size": [
@@ -857,7 +857,7 @@
    "view": "front",
    "file": "acc/anklet_double_ankle_r_front.png",
    "pos": [
-    202,
+    203,
     1354
    ],
    "size": [
@@ -871,66 +871,12 @@
    "file_street": "acc/anklet_double_ankle_r_front_street.png"
   },
   {
-   "item": "ring",
-   "anchor": "hand_r",
-   "view": "front",
-   "file": "acc/ring_hand_r_front.png",
-   "pos": [
-    100,
-    962
-   ],
-   "size": [
-    44,
-    28
-   ],
-   "shows": {
-    "street": "full",
-    "gown": "full"
-   }
-  },
-  {
-   "item": "couplering",
-   "anchor": "hand_r",
-   "view": "front",
-   "file": "acc/couplering_hand_r_front.png",
-   "pos": [
-    100,
-    967
-   ],
-   "size": [
-    44,
-    22
-   ],
-   "shows": {
-    "street": "full",
-    "gown": "full"
-   }
-  },
-  {
-   "item": "magnail",
-   "anchor": "hand_r",
-   "view": "front",
-   "file": "acc/magnail_hand_r_front.png",
-   "pos": [
-    139,
-    1000
-   ],
-   "size": [
-    28,
-    11
-   ],
-   "shows": {
-    "street": "full",
-    "gown": "full"
-   }
-  },
-  {
    "item": "earring",
    "anchor": "ear_r",
    "view": "front",
    "file": "acc/earring_ear_r_front.png",
    "pos": [
-    191,
+    192,
     279
    ],
    "size": [
@@ -948,7 +894,7 @@
    "view": "front",
    "file": "acc/earring_drop_ear_r_front.png",
    "pos": [
-    199,
+    200,
     279
    ],
    "size": [
@@ -966,7 +912,7 @@
    "view": "front",
    "file": "acc/earcuff_ear_r_front.png",
    "pos": [
-    193,
+    194,
     254
    ],
    "size": [
@@ -984,7 +930,7 @@
    "view": "front",
    "file": "acc/cartilage_ear_r_front.png",
    "pos": [
-    197,
+    198,
     246
    ],
    "size": [
@@ -1002,7 +948,7 @@
    "view": "front",
    "file": "acc/hearingaid_ear_back_r_front.png",
    "pos": [
-    190,
+    191,
     224
    ],
    "size": [
@@ -1020,7 +966,7 @@
    "view": "front",
    "file": "acc/bobbypin_hair_side_r_front.png",
    "pos": [
-    203,
+    204,
     168
    ],
    "size": [
@@ -1038,7 +984,7 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_r_front.png",
    "pos": [
-    197,
+    198,
     159
    ],
    "size": [
@@ -1056,7 +1002,7 @@
    "view": "front",
    "file": "acc/pearlpin_hair_side_r_front.png",
    "pos": [
-    200,
+    201,
     162
    ],
    "size": [
@@ -1074,8 +1020,8 @@
    "view": "front",
    "file": "acc/nicotine_arm_upper_r_front.png",
    "pos": [
-    118,
-    583
+    111,
+    565
    ],
    "size": [
     44,
@@ -1092,7 +1038,7 @@
    "view": "front",
    "file": "acc/pocketphone_hip_r_front.png",
    "pos": [
-    226,
+    223,
     705
    ],
    "size": [
@@ -1110,8 +1056,8 @@
    "view": "front",
    "file": "acc/tattoo_tribal_arm_upper_r_front.png",
    "pos": [
-    96,
-    567
+    89,
+    548
    ],
    "size": [
     82,
@@ -1129,7 +1075,7 @@
    "file": "acc/tattoo_rose_neck_side_r_front.png",
    "pos": [
     261,
-    376
+    373
    ],
    "size": [
     44,
@@ -1147,11 +1093,11 @@
    "view": "front",
    "file": "acc/tattoo_arm_forearm_r_front.png",
    "pos": [
-    82,
-    737
+    74,
+    744
    ],
    "size": [
-    28,
+    60,
     110
    ],
    "shows": {
@@ -1165,12 +1111,12 @@
    "view": "front",
    "file": "acc/watch_wrist_l_front.png",
    "pos": [
-    528,
-    851
+    543,
+    905
    ],
    "size": [
-    60,
-    38
+    66,
+    50
    ],
    "shows": {
     "street": "full",
@@ -1183,11 +1129,11 @@
    "view": "front",
    "file": "acc/smartwatch_wrist_l_front.png",
    "pos": [
-    528,
-    840
+    543,
+    900
    ],
    "size": [
-    60,
+    66,
     60
    ],
    "shows": {
@@ -1201,11 +1147,11 @@
    "view": "front",
    "file": "acc/bracelet_wrist_l_front.png",
    "pos": [
-    528,
-    859
+    543,
+    919
    ],
    "size": [
-    60,
+    66,
     38
    ],
    "shows": {
@@ -1219,11 +1165,11 @@
    "view": "front",
    "file": "acc/rosary_wrist_l_front.png",
    "pos": [
-    528,
-    859
+    543,
+    919
    ],
    "size": [
-    60,
+    66,
     50
    ],
    "shows": {
@@ -1237,11 +1183,11 @@
    "view": "front",
    "file": "acc/medalert_wrist_l_front.png",
    "pos": [
-    528,
-    848
+    543,
+    908
    ],
    "size": [
-    60,
+    66,
     44
    ],
    "shows": {
@@ -1255,11 +1201,11 @@
    "view": "front",
    "file": "acc/bangle_wrist_l_front.png",
    "pos": [
-    528,
-    856
+    543,
+    916
    ],
    "size": [
-    60,
+    66,
     28
    ],
    "shows": {
@@ -1273,11 +1219,11 @@
    "view": "front",
    "file": "acc/magbracelet_wrist_l_front.png",
    "pos": [
-    528,
-    859
+    543,
+    919
    ],
    "size": [
-    60,
+    66,
     22
    ],
    "shows": {
@@ -1291,7 +1237,7 @@
    "view": "front",
    "file": "acc/anklet_ankle_l_front.png",
    "pos": [
-    381,
+    382,
     1354
    ],
    "size": [
@@ -1310,7 +1256,7 @@
    "view": "front",
    "file": "acc/anklet_charm_ankle_l_front.png",
    "pos": [
-    381,
+    382,
     1354
    ],
    "size": [
@@ -1329,7 +1275,7 @@
    "view": "front",
    "file": "acc/anklet_double_ankle_l_front.png",
    "pos": [
-    381,
+    382,
     1354
    ],
    "size": [
@@ -1343,66 +1289,12 @@
    "file_street": "acc/anklet_double_ankle_l_front_street.png"
   },
   {
-   "item": "ring",
-   "anchor": "hand_l",
-   "view": "front",
-   "file": "acc/ring_hand_l_front.png",
-   "pos": [
-    538,
-    944
-   ],
-   "size": [
-    44,
-    28
-   ],
-   "shows": {
-    "street": "full",
-    "gown": "full"
-   }
-  },
-  {
-   "item": "couplering",
-   "anchor": "hand_l",
-   "view": "front",
-   "file": "acc/couplering_hand_l_front.png",
-   "pos": [
-    538,
-    949
-   ],
-   "size": [
-    44,
-    22
-   ],
-   "shows": {
-    "street": "full",
-    "gown": "full"
-   }
-  },
-  {
-   "item": "magnail",
-   "anchor": "hand_l",
-   "view": "front",
-   "file": "acc/magnail_hand_l_front.png",
-   "pos": [
-    526,
-    984
-   ],
-   "size": [
-    38,
-    11
-   ],
-   "shows": {
-    "street": "full",
-    "gown": "full"
-   }
-  },
-  {
    "item": "earring",
    "anchor": "ear_l",
    "view": "front",
    "file": "acc/earring_ear_l_front.png",
    "pos": [
-    451,
+    452,
     279
    ],
    "size": [
@@ -1420,7 +1312,7 @@
    "view": "front",
    "file": "acc/earring_drop_ear_l_front.png",
    "pos": [
-    459,
+    460,
     279
    ],
    "size": [
@@ -1438,7 +1330,7 @@
    "view": "front",
    "file": "acc/earcuff_ear_l_front.png",
    "pos": [
-    454,
+    455,
     254
    ],
    "size": [
@@ -1456,7 +1348,7 @@
    "view": "front",
    "file": "acc/cartilage_ear_l_front.png",
    "pos": [
-    456,
+    457,
     246
    ],
    "size": [
@@ -1474,7 +1366,7 @@
    "view": "front",
    "file": "acc/hearingaid_ear_back_l_front.png",
    "pos": [
-    458,
+    459,
     224
    ],
    "size": [
@@ -1492,7 +1384,7 @@
    "view": "front",
    "file": "acc/bobbypin_hair_side_l_front.png",
    "pos": [
-    426,
+    427,
     168
    ],
    "size": [
@@ -1510,7 +1402,7 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_l_front.png",
    "pos": [
-    420,
+    421,
     159
    ],
    "size": [
@@ -1528,7 +1420,7 @@
    "view": "front",
    "file": "acc/pearlpin_hair_side_l_front.png",
    "pos": [
-    418,
+    419,
     162
    ],
    "size": [
@@ -1546,8 +1438,8 @@
    "view": "front",
    "file": "acc/nicotine_arm_upper_l_front.png",
    "pos": [
-    512,
-    568
+    515,
+    565
    ],
    "size": [
     44,
@@ -1564,7 +1456,7 @@
    "view": "front",
    "file": "acc/pocketphone_hip_l_front.png",
    "pos": [
-    389,
+    393,
     705
    ],
    "size": [
@@ -1582,11 +1474,11 @@
    "view": "front",
    "file": "acc/tattoo_tribal_arm_upper_l_front.png",
    "pos": [
-    491,
-    553
+    499,
+    559
    ],
    "size": [
-    82,
+    94,
     55
    ],
    "shows": {
@@ -1600,8 +1492,8 @@
    "view": "front",
    "file": "acc/tattoo_rose_neck_side_l_front.png",
    "pos": [
-    371,
-    376
+    373,
+    373
    ],
    "size": [
     44,
@@ -1619,11 +1511,11 @@
    "view": "front",
    "file": "acc/tattoo_arm_forearm_l_front.png",
    "pos": [
-    518,
-    708
+    540,
+    745
    ],
    "size": [
-    72,
+    50,
     110
    ],
    "shows": {
@@ -1655,7 +1547,7 @@
    "view": "front",
    "file": "acc/glasses_face_front.png",
    "pos": [
-    236,
+    237,
     209
    ],
    "size": [
@@ -1673,7 +1565,7 @@
    "view": "front",
    "file": "acc/glasses_round_face_front.png",
    "pos": [
-    236,
+    237,
     204
    ],
    "size": [
@@ -1691,7 +1583,7 @@
    "view": "front",
    "file": "acc/glasses_horn_face_front.png",
    "pos": [
-    236,
+    237,
     209
    ],
    "size": [
@@ -1709,7 +1601,7 @@
    "view": "front",
    "file": "acc/glasses_aviator_face_front.png",
    "pos": [
-    236,
+    237,
     209
    ],
    "size": [
@@ -1727,7 +1619,7 @@
    "view": "front",
    "file": "acc/maglash_eyes_front.png",
    "pos": [
-    247,
+    248,
     209
    ],
    "size": [
@@ -1745,7 +1637,7 @@
    "view": "front",
    "file": "acc/nosepierce_nose_front.png",
    "pos": [
-    341,
+    342,
     278
    ],
    "size": [
@@ -1763,7 +1655,7 @@
    "view": "front",
    "file": "acc/browpierce_brow_front.png",
    "pos": [
-    402,
+    403,
     197
    ],
    "size": [
@@ -1781,7 +1673,7 @@
    "view": "front",
    "file": "acc/lippierce_lip_front.png",
    "pos": [
-    340,
+    341,
     306
    ],
    "size": [
@@ -1799,8 +1691,8 @@
    "view": "front",
    "file": "acc/necklace_neck_front.png",
    "pos": [
-    230,
-    408
+    232,
+    402
    ],
    "size": [
     214,
@@ -1817,8 +1709,8 @@
    "view": "front",
    "file": "acc/choker_neck_front.png",
    "pos": [
-    260,
-    387
+    262,
+    384
    ],
    "size": [
     154,
@@ -1835,8 +1727,8 @@
    "view": "front",
    "file": "acc/cross_neck_front.png",
    "pos": [
-    230,
-    408
+    232,
+    402
    ],
    "size": [
     214,
@@ -1853,7 +1745,7 @@
    "view": "front",
    "file": "acc/navelpierce_belly_front.png",
    "pos": [
-    325,
+    326,
     711
    ],
    "size": [
@@ -1871,7 +1763,7 @@
    "view": "front",
    "file": "acc/insulinpump_belly_front.png",
    "pos": [
-    237,
+    238,
     705
    ],
    "size": [
@@ -1889,17 +1781,18 @@
    "view": "front",
    "file": "acc/ecgpad_chest_front.png",
    "pos": [
-    235,
-    424
+    236,
+    399
    ],
    "size": [
     209,
     226
    ],
    "shows": {
-    "street": "full",
+    "street": "part",
     "gown": "none"
-   }
+   },
+   "file_street": "acc/ecgpad_chest_front_street.png"
   },
   {
    "item": "tattoo_swallow",
@@ -1907,8 +1800,8 @@
    "view": "front",
    "file": "acc/tattoo_swallow_chest_front.png",
    "pos": [
-    191,
-    425
+    192,
+    411
    ],
    "size": [
     292,
@@ -1925,8 +1818,8 @@
    "view": "back",
    "file": "acc/watch_wrist_r_back.png",
    "pos": [
-    577,
-    898
+    591,
+    907
    ],
    "size": [
     60,
@@ -1943,8 +1836,8 @@
    "view": "back",
    "file": "acc/smartwatch_wrist_r_back.png",
    "pos": [
-    577,
-    898
+    591,
+    907
    ],
    "size": [
     60,
@@ -1961,8 +1854,8 @@
    "view": "back",
    "file": "acc/bracelet_wrist_r_back.png",
    "pos": [
-    577,
-    901
+    591,
+    910
    ],
    "size": [
     60,
@@ -1979,8 +1872,8 @@
    "view": "back",
    "file": "acc/rosary_wrist_r_back.png",
    "pos": [
-    577,
-    901
+    591,
+    910
    ],
    "size": [
     60,
@@ -1997,8 +1890,8 @@
    "view": "back",
    "file": "acc/medalert_wrist_r_back.png",
    "pos": [
-    577,
-    901
+    591,
+    910
    ],
    "size": [
     60,
@@ -2015,8 +1908,8 @@
    "view": "back",
    "file": "acc/bangle_wrist_r_back.png",
    "pos": [
-    577,
-    898
+    591,
+    907
    ],
    "size": [
     60,
@@ -2033,8 +1926,8 @@
    "view": "back",
    "file": "acc/magbracelet_wrist_r_back.png",
    "pos": [
-    577,
-    901
+    591,
+    910
    ],
    "size": [
     60,
@@ -2051,7 +1944,7 @@
    "view": "back",
    "file": "acc/anklet_ankle_r_back.png",
    "pos": [
-    387,
+    388,
     1358
    ],
    "size": [
@@ -2069,7 +1962,7 @@
    "view": "back",
    "file": "acc/anklet_charm_ankle_r_back.png",
    "pos": [
-    387,
+    388,
     1358
    ],
    "size": [
@@ -2087,7 +1980,7 @@
    "view": "back",
    "file": "acc/anklet_double_ankle_r_back.png",
    "pos": [
-    387,
+    388,
     1358
    ],
    "size": [
@@ -2096,60 +1989,6 @@
    ],
    "shows": {
     "street": "none",
-    "gown": "full"
-   }
-  },
-  {
-   "item": "ring",
-   "anchor": "hand_r",
-   "view": "back",
-   "file": "acc/ring_hand_r_back.png",
-   "pos": [
-    562,
-    961
-   ],
-   "size": [
-    44,
-    28
-   ],
-   "shows": {
-    "street": "full",
-    "gown": "full"
-   }
-  },
-  {
-   "item": "couplering",
-   "anchor": "hand_r",
-   "view": "back",
-   "file": "acc/couplering_hand_r_back.png",
-   "pos": [
-    562,
-    966
-   ],
-   "size": [
-    44,
-    22
-   ],
-   "shows": {
-    "street": "full",
-    "gown": "full"
-   }
-  },
-  {
-   "item": "magnail",
-   "anchor": "hand_r",
-   "view": "back",
-   "file": "acc/magnail_hand_r_back.png",
-   "pos": [
-    549,
-    995
-   ],
-   "size": [
-    28,
-    11
-   ],
-   "shows": {
-    "street": "full",
     "gown": "full"
    }
   },
@@ -2249,7 +2088,7 @@
    "view": "back",
    "file": "acc/bobbypin_hair_side_r_back.png",
    "pos": [
-    387,
+    388,
     195
    ],
    "size": [
@@ -2267,7 +2106,7 @@
    "view": "back",
    "file": "acc/snapclip_hair_side_r_back.png",
    "pos": [
-    389,
+    390,
     184
    ],
    "size": [
@@ -2285,7 +2124,7 @@
    "view": "back",
    "file": "acc/pearlpin_hair_side_r_back.png",
    "pos": [
-    382,
+    383,
     179
    ],
    "size": [
@@ -2321,8 +2160,8 @@
    "view": "back",
    "file": "acc/cgm_arm_upper_r_back.png",
    "pos": [
-    527,
-    579
+    539,
+    581
    ],
    "size": [
     50,
@@ -2339,11 +2178,11 @@
    "view": "back",
    "file": "acc/tattoo_tribal_arm_upper_r_back.png",
    "pos": [
-    504,
-    577
+    512,
+    570
    ],
    "size": [
-    88,
+    94,
     55
    ],
    "shows": {
@@ -2357,7 +2196,7 @@
    "view": "back",
    "file": "acc/tattoo_snake_calf_r_back.png",
    "pos": [
-    427,
+    428,
     1128
    ],
    "size": [
@@ -2375,11 +2214,11 @@
    "view": "back",
    "file": "acc/tattoo_arm_forearm_r_back.png",
    "pos": [
-    590,
-    735
+    574,
+    746
    ],
    "size": [
-    28,
+    50,
     110
    ],
    "shows": {
@@ -2393,8 +2232,8 @@
    "view": "back",
    "file": "acc/watch_wrist_l_back.png",
    "pos": [
-    37,
-    898
+    25,
+    907
    ],
    "size": [
     60,
@@ -2411,8 +2250,8 @@
    "view": "back",
    "file": "acc/smartwatch_wrist_l_back.png",
    "pos": [
-    37,
-    898
+    25,
+    907
    ],
    "size": [
     60,
@@ -2429,8 +2268,8 @@
    "view": "back",
    "file": "acc/bracelet_wrist_l_back.png",
    "pos": [
-    37,
-    901
+    25,
+    910
    ],
    "size": [
     60,
@@ -2447,8 +2286,8 @@
    "view": "back",
    "file": "acc/rosary_wrist_l_back.png",
    "pos": [
-    37,
-    901
+    25,
+    910
    ],
    "size": [
     60,
@@ -2465,8 +2304,8 @@
    "view": "back",
    "file": "acc/medalert_wrist_l_back.png",
    "pos": [
-    37,
-    901
+    25,
+    910
    ],
    "size": [
     60,
@@ -2483,8 +2322,8 @@
    "view": "back",
    "file": "acc/bangle_wrist_l_back.png",
    "pos": [
-    37,
-    898
+    25,
+    907
    ],
    "size": [
     60,
@@ -2501,8 +2340,8 @@
    "view": "back",
    "file": "acc/magbracelet_wrist_l_back.png",
    "pos": [
-    37,
-    901
+    25,
+    910
    ],
    "size": [
     60,
@@ -2519,7 +2358,7 @@
    "view": "back",
    "file": "acc/anklet_ankle_l_back.png",
    "pos": [
-    183,
+    184,
     1358
    ],
    "size": [
@@ -2537,7 +2376,7 @@
    "view": "back",
    "file": "acc/anklet_charm_ankle_l_back.png",
    "pos": [
-    183,
+    184,
     1358
    ],
    "size": [
@@ -2555,7 +2394,7 @@
    "view": "back",
    "file": "acc/anklet_double_ankle_l_back.png",
    "pos": [
-    183,
+    184,
     1358
    ],
    "size": [
@@ -2564,60 +2403,6 @@
    ],
    "shows": {
     "street": "none",
-    "gown": "full"
-   }
-  },
-  {
-   "item": "ring",
-   "anchor": "hand_l",
-   "view": "back",
-   "file": "acc/ring_hand_l_back.png",
-   "pos": [
-    69,
-    961
-   ],
-   "size": [
-    44,
-    28
-   ],
-   "shows": {
-    "street": "full",
-    "gown": "full"
-   }
-  },
-  {
-   "item": "couplering",
-   "anchor": "hand_l",
-   "view": "back",
-   "file": "acc/couplering_hand_l_back.png",
-   "pos": [
-    69,
-    966
-   ],
-   "size": [
-    44,
-    22
-   ],
-   "shows": {
-    "street": "full",
-    "gown": "full"
-   }
-  },
-  {
-   "item": "magnail",
-   "anchor": "hand_l",
-   "view": "back",
-   "file": "acc/magnail_hand_l_back.png",
-   "pos": [
-    99,
-    995
-   ],
-   "size": [
-    28,
-    11
-   ],
-   "shows": {
-    "street": "full",
     "gown": "full"
    }
   },
@@ -2717,7 +2502,7 @@
    "view": "back",
    "file": "acc/bobbypin_hair_side_l_back.png",
    "pos": [
-    236,
+    237,
     206
    ],
    "size": [
@@ -2735,7 +2520,7 @@
    "view": "back",
    "file": "acc/snapclip_hair_side_l_back.png",
    "pos": [
-    231,
+    232,
     198
    ],
    "size": [
@@ -2753,7 +2538,7 @@
    "view": "back",
    "file": "acc/pearlpin_hair_side_l_back.png",
    "pos": [
-    231,
+    232,
     201
    ],
    "size": [
@@ -2789,8 +2574,8 @@
    "view": "back",
    "file": "acc/cgm_arm_upper_l_back.png",
    "pos": [
-    98,
-    579
+    87,
+    581
    ],
    "size": [
     50,
@@ -2807,11 +2592,11 @@
    "view": "back",
    "file": "acc/tattoo_tribal_arm_upper_l_back.png",
    "pos": [
-    76,
-    577
+    69,
+    573
    ],
    "size": [
-    88,
+    94,
     55
    ],
    "shows": {
@@ -2825,7 +2610,7 @@
    "view": "back",
    "file": "acc/tattoo_snake_calf_l_back.png",
    "pos": [
-    209,
+    210,
     1126
    ],
    "size": [
@@ -2843,11 +2628,11 @@
    "view": "back",
    "file": "acc/tattoo_arm_forearm_l_back.png",
    "pos": [
-    56,
-    740
+    52,
+    746
    ],
    "size": [
-    28,
+    50,
     110
    ],
    "shows": {
@@ -2861,7 +2646,7 @@
    "view": "back",
    "file": "acc/headband_head_top_back.png",
    "pos": [
-    180,
+    182,
     100
    ],
    "size": [
@@ -2879,17 +2664,18 @@
    "view": "back",
    "file": "acc/necklace_neck_back.png",
    "pos": [
-    238,
-    394
+    233,
+    388
    ],
    "size": [
-    198,
+    204,
     22
    ],
    "shows": {
-    "street": "none",
+    "street": "part",
     "gown": "none"
-   }
+   },
+   "file_street": "acc/necklace_neck_back_street.png"
   },
   {
    "item": "choker",
@@ -2897,11 +2683,11 @@
    "view": "back",
    "file": "acc/choker_neck_back.png",
    "pos": [
-    251,
-    387
+    246,
+    384
    ],
    "size": [
-    170,
+    176,
     11
    ],
    "shows": {
@@ -2915,17 +2701,18 @@
    "view": "back",
    "file": "acc/cross_neck_back.png",
    "pos": [
-    238,
-    394
+    233,
+    388
    ],
    "size": [
-    198,
+    204,
     22
    ],
    "shows": {
-    "street": "none",
+    "street": "part",
     "gown": "none"
-   }
+   },
+   "file_street": "acc/cross_neck_back_street.png"
   },
   {
    "item": "hairclaw",
@@ -2933,7 +2720,7 @@
    "view": "back",
    "file": "acc/hairclaw_hair_back_back.png",
    "pos": [
-    296,
+    297,
     175
    ],
    "size": [
@@ -2951,8 +2738,8 @@
    "view": "back",
    "file": "acc/fentanyl_back_upper_back.png",
    "pos": [
-    255,
-    512
+    256,
+    511
    ],
    "size": [
     66,
@@ -2970,7 +2757,7 @@
    "file": "acc/magtherapy_back_upper_back.png",
    "pos": [
     280,
-    479
+    478
    ],
    "size": [
     116,
@@ -2987,8 +2774,8 @@
    "view": "back",
    "file": "acc/tattoo_back_back_upper_back.png",
    "pos": [
-    263,
-    441
+    264,
+    440
    ],
    "size": [
     148,

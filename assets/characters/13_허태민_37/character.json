@@ -99,8 +99,8 @@
     242.3
    ],
    "lip": [
-    338.0,
-    256.2
+    338,
+    272
    ],
    "mouth_w": [
     12.2,
@@ -120,7 +120,7 @@
    ],
    "chin": [
     338.5,
-    278.0
+    316
    ],
    "ear_r": [
     248.6,
@@ -140,23 +140,23 @@
    ],
    "neck": [
     338.5,
-    287.0
+    334
    ],
    "neck_mid": [
     338.5,
-    283.0
+    331
    ],
    "neck_w": [
-    63.0,
-    0.0
+    94,
+    0
    ],
    "neck_side_r": [
-    319.0,
-    284.0
+    308,
+    332
    ],
    "neck_side_l": [
-    358.0,
-    284.0
+    369,
+    332
    ],
    "shoulder_y": [
     337.5,
@@ -448,7 +448,7 @@
    ],
    "chin": [
     337.5,
-    278.0
+    316
    ],
    "ear_l": [
     248.6,
@@ -468,23 +468,23 @@
    ],
    "neck": [
     337.5,
-    287.0
+    334
    ],
    "neck_mid": [
     337.5,
-    283.0
+    331
    ],
    "neck_w": [
-    63.0,
-    0.0
+    94,
+    0
    ],
    "neck_side_l": [
-    318.0,
-    284.0
+    307,
+    332
    ],
    "neck_side_r": [
-    357.0,
-    284.0
+    368,
+    332
    ],
    "shoulder_y": [
     337.5,
@@ -1125,8 +1125,8 @@
    "view": "front",
    "file": "acc/tattoo_rose_neck_side_r_front.png",
    "pos": [
-    297,
-    232
+    281,
+    311
    ],
    "size": [
     44,
@@ -1575,8 +1575,8 @@
    "view": "front",
    "file": "acc/tattoo_rose_neck_side_l_front.png",
    "pos": [
-    341,
-    233
+    352,
+    311
    ],
    "size": [
     44,
@@ -1756,7 +1756,7 @@
    "file": "acc/lippierce_lip_front.png",
    "pos": [
     341,
-    256
+    272
    ],
    "size": [
     16,
@@ -1773,17 +1773,18 @@
    "view": "front",
    "file": "acc/necklace_neck_front.png",
    "pos": [
-    297,
-    290
+    281,
+    337
    ],
    "size": [
-    82,
-    60
+    116,
+    77
    ],
    "shows": {
-    "street": "full",
+    "street": "part",
     "gown": "full"
-   }
+   },
+   "file_street": "acc/necklace_neck_front_street.png"
   },
   {
    "item": "choker",
@@ -1791,11 +1792,11 @@
    "view": "front",
    "file": "acc/choker_neck_front.png",
    "pos": [
-    314,
-    275
+    303,
+    323
    ],
    "size": [
-    50,
+    72,
     38
    ],
    "shows": {
@@ -1809,17 +1810,18 @@
    "view": "front",
    "file": "acc/cross_neck_front.png",
    "pos": [
-    297,
-    290
+    281,
+    337
    ],
    "size": [
-    82,
-    72
+    116,
+    88
    ],
    "shows": {
-    "street": "full",
+    "street": "part",
     "gown": "full"
-   }
+   },
+   "file_street": "acc/cross_neck_front_street.png"
   },
   {
    "item": "navelpierce",
@@ -1882,7 +1884,7 @@
    "file": "acc/tattoo_swallow_chest_front.png",
    "pos": [
     197,
-    351
+    362
    ],
    "size": [
     280,
@@ -2839,16 +2841,16 @@
    "view": "back",
    "file": "acc/necklace_neck_back.png",
    "pos": [
-    310,
-    276
+    296,
+    323
    ],
    "size": [
-    55,
+    82,
     22
    ],
    "shows": {
-    "street": "full",
-    "gown": "full"
+    "street": "none",
+    "gown": "none"
    }
   },
   {
@@ -2857,17 +2859,19 @@
    "view": "back",
    "file": "acc/choker_neck_back.png",
    "pos": [
-    313,
-    275
+    302,
+    323
    ],
    "size": [
-    50,
+    72,
     11
    ],
    "shows": {
-    "street": "full",
-    "gown": "full"
-   }
+    "street": "part",
+    "gown": "part"
+   },
+   "file_street": "acc/choker_neck_back_street.png",
+   "file_gown": "acc/choker_neck_back_gown.png"
   },
   {
    "item": "cross",
@@ -2875,16 +2879,16 @@
    "view": "back",
    "file": "acc/cross_neck_back.png",
    "pos": [
-    310,
-    276
+    296,
+    323
    ],
    "size": [
-    55,
+    82,
     22
    ],
    "shows": {
-    "street": "full",
-    "gown": "full"
+    "street": "none",
+    "gown": "none"
    }
   },
   {

@@ -146,7 +146,7 @@
   },
   {
    "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 +0,-16 (75%)",
+   "note": "paint 맞춤 -5,+15 (63%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -296,7 +296,7 @@
   },
   {
    "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 +5,-15 (77%)",
+   "note": "paint 맞춤 +5,+15 (71%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -368,7 +368,7 @@
   },
   {
    "key": "choker@neck@front",
-   "note": "on_skin 맞춤 +0,+0 (61%)",
+   "note": "on_skin 맞춤 +0,+0 (70%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -398,7 +398,7 @@
   },
   {
    "key": "tattoo_swallow@chest@front",
-   "note": "paint 맞춤 +0,+16 (95%)",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -716,19 +716,19 @@
   },
   {
    "key": "necklace@neck@back",
-   "note": "on_skin 맞춤 +0,+0 (93%)",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "choker@neck@back",
-   "note": "on_skin 맞춤 +0,+0 (68%)",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "cross@neck@back",
-   "note": "on_skin 맞춤 +0,+0 (93%)",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
