@@ -357,6 +357,8 @@ static func vendor_none_line(p: Dictionary) -> String:
 	return str(pool[randi() % pool.size()])
 
 
+## 돋보기 전용 물건(긴 수염·머리카락에 덮인 자리: 46번 목, 105번)이 나오기 시작하는 단계. 숨은 금속과 같이 3일차부터 (Claude 판단)
+const LENS_ONLY_STAGE := 1
 const DENTURE_MIN_AGE := 50
 const DENTURE_CHANCE := 0.3
 const DENTURE_STAGE := 1      # 3일차부터 (2026-12-10 사용자: 1일차부터 나오던 것 수정)

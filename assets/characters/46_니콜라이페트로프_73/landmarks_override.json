@@ -1,0 +1,41 @@
+{
+ "front": {
+  "lip": [
+   301,
+   263
+  ],
+  "neck": [
+   301,
+   326
+  ],
+  "neck_mid": [
+   301,
+   314
+  ],
+  "neck_w": [
+   88,
+   0
+  ]
+ },
+ "back": {
+  "neck": [
+   305,
+   326
+  ],
+  "neck_mid": [
+   305,
+   314
+  ],
+  "neck_w": [
+   88,
+   0
+  ]
+ },
+ "lens_only": [
+  "neck"
+ ],
+ "skip_anchors": [
+  "neck_side_r",
+  "neck_side_l"
+ ]
+}

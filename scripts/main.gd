@@ -1190,17 +1190,26 @@ func _selftest() -> void:
 		for it in p105["items"]:
 			if it.get("kind", "item") != "item":
 				continue
-			var pr := CharLib.acc(cs105, str(it["id"]), str(it["anchor"]))
-			var all_lens := not pr.is_empty()
-			for v in pr:
-				all_lens = all_lens and pr[v].get("lens", false)      # 앞에서는 보이는 귀걸이는 세지 않음
-			if all_lens:
+			if CharLib.lens_only(cs105, str(it["id"]), str(it["anchor"])):      # 앞에서는 보이는 귀걸이는 세지 않음
 				nl += 1
 		lens_most = maxi(lens_most, nl)
 		if nl > 0:
 			lens_visits += 1
 	print("105번 돋보기 전용: 그림 %d개, 200번 방문 중 %d번에 하나 이상, 한 번에 가장 많이 %d개" % [lens_n, lens_visits, lens_most])
 	if lens_n < 30 or lens_visits < 30:
+		cast_ok = false
+	# 46번(가슴까지 내려오는 흰 수염): 목 물건은 수염 속이라 돋보기 전용, 숨은 물건이 열리기 전 단계(0)에는 안 나옴 (2026-12-12 수염 전수 점검)
+	var t46 := CharLib.tag_of("46")
+	var cs46 := CharLib.get_set(t46)
+	var neck46 := [0, 0]
+	for i in 300:
+		for stg in 2:
+			var p46 := PatientGen.make(72000 + i, 1 if stg == 0 else 31, 0 if stg == 0 else 8, false, t46)
+			for it in p46["items"]:
+				if it.get("kind", "item") == "item" and CharLib.lens_only(cs46, str(it["id"]), str(it["anchor"])):
+					neck46[stg] += 1
+	print("46번 수염 속 목 물건: 단계 0에서 %d번, 단계 8에서 %d번 (300번 방문씩)" % neck46)
+	if not CharLib.lens_only(cs46, "necklace", "neck") or neck46[0] != 0 or neck46[1] < 10:
 		cast_ok = false
 	print("cast steps ", cast_ok, " pool sizes ", CharLib.cast_pool(15).size(), "/", CharLib.cast_pool(35).size(), "/", CharLib.cast_pool(85).size(), "/", CharLib.cast_pool(DB.CAST_ORDER.size()).size())
 	ok = ok and cast_ok
@@ -2625,6 +2634,47 @@ func _shots_fit(w: Control) -> bool:
 		var nk := CharLib.landmark(st.cs, "front", "neck")
 		var ch := CharLib.landmark(st.cs, "front", "lip")
 		ok = ok and nk.y - ch.y > 30.0
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.7)
+	# 가슴까지 내려오는 수염(46번): 목걸이는 수염 속이라 겉으로 안 보이고 돋보기를 대야 보임, 거기서 눌러 뺌
+	var ltag := CharLib.tag_of("46")
+	if ltag != "":
+		p = _shot_patient(5013, 22, [["necklace", "neck"], ["lippierce", "lip"]], "knee", ltag)
+		p["changed"] = true
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(22))
+		await _wait(0.5)
+		var la: Dictionary = CharLib.acc(st.cs, "necklace", "neck")["front"]
+		st._zoom_to(2.4, st.px_to_screen("front", CharLib.landmark(st.cs, "front", "neck")))
+		await _wait(0.9)
+		await _snap("38e_beard_46_no_lens")
+		var shown_n := 0
+		for h in st.hits["front_show"]:
+			if str(p["items"][int(h["index"])]["id"]) == "necklace":
+				shown_n += 1
+		var limg: Image = CharLib.acc_image(st.cs, la, "body")
+		var lbest := Vector2(limg.get_size()) * 0.5
+		var lbd := INF
+		for yy in limg.get_height():
+			for xx in limg.get_width():
+				if limg.get_pixel(xx, yy).a > 0.5 and Vector2(xx + 0.5, yy + 0.5).distance_to(Vector2(limg.get_size()) * 0.5) < lbd:
+					lbd = Vector2(xx + 0.5, yy + 0.5).distance_to(Vector2(limg.get_size()) * 0.5)
+					lbest = Vector2(xx + 0.5, yy + 0.5)
+		var lat: Vector2 = st.px_to_screen("front", Vector2(float(la["pos"][0]), float(la["pos"][1])) + lbest)
+		w.mag.place_lens_at(st.position + lat)
+		await _wait(0.4)
+		await _snap("38f_beard_46_lens")
+		await _tap(st.position + lat)
+		await _wait(0.3)
+		var took := false
+		for it in p["items"]:
+			if str(it["id"]) == "necklace":
+				took = it["removed"]
+		print("INPUT beard lens 46: ", shown_n == 0 and took, "  (shown=", shown_n, " removed=", took, ")")
+		ok = ok and shown_n == 0 and took
+		w.mag.dock()
 		st._zoom_to(1.0, st.size * 0.5)
 		await _wait(0.7)
 	return ok

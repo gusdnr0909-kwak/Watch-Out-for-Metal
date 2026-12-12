@@ -298,6 +298,9 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 		# 이 캐릭터 그림에 맞춰 만들어 둔 액세서리만 (tools/prep_character.py)
 		if not CharLib.has_acc(cs, it["id"], anchor):
 			continue
+		# 수염·머리카락 속이라 돋보기로만 보이는 물건은 숨은 물건이 열리는 단계(3일차)부터
+		if stage < DB.LENS_ONLY_STAGE and CharLib.lens_only(cs, it["id"], anchor):
+			continue
 		if not cane_ok.is_empty() and not cane_ok.has("%s:%s" % [it["id"], anchor]):
 			continue
 		used[anchor] = true

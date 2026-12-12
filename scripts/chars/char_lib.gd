@@ -142,6 +142,17 @@ static func acc(cs: Dictionary, item: String, anchor: String) -> Dictionary:
 	return cs.get("acc_by", {}).get("%s:%s" % [item, anchor], {})
 
 
+## 돋보기 전용인지: 수염·머리카락에 덮인 자리라 어느 면에서도 겉으로 안 보이고 돋보기 속에서만 보이는 물건 (tools/accessories.py 의 lens)
+static func lens_only(cs: Dictionary, item: String, anchor: String) -> bool:
+	var pr := acc(cs, item, anchor)
+	if pr.is_empty():
+		return false
+	for v in pr:
+		if not pr[v].get("lens", false):
+			return false
+	return true
+
+
 ## 그림 읽기 (가져오기 된 텍스처에서 원본 픽셀을 꺼냄). 한 번 읽은 그림은 보관합니다.
 static func image(path: String) -> Image:
 	if _img.has(path):

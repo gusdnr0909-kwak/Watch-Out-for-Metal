@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8woes1mv8x7b"
-path="res://.godot/imported/tattoo_rose_neck_side_r_front.png-2c00707a53f3fdb6a6ebd96e98b4de5b.ctex"
+uid="uid://cq0ku8yc3aj0u"
+path="res://.godot/imported/necklace_neck_back.png-0f2093bd6b15bd72b85ab2aa00fcfc1f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/46_니콜라이페트로프_73/acc/tattoo_rose_neck_side_r_front.png"
-dest_files=["res://.godot/imported/tattoo_rose_neck_side_r_front.png-2c00707a53f3fdb6a6ebd96e98b4de5b.ctex"]
+source_file="res://assets/characters/46_니콜라이페트로프_73/acc/necklace_neck_back.png"
+dest_files=["res://.godot/imported/necklace_neck_back.png-0f2093bd6b15bd72b85ab2aa00fcfc1f.ctex"]
 
 [params]
 
