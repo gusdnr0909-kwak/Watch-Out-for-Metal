@@ -1162,6 +1162,78 @@ func _selftest() -> void:
 			print("어린이에게 어른 대사 ", kl)
 			lines_ok = false
 			break
+	# 캐릭터 전용 대사 (2026-12-12): 100번(이상한 캐릭터)만 빼고 전원, 상황 7가지 × 3줄. 공통 대사와 섞여 나옴
+	var own_n := 0
+	for tag in CharLib.tags():
+		for kind in ["enter", "change", "item", "wrong", "angry", "refer", "idle"]:
+			var own: Array = DB.char_lines(str(tag), kind)
+			own_n += own.size()
+			if own.size() != 3:
+				print("전용 대사가 3줄이 아님 ", tag, " ", kind, " ", own.size())
+				lines_ok = false
+	var t01 := CharLib.tag_of("01")
+	var own_hit := 0
+	for i in 400:
+		if DB.line_for("enter", {"age": 22, "sex": "F", "char": t01}) in DB.char_lines(t01, "enter"):
+			own_hit += 1
+	if own_hit < 120 or own_hit > 280 or not DB.char_lines(CharLib.WEIRD_TAG, "enter").is_empty():
+		print("전용 대사 섞이는 비율이 이상함 ", own_hit, "/400")
+		lines_ok = false
+	# 차트 직업은 전용 대사 속 인물 설정과 같거나, 금속·미끼 직업(그 방문엔 전용 대사를 쉼)
+	for i in 600:
+		var jp := PatientGen.make(72000 + i, 31, 8)
+		var want := DB.char_job(str(jp["char"]))
+		if want != "" and not jp.get("job_gimmick", false) and str(jp["job"]) != want:
+			print("차트 직업이 인물 설정과 다름 ", jp["name"], " ", jp["job"], " / ", want)
+			lines_ok = false
+			break
+		if jp.get("job_gimmick", false) and DB.line_for("enter", jp) in DB.char_lines(str(jp["char"]), "enter"):
+			print("금속·미끼 직업인데 전용 대사가 나옴 ", jp["name"])
+			lines_ok = false
+			break
+	print("char lines ", own_n, " own share ", own_hit, "/400")
+	# 22~24일 (2026-12-12): 물건은 많아야 5개, 쓸데없는 전화는 그 사흘만 하루 1~3번
+	var max7 := 0
+	for i in 400:
+		var ip := PatientGen.make(71000 + i, 22, DB.stage_of(22))
+		var shown_items := 0
+		for it in ip["items"]:
+			if it.get("kind", "") == "item":
+				shown_items += 1
+		max7 = max(max7, shown_items)
+	if DB.stage_of(22) != 7 or DB.stage_of(24) != 7 or max7 > 5:
+		print("22~24일 물건 개수가 5개를 넘음 ", max7)
+		lines_ok = false
+	var junk_keep_mode: String = Game.mode
+	var junk_keep_s: Dictionary = Game.s
+	var jw: Control = WorkScreen.new()
+	add_child(jw)
+	var junk_ok := true
+	for row in [["career", 21, 0, 0], ["career", 22, 1, 3], ["career", 23, 1, 3], ["career", 24, 1, 3], ["career", 25, 0, 0], ["radio", 23, 0, 0]]:
+		Game.mode = str(row[0])
+		Game.s = Game._blank()
+		Game.s["day"] = int(row[1])
+		for i in 40:
+			jw.time_left = 300.0
+			jw._plan_junk_calls()
+			var jn: int = jw.junk_times.size()
+			if jn < int(row[2]) or jn > int(row[3]):
+				print("쓸데없는 전화 횟수가 이상함 ", row, " ", jn)
+				junk_ok = false
+			for k in range(1, jn):
+				if float(jw.junk_times[k]) >= float(jw.junk_times[k - 1]):
+					junk_ok = false
+	jw.queue_free()
+	Game.mode = junk_keep_mode
+	Game.s = junk_keep_s
+	var lover_n := 0
+	for i in 600:
+		if DB.junk_caller()["lover"]:
+			lover_n += 1
+	if lover_n < 120 or lover_n > 250:
+		junk_ok = false
+	print("junk calls ", junk_ok, " lover ", lover_n, "/600 max items d22 ", max7)
+	lines_ok = lines_ok and junk_ok
 	var n_lines := 0
 	for kind in DB.LINES:
 		for g in DB.LINES[kind]:
@@ -1426,6 +1498,10 @@ func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(shots_dir)
 	if OS.get_environment("SHOT_ONLY") == "polish":
 		await _shots_polish()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "junk":
+		await _shots_junk()
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "collar":
@@ -2307,10 +2383,64 @@ func _shots_polish() -> void:
 	print("INPUT day cap ends the day: ", not w.running and Game.day_cap() == 170)
 	await _snap("36e_day_cap")
 	await _wait(1.5)
+	await _shots_junk()
 	Sfx.music("")
 	Game.profile = keep_pf
 	Game.save_profile()
 	Sfx.apply_volumes()
+
+
+## 쓸데없는 전화 (2026-12-12): 출근 모드 22~24일. 폰이 울리면 촬영이 잠기고, 폰을 눌러 끊으면 풀림. 곽소년이면 문자가 옴.
+func _shots_junk() -> void:
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	Game.mode = "radio"            # 저장 파일을 건드리지 않도록 만든 뒤 출근 모드 값으로
+	Game.s = Game._blank()
+	Game.mode = "career"
+	Game.s["day"] = 22
+	var w: Control = WorkScreen.new()
+	_show(w)
+	w.begin(true)
+	await _wait(1.2)
+	var planned: int = w.junk_times.size()
+	w.busy = false
+	w.junk_times = [w.time_left + 1.0]
+	await _wait(0.8)
+	w.junk_caller = {"who": DB.JUNK_LOVER, "lover": true, "after": DB.JUNK_LOVER_TEXTS[1]}
+	w._phone_say("전화: " + DB.JUNK_LOVER, UI.RED_D)
+	var ringing: bool = w.junk_on and w.phone.visible and w.board.scan_btn.disabled
+	w._on_scan()
+	var blocked: bool = not w.stage.scan.active
+	await _wait(3.4)
+	await _snap("37a_junk_call_ringing")
+	await _tap(w.phone.position + w.phone.size * 0.5)
+	await _wait(0.5)
+	var hung: bool = not w.junk_on and not w.board.scan_btn.disabled and w.phone_bubble.visible
+	await _snap("37b_junk_call_lover_text")
+	await _wait(3.6)
+	print("INPUT junk call: ", planned >= 1 and planned <= 3 and ringing and blocked and hung and not w.phone.visible,
+		"  (planned=", planned, " ringing=", ringing, " blocked=", blocked, " hung=", hung, ")")
+	# 환복 버티기: 61번은 첫 환복 시도에 말풍선만, 두 번째에 갈아입음. 다른 캐릭터는 바로 갈아입음
+	var shy_tag := CharLib.tag_of("61")
+	var sp: Dictionary = PatientGen.make(5061, 31, 8, false, shy_tag)
+	w.p = sp
+	w.busy = false
+	w.stage.set_patient(sp)
+	w.board.set_patient(sp, 8)
+	await _wait(0.4)
+	w._on_touched("change", -1)
+	await _wait(0.3)
+	var held: bool = not sp.get("changed", false) and w.stage.bubble.visible
+	await _snap("37c_shy_holds_out")
+	w._on_touched("change", -1)
+	await _wait(0.9)
+	var other: Dictionary = PatientGen.make(5062, 31, 8, false, CharLib.tag_of("08"))
+	print("INPUT shy change: ", sp.get("shy", false) and held and sp.get("changed", false) and not other.get("shy", false))
+	await _snap("37d_shy_changed")
+	w.running = false
+	Sfx.music("")
+	Game.mode = keep_mode
+	Game.s = keep_s
 
 
 ## 목걸이 (2026-12-12): 101번(방사선사 모드 전용). 버클은 뒤에 있음. 누르면 풀리고 목걸이 없는 그림 세트로 바뀜

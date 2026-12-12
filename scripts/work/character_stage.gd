@@ -906,7 +906,7 @@ func say(text: String, sec := 1.8) -> void:
 	bubble.size = Vector2.ZERO
 	bubble.visible = true
 	bubble.reset_size()
-	bubble_time = sec
+	bubble_time = max(sec, 0.9 + text.length() * 0.06)      # 긴 대사는 읽을 시간을 더 줌
 
 
 func head_screen() -> Vector2:

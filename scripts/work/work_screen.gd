@@ -32,6 +32,13 @@ var phone: TextureRect     # 장비회사 콜: 사용자가 준 스마트폰(통
 var phone_ring := -1.0     # 신호가 가는 동안(초). 이 동안 폰이 진동
 var phone_tw: Tween
 var phone_bubble: Label   # 장비회사 직원 말: 폰 바로 위 말풍선 (2026-12-10 사용자)
+# 쓸데없는 전화 (2026-12-12 사용자): 출근 모드 22~24일. 폰을 눌러 끊을 때까지 촬영 버튼이 잠김.
+var junk_times: Array = []   # 남은 근무 시간이 이 값 아래로 내려가면 전화가 옴 (큰 값부터)
+var junk_on := false
+var junk_caller := {}
+var junk_t := 0.0
+var junk_beep := 0.0
+var junk_nag := false
 var boss_bubble: Label    # 마지막 주: 원장이 지나가며 한마디 (2026-12-11 사용자)
 var boss: TextureRect     # 원장 그림 (2026-12-12 사용자 승인: 보관해 둔 원장 그림 사용). 왼쪽 아래로 들어와 말하고 돌아서 나감
 var boss_tw: Tween
@@ -91,6 +98,7 @@ func _ready() -> void:
 	phone.pivot_offset = phone.size * 0.5
 	phone.position = _phone_pos(false)
 	phone.visible = false
+	phone.gui_input.connect(_on_phone_input)
 	add_child(phone)
 	phone_bubble = UI.label(null, "", 17, UI.INK)
 	phone_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -252,6 +260,7 @@ func begin(fresh: bool) -> void:
 	_refresh_hud()
 	Sfx.music(Sfx.work_track(int(Game.s["day"]), Game.mode == "radio"))
 	Sfx.duck(false)
+	_plan_junk_calls()
 	if Game.forced_quit_note != "":
 		toast(Game.forced_quit_note, UI.RED_D, 4.5)
 		Game.forced_quit_note = ""
@@ -260,7 +269,8 @@ func begin(fresh: bool) -> void:
 
 func _next() -> void:
 	stage.clear()
-	_phone_down()
+	if not junk_on:
+		_phone_down()
 	if time_left <= 0:
 		_end_day()
 		return
@@ -278,6 +288,8 @@ func _next() -> void:
 	board.set_scan_enabled(true)   # 일상복 그대로도 촬영은 눌림: 대신 통째로 박살 (2026-12-09 사용자)
 	if p.get("weird", false):
 		board.set_scan_enabled(false)   # 이상한 캐릭터는 진료과로 이관만 가능 (2026-12-10 사용자)
+	if junk_on:
+		board.set_scan_enabled(false)   # 전화가 울리는 동안은 촬영 잠김
 	busy = true
 	Sfx.play("steps")
 	stage.walk_in(func():
@@ -384,6 +396,11 @@ func _on_touched(kind: String, index: int) -> void:
 	match kind:
 		"change":
 			if not p.get("changed", false):
+				if p.get("shy", false) and not p.get("shy_done", false):
+					p["shy_done"] = true
+					stage.say(DB.SHY_LINE, 2.0)
+					Sfx.play("buzz", 1.4, -10.0)
+					return
 				stage.change_clothes()
 				Sfx.play("gown")
 				toast("검사복으로 환복", UI.TEAL_D)
@@ -452,7 +469,7 @@ func _set_dim(on: bool) -> void:
 
 
 func _on_scan() -> void:
-	if busy or paused or not running or p.get("weird", false):
+	if busy or paused or not running or p.get("weird", false) or junk_on:
 		return
 	busy = true
 	mag.dock()
@@ -475,7 +492,7 @@ func _on_vendor() -> void:
 	if Game.stage() < DB.VENDOR_STAGE:
 		return          # 아직 잠긴 버튼
 	var v: Dictionary = p.get("vendor", {})
-	if v.get("called", false) or p.get("vendor_none", false):
+	if v.get("called", false) or p.get("vendor_none", false) or junk_on:
 		return
 	busy = true
 	board.set_vendor_result("통화 중…")
@@ -483,6 +500,70 @@ func _on_vendor() -> void:
 	for i in 3:
 		get_tree().create_timer(0.1 + i * 0.7).timeout.connect(func(): Sfx.play("tick", 1.6, -4.0))
 	get_tree().create_timer(DB.VENDOR_CALL_SEC).timeout.connect(_vendor_answer.bind(p))
+
+
+## 쓸데없는 전화가 올 시각을 정함: 하루 한 번은 꼭, 그 뒤로는 확률로 더 (최대 DB.JUNK_CALL_MAX 번)
+func _plan_junk_calls() -> void:
+	junk_times.clear()
+	junk_on = false
+	if Game.mode != "career" or not DB.junk_call_day(int(Game.s["day"])) or time_left < 40.0:
+		return
+	var at := time_left * randf_range(0.55, 0.85)     # 첫 전화: 남은 근무 시간의 15~45%가 지났을 때
+	junk_times.append(at)
+	for i in DB.JUNK_CALL_MAX - 1:
+		if randf() > DB.JUNK_CALL_MORE:
+			break
+		at -= randf_range(40.0, 75.0)
+		if at < 20.0:
+			break
+		junk_times.append(at)
+
+
+func _junk_ring() -> void:
+	junk_on = true
+	junk_t = 0.0
+	junk_beep = 0.0
+	junk_nag = false
+	junk_caller = DB.junk_caller()
+	if phone_tw:
+		phone_tw.kill()
+	phone.visible = true
+	phone.rotation = 0.0
+	phone.modulate = Color.WHITE
+	phone.position = _phone_pos(false)
+	phone.mouse_filter = Control.MOUSE_FILTER_STOP
+	phone_ring = 0.0
+	phone_bubble.visible = false
+	var who := str(junk_caller["who"])
+	phone_tw = phone.create_tween()
+	phone_tw.tween_property(phone, "position", _phone_pos(true), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	phone_tw.tween_callback(func(): _phone_say("전화: " + who, UI.RED_D))
+	board.set_scan_enabled(false)
+
+
+func _on_phone_input(event: InputEvent) -> void:
+	if not junk_on or paused:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		_junk_hangup()
+
+
+## 폰을 눌러 끊음. 곽소년이면 문자가 하나 옴.
+func _junk_hangup() -> void:
+	junk_on = false
+	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phone_ring = -1.0
+	phone.rotation = 0.0
+	Sfx.play("click")
+	board.set_scan_enabled(not p.get("weird", false))
+	var after := str(junk_caller.get("after", ""))
+	if after != "":
+		_phone_say(str(junk_caller["who"]) + ": " + after, UI.TEAL_D)
+		_phone_down(2.8)
+	else:
+		phone_bubble.visible = false
+		_phone_down(0.15)
 
 
 ## 폰 자리: 캐릭터와 보드판 사이(돋보기 아래) 가운데 칸의 아래쪽. 숨을 때는 화면 밖 아래
@@ -666,6 +747,9 @@ func _skip_day() -> void:
 
 
 func _end_day(wait: float = 1.4, note := "근무 종료!") -> void:
+	junk_on = false
+	junk_times.clear()
+	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_phone_down()
 	running = false
 	busy = true
@@ -793,6 +877,19 @@ func _process(delta: float) -> void:
 		phone.rotation = sin(phone_ring * 70.0) * 0.045 if buzz else 0.0
 	if not running:
 		return
+	if junk_on and not paused:
+		junk_t += delta
+		junk_beep -= delta
+		if junk_beep <= 0.0:
+			junk_beep = 0.7
+			Sfx.play("tick", 1.9, -2.0)
+		if not junk_nag and junk_t > 3.5 and not busy and not p.is_empty() and not p.get("weird", false):
+			junk_nag = true
+			stage.say(str(DB.JUNK_NAG_LINES[randi() % DB.JUNK_NAG_LINES.size()]), 1.8)
+	elif not junk_times.is_empty() and time_left <= float(junk_times[0]) and not paused and not busy and not phone.visible \
+			and not stage.scan.active and not p.is_empty():
+		junk_times.pop_front()
+		_junk_ring()
 	stage.enabled = not paused and not busy
 	if not paused and not busy and not stage.scan.active and not p.is_empty() and not p.get("weird", false):
 		idle_t += delta

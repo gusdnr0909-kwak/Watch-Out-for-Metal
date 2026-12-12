@@ -23,6 +23,8 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 	if weird:
 		_weird(p, rng)
 		return p
+	if str(p.get("char", "")).get_slice("_", 0) in DB.SHY_CHARS:
+		p["shy"] = true          # 첫 환복 시도를 한 번 버팀
 	_job(p, rng, stage)
 	_exam(p, rng, stage)
 	# 깨끗한 환자 (2026-12-10 사용자: 2%): 환복만 하면 바로 촬영. 치울 물건·틀니·이관·장비회사 콜 대상 없음.
@@ -113,15 +115,22 @@ static func _job(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
 	var age: int = p["age"]
 	var r := rng.randf()
 	# 학생: 직업 칸에 학교. 어르신: 은퇴 위주 (나이에 안 맞는 직업이 적히지 않게)
+	# 전용 대사 속 인물 설정에 맞춘 직업 (2026-12-12). 금속 직업·미끼 직업이 뽑힌 방문만 예전처럼 무작위(그때는 전용 대사를 쉼).
+	var own := DB.char_job(str(p.get("char", "")))
 	if age < 19:
-		p["job"] = DB.school_job(age)
+		p["job"] = own if own != "" else DB.school_job(age)
 	elif age >= 68:
-		p["job"] = _pick(DB.JOBS_SENIOR, rng)
+		var senior: String = _pick(DB.JOBS_SENIOR, rng)
+		p["job"] = own if own != "" else senior
 	elif stage >= 5 and r < 0.18 and age >= 22:
 		p["job"] = _metal_job(p, rng)
 		p["job_metal"] = true
+		p["job_gimmick"] = true
 	elif r < 0.27 and age >= 22:
 		p["job"] = _pick(DB.JOBS_DECOY, rng)
+		p["job_gimmick"] = true
+	elif own != "":
+		p["job"] = own
 	else:
 		var pool := []
 		for j in DB.JOBS_PLAIN:
@@ -160,7 +169,8 @@ const CLASH := {"face": ["eyes", "brow"], "eyes": ["face"], "brow": ["face"]}
 
 static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: int) -> void:
 	var cs := CharLib.get_set(str(p.get("char", "")))
-	var counts := [[1, 3], [1, 3], [2, 4], [2, 4], [2, 5], [2, 5], [2, 5], [3, 6], [3, 6]]
+	# 2026-12-12 사용자: 22~24일(단계 7)은 "무조건 3~6개" 대신 많으면 5개까지(2~5개). 단계 8(25일~, 방사선사 모드)은 3~6개 그대로.
+	var counts := [[1, 3], [1, 3], [2, 4], [2, 4], [2, 5], [2, 5], [2, 5], [2, 5], [3, 6]]
 	var c: Array = counts[stage]
 	var n := rng.randi_range(c[0], c[1])
 	var used := {}
@@ -512,6 +522,7 @@ static func _add_foreign(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	var line := _implant_line(p, imp, rng)
 	if imp["id"] == "eyemetal":
 		p["job"] = _metal_job(p, rng)
+		p["job_gimmick"] = true
 		p["job_metal"] = true
 	p["history"].append(line)
 	_add_reason(p, line, imp["anchor"], "projectile", "몸속 금속 파편")

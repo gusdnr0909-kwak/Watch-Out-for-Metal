@@ -200,6 +200,39 @@ const VENDOR_LINES := {
 			"재설정해 줄 담당자가 오늘 없어요. 찍으면 안 됩니다.", "밸브 모델 기록이 안 맞습니다. 확인될 때까지 안 됩니다."]},
 }
 ## 콜이 필요 없는 환자에게 걸었을 때 (상황별, 2026-12-10)
+## 환복 버티기 (2026-12-12 사용자: "방사선사모드에서만 나오는 뚱뚱한 환자는 검사복 환복을 한번 버텨줘. \"부끄럽단 말야~\" 하면서")
+## 방사선사 모드 전용 캐릭터 가운데 가장 큰 체형인 61번 박태식 (누구인지는 Claude 가 체형으로 고름). 첫 환복 시도는 말풍선만, 두 번째에 갈아입음.
+const SHY_CHARS := ["61"]
+const SHY_LINE := "부끄럽단 말야~"
+
+
+## 쓸데없는 전화 (2026-12-12 사용자: "22일~24일 사이에는 쓸데없는 전화가 가끔 와서 꺼야하는 이벤트… 하루에 한번 이상… 애인인 곽소년한테서도 가끔")
+## 출근 모드 22~24일에만. 근무 중 폰이 울리며 올라오고, 폰을 눌러 끊을 때까지 촬영 버튼이 잠김. 하루 1번은 꼭, 많으면 JUNK_CALL_MAX 번.
+## 횟수·확률·발신자·문자 문장은 Claude 판단.
+const JUNK_CALL_DAYS := [22, 24]        # 첫날, 마지막 날
+const JUNK_CALL_MAX := 3
+const JUNK_CALL_MORE := 0.5             # 한 번 온 뒤 또 올 확률
+const JUNK_LOVER_CHANCE := 0.3          # 전화가 애인(곽소년)일 확률
+const JUNK_LOVER := "곽소년"
+const JUNK_CALLERS := ["저금리 대출 상담", "여론 조사", "인터넷 가입 권유", "보험 가입 안내", "중고차 딜러", "분양 사무소", "헬스장 재등록 안내",
+	"카드사 이벤트", "모르는 번호", "국제 전화", "동창 (10년 만)", "택배 (잘못 건 전화)", "휴대폰 교체 권유", "정수기 렌탈"]
+## 끊고 나면 곽소년이 보내는 문자
+const JUNK_LOVER_TEXTS := ["일하는 중이지? 미안! 이따 통화해.", "퇴근하고 떡볶이 먹자!", "끊는 속도 보니 바쁘구나. 화이팅!", "오늘 저녁은 내가 살게.",
+	"금속 조심해! 나도 조심할게.", "목소리 듣고 싶었는데. 이따 봐!", "점심은 먹었어? 굶지 말고.", "주말에 어디 갈지 생각해 놔!"]
+## 벨이 계속 울리면 환자가 하는 말
+const JUNK_NAG_LINES := ["전화 온 것 같은데요?", "안 받으세요?", "벨 소리가 좀 시끄럽네요.", "저… 전화부터 받으셔도 돼요.", "누구 전화예요?", "진동 소리에 놀랐어요."]
+
+
+static func junk_call_day(day: int) -> bool:
+	return day >= int(JUNK_CALL_DAYS[0]) and day <= int(JUNK_CALL_DAYS[1])
+
+
+static func junk_caller() -> Dictionary:
+	if randf() < JUNK_LOVER_CHANCE:
+		return {"who": JUNK_LOVER, "lover": true, "after": str(JUNK_LOVER_TEXTS[randi() % JUNK_LOVER_TEXTS.size()])}
+	return {"who": str(JUNK_CALLERS[randi() % JUNK_CALLERS.size()]), "lover": false, "after": ""}
+
+
 ## 반려동물 마이크로칩 (2026-12-12 사용자: "반려견만 마이크로칩 과거력 때문에 이관하거나 장비회사 부르는")
 ## 101번(강아지 수인)만. 칩은 배터리 없는 수동 RFID(ISO 11784/11785, 134.2kHz)라 MRI 뒤에도 그대로 읽히고 몸도 다치지 않지만,
 ## 칩 주변은 영상이 넓게 지워져 판독이 안 됨 → 장비회사 콜: 칩 옆(경추) 검사면 불가(이관), 떨어진 부위면 가능(촬영).
@@ -648,7 +681,37 @@ static func age_group(age: int) -> String:
 
 
 ## 그 환자에게 어울리는 대사 하나 (없으면 "")
+## 캐릭터 전용 대사 (2026-12-12 사용자: "캐릭터들 전용 상황별 대사들도 3개씩 더"): 캐릭터마다 상황 7가지 × 3줄.
+## 원고 tools/char_lines/*.txt → tools/build_char_lines.py → scripts/data/char_lines.json. 문장·인물 설정은 Claude 작성.
+## 전용 대사가 있는 상황이면 CHAR_LINE_CHANCE 확률로 전용 대사, 아니면 아래 공통 대사에서 뽑음 (비율은 Claude 판단).
+const CHAR_LINES_PATH := "res://scripts/data/char_lines.json"
+const CHAR_LINE_CHANCE := 0.5
+static var _char_lines := {}
+static var _char_lines_loaded := false
+
+
+## 전용 대사 속 인물 설정에 맞춘 차트 직업 (없으면 ""). 금속 직업·미끼 직업이 뽑힌 방문(p.job_gimmick)엔 쓰지 않고, 그때는 전용 대사도 쉼.
+static func char_job(char_tag: String) -> String:
+	char_lines(char_tag, "enter")
+	return str(_char_lines.get(char_tag.get_slice("_", 0), {}).get("job", ""))
+
+
+static func char_lines(char_tag: String, kind: String) -> Array:
+	if not _char_lines_loaded:
+		_char_lines_loaded = true
+		var f := FileAccess.open(CHAR_LINES_PATH, FileAccess.READ)
+		if f != null:
+			var parsed = JSON.parse_string(f.get_as_text())
+			if parsed is Dictionary:
+				_char_lines = parsed
+	var own: Dictionary = _char_lines.get(char_tag.get_slice("_", 0), {})
+	return own.get(kind, [])
+
+
 static func line_for(kind: String, p: Dictionary) -> String:
+	var own := char_lines(str(p.get("char", "")), kind)
+	if not own.is_empty() and not p.get("job_gimmick", false) and randf() < CHAR_LINE_CHANCE:
+		return str(own[randi() % own.size()])
 	var t: Dictionary = LINES.get(kind, {})
 	var g := age_group(int(p.get("age", 30)))
 	var pool: Array = []
@@ -701,8 +764,9 @@ const BRIEFINGS := {
 		"points": ["눈에 쇳가루가 튄 적 있으면 이관", "총상, 폭발, 산탄 파편이 남아 있으면 이관", "용접공이어도 눈 이력이 없으면 촬영", "무해한 과거력이 아주 많이 섞입니다. 끝까지 읽기"]},
 	17: {"who": "영상의학과 전문의와 조영제 담당 간호사", "title": "조영제, 임신, 폐소공포증", "line": "오더지에 '조영'이 있으면 결과지부터. 숫자 하나 보는 데 3초면 돼.",
 		"points": ["보드판에 결과지가 추가됩니다", "조영 검사인데 eGFR 30 미만, 투석, 조영제 아나필락시스면 이관", "임신 중이거나 임신 가능성 모름이면 이관 (수유 중은 촬영)", "진정이 필요한 심한 폐소공포증은 이관"]},
-	22: {"who": "병원 안전관리팀장", "title": "더 많이, 더 깊이", "line": "사고는 방심한 날 나. 오늘부터 한 사람한테 붙어 오는 게 더 많아질 거야.",
-		"points": ["환자 한 명이 가진 물건과 과거력이 늘어납니다", "보호자·장비 검사는 다음 업데이트에서 열립니다"]},
+	22: {"who": "병원 안전관리팀장", "title": "더 많이, 더 깊이", "line": "사고는 방심한 날 나. 붙어 오는 게 많은 환자도 있고, 요새는 스팸 전화까지 극성이야.",
+		"points": ["환자 한 명이 가진 물건이 많으면 5개까지 늘 수 있습니다", "24일까지는 근무 중에 쓸데없는 전화가 옵니다. 폰을 눌러 끊어야 촬영 버튼이 다시 켜져요",
+			"보호자·장비 검사는 다음 업데이트에서 열립니다"]},
 	25: {"who": "병원장 (실적 회의)", "title": "서류를 의심하기", "line": "자격증도 AI로 따는 세상이야. 서류라고 다 진짜겠어? 실적은 사고 안 낸 사람 거야.",
 		"points": ["이식물 카드의 이름, 생년월일, 모델명을 차트와 대조", "하나라도 안 맞거나 위조 표시가 있으면 카드가 없는 것으로 봅니다", "카드가 무효면 전기 없는 이식물도 이관"]},
 	31: {"who": "인사팀", "title": "마지막 근무", "line": "오늘이 마지막 근무일입니다. 평소처럼 하시면 됩니다. 평소처럼요.",
