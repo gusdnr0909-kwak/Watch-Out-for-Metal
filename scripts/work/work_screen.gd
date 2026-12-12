@@ -32,8 +32,14 @@ var phone: TextureRect     # 장비회사 콜: 사용자가 준 스마트폰(통
 var phone_ring := -1.0     # 신호가 가는 동안(초). 이 동안 폰이 진동
 var phone_tw: Tween
 var phone_bubble: Label   # 장비회사 직원 말: 폰 바로 위 말풍선 (2026-12-10 사용자)
-var boss_bubble: Label    # 마지막 주: 원장이 지나가며 한마디 (2026-12-11 사용자). 그림 없이 캐릭터 영역 왼쪽 아래 말풍선
+var boss_bubble: Label    # 마지막 주: 원장이 지나가며 한마디 (2026-12-11 사용자)
+var boss: TextureRect     # 원장 그림 (2026-12-12 사용자 승인: 보관해 둔 원장 그림 사용). 왼쪽 아래로 들어와 말하고 돌아서 나감
 var boss_tw: Tween
+var boss_walk := false    # 걷는 동안 위아래로 살짝 흔들림
+const BOSS_FRONT := preload("res://assets/credits/director_front.png")
+const BOSS_BACK := preload("res://assets/credits/director_back.png")
+const BOSS_Y := 404.0     # 정수리 높이. 허리 아래는 화면 밖 (환자보다 앞에 선 느낌으로 크게)
+const BOSS_X := -36.0
 var settings_layer: Control
 const PHONE_TEX := preload("res://assets/tools/phone_call.png")
 
@@ -90,6 +96,13 @@ func _ready() -> void:
 	phone_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	phone_bubble.visible = false
 	add_child(phone_bubble)
+	boss = TextureRect.new()
+	boss.texture = BOSS_FRONT
+	boss.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	boss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss.size = BOSS_FRONT.get_size()
+	boss.visible = false
+	add_child(boss)
 	boss_bubble = UI.label(null, "", 16, Color.WHITE)
 	boss_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var boss_bg := UI.box(Color("#1d2a30"), UI.INK, 2, 2)
@@ -310,16 +323,45 @@ func boss_say(text: String) -> void:
 	boss_bubble.text = "원장\n" + _wrap(text, 10)
 	boss_bubble.size = Vector2.ZERO
 	boss_bubble.reset_size()
-	var y := 720.0 - boss_bubble.size.y - 14.0
-	boss_bubble.position = Vector2(-boss_bubble.size.x - 8.0, y)
-	boss_bubble.modulate.a = 1.0
+	boss_bubble.position = Vector2(12.0, BOSS_Y - boss_bubble.size.y - 8.0)
+	boss_bubble.modulate.a = 0.0
 	boss_bubble.visible = true
+	boss.texture = BOSS_FRONT
+	boss.position = Vector2(-boss.size.x - 10.0, BOSS_Y)
+	boss.modulate.a = 1.0
+	boss.visible = true
+	boss_walk = true
 	Sfx.play("steps", 0.6, -5.0)
-	boss_tw = boss_bubble.create_tween()
-	boss_tw.tween_property(boss_bubble, "position:x", 12.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	boss_tw = create_tween()
+	boss_tw.tween_property(boss, "position:x", BOSS_X, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	boss_tw.tween_callback(func():
+		boss_walk = false
+		Sfx.voice(0.75, 4))
+	boss_tw.tween_property(boss_bubble, "modulate:a", 1.0, 0.15)
 	boss_tw.tween_interval(2.8)
-	boss_tw.tween_property(boss_bubble, "modulate:a", 0.0, 0.4)
-	boss_tw.tween_callback(func(): boss_bubble.visible = false)
+	boss_tw.tween_property(boss_bubble, "modulate:a", 0.0, 0.25)
+	boss_tw.tween_callback(func():
+		boss_bubble.visible = false
+		boss.texture = BOSS_BACK       # 돌아서 나감
+		boss_walk = true
+		Sfx.play("steps", 0.6, -7.0))
+	boss_tw.tween_property(boss, "position:x", -boss.size.x - 10.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	boss_tw.tween_callback(func():
+		boss_walk = false
+		boss.visible = false)
+
+
+## 촬영이 시작되거나 하루가 끝나면 원장은 바로 비켜남
+func _boss_leave() -> void:
+	if not boss.visible:
+		return
+	if boss_tw:
+		boss_tw.kill()
+	boss_bubble.visible = false
+	boss_walk = false
+	boss_tw = create_tween()
+	boss_tw.tween_property(boss, "modulate:a", 0.0, 0.2)
+	boss_tw.tween_callback(func(): boss.visible = false)
 
 
 ## 콤보 보너스 알림 (촬영 완료·이관 알림 조금 뒤에)
@@ -415,6 +457,7 @@ func _on_scan() -> void:
 	busy = true
 	mag.dock()
 	_set_dim(true)
+	_boss_leave()
 	Sfx.duck(true)
 	stage.start_scan(PatientGen.judge_scan(p))
 
@@ -631,6 +674,7 @@ func _end_day(wait: float = 1.4, note := "근무 종료!") -> void:
 	stage.clear()
 	Sfx.play("alarm", 1.2, -4.0)
 	toast(note, UI.INK, 2.0)
+	_boss_leave()
 	Sfx.duck(false)
 	Game.set_time_left(0.0)
 	get_tree().create_timer(wait).timeout.connect(func(): day_over.emit())
@@ -737,6 +781,8 @@ func _process(delta: float) -> void:
 			save_icon.add_theme_color_override("font_color", UI.TEAL_D if save_flash > 0 else UI.MUTED)
 	if phone.visible:
 		_place_phone_bubble()
+	if boss.visible:
+		boss.position.y = BOSS_Y + (absf(sin(t * 13.0)) * 6.0 if boss_walk else 0.0)
 	if phone_ring >= 0.0:
 		# 신호음에 맞춰 부르르 (0.1·0.8·1.5초에 한 번씩 0.35초)
 		phone_ring += delta
