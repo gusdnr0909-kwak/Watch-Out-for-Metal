@@ -958,6 +958,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_r_front.png",
+   "pos": [
+    151,
+    258
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_heart_ear_r_front.png",
+   "pos": [
+    151,
+    258
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "front",
@@ -1018,7 +1054,7 @@
    "file": "acc/bobbypin_hair_side_r_front.png",
    "pos": [
     141,
-    144
+    145
    ],
    "size": [
     50,
@@ -1035,8 +1071,8 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_r_front.png",
    "pos": [
-    137,
-    135
+    138,
+    136
    ],
    "size": [
     55,
@@ -1053,8 +1089,8 @@
    "view": "front",
    "file": "acc/pearlpin_hair_side_r_front.png",
    "pos": [
-    136,
-    141
+    137,
+    140
    ],
    "size": [
     60,
@@ -1426,6 +1462,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_l_front.png",
+   "pos": [
+    370,
+    258
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_heart_ear_l_front.png",
+   "pos": [
+    370,
+    258
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "front",
@@ -1486,7 +1558,7 @@
    "file": "acc/bobbypin_hair_side_l_front.png",
    "pos": [
     377,
-    144
+    146
    ],
    "size": [
     50,
@@ -1503,8 +1575,8 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_l_front.png",
    "pos": [
-    374,
-    137
+    373,
+    136
    ],
    "size": [
     55,
@@ -1521,8 +1593,8 @@
    "view": "front",
    "file": "acc/pearlpin_hair_side_l_front.png",
    "pos": [
-    374,
-    140
+    373,
+    141
    ],
    "size": [
     60,
@@ -2182,6 +2254,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_r_back.png",
+   "pos": [
+    364,
+    292
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_heart_ear_r_back.png",
+   "pos": [
+    364,
+    292
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "back",
@@ -2295,17 +2403,18 @@
    "view": "back",
    "file": "acc/motion_ear_back_r_back.png",
    "pos": [
-    366,
-    274
+    374,
+    273
    ],
    "size": [
-    33,
-    33
+    24,
+    24
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.72
   },
   {
    "item": "cgm",
@@ -2650,6 +2759,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_l_back.png",
+   "pos": [
+    159,
+    292
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_heart_ear_l_back.png",
+   "pos": [
+    159,
+    292
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "back",
@@ -2763,17 +2908,18 @@
    "view": "back",
    "file": "acc/motion_ear_back_l_back.png",
    "pos": [
-    179,
-    274
+    178,
+    273
    ],
    "size": [
-    33,
-    33
+    24,
+    24
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.72
   },
   {
    "item": "cgm",
@@ -2943,17 +3089,18 @@
    "view": "back",
    "file": "acc/fentanyl_back_upper_back.png",
    "pos": [
-    184,
-    498
+    176,
+    492
    ],
    "size": [
-    66,
-    50
+    56,
+    42
    ],
    "shows": {
     "street": "none",
     "gown": "none"
-   }
+   },
+   "scale": 0.85
   }
  ]
 }

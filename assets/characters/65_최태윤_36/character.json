@@ -940,6 +940,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_r_front.png",
+   "pos": [
+    127,
+    248
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_heart_ear_r_front.png",
+   "pos": [
+    127,
+    248
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "front",
@@ -1017,7 +1053,7 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_r_front.png",
    "pos": [
-    109,
+    110,
     134
    ],
    "size": [
@@ -1355,6 +1391,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_l_front.png",
+   "pos": [
+    338,
+    248
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_heart_ear_l_front.png",
+   "pos": [
+    338,
+    248
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "front",
@@ -1534,6 +1606,24 @@
     "gown": "full"
    },
    "file_street": "acc/tattoo_rose_neck_side_l_front_street.png"
+  },
+  {
+   "item": "tattoo_arm",
+   "anchor": "forearm_l",
+   "view": "front",
+   "file": "acc/tattoo_arm_forearm_l_front.png",
+   "pos": [
+    409,
+    663
+   ],
+   "size": [
+    50,
+    110
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
   },
   {
    "item": "headband",
@@ -2078,6 +2168,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_r_back.png",
+   "pos": [
+    317,
+    230
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_heart_ear_r_back.png",
+   "pos": [
+    317,
+    230
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "back",
@@ -2191,17 +2317,18 @@
    "view": "back",
    "file": "acc/motion_ear_back_r_back.png",
    "pos": [
-    323,
-    209
+    327,
+    215
    ],
    "size": [
-    33,
-    33
+    24,
+    24
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.72
   },
   {
    "item": "cgm",
@@ -2492,6 +2619,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_l_back.png",
+   "pos": [
+    140,
+    230
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_heart_ear_l_back.png",
+   "pos": [
+    140,
+    230
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "back",
@@ -2600,6 +2763,25 @@
    }
   },
   {
+   "item": "motion",
+   "anchor": "ear_back_l",
+   "view": "back",
+   "file": "acc/motion_ear_back_l_back.png",
+   "pos": [
+    161,
+    215
+   ],
+   "size": [
+    24,
+    24
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "scale": 0.72
+  },
+  {
    "item": "cgm",
    "anchor": "arm_upper_l",
    "view": "back",
@@ -2652,6 +2834,29 @@
     "street": "none",
     "gown": "none"
    }
+  },
+  {
+   "item": "tattoo_arm",
+   "anchor": "forearm_l",
+   "view": "back",
+   "file": "acc/tattoo_arm_forearm_l_back.png",
+   "pos": [
+    50,
+    655
+   ],
+   "size": [
+    50,
+    110
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   },
+   "pos_gown": [
+    69,
+    655
+   ],
+   "file_gown": "acc/tattoo_arm_forearm_l_back_gown.png"
   },
   {
    "item": "headband",

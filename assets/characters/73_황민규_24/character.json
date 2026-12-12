@@ -904,6 +904,24 @@
    }
   },
   {
+   "item": "magnail",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/magnail_hand_r_front.png",
+   "pos": [
+    71,
+    920
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earring",
    "anchor": "ear_r",
    "view": "front",
@@ -933,6 +951,42 @@
    "size": [
     22,
     50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_r_front.png",
+   "pos": [
+    118,
+    216
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_heart_ear_r_front.png",
+   "pos": [
+    118,
+    216
+   ],
+   "size": [
+    50,
+    60
    ],
    "shows": {
     "street": "full",
@@ -999,8 +1053,8 @@
    "view": "front",
    "file": "acc/bobbypin_hair_side_r_front.png",
    "pos": [
-    132,
-    117
+    131,
+    121
    ],
    "size": [
     50,
@@ -1355,6 +1409,24 @@
    }
   },
   {
+   "item": "magnail",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/magnail_hand_l_front.png",
+   "pos": [
+    417,
+    920
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earring",
    "anchor": "ear_l",
    "view": "front",
@@ -1384,6 +1456,42 @@
    "size": [
     22,
     50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_l_front.png",
+   "pos": [
+    339,
+    216
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_heart_ear_l_front.png",
+   "pos": [
+    339,
+    216
+   ],
+   "size": [
+    50,
+    60
    ],
    "shows": {
     "street": "full",
@@ -2095,6 +2203,24 @@
    }
   },
   {
+   "item": "magnail",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/magnail_hand_r_back.png",
+   "pos": [
+    423,
+    927
+   ],
+   "size": [
+    16,
+    11
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earring",
    "anchor": "ear_r",
    "view": "back",
@@ -2124,6 +2250,42 @@
    "size": [
     22,
     50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_r_back.png",
+   "pos": [
+    340,
+    212
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_heart_ear_r_back.png",
+   "pos": [
+    340,
+    212
+   ],
+   "size": [
+    50,
+    60
    ],
    "shows": {
     "street": "full",
@@ -2226,8 +2388,8 @@
    "view": "back",
    "file": "acc/pearlpin_hair_side_r_back.png",
    "pos": [
-    291,
-    162
+    288,
+    161
    ],
    "size": [
     60,
@@ -2545,6 +2707,24 @@
    }
   },
   {
+   "item": "magnail",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/magnail_hand_l_back.png",
+   "pos": [
+    75,
+    927
+   ],
+   "size": [
+    16,
+    11
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earring",
    "anchor": "ear_l",
    "view": "back",
@@ -2574,6 +2754,42 @@
    "size": [
     22,
     50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_l_back.png",
+   "pos": [
+    126,
+    212
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_heart_ear_l_back.png",
+   "pos": [
+    126,
+    212
+   ],
+   "size": [
+    50,
+    60
    ],
    "shows": {
     "street": "full",
@@ -2676,7 +2892,7 @@
    "view": "back",
    "file": "acc/pearlpin_hair_side_l_back.png",
    "pos": [
-    166,
+    169,
     162
    ],
    "size": [

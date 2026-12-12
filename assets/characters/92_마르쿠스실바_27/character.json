@@ -958,6 +958,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_r_front.png",
+   "pos": [
+    155,
+    255
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_heart_ear_r_front.png",
+   "pos": [
+    155,
+    255
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "front",
@@ -1428,6 +1464,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_l_front.png",
+   "pos": [
+    346,
+    255
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_heart_ear_l_front.png",
+   "pos": [
+    346,
+    255
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "front",
@@ -1523,8 +1595,8 @@
    "view": "front",
    "file": "acc/pearlpin_hair_side_l_front.png",
    "pos": [
-    342,
-    155
+    344,
+    157
    ],
    "size": [
     60,
@@ -2194,6 +2266,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_r_back.png",
+   "pos": [
+    339,
+    274
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_heart_ear_r_back.png",
+   "pos": [
+    339,
+    274
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "back",
@@ -2307,17 +2415,18 @@
    "view": "back",
    "file": "acc/motion_ear_back_r_back.png",
    "pos": [
-    342,
-    254
+    348,
+    260
    ],
    "size": [
-    33,
-    33
+    24,
+    24
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.72
   },
   {
    "item": "cgm",
@@ -2663,6 +2772,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_l_back.png",
+   "pos": [
+    162,
+    274
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_heart_ear_l_back.png",
+   "pos": [
+    162,
+    274
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "back",
@@ -2776,17 +2921,18 @@
    "view": "back",
    "file": "acc/motion_ear_back_l_back.png",
    "pos": [
-    177,
-    254
+    180,
+    255
    ],
    "size": [
-    33,
-    33
+    24,
+    24
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.72
   },
   {
    "item": "cgm",

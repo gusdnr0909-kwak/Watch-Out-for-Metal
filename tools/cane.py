@@ -89,6 +89,13 @@ def shared_items(placed, free_acc, tol=24):
             cb = (pb[v]["pos"][0] + pb[v]["size"][0] / 2, pb[v]["pos"][1] + pb[v]["size"][1] / 2)
             if abs(ca[0] - cb[0]) > tol or abs(ca[1] - cb[1]) > tol:
                 good = False
+            # 옷 그림에 따로 맞춘 자리(pos_<옷>)·보임 여부도 두 벌이 같아야 함 (그림을 바꿀 때 물건이 튀지 않게)
+            for o in ("street", "gown"):
+                qa, qb = pa[v].get("pos_" + o, pa[v]["pos"]), pb[v].get("pos_" + o, pb[v]["pos"])
+                if abs(qa[0] - qb[0]) > tol or abs(qa[1] - qb[1]) > tol:
+                    good = False
+                if (pa[v]["shows"].get(o) == "none") != (pb[v]["shows"].get(o) == "none"):
+                    good = False
         if good:
             ok.append(key)
     return sorted(ok)

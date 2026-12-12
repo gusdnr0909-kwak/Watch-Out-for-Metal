@@ -423,8 +423,10 @@ func _compose() -> void:
 			var mode: String = a["shows"].get(o, "full")
 			if mode != "none":
 				var ai := CharLib.acc_image(cs, a, o)
-				show.blend_rect(ai, Rect2i(Vector2i.ZERO, ai.get_size()), pos)
-				hs.append({"index": i, "rect": Rect2i(pos, ai.get_size()), "image": ai})
+				# 옷 그림에서 손 자세가 달라 따로 맞춘 자리 (pos_<옷>)
+				var opos := _acc_pos(a, o)
+				show.blend_rect(ai, Rect2i(Vector2i.ZERO, ai.get_size()), opos)
+				hs.append({"index": i, "rect": Rect2i(opos, ai.get_size()), "image": ai})
 			if lens != null:
 				lens.blend_rect(full, Rect2i(Vector2i.ZERO, full.get_size()), pos)
 				hl.append({"index": i, "rect": Rect2i(pos, full.get_size()), "image": full})
@@ -469,7 +471,7 @@ func remove_item(index: int, at := Vector2(-1, -1)) -> void:
 		if pair.has(facing):
 			var a: Dictionary = pair[facing]
 			var ai := CharLib.acc_image(cs, a, "body")
-			var c := Vector2(float(a["pos"][0]), float(a["pos"][1])) + Vector2(ai.get_size()) * 0.5
+			var c := Vector2(_acc_pos(a, outfit())) + Vector2(ai.get_size()) * 0.5
 			_fly(ai, px_to_screen(facing, c), 1.0, false)
 	it["removed"] = true
 	var swap: Array = CharLib.SWAP_ITEMS.get(str(it.get("id", "")), [])
@@ -1080,9 +1082,20 @@ func px_to_screen(v: String, px: Vector2) -> Vector2:
 	return _world_to_screen(lp)
 
 
+## 지금 옷 그림에서 그 물건이 놓이는 자리. 옷 그림의 손 자세가 신체 그림과 다르면 pos_<옷> 이 따로 있음.
+func _acc_pos(a: Dictionary, o: String) -> Vector2i:
+	var q: Array = a.get("pos_" + o, a["pos"])
+	if a.get("shows", {}).get(o, "full") == "none":
+		q = a["pos"]
+	return Vector2i(int(q[0]), int(q[1]))
+
+
 func _item_screen_rect(a: Dictionary, v: String) -> Rect2:
-	var pos := Vector2(float(a["pos"][0]), float(a["pos"][1]))
+	var o := outfit()
+	var pos := Vector2(_acc_pos(a, o))
 	var sz := Vector2(float(a["size"][0]), float(a["size"][1]))
+	if a.has("pos_" + o) and not cs.is_empty():
+		sz = Vector2(CharLib.acc_image(cs, a, o).get_size())
 	var p0 := px_to_screen(v, pos)
 	var p1 := px_to_screen(v, pos + sz)
 	return Rect2(Vector2(min(p0.x, p1.x), min(p0.y, p1.y)), (p1 - p0).abs())
@@ -1128,6 +1141,8 @@ func _glow_targets() -> Array:
 		if pair.has(facing):
 			var e: Dictionary = pair[facing]
 			var path2 := str(cs["dir"]) + str(e["file"])
+			if e.has("pos_" + outfit()):
+				path2 = str(cs["dir"]) + str(e.get("file_" + outfit(), e["file"]))
 			out.append({"key": path2, "img": CharLib.image(path2), "rect": _item_screen_rect(e, facing)})
 	return out
 

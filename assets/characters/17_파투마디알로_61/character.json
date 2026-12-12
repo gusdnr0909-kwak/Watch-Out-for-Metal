@@ -958,6 +958,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_r_front.png",
+   "pos": [
+    73,
+    273
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_heart_ear_r_front.png",
+   "pos": [
+    73,
+    273
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "front",
@@ -1053,17 +1089,18 @@
    "view": "front",
    "file": "acc/pearlpin_hair_side_r_front.png",
    "pos": [
-    87,
-    176
+    85,
+    168
    ],
    "size": [
-    60,
-    28
+    51,
+    23
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.85
   },
   {
    "item": "nicotine",
@@ -1427,6 +1464,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_l_front.png",
+   "pos": [
+    355,
+    248
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_heart_ear_l_front.png",
+   "pos": [
+    355,
+    248
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "front",
@@ -1486,7 +1559,7 @@
    "view": "front",
    "file": "acc/bobbypin_hair_side_l_front.png",
    "pos": [
-    347,
+    348,
     198
    ],
    "size": [
@@ -1504,17 +1577,18 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_l_front.png",
    "pos": [
-    342,
-    195
+    354,
+    196
    ],
    "size": [
-    55,
-    28
+    47,
+    23
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.85
   },
   {
    "item": "pearlpin",
@@ -1522,17 +1596,18 @@
    "view": "front",
    "file": "acc/pearlpin_hair_side_l_front.png",
    "pos": [
-    343,
-    192
+    354,
+    193
    ],
    "size": [
-    60,
-    28
+    51,
+    23
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.85
   },
   {
    "item": "nicotine",
@@ -2190,6 +2265,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_r_back.png",
+   "pos": [
+    361,
+    234
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_heart_ear_r_back.png",
+   "pos": [
+    361,
+    234
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "back",
@@ -2249,7 +2360,7 @@
    "view": "back",
    "file": "acc/bobbypin_hair_side_r_back.png",
    "pos": [
-    316,
+    317,
     216
    ],
    "size": [
@@ -2267,8 +2378,8 @@
    "view": "back",
    "file": "acc/snapclip_hair_side_r_back.png",
    "pos": [
-    313,
-    205
+    312,
+    204
    ],
    "size": [
     55,
@@ -2303,17 +2414,18 @@
    "view": "back",
    "file": "acc/motion_ear_back_r_back.png",
    "pos": [
-    359,
-    215
+    363,
+    221
    ],
    "size": [
-    33,
-    33
+    24,
+    24
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.72
   },
   {
    "item": "cgm",
@@ -2661,6 +2773,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_l_back.png",
+   "pos": [
+    75,
+    226
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_heart_ear_l_back.png",
+   "pos": [
+    75,
+    226
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "back",
@@ -2767,6 +2915,25 @@
     "street": "full",
     "gown": "full"
    }
+  },
+  {
+   "item": "motion",
+   "anchor": "ear_back_l",
+   "view": "back",
+   "file": "acc/motion_ear_back_l_back.png",
+   "pos": [
+    119,
+    191
+   ],
+   "size": [
+    24,
+    24
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "scale": 0.72
   },
   {
    "item": "cgm",
@@ -2918,17 +3085,37 @@
    "view": "back",
    "file": "acc/hairclaw_hair_back_back.png",
    "pos": [
-    202,
-    207
+    236,
+    213
    ],
    "size": [
-    82,
-    55
+    50,
+    33
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.6
+  },
+  {
+   "item": "fentanyl",
+   "anchor": "back_upper",
+   "view": "back",
+   "file": "acc/fentanyl_back_upper_back.png",
+   "pos": [
+    180,
+    536
+   ],
+   "size": [
+    40,
+    30
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   },
+   "scale": 0.6
   }
  ]
 }

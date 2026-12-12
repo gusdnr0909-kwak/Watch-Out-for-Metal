@@ -91,6 +91,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.53,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.57,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@front",
    "note": "",
    "off_body": 0.0,
@@ -122,7 +134,7 @@
   },
   {
    "key": "pearlpin@hair_side_r@front",
-   "note": "hair 맞춤 +0,+0 (97%)",
+   "note": "hair 맞춤 +1,-1 (97%)",
    "off_body": 0.01,
    "warn": false
   },
@@ -247,6 +259,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.53,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
+   "note": "",
+   "off_body": 0.57,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@front",
    "note": "",
    "off_body": 0.0,
@@ -272,7 +296,7 @@
   },
   {
    "key": "snapclip@hair_side_l@front",
-   "note": "hair 맞춤 -1,+1 (98%)",
+   "note": "hair 맞춤 -1,+1 (97%)",
    "off_body": 0.02,
    "warn": false
   },
@@ -499,6 +523,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.58,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.62,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@back",
    "note": "",
    "off_body": 0.0,
@@ -536,7 +572,7 @@
   },
   {
    "key": "motion@ear_back_r@back",
-   "note": "skin 맞춤 +9,-3 (60%)",
+   "note": "skin 맞춤 +12,-4 (85%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -655,6 +691,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.61,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "",
+   "off_body": 0.66,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@back",
    "note": "",
    "off_body": 0.0,
@@ -692,7 +740,7 @@
   },
   {
    "key": "motion@ear_back_l@back",
-   "note": "skin 맞춤 -9,-3 (53%)",
+   "note": "skin 맞춤 -8,-4 (75%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -769,5 +817,10 @@
    "warn": false
   }
  ],
- "skipped": []
+ "skipped": [],
+ "stats": {
+  "scaled": 2,
+  "refit": 0,
+  "hidden_street": 0
+ }
 }

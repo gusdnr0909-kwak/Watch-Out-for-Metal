@@ -221,6 +221,8 @@ def detect(a, view, ref=None, hint=None):
     """신체 그림 한 장에서 기준점을 찾습니다. 좌우는 화면 기준(sl/sr)으로 찾은 뒤 캐릭터 기준(l/r)으로 바꿉니다.
     hint {"chin_y": y}: 얼굴 살색이 머리카락·목과 붙어 자동으로 턱을 못 찾는 캐릭터용 (landmarks_override.json 의 "hint")."""
     hint = hint or {}
+    beard_chin = None       # 짙은 턱수염이면 수염 아래 끝 (진짜 턱)
+    beard_lip = None
     H, W = a.shape[:2]
     m = a[:, :, 3] > 0
     sk = skin_mask(a)
@@ -275,6 +277,28 @@ def detect(a, view, ref=None, hint=None):
         w_cheek, face_span = rows_w[y_cheek]
         chin_line = f_bot + 1
         chin_y = chin_line
+        # 짙은 턱수염 (2026-12-12): 얼굴 살색 덩어리가 수염 위에서 끝나 목걸이가 수염 위에 걸리던 문제.
+        # 가운데 세로줄을 따라 내려가며 살색이 길게 이어지는 첫 구간(목·가슴)을 찾고, 그 위가 두껍게 어두우면 수염으로 봄.
+        # 눈·입 같은 얼굴 특징은 지금처럼 수염 위 기준(chin_y)으로 찾고, 턱·목 기준점만 수염 아래로 내림.
+        bw_ = max(2, int(w_cheek * 0.05))
+        runs_ = []
+        y = chin_line
+        lim_b = min(H - 2, chin_line + int(w_cheek * 1.0))
+        while y < lim_b:
+            if sk[y, int(cx) - bw_:int(cx) + bw_ + 1].mean() > 0.5:
+                y0_ = y
+                while y < H - 2 and y - y0_ < w_cheek and sk[y, int(cx) - bw_:int(cx) + bw_ + 1].mean() > 0.5:
+                    y += 1
+                runs_.append((y0_, y))
+            else:
+                y += 1
+        long_ = [r for r in runs_ if r[1] - r[0] >= w_cheek * 0.22]
+        if long_ and long_[0][0] - chin_line >= w_cheek * 0.12:
+            beard_chin = long_[0][0] - 1
+            short_ = [r for r in runs_ if r[1] <= long_[0][0] and r[1] - r[0] >= 2]
+            if short_:
+                beard_lip = short_[0][0] + w_cheek * 0.02     # 수염 속에 드러난 아랫입술 살
+            chin_line = long_[0][0]
         # 목: 턱선 바로 아래 살색 줄들
         cand = []
         y = chin_line
@@ -300,22 +324,36 @@ def detect(a, view, ref=None, hint=None):
                     neck_rows.append(c)
         else:
             neck_rows = [(w_cheek * 0.6, chin_line + 2 + i, (cx - w_cheek * 0.3, cx + w_cheek * 0.3)) for i in range(n0)]
+        if not neck_rows:
+            neck_rows = cand[:n0]
+        if beard_chin is not None:
+            # 수염이 목을 덮은 얼굴: 수염 바로 아래 몇 줄만 목으로 (어깨까지 내려가지 않게)
+            neck_rows = neck_rows[:max(n0, int(w_cheek * 0.18))]
+            if neck_rows[len(neck_rows) // 2][0] > w_cheek * 0.75:
+                # 수염 밑이 바로 가슴(목이 수염 뒤에 다 숨음): 목걸이 줄이 가슴 한가운데서 끊겨 보이지 않게 수염 끝에 바짝 붙임
+                neck_rows = neck_rows[:max(4, int(w_cheek * 0.08))]
         neck_w = float(np.median([r[0] for r in neck_rows]))
         mid_row = neck_rows[len(neck_rows) // 2]
         neck_y = int(mid_row[1])
         neck_base = int(max(r[1] for r in neck_rows))
         ns = mid_row[2]
+        if beard_chin is not None and ns[1] - ns[0] > w_cheek * 0.75:
+            # 수염 밑은 살이 어깨까지 한 줄로 이어져 보임 → 목 폭은 얼굴 폭에 맞춰 줄임
+            ns = (cx - w_cheek * 0.375, cx + w_cheek * 0.375)
         neck_w = ns[1] - ns[0]
         neck_x = (ns[0] + ns[1]) / 2.0
         head_h = chin_y - top
     elif view == "back" and ref is not None:
         # 후면: 정면과 같은 틀이므로 턱·목 높이는 정면에서 가져옴 (뒷머리에 가려 안 보여도 됨)
-        chin_y = int(ref["chin"][1])
+        chin_y = int(ref.get("face_chin", ref["chin"])[1])
+        if "face_chin" in ref:
+            beard_chin = int(ref["chin"][1])
         neck_y = int(ref["neck_mid"][1])
         neck_base = int(ref["neck"][1])
         rw = float(ref["neck_w"][0])
         ns = _central_span(sk[neck_y], cx, h * 0.14)
-        if not ns or not (rw * 0.5 < ns[1] - ns[0] < rw * 1.7):
+        # 끈·척추 그림자에 살색이 갈리면 어깨 쪽 긴 줄이 잡힘 → 가운데에서 벗어난 줄은 버리고 정면 목 폭을 씀
+        if not ns or not (rw * 0.5 < ns[1] - ns[0] < rw * 1.7) or abs((ns[0] + ns[1]) / 2.0 - cx) > rw * 0.3:
             ns = (cx - rw / 2.0, cx + rw / 2.0)
         neck_w = ns[1] - ns[0]
         neck_x = (ns[0] + ns[1]) / 2.0
@@ -471,6 +509,8 @@ def detect(a, view, ref=None, hint=None):
         if c:
             brow_feat = max(c, key=lambda f: f["area"])
     mouth_x, mouth_y, mouth_w = mouth
+    if beard_lip is not None:
+        mouth_x, mouth_y = cx, beard_lip
     eye_cx = (eye_xl + eye_xr) / 2
     nose_y = eye_y + (mouth_y - eye_y) * 0.66
     brow_x, brow_y = eye_xr + eye_w * 0.2, eye_y - max(eye_h * 1.05, face_w * 0.26)
@@ -504,7 +544,13 @@ def detect(a, view, ref=None, hint=None):
             ya, yb = int(top + head_h * 0.5), int(chin_y)
         reg = sk[ya:yb].copy()
         if view == "back":
-            reg[:, int(neck_x - neck_w * 0.6):int(neck_x + neck_w * 0.6)] = False
+            # 뒷목이 승모근까지 넓게 잡힌 체형은 귀까지 지워져서, 정면 목 폭보다 많이 넓게는 안 지움
+            nw = min(neck_w, float(ref["neck_w"][0]) * 1.1) if ref is not None else neck_w
+            xa, xb = int(neck_x - nw * 0.6), int(neck_x + nw * 0.6)
+            if ref is not None:
+                # 목이 얼굴만큼 굵어도 얼굴 폭 바깥(귀 자리)까지는 안 지움
+                xa, xb = max(xa, int(ref["face_l"][0]) + 2), min(xb, int(ref["face_r"][0]) - 2)
+            reg[:, xa:max(xa, xb)] = False
         reach = max(face_w * 0.95, h * 0.07)
         reg[:, :max(0, int(cx - reach))] = False
         reg[:, int(cx + reach):] = False
@@ -559,7 +605,9 @@ def detect(a, view, ref=None, hint=None):
     L["face_w"] = [face_w, 0]
     L["face_l"] = [face_l, eye_y]
     L["face_r"] = [face_r, eye_y]
-    L["chin"] = [neck_x, chin_y]
+    L["chin"] = [neck_x, chin_y if beard_chin is None else beard_chin]
+    if beard_chin is not None:
+        L["face_chin"] = [neck_x, chin_y]      # 수염 위 턱선 (얼굴 특징 기준)
     L["ear_sl"] = [el[0] + inset, el[1] + (el[2] - el[1]) * 0.8]
     L["ear_sr"] = [er[0] - inset, er[1] + (er[2] - er[1]) * 0.8]
     L["ear_back_sl"] = [el[0] + inset * 0.5, el[1] + (el[2] - el[1]) * 0.15]
@@ -783,6 +831,108 @@ def detect(a, view, ref=None, hint=None):
     return out
 
 
+# ---------------------------------------------------------------- 옷 입은 그림의 손
+
+def outfit_hands(a, view, top, h):
+    """옷 입은 그림(일상복·검사복)에서 손목·손·손가락·손끝을 다시 찾습니다 (2026-12-12).
+    신체 그림과 손 자세가 다른 캐릭터의 반지·네일·시계를 그 옷 그림의 손에 따로 맞추려고 씀.
+    detect() 의 손 찾기와 같은 방법(바깥 윤곽이 안쪽으로 꺾이는 줄 = 손끝). 못 찾은 쪽은 빠짐. 키는 캐릭터 기준 l/r."""
+    H, W = a.shape[:2]
+    top, h = int(top), float(h)
+    m = a[:, :, 3] > 0
+    dk = dark_mask(a)
+    cell = ART_PX
+    out = {}
+
+    def edge(y):
+        r = np.where(m[int(y)])[0]
+        return (int(r.min()), int(r.max())) if len(r) else None
+
+    def arm_span(y, side):
+        row_m, row_d = m[int(y)], dk[int(y)]
+        xs_ = np.where(row_m)[0]
+        if not len(xs_):
+            return None
+        step = 1 if side == "l" else -1
+        x = int(xs_.min() if side == "l" else xs_.max())
+        n = 0
+        while 0 <= x < W and row_m[x] and row_d[x] and n < h * 0.02:
+            x += step
+            n += 1
+        s0 = x
+        n = 0
+        while 0 <= x < W and row_m[x] and not row_d[x] and n < h * 0.13:
+            x += step
+            n += 1
+        s1 = x - step
+        return (s0, s1) if side == "l" else (s1, s0)
+
+    def soft_spans(y, xa, xb):
+        xa, xb = max(0, int(xa)), min(W, int(xb))
+        row = m[int(y), xa:xb] & ~dk[int(y), xa:xb]
+        return [(a_ + xa, b_ + xa) for a_, b_ in spans(row)]
+
+    hand_len = h * 0.068
+    for side in ("l", "r"):
+        try:
+            y0 = top + int(h * 0.50)
+            e0 = edge(y0)
+            if e0 is None:
+                continue
+            prev = e0[0] if side == "l" else e0[1]
+            tip = None
+            for y in range(y0, min(H - 1, top + int(h * 0.78))):
+                e = edge(y)
+                if e is None:
+                    break
+                o = e[0] if side == "l" else e[1]
+                jump = (o - prev) if side == "l" else (prev - o)
+                if jump > h * 0.014:
+                    tip = y
+                    break
+                prev = o
+            if tip is None:
+                continue
+            wy = int(tip - hand_len * 1.16)
+            ws = arm_span(wy, side)
+            if ws is None or ws[1] - ws[0] < h * 0.008:
+                continue
+            best = (ws[1] - ws[0], wy, ws)
+            for yy in range(int(wy - hand_len * 0.25), int(wy + hand_len * 0.2)):
+                q = arm_span(yy, side)
+                if q and h * 0.008 < q[1] - q[0] < best[0]:
+                    best = (q[1] - q[0], yy, q)
+            _, wy, ws = best
+            hy = tip - hand_len * 0.5
+            hs = arm_span(hy, side) or ws
+            eh = edge(hy)
+            o_edge = eh[0] if side == "l" else eh[1]
+            reach = h * 0.062
+
+            def near_spans(y, o):
+                if side == "l":
+                    return [q for q in soft_spans(y, o, o + reach * 2.2) if q[0] <= o + reach and q[1] - q[0] <= h * 0.036]
+                return [q for q in soft_spans(y, o - reach * 2.2, o + 1) if q[1] >= o - reach and q[1] - q[0] <= h * 0.036]
+            fingers = [q for q in near_spans(hy, o_edge) if q[1] - q[0] >= cell * 1.2]
+            if fingers:
+                hs = (min(q[0] for q in fingers), max(q[1] for q in fingers))
+            ny = tip - h * 0.012
+            en = edge(ny)
+            o2 = en[0] if side == "l" else en[1]
+            tips = [q for q in near_spans(ny, o2) if q[1] - q[0] >= cell * 1.2]
+            ts = max(tips, key=lambda q: q[1] - q[0]) if tips else hs
+            wide = [q for q in fingers if q[1] - q[0] >= cell * 2.2] or fingers
+            fs = min(wide, key=lambda q: abs((q[0] + q[1]) / 2.0 - (ts[0] + ts[1]) / 2.0)) if wide else hs
+            k = ("_r" if side == "l" else "_l") if view == "front" else ("_l" if side == "l" else "_r")
+            out["wrist" + k] = [(ws[0] + ws[1]) / 2.0, float(wy)]
+            out["hand" + k] = [(hs[0] + hs[1]) / 2.0, float(hy)]
+            out["nail" + k] = [(ts[0] + ts[1]) / 2.0, float(ny)]
+            out["finger" + k] = [(fs[0] + fs[1]) / 2.0, float(hy)]
+        except Exception:
+            continue
+    return out
+
+
 # ---------------------------------------------------------------- 옷이 가린 곳
 
 def cover_mask(outfit, body, neck_y):
@@ -999,7 +1149,14 @@ def main():
         covers[(o, v)] = cov
         Image.fromarray(np.where(cov, 255, 0).astype(np.uint8)).save(os.path.join(out_dir, fname(o, v).replace(".png", "_cover.png")), optimize=True)
 
-    placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask)
+    # 옷 입은 그림의 손 자리 (신체 그림과 자세가 다를 때 반지·네일·시계를 그 그림에 따로 맞춤)
+    olms = {}
+    for (o, v), a in imgs.items():
+        if o != "body":
+            olms[(o, v)] = outfit_hands(a, v, lms[v]["top"][1], lms[v]["foot_bottom"][1] - lms[v]["top"][1])
+    placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask, olms)
+    st_ = getattr(ACC.build_all, "stats", {})
+    print("  크기 줄여 맞춤 %d, 옷 그림에 따로 맞춤 %d, 일상복에서는 가려짐 %d" % (st_.get("scaled", 0), st_.get("refit", 0), st_.get("hidden_street", 0)))
     if want_prosthesis:
         import prosthesis
         pe = prosthesis.build(out_dir, imgs)
@@ -1074,7 +1231,7 @@ def main():
     if args.debug:
         debug_png(imgs, lms, placed, args.debug)
     rep = getattr(ACC.build_all, "report", [])
-    json.dump({"placed": rep, "skipped": getattr(ACC.build_all, "skipped", [])},
+    json.dump({"placed": rep, "skipped": getattr(ACC.build_all, "skipped", []), "stats": getattr(ACC.build_all, "stats", {})},
               open(os.path.join(out_dir, "fit_report.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for r in getattr(ACC.build_all, "skipped", []):
         print("  - 비움:", r["key"], r["note"])

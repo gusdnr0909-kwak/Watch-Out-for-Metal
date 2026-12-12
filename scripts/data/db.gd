@@ -387,6 +387,9 @@ const ITEMS := [
 	{"id": "bangle", "name": "금속 뱅글", "stage": 0, "layer": "outer", "anchors": ["wrist_l", "wrist_r"], "shape": "band", "color": "#e0b84a", "destroy": "projectile", "action": "remove"},
 	{"id": "magbracelet", "min_age": 15, "name": "자석 건강 팔찌", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "band", "color": "#3c3f4a", "destroy": "projectile", "action": "remove"},
 	{"id": "earring_drop", "min_age": 13, "name": "드롭 귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#42c4ba", "destroy": "projectile", "action": "remove", "male_rate": 0.25, "female_boost": 2},
+	# 크고 화려한 귀걸이 2종 (2026-12-12 사용자 "예쁘고 큰걸로", 디자인·이름은 Claude)
+	{"id": "earring_chandelier", "min_age": 13, "name": "샹들리에 귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_l", "ear_r"], "shape": "stud", "color": "#eec054", "destroy": "projectile", "action": "remove", "male_rate": 0.12, "female_boost": 2},
+	{"id": "earring_heart", "min_age": 13, "name": "큰 하트 귀걸이", "stage": 0, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "stud", "color": "#f69eb4", "destroy": "projectile", "action": "remove", "male_rate": 0.12, "female_boost": 2},
 	{"id": "bobbypin", "name": "실핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_r", "hair_side_l", "hair_back"], "shape": "pin", "color": "#3a3330", "destroy": "projectile", "action": "remove"},
 	{"id": "snapclip", "name": "똑딱핀", "stage": 1, "layer": "outer", "anchors": ["hair_side_l", "hair_side_r"], "shape": "pin", "color": "#e07a8a", "destroy": "projectile", "action": "remove"},
 	{"id": "nosepierce", "min_age": 15, "name": "코 피어싱", "stage": 1, "layer": "outer", "anchors": ["nose"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},

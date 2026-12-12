@@ -85,9 +85,9 @@ def main():
             im = base[outfit + "_" + acc["view"]].copy()
             f = acc.get("file_" + outfit, acc["file"]) if outfit != "body" else acc["file"]
             spr = Image.open(os.path.join(a.char_dir, f)).convert("RGBA")
-            x, y = acc["pos"]
+            x, y = acc.get("pos_" + outfit, acc["pos"]) if outfit != "body" else acc["pos"]
             im.alpha_composite(spr, (max(0, int(x)), max(0, int(y))))
-            w, h = acc["size"]
+            w, h = spr.size
             half = {"head": 80, "arm": 60, "body": 90}[g]
             if acc["anchor"] in ("face", "eyes", "head_top"):
                 half = 130

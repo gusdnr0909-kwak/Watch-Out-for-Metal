@@ -91,6 +91,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.2,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.24,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@front",
    "note": "",
    "off_body": 0.0,
@@ -110,19 +122,19 @@
   },
   {
    "key": "bobbypin@hair_side_r@front",
-   "note": "hair 맞춤 -15,-16 (92%)",
+   "note": "hair 맞춤 -15,-16 (87%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_r@front",
-   "note": "hair 맞춤 -15,-16 (91%)",
+   "note": "hair 맞춤 -15,-16 (87%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_r@front",
-   "note": "hair 맞춤 -15,-16 (78%)",
+   "note": "hair 맞춤 -21,-27 (97%) 크기 85%",
    "off_body": 0.0,
    "warn": false
   },
@@ -247,6 +259,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.17,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
+   "note": "",
+   "off_body": 0.19,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@front",
    "note": "",
    "off_body": 0.0,
@@ -266,20 +290,20 @@
   },
   {
    "key": "bobbypin@hair_side_l@front",
-   "note": "hair 맞춤 +21,+0 (98%)",
+   "note": "hair 맞춤 +22,+0 (98%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_l@front",
-   "note": "hair 맞춤 +21,+6 (76%)",
+   "note": "hair 맞춤 +29,+5 (93%) 크기 85%",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_l@front",
-   "note": "hair 맞춤 +22,+0 (72%)",
-   "off_body": 0.05,
+   "note": "hair 맞춤 +29,-2 (82%) 크기 85%",
+   "off_body": 0.03,
    "warn": false
   },
   {
@@ -499,6 +523,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.06,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.05,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@back",
    "note": "",
    "off_body": 0.0,
@@ -518,13 +554,13 @@
   },
   {
    "key": "bobbypin@hair_side_r@back",
-   "note": "hair 맞춤 +4,-12 (97%)",
+   "note": "hair 맞춤 +5,-12 (98%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_r@back",
-   "note": "hair 맞춤 +6,-15 (97%)",
+   "note": "hair 맞춤 +5,-16 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -536,7 +572,7 @@
   },
   {
    "key": "motion@ear_back_r@back",
-   "note": "skin 맞춤 +5,-14 (67%)",
+   "note": "skin 맞춤 +4,-13 (89%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -655,6 +691,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.13,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "",
+   "off_body": 0.13,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@back",
    "note": "",
    "off_body": 0.0,
@@ -687,6 +735,12 @@
   {
    "key": "pearlpin@hair_side_l@back",
    "note": "hair 맞춤 -21,+4 (95%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "motion@ear_back_l@back",
+   "note": "skin 맞춤 +15,-41 (53%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -740,27 +794,30 @@
   },
   {
    "key": "hairclaw@hair_back@back",
-   "note": "hair 맞춤 -2,+11 (64%)",
+   "note": "hair 맞춤 +16,+7 (85%) 크기 60%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "fentanyl@back_upper@back",
+   "note": "skin 맞춤 +4,+5 (74%) 크기 60%",
    "off_body": 0.0,
    "warn": false
   }
  ],
  "skipped": [
   {
-   "key": "motion@ear_back_l@back",
-   "note": "skin 맞춤 -11,-10 (13%) → 자리 없음"
-  },
-  {
-   "key": "fentanyl@back_upper@back",
-   "note": "skin 맞춤 +14,+4 (54%) → 자리 없음"
-  },
-  {
    "key": "magtherapy@back_upper@back",
-   "note": "skin 맞춤 -4,+27 (52%) → 자리 없음"
+   "note": "skin 맞춤 -30,-4 (57%, 크기 60% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "tattoo_back@back_upper@back",
-   "note": "paint 맞춤 +12,-5 (45%) → 자리 없음"
+   "note": "paint 맞춤 -25,-3 (48%, 크기 60% 까지 줄여 봄) → 자리 없음"
   }
- ]
+ ],
+ "stats": {
+  "scaled": 7,
+  "refit": 0,
+  "hidden_street": 0
+ }
 }

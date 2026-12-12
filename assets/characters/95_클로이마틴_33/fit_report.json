@@ -91,6 +91,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@front",
    "note": "",
    "off_body": 0.0,
@@ -122,7 +134,7 @@
   },
   {
    "key": "pearlpin@hair_side_r@front",
-   "note": "hair 맞춤 +0,-1 (97%)",
+   "note": "hair 맞춤 +0,-2 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -217,6 +229,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_l@front",
+   "note": "nail 맞춤 +0,-1 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@front",
    "note": "",
    "off_body": 0.04,
@@ -226,6 +244,18 @@
    "key": "earring_drop@ear_l@front",
    "note": "",
    "off_body": 0.09,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.22,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
+   "note": "",
+   "off_body": 0.22,
    "warn": false
   },
   {
@@ -254,25 +284,31 @@
   },
   {
    "key": "snapclip@hair_side_l@front",
-   "note": "hair 맞춤 +0,-5 (98%)",
+   "note": "hair 맞춤 +0,-5 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_l@front",
-   "note": "hair 맞춤 +0,-9 (98%)",
+   "note": "hair 맞춤 +1,-9 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "nicotine@arm_upper_l@front",
-   "note": "skin 맞춤 +5,-12 (68%)",
+   "note": "skin 맞춤 +4,-13 (89%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "pocketphone@hip_l@front",
    "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_tribal@arm_upper_l@front",
+   "note": "paint 맞춤 +6,-5 (55%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -475,6 +511,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@back",
    "note": "",
    "off_body": 0.0,
@@ -607,6 +655,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_l@back",
+   "note": "nail 맞춤 +0,-3 (100%) 일상복 자리 따로 +5,-11",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@back",
    "note": "",
    "off_body": 0.0,
@@ -614,6 +668,18 @@
   },
   {
    "key": "earring_drop@ear_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -692,7 +758,13 @@
   },
   {
    "key": "fentanyl@back_upper@back",
-   "note": "skin 맞춤 +19,+20 (73%)",
+   "note": "skin 맞춤 +25,+24 (87%) 크기 85%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_back@back_upper@back",
+   "note": "paint 맞춤 -10,+24 (50%) 크기 60%",
    "off_body": 0.0,
    "warn": false
   }
@@ -700,27 +772,19 @@
  "skipped": [
   {
    "key": "nicotine@arm_upper_r@front",
-   "note": "skin 맞춤 +0,-28 (30%) → 자리 없음"
+   "note": "skin 맞춤 +9,-43 (49%, 크기 72% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "tattoo_tribal@arm_upper_r@front",
-   "note": "paint 맞춤 +4,-13 (21%) → 자리 없음"
-  },
-  {
-   "key": "tattoo_tribal@arm_upper_l@front",
-   "note": "paint 맞춤 -6,-2 (37%) → 자리 없음"
+   "note": "paint 맞춤 +5,-21 (34%, 크기 72% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "motion@ear_back_r@back",
-   "note": "skin 맞춤 +0,+0 (0%) → 자리 없음"
-  },
-  {
-   "key": "magnail@hand_l@back",
-   "note": "nail 맞춤 +0,-3 (100%) 일상복 그림에서 손끝에 25% 만 걸침 → 자세가 달라 자리 없음"
+   "note": "skin 맞춤 +0,+0 (0%, 크기 72% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "motion@ear_back_l@back",
-   "note": "skin 맞춤 +0,+0 (0%) → 자리 없음"
+   "note": "skin 맞춤 +0,+0 (0%, 크기 72% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "necklace@neck@back",
@@ -736,15 +800,12 @@
   },
   {
    "key": "magtherapy@back_upper@back",
-   "note": "skin 맞춤 +0,+28 (26%) → 자리 없음"
-  },
-  {
-   "key": "tattoo_back@back_upper@back",
-   "note": "paint 맞춤 +6,+13 (30%) → 자리 없음"
-  },
-  {
-   "key": "magnail@hand_l@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
+   "note": "skin 맞춤 -9,+43 (52%, 크기 60% 까지 줄여 봄) → 자리 없음"
   }
- ]
+ ],
+ "stats": {
+  "scaled": 4,
+  "refit": 1,
+  "hidden_street": 0
+ }
 }

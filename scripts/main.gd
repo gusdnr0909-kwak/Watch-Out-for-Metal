@@ -1504,6 +1504,16 @@ func _shots() -> void:
 		await _shots_junk()
 		get_tree().quit()
 		return
+	if OS.get_environment("SHOT_ONLY") == "fit":
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var fw: Control = WorkScreen.new()
+		_show(fw)
+		fw.begin(true)
+		await _wait(1.0)
+		print("INPUT earrings and refit: ", await _shots_fit(fw))
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") == "collar":
 		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
 		Game.s = Game._blank()
@@ -1893,6 +1903,7 @@ func _shots() -> void:
 						cane_ok = false
 	print("INPUT cane: ", cane_ok, " (", with_cane, "/", n86, " with cane)")
 	var collar_ok: bool = await _shots_collar(w)
+	print("INPUT earrings and refit: ", await _shots_fit(w))
 	var with_collar := 0
 	var n101 := 0
 	var chip_scan := 0
@@ -2444,6 +2455,95 @@ func _shots_junk() -> void:
 
 
 ## 목걸이 (2026-12-12): 101번(방사선사 모드 전용). 버클은 뒤에 있음. 누르면 풀리고 목걸이 없는 그림 세트로 바뀜
+
+## 새 귀걸이 2종 + 맞춤 엔진(옷 그림에 따로 맞춘 자리, 턱수염 아래 목걸이) 점검 컷 (2026-12-12)
+func _shots_fit(w: Control) -> bool:
+	var st: Control = w.stage
+	var ok := true
+	var p: Dictionary
+	# 귀걸이: 얼굴을 크게 당겨 찍음
+	for num in ["01", "71"]:
+		var tag := CharLib.tag_of(num)
+		if tag == "":
+			continue
+		p = _shot_patient(5010, 9, [["earring_chandelier", "ear_r"], ["earring_heart", "ear_l"]], "knee", tag)
+		if p["items"].size() != 2:
+			print("새 귀걸이가 다 안 붙음 ", tag, " ", p["items"].size(), "/2")
+			ok = false
+			continue
+		p["changed"] = true
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		await _snap("38a_earrings_%s" % num)
+		st._zoom_to(3.0, st.px_to_screen("front", CharLib.landmark(st.cs, "front", "eyes")))
+		await _wait(0.9)
+		await _snap("38b_earrings_%s_zoom" % num)
+		var er: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "earring_heart", "ear_l")["front"], "front")
+		await _tap(st.position + er.get_center())
+		await _wait(0.3)
+		ok = ok and p["items"][1]["removed"]
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.7)
+	# 옷 그림에 따로 맞춘 물건(pos_gown / pos_street): 그 옷 그림의 손 위에 놓이고, 그 자리를 눌러 뗄 수 있어야 함
+	var moved_tag := ""
+	var moved_item := []
+	var moved_outfit := ""
+	for tag2 in CharLib.tags():
+		var cs2 := CharLib.get_set(str(tag2))
+		for a in cs2.get("accessories", []):
+			if a["view"] != "front" or not (str(a["item"]) in ["ring", "couplering", "watch", "bangle"]):
+				continue
+			for o2 in ["gown", "street"]:
+				if a.has("pos_" + o2) and moved_tag == "":
+					moved_tag = str(tag2)
+					moved_item = [str(a["item"]), str(a["anchor"])]
+					moved_outfit = o2
+			if moved_tag != "":
+				break
+		if moved_tag != "":
+			break
+	if moved_tag != "":
+		p = _shot_patient(5011, 9, [moved_item], "knee", moved_tag)
+		p["changed"] = moved_outfit == "gown"
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		var mr: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, moved_item[0], moved_item[1])["front"], "front")
+		st._zoom_to(3.0, mr.get_center())
+		await _wait(0.9)
+		await _snap("38c_refit_%s_%s" % [moved_outfit, moved_tag.substr(0, 2)])
+		mr = st._item_screen_rect(CharLib.acc(st.cs, moved_item[0], moved_item[1])["front"], "front")
+		await _tap(st.position + mr.get_center())
+		await _wait(0.3)
+		ok = ok and p["items"].size() == 1 and p["items"][0]["removed"]
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.7)
+	# 턱수염: 목걸이가 수염 아래 목에 걸림
+	var btag := CharLib.tag_of("77")
+	if btag != "":
+		p = _shot_patient(5012, 9, [["necklace", "neck"]], "knee", btag)
+		p["changed"] = true
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		st._zoom_to(3.0, st.px_to_screen("front", CharLib.landmark(st.cs, "front", "neck")))
+		await _wait(0.9)
+		await _snap("38d_beard_necklace_77")
+		var nk := CharLib.landmark(st.cs, "front", "neck")
+		var ch := CharLib.landmark(st.cs, "front", "lip")
+		ok = ok and nk.y - ch.y > 30.0
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.7)
+	return ok
+
+
 func _shots_collar(w: Control) -> bool:
 	var collar_ok := false
 	var st: Control = w.stage

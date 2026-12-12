@@ -1,6 +1,48 @@
 {
  "placed": [
   {
+   "key": "watch@wrist_r@front",
+   "note": "일상복 자리 따로 +65,-21 크기 72%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartwatch@wrist_r@front",
+   "note": "일상복에서는 안 보임(일상복 그림에서 70% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bracelet@wrist_r@front",
+   "note": "일상복 자리 따로 +65,-25 크기 72%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "rosary@wrist_r@front",
+   "note": "일상복 자리 따로 +65,-25 크기 72%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "medalert@wrist_r@front",
+   "note": "일상복 자리 따로 +65,-22 크기 72%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bangle@wrist_r@front",
+   "note": "일상복 자리 따로 +65,-24 크기 72%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magbracelet@wrist_r@front",
+   "note": "일상복 자리 따로 +65,-25 크기 72%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_r@front",
    "note": "",
    "off_body": 0.01,
@@ -19,6 +61,24 @@
    "warn": false
   },
   {
+   "key": "ring@hand_r@front",
+   "note": "일상복 자리 따로 +57,-20",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "couplering@hand_r@front",
+   "note": "일상복 자리 따로 +57,-19",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_r@front",
+   "note": "nail 맞춤 -2,-10 (88%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@front",
    "note": "",
    "off_body": 0.18,
@@ -31,6 +91,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.41,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.46,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@front",
    "note": "",
    "off_body": 0.0,
@@ -40,6 +112,12 @@
    "key": "cartilage@ear_r@front",
    "note": "",
    "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hearingaid@ear_back_r@front",
+   "note": "일상복에서는 안 보임(일상복 그림에서 73% 가 허공)",
+   "off_body": 0.04,
    "warn": false
   },
   {
@@ -56,7 +134,7 @@
   },
   {
    "key": "pearlpin@hair_side_r@front",
-   "note": "hair 맞춤 +10,+3 (97%)",
+   "note": "hair 맞춤 +10,+5 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -74,19 +152,61 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@front",
-   "note": "paint 맞춤 +0,+0 (99%)",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 -10,+11 (97%)",
+   "note": "paint 맞춤 -9,+13 (84%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_r@front",
    "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "watch@wrist_l@front",
+   "note": "일상복 자리 따로 -43,-20 크기 72%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartwatch@wrist_l@front",
+   "note": "일상복에서는 안 보임(일상복 그림에서 74% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bracelet@wrist_l@front",
+   "note": "일상복 자리 따로 -55,-27",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "rosary@wrist_l@front",
+   "note": "일상복 자리 따로 -55,-27",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "medalert@wrist_l@front",
+   "note": "일상복 자리 따로 -43,-21 크기 72%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bangle@wrist_l@front",
+   "note": "일상복 자리 따로 -49,-25 크기 85%",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magbracelet@wrist_l@front",
+   "note": "일상복 자리 따로 -49,-25 크기 85%",
    "off_body": 0.0,
    "warn": false
   },
@@ -109,6 +229,24 @@
    "warn": false
   },
   {
+   "key": "ring@hand_l@front",
+   "note": "일상복 자리 따로 -57,-20",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "couplering@hand_l@front",
+   "note": "일상복 자리 따로 -56,-19",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_l@front",
+   "note": "nail 맞춤 +3,-10 (90%) 일상복에서는 안 보임(일상복 그림에서 손끝에 24% 만 걸침)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@front",
    "note": "",
    "off_body": 0.14,
@@ -118,6 +256,18 @@
    "key": "earring_drop@ear_l@front",
    "note": "",
    "off_body": 0.27,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.37,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
+   "note": "",
+   "off_body": 0.41,
    "warn": false
   },
   {
@@ -152,7 +302,7 @@
   },
   {
    "key": "pearlpin@hair_side_l@front",
-   "note": "hair 맞춤 -4,+0 (97%)",
+   "note": "hair 맞춤 -4,+2 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -170,13 +320,13 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@front",
-   "note": "paint 맞춤 +0,+0 (97%)",
+   "note": "paint 맞춤 +0,+0 (98%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 +9,+11 (97%)",
+   "note": "paint 맞춤 +9,+13 (84%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -248,7 +398,7 @@
   },
   {
    "key": "choker@neck@front",
-   "note": "on_skin 맞춤 +0,+0 (87%)",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -283,6 +433,48 @@
    "warn": false
   },
   {
+   "key": "watch@wrist_r@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 88% 가 허공)",
+   "off_body": 0.02,
+   "warn": false
+  },
+  {
+   "key": "smartwatch@wrist_r@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 88% 가 허공)",
+   "off_body": 0.02,
+   "warn": false
+  },
+  {
+   "key": "bracelet@wrist_r@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 89% 가 허공)",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "rosary@wrist_r@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 89% 가 허공)",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "medalert@wrist_r@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 89% 가 허공)",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
+   "key": "bangle@wrist_r@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 88% 가 허공)",
+   "off_body": 0.02,
+   "warn": false
+  },
+  {
+   "key": "magbracelet@wrist_r@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 89% 가 허공)",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_r@back",
    "note": "",
    "off_body": 0.0,
@@ -301,6 +493,24 @@
    "warn": false
   },
   {
+   "key": "ring@hand_r@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 67% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "couplering@hand_r@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 70% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_r@back",
+   "note": "nail 맞춤 +0,+0 (100%) 일상복에서는 안 보임(일상복 그림에서 100% 가 허공) 검사복 자리 따로 -17,-25",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@back",
    "note": "",
    "off_body": 0.13,
@@ -313,6 +523,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.23,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.26,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@back",
    "note": "",
    "off_body": 0.0,
@@ -320,6 +542,12 @@
   },
   {
    "key": "cartilage@ear_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hearingaid@ear_back_r@back",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -344,7 +572,7 @@
   },
   {
    "key": "motion@ear_back_r@back",
-   "note": "skin 맞춤 +12,-10 (77%)",
+   "note": "skin 맞춤 +11,-12 (86%) 크기 85%",
    "off_body": 0.0,
    "warn": false
   },
@@ -356,7 +584,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@back",
-   "note": "paint 맞춤 +0,+6 (97%)",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -369,6 +597,48 @@
   {
    "key": "tattoo_arm@forearm_r@back",
    "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "watch@wrist_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 92% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartwatch@wrist_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 92% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bracelet@wrist_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 92% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "rosary@wrist_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 92% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "medalert@wrist_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 92% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "bangle@wrist_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 92% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magbracelet@wrist_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 92% 가 허공)",
    "off_body": 0.0,
    "warn": false
   },
@@ -391,6 +661,24 @@
    "warn": false
   },
   {
+   "key": "ring@hand_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 66% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "couplering@hand_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 68% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_l@back",
+   "note": "nail 맞춤 +0,+0 (100%) 일상복에서는 안 보임(일상복 그림에서 100% 가 허공) 검사복 자리 따로 +16,-25",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@back",
    "note": "",
    "off_body": 0.15,
@@ -400,6 +688,18 @@
    "key": "earring_drop@ear_l@back",
    "note": "",
    "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.22,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "",
+   "off_body": 0.22,
    "warn": false
   },
   {
@@ -440,7 +740,7 @@
   },
   {
    "key": "motion@ear_back_l@back",
-   "note": "skin 맞춤 -9,-3 (73%)",
+   "note": "skin 맞춤 -10,+0 (81%) 크기 85%",
    "off_body": 0.0,
    "warn": false
   },
@@ -452,7 +752,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@back",
-   "note": "paint 맞춤 +7,+14 (96%)",
+   "note": "paint 맞춤 +2,+0 (98%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -517,174 +817,10 @@
    "warn": false
   }
  ],
- "skipped": [
-  {
-   "key": "watch@wrist_r@front",
-   "note": "일상복 그림에서 71% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "smartwatch@wrist_r@front",
-   "note": "일상복 그림에서 70% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "bracelet@wrist_r@front",
-   "note": "일상복 그림에서 66% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "rosary@wrist_r@front",
-   "note": "일상복 그림에서 71% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "medalert@wrist_r@front",
-   "note": "일상복 그림에서 70% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "bangle@wrist_r@front",
-   "note": "일상복 그림에서 65% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magbracelet@wrist_r@front",
-   "note": "일상복 그림에서 65% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "ring@hand_r@front",
-   "note": "일상복 그림에서 52% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "couplering@hand_r@front",
-   "note": "일상복 그림에서 53% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "hearingaid@ear_back_r@front",
-   "note": "일상복 그림에서 73% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "watch@wrist_l@front",
-   "note": "일상복 그림에서 71% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "smartwatch@wrist_l@front",
-   "note": "일상복 그림에서 74% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "bracelet@wrist_l@front",
-   "note": "일상복 그림에서 69% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "rosary@wrist_l@front",
-   "note": "일상복 그림에서 71% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "medalert@wrist_l@front",
-   "note": "일상복 그림에서 73% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "bangle@wrist_l@front",
-   "note": "일상복 그림에서 64% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magbracelet@wrist_l@front",
-   "note": "일상복 그림에서 64% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "ring@hand_l@front",
-   "note": "일상복 그림에서 49% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "couplering@hand_l@front",
-   "note": "일상복 그림에서 50% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magnail@hand_l@front",
-   "note": "nail 맞춤 +3,-10 (90%) 일상복 그림에서 손끝에 24% 만 걸침 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "watch@wrist_r@back",
-   "note": "일상복 그림에서 88% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "smartwatch@wrist_r@back",
-   "note": "일상복 그림에서 88% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "bracelet@wrist_r@back",
-   "note": "일상복 그림에서 89% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "rosary@wrist_r@back",
-   "note": "일상복 그림에서 89% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "medalert@wrist_r@back",
-   "note": "일상복 그림에서 89% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "bangle@wrist_r@back",
-   "note": "일상복 그림에서 88% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magbracelet@wrist_r@back",
-   "note": "일상복 그림에서 89% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "ring@hand_r@back",
-   "note": "일상복 그림에서 67% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "couplering@hand_r@back",
-   "note": "일상복 그림에서 70% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magnail@hand_r@back",
-   "note": "nail 맞춤 +0,+0 (100%) 검사복 그림에서 78% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "watch@wrist_l@back",
-   "note": "일상복 그림에서 92% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "smartwatch@wrist_l@back",
-   "note": "일상복 그림에서 92% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "bracelet@wrist_l@back",
-   "note": "일상복 그림에서 92% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "rosary@wrist_l@back",
-   "note": "일상복 그림에서 92% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "medalert@wrist_l@back",
-   "note": "일상복 그림에서 92% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "bangle@wrist_l@back",
-   "note": "일상복 그림에서 92% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magbracelet@wrist_l@back",
-   "note": "일상복 그림에서 92% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "ring@hand_l@back",
-   "note": "일상복 그림에서 66% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "couplering@hand_l@back",
-   "note": "일상복 그림에서 68% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magnail@hand_l@back",
-   "note": "nail 맞춤 +0,+0 (100%) 검사복 그림에서 81% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magnail@hand_r@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
-  },
-  {
-   "key": "hearingaid@ear_back_r@back",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
-  }
- ]
+ "skipped": [],
+ "stats": {
+  "scaled": 2,
+  "refit": 18,
+  "hidden_street": 24
+ }
 }

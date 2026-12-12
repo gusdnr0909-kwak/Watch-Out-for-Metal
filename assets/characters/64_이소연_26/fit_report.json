@@ -85,6 +85,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.75,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.79,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@front",
    "note": "",
    "off_body": 0.0,
@@ -211,6 +223,18 @@
    "warn": false
   },
   {
+   "key": "ring@hand_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "couplering@hand_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@front",
    "note": "",
    "off_body": 0.43,
@@ -220,6 +244,18 @@
    "key": "earring_drop@ear_l@front",
    "note": "",
    "off_body": 0.56,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.72,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
+   "note": "",
+   "off_body": 0.76,
    "warn": false
   },
   {
@@ -469,6 +505,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.63,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.67,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@back",
    "note": "",
    "off_body": 0.0,
@@ -501,6 +549,12 @@
   {
    "key": "pearlpin@hair_side_r@back",
    "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "motion@ear_back_r@back",
+   "note": "skin 맞춤 +12,+0 (59%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -589,6 +643,18 @@
    "warn": false
   },
   {
+   "key": "ring@hand_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 49% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "couplering@hand_l@back",
+   "note": "일상복에서는 안 보임(일상복 그림에서 52% 가 허공)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@back",
    "note": "",
    "off_body": 0.46,
@@ -598,6 +664,18 @@
    "key": "earring_drop@ear_l@back",
    "note": "",
    "off_body": 0.61,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.67,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "",
+   "off_body": 0.71,
    "warn": false
   },
   {
@@ -633,6 +711,12 @@
   {
    "key": "pearlpin@hair_side_l@back",
    "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "motion@ear_back_l@back",
+   "note": "skin 맞춤 -7,+2 (54%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -697,24 +781,8 @@
    "note": "nail 맞춤 -2,-3 (98%) 검사복 그림에서 손끝에 6% 만 걸침 → 자세가 달라 자리 없음"
   },
   {
-   "key": "motion@ear_back_r@back",
-   "note": "skin 맞춤 +12,-3 (42%) → 자리 없음"
-  },
-  {
-   "key": "ring@hand_l@back",
-   "note": "일상복 그림에서 49% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "couplering@hand_l@back",
-   "note": "일상복 그림에서 52% 가 허공 → 자세가 달라 자리 없음"
-  },
-  {
    "key": "magnail@hand_l@back",
    "note": "nail 맞춤 +3,-5 (98%) 검사복 그림에서 손끝에 12% 만 걸침 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "motion@ear_back_l@back",
-   "note": "skin 맞춤 -9,-1 (40%) → 자리 없음"
   },
   {
    "key": "necklace@neck@back",
@@ -733,16 +801,13 @@
    "note": "반대쪽 면에서 자세가 달라 함께 비움"
   },
   {
-   "key": "ring@hand_l@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
-  },
-  {
-   "key": "couplering@hand_l@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
-  },
-  {
    "key": "magnail@hand_l@front",
    "note": "반대쪽 면에서 자세가 달라 함께 비움"
   }
- ]
+ ],
+ "stats": {
+  "scaled": 2,
+  "refit": 0,
+  "hidden_street": 2
+ }
 }

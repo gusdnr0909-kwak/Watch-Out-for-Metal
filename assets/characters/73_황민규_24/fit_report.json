@@ -73,6 +73,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_r@front",
+   "note": "nail 맞춤 -1,-8 (98%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@front",
    "note": "",
    "off_body": 0.64,
@@ -83,6 +89,18 @@
    "note": "",
    "off_body": 0.79,
    "warn": true
+  },
+  {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.83,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.85,
+   "warn": false
   },
   {
    "key": "earcuff@ear_r@front",
@@ -104,19 +122,19 @@
   },
   {
    "key": "bobbypin@hair_side_r@front",
-   "note": "hair 맞춤 +21,+5 (96%)",
-   "off_body": 0.02,
+   "note": "hair 맞춤 +20,+9 (94%)",
+   "off_body": 0.04,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_r@front",
-   "note": "hair 맞춤 +21,+6 (94%)",
+   "note": "hair 맞춤 +21,+6 (92%)",
    "off_body": 0.04,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_r@front",
-   "note": "hair 맞춤 +21,+6 (87%)",
+   "note": "hair 맞춤 +21,+6 (86%)",
    "off_body": 0.11,
    "warn": false
   },
@@ -223,6 +241,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_l@front",
+   "note": "nail 맞춤 +2,-8 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@front",
    "note": "",
    "off_body": 0.63,
@@ -233,6 +257,18 @@
    "note": "",
    "off_body": 0.77,
    "warn": true
+  },
+  {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.8,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
+   "note": "",
+   "off_body": 0.82,
+   "warn": false
   },
   {
    "key": "earcuff@ear_l@front",
@@ -469,6 +505,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_r@back",
+   "note": "nail 맞춤 +0,-3 (100%) 일상복에서는 안 보임(일상복 그림에서 손끝에 5% 만 걸침)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@back",
    "note": "",
    "off_body": 0.57,
@@ -479,6 +521,18 @@
    "note": "",
    "off_body": 0.72,
    "warn": true
+  },
+  {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.76,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.79,
+   "warn": false
   },
   {
    "key": "earcuff@ear_r@back",
@@ -506,13 +560,13 @@
   },
   {
    "key": "snapclip@hair_side_r@back",
-   "note": "hair 맞춤 +0,+0 (99%)",
+   "note": "hair 맞춤 +0,+0 (98%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_r@back",
-   "note": "hair 맞춤 -4,-4 (97%)",
+   "note": "hair 맞춤 -7,-5 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -619,6 +673,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_l@back",
+   "note": "nail 맞춤 +0,-3 (100%) 일상복에서는 안 보임(일상복 그림에서 손끝에 12% 만 걸침)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@back",
    "note": "",
    "off_body": 0.58,
@@ -629,6 +689,18 @@
    "note": "",
    "off_body": 0.73,
    "warn": true
+  },
+  {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.78,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "",
+   "off_body": 0.81,
+   "warn": false
   },
   {
    "key": "earcuff@ear_l@back",
@@ -650,7 +722,7 @@
   },
   {
    "key": "bobbypin@hair_side_l@back",
-   "note": "hair 맞춤 +0,+0 (99%)",
+   "note": "hair 맞춤 +0,+0 (98%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -662,7 +734,7 @@
   },
   {
    "key": "pearlpin@hair_side_l@back",
-   "note": "hair 맞춤 +5,-4 (97%)",
+   "note": "hair 맞춤 +8,-4 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -745,22 +817,10 @@
    "warn": false
   }
  ],
- "skipped": [
-  {
-   "key": "magnail@hand_r@back",
-   "note": "nail 맞춤 +0,-3 (100%) 일상복 그림에서 손끝에 5% 만 걸침 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magnail@hand_l@back",
-   "note": "nail 맞춤 +0,-3 (100%) 일상복 그림에서 손끝에 12% 만 걸침 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magnail@hand_r@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
-  },
-  {
-   "key": "magnail@hand_l@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
-  }
- ]
+ "skipped": [],
+ "stats": {
+  "scaled": 0,
+  "refit": 0,
+  "hidden_street": 2
+ }
 }

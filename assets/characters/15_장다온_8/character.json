@@ -958,6 +958,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_r_front.png",
+   "pos": [
+    80,
+    265
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_heart_ear_r_front.png",
+   "pos": [
+    80,
+    265
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "front",
@@ -1426,6 +1462,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_l_front.png",
+   "pos": [
+    286,
+    261
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_heart_ear_l_front.png",
+   "pos": [
+    286,
+    261
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "front",
@@ -1503,8 +1575,8 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_l_front.png",
    "pos": [
-    269,
-    173
+    270,
+    174
    ],
    "size": [
     55,
@@ -1522,7 +1594,7 @@
    "file": "acc/pearlpin_hair_side_l_front.png",
    "pos": [
     275,
-    176
+    175
    ],
    "size": [
     60,
@@ -1896,6 +1968,25 @@
    }
   },
   {
+   "item": "tattoo_swallow",
+   "anchor": "chest",
+   "view": "front",
+   "file": "acc/tattoo_swallow_chest_front.png",
+   "pos": [
+    94,
+    380
+   ],
+   "size": [
+    164,
+    47
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   },
+   "scale": 0.85
+  },
+  {
    "item": "watch",
    "anchor": "wrist_r",
    "view": "back",
@@ -2176,6 +2267,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_r_back.png",
+   "pos": [
+    244,
+    283
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_heart_ear_r_back.png",
+   "pos": [
+    244,
+    283
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "back",
@@ -2289,17 +2416,18 @@
    "view": "back",
    "file": "acc/cgm_arm_upper_r_back.png",
    "pos": [
-    268,
-    438
+    269,
+    431
    ],
    "size": [
-    50,
-    50
+    42,
+    42
    ],
    "shows": {
     "street": "none",
     "gown": "none"
-   }
+   },
+   "scale": 0.85
   },
   {
    "item": "tattoo_tribal",
@@ -2633,6 +2761,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_l_back.png",
+   "pos": [
+    104,
+    283
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_heart_ear_l_back.png",
+   "pos": [
+    104,
+    283
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "back",
@@ -2746,17 +2910,18 @@
    "view": "back",
    "file": "acc/cgm_arm_upper_l_back.png",
    "pos": [
-    83,
-    439
+    89,
+    431
    ],
    "size": [
-    50,
-    50
+    42,
+    42
    ],
    "shows": {
     "street": "none",
     "gown": "none"
-   }
+   },
+   "scale": 0.85
   },
   {
    "item": "tattoo_tribal",
@@ -2910,17 +3075,18 @@
    "view": "back",
    "file": "acc/fentanyl_back_upper_back.png",
    "pos": [
-    141,
-    420
+    160,
+    427
    ],
    "size": [
-    66,
-    50
+    56,
+    42
    ],
    "shows": {
     "street": "none",
     "gown": "none"
-   }
+   },
+   "scale": 0.85
   },
   {
    "item": "magtherapy",
@@ -2928,17 +3094,18 @@
    "view": "back",
    "file": "acc/magtherapy_back_upper_back.png",
    "pos": [
-    170,
-    401
+    152,
+    404
    ],
    "size": [
-    116,
-    38
+    98,
+    33
    ],
    "shows": {
     "street": "none",
     "gown": "none"
-   }
+   },
+   "scale": 0.85
   },
   {
    "item": "tattoo_back",

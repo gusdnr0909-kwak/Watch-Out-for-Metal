@@ -447,43 +447,43 @@
     247.0
    ],
    "chin": [
-    184.5,
+    288.0,
     353.0
    ],
    "ear_l": [
-    253.7,
-    318.8
+    208.7,
+    238.0
    ],
    "ear_r": [
     369.3,
     238.0
    ],
    "ear_back_l": [
-    249.8,
-    269.4
+    204.8,
+    221.8
    ],
    "ear_back_r": [
     373.2,
     221.8
    ],
    "neck": [
-    184.5,
+    288.0,
     382.0
    ],
    "neck_mid": [
-    184.5,
+    288.0,
     373.0
    ],
    "neck_w": [
-    103.0,
+    82.0,
     0.0
    ],
    "neck_side_l": [
-    152.6,
+    262.6,
     375.2
    ],
    "neck_side_r": [
-    216.4,
+    313.4,
     375.2
    ],
    "shoulder_y": [
@@ -953,6 +953,42 @@
    "size": [
     22,
     50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_r_front.png",
+   "pos": [
+    168,
+    278
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_heart_ear_r_front.png",
+   "pos": [
+    168,
+    278
+   ],
+   "size": [
+    50,
+    60
    ],
    "shows": {
     "street": "full",
@@ -1431,6 +1467,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_l_front.png",
+   "pos": [
+    364,
+    276
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_heart_ear_l_front.png",
+   "pos": [
+    364,
+    276
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "front",
@@ -1508,7 +1580,7 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_l_front.png",
    "pos": [
-    359,
+    360,
     180
    ],
    "size": [
@@ -2194,6 +2266,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_r_back.png",
+   "pos": [
+    346,
+    232
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_heart_ear_r_back.png",
+   "pos": [
+    346,
+    232
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "back",
@@ -2254,7 +2362,7 @@
    "file": "acc/bobbypin_hair_side_r_back.png",
    "pos": [
     318,
-    197
+    196
    ],
    "size": [
     50,
@@ -2272,7 +2380,7 @@
    "file": "acc/snapclip_hair_side_r_back.png",
    "pos": [
     311,
-    189
+    188
    ],
    "size": [
     55,
@@ -2289,7 +2397,7 @@
    "view": "back",
    "file": "acc/pearlpin_hair_side_r_back.png",
    "pos": [
-    302,
+    300,
     187
    ],
    "size": [
@@ -2307,17 +2415,18 @@
    "view": "back",
    "file": "acc/motion_ear_back_r_back.png",
    "pos": [
-    350,
-    207
+    353,
+    210
    ],
    "size": [
-    33,
-    33
+    28,
+    28
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.85
   },
   {
    "item": "cgm",
@@ -2635,8 +2744,8 @@
    "view": "back",
    "file": "acc/earring_ear_l_back.png",
    "pos": [
-    236,
-    313
+    191,
+    232
    ],
    "size": [
     33,
@@ -2653,8 +2762,8 @@
    "view": "back",
    "file": "acc/earring_drop_ear_l_back.png",
    "pos": [
-    244,
-    313
+    199,
+    232
    ],
    "size": [
     22,
@@ -2662,9 +2771,44 @@
    ],
    "shows": {
     "street": "full",
-    "gown": "part"
-   },
-   "file_gown": "acc/earring_drop_ear_l_back_gown.png"
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_l_back.png",
+   "pos": [
+    182,
+    232
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_heart_ear_l_back.png",
+   "pos": [
+    182,
+    232
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
   },
   {
    "item": "earcuff",
@@ -2672,8 +2816,8 @@
    "view": "back",
    "file": "acc/earcuff_ear_l_back.png",
    "pos": [
-    238,
-    289
+    193,
+    208
    ],
    "size": [
     28,
@@ -2690,8 +2834,8 @@
    "view": "back",
    "file": "acc/cartilage_ear_l_back.png",
    "pos": [
-    242,
-    280
+    197,
+    200
    ],
    "size": [
     22,
@@ -2708,8 +2852,8 @@
    "view": "back",
    "file": "acc/hearingaid_ear_back_l_back.png",
    "pos": [
-    230,
-    250
+    185,
+    203
    ],
    "size": [
     22,
@@ -2744,8 +2888,8 @@
    "view": "back",
    "file": "acc/snapclip_hair_side_l_back.png",
    "pos": [
-    192,
-    178
+    191,
+    177
    ],
    "size": [
     55,
@@ -2780,17 +2924,18 @@
    "view": "back",
    "file": "acc/motion_ear_back_l_back.png",
    "pos": [
-    252,
-    278
+    202,
+    215
    ],
    "size": [
-    33,
-    33
+    24,
+    24
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "scale": 0.72
   },
   {
    "item": "cgm",
@@ -2884,53 +3029,17 @@
    }
   },
   {
-   "item": "necklace",
-   "anchor": "neck",
-   "view": "back",
-   "file": "acc/necklace_neck_back.png",
-   "pos": [
-    138,
-    371
-   ],
-   "size": [
-    94,
-    22
-   ],
-   "shows": {
-    "street": "none",
-    "gown": "none"
-   }
-  },
-  {
    "item": "choker",
    "anchor": "neck",
    "view": "back",
    "file": "acc/choker_neck_back.png",
    "pos": [
-    143,
+    255,
     365
    ],
    "size": [
-    82,
+    66,
     11
-   ],
-   "shows": {
-    "street": "none",
-    "gown": "none"
-   }
-  },
-  {
-   "item": "cross",
-   "anchor": "neck",
-   "view": "back",
-   "file": "acc/cross_neck_back.png",
-   "pos": [
-    138,
-    371
-   ],
-   "size": [
-    94,
-    22
    ],
    "shows": {
     "street": "none",
@@ -2972,6 +3081,25 @@
     "street": "none",
     "gown": "none"
    }
+  },
+  {
+   "item": "magtherapy",
+   "anchor": "back_upper",
+   "view": "back",
+   "file": "acc/magtherapy_back_upper_back.png",
+   "pos": [
+    195,
+    420
+   ],
+   "size": [
+    98,
+    33
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   },
+   "scale": 0.85
   }
  ]
 }

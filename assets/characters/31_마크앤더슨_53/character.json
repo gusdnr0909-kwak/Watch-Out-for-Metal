@@ -447,7 +447,7 @@
     196.0
    ],
    "chin": [
-    441.5,
+    383.0,
     304.0
    ],
    "ear_l": [
@@ -467,23 +467,23 @@
     242.9
    ],
    "neck": [
-    441.5,
+    383.0,
     388.0
    ],
    "neck_mid": [
-    441.5,
+    383.0,
     369.0
    ],
    "neck_w": [
-    41.0,
+    65.0,
     0.0
    ],
    "neck_side_l": [
-    428.8,
+    362.9,
     373.8
    ],
    "neck_side_r": [
-    454.2,
+    403.1,
     373.8
    ],
    "shoulder_y": [
@@ -966,6 +966,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_r_front.png",
+   "pos": [
+    222,
+    257
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_heart_ear_r_front.png",
+   "pos": [
+    222,
+    257
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "front",
@@ -1025,7 +1061,7 @@
    "view": "front",
    "file": "acc/bobbypin_hair_side_r_front.png",
    "pos": [
-    226,
+    229,
     110
    ],
    "size": [
@@ -1043,8 +1079,8 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_r_front.png",
    "pos": [
-    222,
-    104
+    226,
+    102
    ],
    "size": [
     55,
@@ -1442,6 +1478,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_l_front.png",
+   "pos": [
+    490,
+    257
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_heart_ear_l_front.png",
+   "pos": [
+    490,
+    257
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "front",
@@ -1502,7 +1574,7 @@
    "file": "acc/bobbypin_hair_side_l_front.png",
    "pos": [
     474,
-    96
+    100
    ],
    "size": [
     50,
@@ -1537,8 +1609,8 @@
    "view": "front",
    "file": "acc/pearlpin_hair_side_l_front.png",
    "pos": [
-    470,
-    98
+    471,
+    100
    ],
    "size": [
     60,
@@ -2199,6 +2271,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_r_back.png",
+   "pos": [
+    492,
+    259
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_heart_ear_r_back.png",
+   "pos": [
+    492,
+    259
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_r",
    "view": "back",
@@ -2668,6 +2776,42 @@
    }
   },
   {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_l_back.png",
+   "pos": [
+    224,
+    259
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_heart_ear_l_back.png",
+   "pos": [
+    224,
+    259
+   ],
+   "size": [
+    50,
+    60
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earcuff",
    "anchor": "ear_l",
    "view": "back",
@@ -2889,11 +3033,11 @@
    "view": "back",
    "file": "acc/necklace_neck_back.png",
    "pos": [
-    422,
+    353,
     377
    ],
    "size": [
-    38,
+    60,
     22
    ],
    "shows": {
@@ -2908,11 +3052,11 @@
    "view": "back",
    "file": "acc/choker_neck_back.png",
    "pos": [
-    425,
+    358,
     361
    ],
    "size": [
-    33,
+    50,
     11
    ],
    "shows": {
@@ -2926,11 +3070,11 @@
    "view": "back",
    "file": "acc/cross_neck_back.png",
    "pos": [
-    422,
+    353,
     377
    ],
    "size": [
-    38,
+    60,
     22
    ],
    "shows": {

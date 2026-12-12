@@ -91,6 +91,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@front",
    "note": "",
    "off_body": 0.0,
@@ -242,6 +254,18 @@
   },
   {
    "key": "earring_drop@ear_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -499,6 +523,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.24,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.23,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@back",
    "note": "",
    "off_body": 0.0,
@@ -531,6 +567,12 @@
   {
    "key": "pearlpin@hair_side_r@back",
    "note": "hair 맞춤 -3,+0 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "motion@ear_back_r@back",
+   "note": "skin 맞춤 +15,-5 (62%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -649,6 +691,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.26,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "",
+   "off_body": 0.26,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@back",
    "note": "",
    "off_body": 0.0,
@@ -681,6 +735,12 @@
   {
    "key": "pearlpin@hair_side_l@back",
    "note": "hair 맞춤 +4,-2 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "motion@ear_back_l@back",
+   "note": "skin 맞춤 -14,-5 (62%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -757,14 +817,10 @@
    "warn": false
   }
  ],
- "skipped": [
-  {
-   "key": "motion@ear_back_r@back",
-   "note": "skin 맞춤 +15,-5 (46%) → 자리 없음"
-  },
-  {
-   "key": "motion@ear_back_l@back",
-   "note": "skin 맞춤 -14,-5 (45%) → 자리 없음"
-  }
- ]
+ "skipped": [],
+ "stats": {
+  "scaled": 2,
+  "refit": 0,
+  "hidden_street": 0
+ }
 }

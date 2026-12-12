@@ -451,20 +451,20 @@
     364.0
    ],
    "ear_l": [
-    247.2,
-    314.0
+    217.2,
+    287.4
    ],
    "ear_r": [
-    427.8,
-    314.0
+    458.8,
+    275.6
    ],
    "ear_back_l": [
-    243.6,
-    253.1
+    213.6,
+    243.2
    ],
    "ear_back_r": [
-    431.4,
-    253.1
+    462.4,
+    241.8
    ],
    "neck": [
     334.5,
@@ -871,6 +871,75 @@
    "file_street": "acc/anklet_double_ankle_r_front_street.png"
   },
   {
+   "item": "ring",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/ring_hand_r_front.png",
+   "pos": [
+    84,
+    962
+   ],
+   "size": [
+    44,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_street": [
+    165,
+    946
+   ],
+   "file_street": "acc/ring_hand_r_front_street.png"
+  },
+  {
+   "item": "couplering",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/couplering_hand_r_front.png",
+   "pos": [
+    84,
+    967
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_street": [
+    165,
+    950
+   ],
+   "file_street": "acc/couplering_hand_r_front_street.png"
+  },
+  {
+   "item": "magnail",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/magnail_hand_r_front.png",
+   "pos": [
+    125,
+    1000
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_street": [
+    143,
+    988
+   ],
+   "file_street": "acc/magnail_hand_r_front_street.png"
+  },
+  {
    "item": "earring",
    "anchor": "ear_r",
    "view": "front",
@@ -900,6 +969,42 @@
    "size": [
     22,
     50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_r_front.png",
+   "pos": [
+    184,
+    279
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earring_heart_ear_r_front.png",
+   "pos": [
+    184,
+    279
+   ],
+   "size": [
+    50,
+    60
    ],
    "shows": {
     "street": "full",
@@ -1289,6 +1394,75 @@
    "file_street": "acc/anklet_double_ankle_l_front_street.png"
   },
   {
+   "item": "ring",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/ring_hand_l_front.png",
+   "pos": [
+    548,
+    962
+   ],
+   "size": [
+    44,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_street": [
+    478,
+    943
+   ],
+   "file_street": "acc/ring_hand_l_front_street.png"
+  },
+  {
+   "item": "couplering",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/couplering_hand_l_front.png",
+   "pos": [
+    548,
+    967
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_street": [
+    486,
+    944
+   ],
+   "file_street": "acc/couplering_hand_l_front_street.png"
+  },
+  {
+   "item": "magnail",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/magnail_hand_l_front.png",
+   "pos": [
+    525,
+    1000
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_street": [
+    508,
+    988
+   ],
+   "file_street": "acc/magnail_hand_l_front_street.png"
+  },
+  {
    "item": "earring",
    "anchor": "ear_l",
    "view": "front",
@@ -1318,6 +1492,42 @@
    "size": [
     22,
     50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_chandelier_ear_l_front.png",
+   "pos": [
+    444,
+    279
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earring_heart_ear_l_front.png",
+   "pos": [
+    444,
+    279
+   ],
+   "size": [
+    50,
+    60
    ],
    "shows": {
     "street": "full",
@@ -1993,13 +2203,82 @@
    }
   },
   {
+   "item": "ring",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/ring_hand_r_back.png",
+   "pos": [
+    593,
+    963
+   ],
+   "size": [
+    44,
+    28
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   },
+   "pos_gown": [
+    564,
+    950
+   ],
+   "file_gown": "acc/ring_hand_r_back_gown.png"
+  },
+  {
+   "item": "couplering",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/couplering_hand_r_back.png",
+   "pos": [
+    593,
+    968
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   },
+   "pos_gown": [
+    564,
+    955
+   ],
+   "file_gown": "acc/couplering_hand_r_back_gown.png"
+  },
+  {
+   "item": "magnail",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/magnail_hand_r_back.png",
+   "pos": [
+    572,
+    1007
+   ],
+   "size": [
+    16,
+    11
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   },
+   "pos_gown": [
+    561,
+    989
+   ],
+   "file_gown": "acc/magnail_hand_r_back_gown.png"
+  },
+  {
    "item": "earring",
    "anchor": "ear_r",
    "view": "back",
    "file": "acc/earring_ear_r_back.png",
    "pos": [
-    413,
-    308
+    444,
+    270
    ],
    "size": [
     33,
@@ -2016,12 +2295,48 @@
    "view": "back",
    "file": "acc/earring_drop_ear_r_back.png",
    "pos": [
-    421,
-    308
+    452,
+    270
    ],
    "size": [
     22,
     50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_chandelier",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_r_back.png",
+   "pos": [
+    436,
+    270
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earring_heart_ear_r_back.png",
+   "pos": [
+    436,
+    270
+   ],
+   "size": [
+    50,
+    60
    ],
    "shows": {
     "street": "full",
@@ -2034,8 +2349,8 @@
    "view": "back",
    "file": "acc/earcuff_ear_r_back.png",
    "pos": [
-    416,
-    284
+    447,
+    245
    ],
    "size": [
     28,
@@ -2052,8 +2367,8 @@
    "view": "back",
    "file": "acc/cartilage_ear_r_back.png",
    "pos": [
-    418,
-    276
+    449,
+    237
    ],
    "size": [
     22,
@@ -2070,8 +2385,8 @@
    "view": "back",
    "file": "acc/hearingaid_ear_back_r_back.png",
    "pos": [
-    429,
-    234
+    460,
+    223
    ],
    "size": [
     22,
@@ -2106,7 +2421,7 @@
    "view": "back",
    "file": "acc/snapclip_hair_side_r_back.png",
    "pos": [
-    390,
+    391,
     184
    ],
    "size": [
@@ -2142,8 +2457,8 @@
    "view": "back",
    "file": "acc/motion_ear_back_r_back.png",
    "pos": [
-    423,
-    266
+    430,
+    263
    ],
    "size": [
     33,
@@ -2407,13 +2722,82 @@
    }
   },
   {
+   "item": "ring",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/ring_hand_l_back.png",
+   "pos": [
+    40,
+    963
+   ],
+   "size": [
+    44,
+    28
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   },
+   "pos_gown": [
+    72,
+    950
+   ],
+   "file_gown": "acc/ring_hand_l_back_gown.png"
+  },
+  {
+   "item": "couplering",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/couplering_hand_l_back.png",
+   "pos": [
+    40,
+    968
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   },
+   "pos_gown": [
+    69,
+    955
+   ],
+   "file_gown": "acc/couplering_hand_l_back_gown.png"
+  },
+  {
+   "item": "magnail",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/magnail_hand_l_back.png",
+   "pos": [
+    89,
+    1007
+   ],
+   "size": [
+    16,
+    11
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   },
+   "pos_gown": [
+    99,
+    989
+   ],
+   "file_gown": "acc/magnail_hand_l_back_gown.png"
+  },
+  {
    "item": "earring",
    "anchor": "ear_l",
    "view": "back",
    "file": "acc/earring_ear_l_back.png",
    "pos": [
-    229,
-    308
+    199,
+    282
    ],
    "size": [
     33,
@@ -2430,12 +2814,48 @@
    "view": "back",
    "file": "acc/earring_drop_ear_l_back.png",
    "pos": [
-    237,
-    308
+    207,
+    282
    ],
    "size": [
     22,
     50
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_chandelier",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_chandelier_ear_l_back.png",
+   "pos": [
+    191,
+    282
+   ],
+   "size": [
+    50,
+    55
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earring_heart",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earring_heart_ear_l_back.png",
+   "pos": [
+    191,
+    282
+   ],
+   "size": [
+    50,
+    60
    ],
    "shows": {
     "street": "full",
@@ -2448,8 +2868,8 @@
    "view": "back",
    "file": "acc/earcuff_ear_l_back.png",
    "pos": [
-    231,
-    284
+    201,
+    257
    ],
    "size": [
     28,
@@ -2466,8 +2886,8 @@
    "view": "back",
    "file": "acc/cartilage_ear_l_back.png",
    "pos": [
-    235,
-    276
+    205,
+    249
    ],
    "size": [
     22,
@@ -2484,8 +2904,8 @@
    "view": "back",
    "file": "acc/hearingaid_ear_back_l_back.png",
    "pos": [
-    224,
-    234
+    194,
+    224
    ],
    "size": [
     22,

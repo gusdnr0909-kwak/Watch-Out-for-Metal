@@ -91,6 +91,18 @@
    "warn": true
   },
   {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.75,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.77,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@front",
    "note": "",
    "off_body": 0.0,
@@ -110,20 +122,20 @@
   },
   {
    "key": "bobbypin@hair_side_r@front",
-   "note": "hair 맞춤 +8,+17 (97%)",
+   "note": "hair 맞춤 +8,+19 (98%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_r@front",
-   "note": "hair 맞춤 +9,+16 (97%)",
-   "off_body": 0.02,
+   "note": "hair 맞춤 +11,+18 (96%)",
+   "off_body": 0.01,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_r@front",
-   "note": "hair 맞춤 +10,+11 (85%)",
-   "off_body": 0.06,
+   "note": "hair 맞춤 +11,+11 (82%)",
+   "off_body": 0.04,
    "warn": false
   },
   {
@@ -247,6 +259,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.71,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
+   "note": "",
+   "off_body": 0.74,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@front",
    "note": "",
    "off_body": 0.0,
@@ -266,19 +290,19 @@
   },
   {
    "key": "bobbypin@hair_side_l@front",
-   "note": "hair 맞춤 -9,+17 (98%)",
+   "note": "hair 맞춤 -9,+18 (97%)",
    "off_body": 0.01,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_l@front",
-   "note": "hair 맞춤 -5,+14 (96%)",
+   "note": "hair 맞춤 -5,+15 (96%)",
    "off_body": 0.02,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_l@front",
-   "note": "hair 맞춤 -5,+11 (86%)",
+   "note": "hair 맞춤 -5,+8 (84%)",
    "off_body": 0.1,
    "warn": false
   },
@@ -499,6 +523,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.7,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.73,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@back",
    "note": "",
    "off_body": 0.0,
@@ -536,7 +572,7 @@
   },
   {
    "key": "motion@ear_back_r@back",
-   "note": "skin 맞춤 +9,+4 (63%)",
+   "note": "skin 맞춤 +12,+0 (83%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -655,6 +691,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.71,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "",
+   "off_body": 0.73,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@back",
    "note": "",
    "off_body": 0.01,
@@ -686,13 +734,13 @@
   },
   {
    "key": "pearlpin@hair_side_l@back",
-   "note": "hair 맞춤 +4,-1 (97%)",
+   "note": "hair 맞춤 +4,-2 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "motion@ear_back_l@back",
-   "note": "skin 맞춤 -8,+3 (58%)",
+   "note": "skin 맞춤 -11,-5 (81%) 크기 72%",
    "off_body": 0.0,
    "warn": false
   },
@@ -769,5 +817,10 @@
    "warn": false
   }
  ],
- "skipped": []
+ "skipped": [],
+ "stats": {
+  "scaled": 2,
+  "refit": 0,
+  "hidden_street": 0
+ }
 }

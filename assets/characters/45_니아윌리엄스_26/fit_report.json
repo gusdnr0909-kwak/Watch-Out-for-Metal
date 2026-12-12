@@ -85,6 +85,18 @@
    "warn": true
   },
   {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.78,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.81,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@front",
    "note": "",
    "off_body": 0.0,
@@ -235,6 +247,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.69,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
+   "note": "",
+   "off_body": 0.72,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@front",
    "note": "",
    "off_body": 0.0,
@@ -254,19 +278,19 @@
   },
   {
    "key": "bobbypin@hair_side_l@front",
-   "note": "hair 맞춤 +7,+0 (98%)",
+   "note": "hair 맞춤 +7,-2 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_l@front",
-   "note": "hair 맞춤 +9,-4 (97%)",
+   "note": "hair 맞춤 +8,-6 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_l@front",
-   "note": "hair 맞춤 +5,-21 (96%)",
+   "note": "hair 맞춤 +5,-21 (94%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -481,6 +505,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.67,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.71,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@back",
    "note": "",
    "off_body": 0.0,
@@ -625,6 +661,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.7,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "",
+   "off_body": 0.73,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@back",
    "note": "",
    "off_body": 0.0,
@@ -713,6 +761,12 @@
    "note": "hair 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
+  },
+  {
+   "key": "fentanyl@back_upper@back",
+   "note": "skin 맞춤 -40,-18 (73%) 크기 60%",
+   "off_body": 0.0,
+   "warn": false
   }
  ],
  "skipped": [
@@ -722,7 +776,7 @@
   },
   {
    "key": "motion@ear_back_r@back",
-   "note": "skin 맞춤 +15,-2 (22%) → 자리 없음"
+   "note": "skin 맞춤 +16,-2 (35%, 크기 72% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "magnail@hand_l@back",
@@ -730,19 +784,15 @@
   },
   {
    "key": "motion@ear_back_l@back",
-   "note": "skin 맞춤 -9,-5 (22%) → 자리 없음"
-  },
-  {
-   "key": "fentanyl@back_upper@back",
-   "note": "skin 맞춤 -26,-10 (33%) → 자리 없음"
+   "note": "skin 맞춤 -11,-4 (33%, 크기 72% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "magtherapy@back_upper@back",
-   "note": "skin 맞춤 +28,+0 (5%) → 자리 없음"
+   "note": "skin 맞춤 +0,-44 (39%, 크기 60% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "tattoo_back@back_upper@back",
-   "note": "paint 맞춤 -10,-12 (5%) → 자리 없음"
+   "note": "paint 맞춤 +0,-26 (6%, 크기 60% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "magnail@hand_r@front",
@@ -752,5 +802,10 @@
    "key": "magnail@hand_l@front",
    "note": "반대쪽 면에서 자세가 달라 함께 비움"
   }
- ]
+ ],
+ "stats": {
+  "scaled": 1,
+  "refit": 0,
+  "hidden_street": 0
+ }
 }

@@ -73,6 +73,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_r@front",
+   "note": "nail 맞춤 +6,+6 (99%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@front",
    "note": "",
    "off_body": 0.0,
@@ -82,6 +88,18 @@
    "key": "earring_drop@ear_r@front",
    "note": "",
    "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.02,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.03,
    "warn": false
   },
   {
@@ -223,6 +241,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_l@front",
+   "note": "nail 맞춤 +5,-10 (98%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@front",
    "note": "",
    "off_body": 0.0,
@@ -232,6 +256,18 @@
    "key": "earring_drop@ear_l@front",
    "note": "",
    "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
+   "note": "",
+   "off_body": 0.02,
    "warn": false
   },
   {
@@ -469,6 +505,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_r@back",
+   "note": "nail 맞춤 +0,-5 (100%) 일상복에서는 안 보임(일상복 그림에서 손끝에 0% 만 걸침)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@back",
    "note": "",
    "off_body": 0.0,
@@ -478,6 +520,18 @@
    "key": "earring_drop@ear_r@back",
    "note": "",
    "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.01,
    "warn": false
   },
   {
@@ -613,6 +667,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_l@back",
+   "note": "nail 맞춤 +0,-5 (100%) 일상복에서는 안 보임(일상복 그림에서 손끝에 0% 만 걸침)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@back",
    "note": "",
    "off_body": 0.0,
@@ -622,6 +682,18 @@
    "key": "earring_drop@ear_l@back",
    "note": "",
    "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.04,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "",
+   "off_body": 0.05,
    "warn": false
   },
   {
@@ -713,44 +785,35 @@
    "note": "hair 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
+  },
+  {
+   "key": "fentanyl@back_upper@back",
+   "note": "skin 맞춤 -42,-13 (76%) 크기 60%",
+   "off_body": 0.0,
+   "warn": false
   }
  ],
  "skipped": [
   {
-   "key": "magnail@hand_r@back",
-   "note": "nail 맞춤 +0,-5 (100%) 일상복 그림에서 손끝에 0% 만 걸침 → 자세가 달라 자리 없음"
-  },
-  {
    "key": "motion@ear_back_r@back",
-   "note": "skin 맞춤 +0,+0 (0%) → 자리 없음"
-  },
-  {
-   "key": "magnail@hand_l@back",
-   "note": "nail 맞춤 +0,-5 (100%) 일상복 그림에서 손끝에 0% 만 걸침 → 자세가 달라 자리 없음"
+   "note": "skin 맞춤 +0,+0 (0%, 크기 72% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "motion@ear_back_l@back",
-   "note": "skin 맞춤 +0,+0 (0%) → 자리 없음"
-  },
-  {
-   "key": "fentanyl@back_upper@back",
-   "note": "skin 맞춤 -24,-14 (35%) → 자리 없음"
+   "note": "skin 맞춤 +0,+0 (0%, 크기 72% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "magtherapy@back_upper@back",
-   "note": "skin 맞춤 +0,+0 (0%) → 자리 없음"
+   "note": "skin 맞춤 -44,+0 (12%, 크기 60% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "tattoo_back@back_upper@back",
-   "note": "paint 맞춤 -15,-5 (3%) → 자리 없음"
-  },
-  {
-   "key": "magnail@hand_r@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
-  },
-  {
-   "key": "magnail@hand_l@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
+   "note": "paint 맞춤 -15,-5 (3%, 크기 60% 까지 줄여 봄) → 자리 없음"
   }
- ]
+ ],
+ "stats": {
+  "scaled": 1,
+  "refit": 0,
+  "hidden_street": 2
+ }
 }

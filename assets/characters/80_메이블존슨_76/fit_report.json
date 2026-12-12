@@ -91,6 +91,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@front",
+   "note": "",
+   "off_body": 0.73,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@front",
+   "note": "",
+   "off_body": 0.77,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@front",
    "note": "",
    "off_body": 0.0,
@@ -247,6 +259,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@front",
+   "note": "",
+   "off_body": 0.73,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@front",
+   "note": "",
+   "off_body": 0.77,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@front",
    "note": "",
    "off_body": 0.0,
@@ -272,13 +296,13 @@
   },
   {
    "key": "snapclip@hair_side_l@front",
-   "note": "hair 맞춤 +0,+0 (99%)",
+   "note": "hair 맞춤 +0,+0 (98%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_l@front",
-   "note": "hair 맞춤 +4,-2 (97%)",
+   "note": "hair 맞춤 +4,-3 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -499,6 +523,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "",
+   "off_body": 0.58,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "",
+   "off_body": 0.63,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_r@back",
    "note": "",
    "off_body": 0.0,
@@ -649,6 +685,18 @@
    "warn": false
   },
   {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "",
+   "off_body": 0.59,
+   "warn": false
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "",
+   "off_body": 0.64,
+   "warn": false
+  },
+  {
    "key": "earcuff@ear_l@back",
    "note": "",
    "off_body": 0.0,
@@ -760,11 +808,16 @@
  "skipped": [
   {
    "key": "motion@ear_back_r@back",
-   "note": "skin 맞춤 +15,-2 (34%) → 자리 없음"
+   "note": "skin 맞춤 +12,-2 (49%, 크기 72% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "motion@ear_back_l@back",
-   "note": "skin 맞춤 -10,-1 (31%) → 자리 없음"
+   "note": "skin 맞춤 -7,-2 (45%, 크기 72% 까지 줄여 봄) → 자리 없음"
   }
- ]
+ ],
+ "stats": {
+  "scaled": 0,
+  "refit": 0,
+  "hidden_street": 0
+ }
 }
