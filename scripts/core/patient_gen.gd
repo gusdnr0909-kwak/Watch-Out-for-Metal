@@ -169,8 +169,8 @@ const CLASH := {"face": ["eyes", "brow"], "eyes": ["face"], "brow": ["face"]}
 
 static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: int) -> void:
 	var cs := CharLib.get_set(str(p.get("char", "")))
-	# 2026-12-12 사용자: 22~24일(단계 7)은 "무조건 3~6개" 대신 많으면 5개까지(2~5개). 단계 8(25일~, 방사선사 모드)은 3~6개 그대로.
-	var counts := [[1, 3], [1, 3], [2, 4], [2, 4], [2, 5], [2, 5], [2, 5], [2, 5], [3, 6]]
+	# 2026-12-12 사용자: 22일부터는 "무조건 3~6개" 대신 많으면 5개까지(2~5개). 25일 이후·방사선사 모드(단계 8)도 같음("당연하지").
+	var counts := [[1, 3], [1, 3], [2, 4], [2, 4], [2, 5], [2, 5], [2, 5], [2, 5], [2, 5]]
 	var c: Array = counts[stage]
 	var n := rng.randi_range(c[0], c[1])
 	var used := {}

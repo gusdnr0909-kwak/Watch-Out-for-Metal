@@ -1192,10 +1192,10 @@ func _selftest() -> void:
 			lines_ok = false
 			break
 	print("char lines ", own_n, " own share ", own_hit, "/400")
-	# 22~24일 (2026-12-12): 물건은 많아야 5개, 쓸데없는 전화는 그 사흘만 하루 1~3번
+	# 22일부터 끝까지·방사선사 모드 (2026-12-12): 물건은 많아야 5개. 쓸데없는 전화는 22~24일만 하루 1~3번
 	var max7 := 0
 	for i in 400:
-		var ip := PatientGen.make(71000 + i, 22, DB.stage_of(22))
+		var ip := PatientGen.make(71000 + i, 22 if i % 2 == 0 else 31, DB.stage_of(22) if i % 2 == 0 else 8)
 		var shown_items := 0
 		for it in ip["items"]:
 			if it.get("kind", "") == "item":
