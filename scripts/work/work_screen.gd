@@ -431,7 +431,9 @@ func _on_touched(kind: String, index: int) -> void:
 				verb = "벗김"
 			toast("%s %s" % [it["name"], verb], UI.MUTED, 1.6)
 			var cool: bool = it.get("action", "remove") == "cool"
-			if randf() < (0.7 if cool else 0.45):
+			if str(it.get("id", "")) == str(DB.COLORLENS["id"]):
+				stage.say(DB.REDEYE_AFTER_LINES[randi() % DB.REDEYE_AFTER_LINES.size()], 2.2)
+			elif randf() < (0.7 if cool else 0.45):
 				stage.say(DB.line_for("cool" if cool else "item", p), 1.6)
 		"wrong":
 			var r: Dictionary = Game.wrong_touch(p)
@@ -666,6 +668,8 @@ func _vendor_answer(who: Dictionary) -> void:
 	else:
 		p["vendor_none"] = true
 		board.set_vendor_result("콜: 해당 없음")
+		if p.get("bighead", false):
+			board.set_vendor_result("콜: 머리 코일 불가" if p.get("coil_no", false) else "콜: 코일 문제없음")
 		_phone_say("장비회사: " + DB.vendor_none_line(p), UI.MUTED)
 		_phone_down(3.0)
 		Sfx.play("buzz", 1.2, -8.0)
@@ -690,6 +694,8 @@ func _on_scan_done(judge: Dictionary) -> void:
 			what = "의료 사고"
 			if str(judge["hits"][0]["name"]) == DB.MICROCHIP_WHY:
 				what = "칩 옆 영상 판독 불가"
+			elif str(judge["hits"][0]["name"]) == DB.BIGHEAD_WHY:
+				what = "머리가 코일에 끼임"
 		toast("%s  %s · 징계" % [Game.won(int(r["delta"])), what], UI.RED_D, 3.0)
 	elif kind == "ok":
 		toast("+%s  촬영 완료" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
@@ -865,6 +871,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	_sync_lens()
+	# 107번: 감고 있던 눈이 돋보기 속에서는 뜨여 있음. 처음 마주친 순간 한마디
+	if running and not busy and p.get("redeye", false) and not p.get("eye_met", false) and stage.lens_over("clens"):
+		p["eye_met"] = true
+		stage.say(DB.REDEYE_SEEN_LINES[randi() % DB.REDEYE_SEEN_LINES.size()], 2.2)
+		Sfx.play("glitch", 0.7, -8.0)
 	if save_flash > 0:
 		save_flash -= delta
 		if p.get("weird", false):

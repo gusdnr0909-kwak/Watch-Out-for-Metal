@@ -35,19 +35,98 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 	var clean_rng := RandomNumberGenerator.new()
 	clean_rng.seed = hash(str(seed_value) + ":clean")
 	p["clean"] = clean_rng.randf() < DB.CLEAN_CHANCE
+	var sp := DB.special(str(p.get("char", "")))
+	if sp.get("bone", false):
+		_bone(p, rng)
+	if sp.get("redeye", false):
+		p["redeye"] = true
+	if sp.get("bighead", false):
+		_bighead(p, rng)
 	if not p["clean"]:
 		_items(p, rng, stage, day)
-		_risks(p, rng, stage)
+		# 해골(106번)은 이식물·질환 이력이 없고, 108번이 뇌 검사로 온 날은 머리 코일만이 숙제
+		if not sp.get("bone", false) and not p.get("coil_no", false):
+			_risks(p, rng, stage)
 	else:
 		# 깨끗한 환자는 지팡이·목걸이도 없이
 		for sid in CharLib.SWAP_ITEMS:
 			if CharLib.get_set(str(p["char"])).has(CharLib.SWAP_ITEMS[sid][0]):
 				p[CharLib.SWAP_ITEMS[sid][1]] = true
-	_decoys(p, rng, stage)
+	if not sp.get("bone", false):
+		_decoys(p, rng, stage)
 	_questionnaire(p, rng, stage)
+	if sp.get("bone", false) and not p["quest"].is_empty():
+		p["quest"][0][1] = "아니오 (속이 다 보임)"
 	_shuffle(p["history"], rng)
 	p["refer"] = not p["reasons"].is_empty()
 	return p
+
+
+## 106번 해골: 나이·생년월일 불명, 뼈·관절 검사만, 과거력은 해골다운 것 몇 줄 (이식물·질환 이력 없음)
+static func _bone(p: Dictionary, rng: RandomNumberGenerator) -> void:
+	p["birth"] = "불명"
+	p["voice"] = rng.randf_range(0.55, 0.7)
+	if not str(p.get("exam_anchor", "")) in DB.BONE_EXAMS:
+		var options := []
+		for e in DB.EXAMS:
+			if e[1] in DB.BONE_EXAMS:
+				options.append(e)
+		var ex: Array = _pick(options, rng)
+		p["exam"] = ex[0]
+		p["exam_anchor"] = ex[1]
+	p["contrast"] = false
+	var lines: Array = DB.BONE_HISTORY.duplicate()
+	_shuffle(lines, rng)
+	for i in rng.randi_range(2, 3):
+		p["history"].append(lines[i])
+
+
+## 108번: 머리가 머리 코일에 안 들어감. 절반은 뇌 검사로 와서 진료과로 이관이 정답, 나머지는 다른 부위라 그대로 촬영.
+## 깨끗한 환자로 뽑힌 날은 언제나 다른 부위.
+static func _bighead(p: Dictionary, rng: RandomNumberGenerator) -> void:
+	p["bighead"] = true
+	var line: String = DB.BIGHEAD_LINE % rng.randi_range(146, 152)
+	p["history"].append(line)
+	var head: bool = rng.randf() < DB.BIGHEAD_HEAD_CHANCE and not p.get("clean", false) and int(p.get("stage", 0)) >= DB.REFER_STAGE
+	if (str(p.get("exam_anchor", "")) == "head") != head:
+		var options := []
+		for e in DB.EXAMS:
+			if e.size() > 2 and e[2] != p["sex"]:
+				continue
+			if e.size() > 3 and int(p["age"]) < int(e[3]):
+				continue
+			if (e[1] == "head") == head:
+				options.append(e)
+		var ex: Array = _pick(options, rng)
+		p["exam"] = ex[0]
+		p["exam_anchor"] = ex[1]
+	if head:
+		p["coil_no"] = true
+		p["contrast"] = false
+		_add_reason(p, line, "head", "medical", DB.BIGHEAD_WHY)
+		p["important"].append(line)
+
+
+## 손으로 찍어 둔 자리(자리 이름 앞머리 → 물건)에 그 캐릭터만의 물건을 몇 개 놓음 (105번 수염 링·헤어 커프, 106번 갈비뼈 속 물건)
+static func _spot_items(p: Dictionary, rng: RandomNumberGenerator, cs: Dictionary, table: Dictionary, count: Array, used: Dictionary) -> int:
+	var spots := []
+	for a in cs.get("accessories", []):
+		for pre in table:
+			var key := "%s:%s" % [table[pre]["id"], a["anchor"]]
+			if str(a["anchor"]).begins_with(pre) and str(a["item"]) == str(table[pre]["id"]) and not spots.has(key):
+				spots.append(key)
+	_shuffle(spots, rng)
+	var hn: int = mini(spots.size(), rng.randi_range(int(count[0]), int(count[1])))
+	for k in hn:
+		var an: String = str(spots[k]).get_slice(":", 1)
+		var hi: Dictionary = {}
+		for pre in table:
+			if an.begins_with(pre):
+				hi = table[pre]
+		p["items"].append({"kind": "item", "id": hi["id"], "name": hi["name"], "anchor": an, "layer": hi["layer"],
+			"destroy": hi["destroy"], "action": hi["action"], "removed": false})
+		used[an] = true
+	return hn
 
 
 static func _shuffle(arr: Array, rng: RandomNumberGenerator) -> void:
@@ -207,7 +286,7 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 	if twin:
 		n = rng.randi_range(int(DB.TWIN_ITEMS[0]), int(DB.TWIN_ITEMS[1]))      # 두 사람 몫 (2026-12-12 사용자: 발찌 여러 개, 목걸이 2개 이상)
 	# 틀니: 50대 이상만. 그림에도 차트에도 없고, 입이 3초마다 꾸물거립니다 (2026-12-09 사용자)
-	if stage >= DB.DENTURE_STAGE and int(p["age"]) >= DB.DENTURE_MIN_AGE and rng.randf() < DB.DENTURE_CHANCE:
+	if stage >= DB.DENTURE_STAGE and int(p["age"]) >= DB.DENTURE_MIN_AGE and not sp.get("bone", false) and rng.randf() < DB.DENTURE_CHANCE:
 		p["items"].append({"kind": "item", "id": "denture", "name": "틀니", "anchor": "lip", "layer": "outer",
 			"destroy": "projectile", "action": "remove", "removed": false, "hidden": true})
 		used["lip"] = true
@@ -250,21 +329,20 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 			cs = CharLib.set_for(p)
 	# 105번: 수염·머리카락에 숨은 금속 링 (자리 이름 beard_N / lock_N, tools/accessories.py). 올 때마다 몇 개씩
 	if sp.get("hair", false):
-		var spots := []
-		for a in cs.get("accessories", []):
-			for pre in DB.HAIR_ITEMS:
-				var key := "%s:%s" % [DB.HAIR_ITEMS[pre]["id"], a["anchor"]]
-				if str(a["anchor"]).begins_with(pre) and str(a["item"]) == str(DB.HAIR_ITEMS[pre]["id"]) and not spots.has(key):
-					spots.append(key)
-		_shuffle(spots, rng)
-		var hn: int = mini(spots.size(), rng.randi_range(int(DB.HAIR_ITEMS_N[0]), int(DB.HAIR_ITEMS_N[1])))
-		for k in hn:
-			var an: String = str(spots[k]).get_slice(":", 1)
-			var hi: Dictionary = DB.HAIR_ITEMS["beard_" if an.begins_with("beard_") else "lock_"]
-			p["items"].append({"kind": "item", "id": hi["id"], "name": hi["name"], "anchor": an, "layer": hi["layer"],
-				"destroy": hi["destroy"], "action": hi["action"], "removed": false})
-			used[an] = true
+		var hn := _spot_items(p, rng, cs, DB.HAIR_ITEMS, DB.HAIR_ITEMS_N, used)
 		n = hn + clampi(n - hn + 1, 0, 3)
+	# 106번 해골: 갈비뼈 안에 넣고 다니는 동전·열쇠·휴대폰 (자리 이름 rib*_N, 돋보기 전용). 그 밖의 물건은 많아야 둘
+	if sp.get("bone", false):
+		var bn := _spot_items(p, rng, cs, DB.BONE_ITEMS, DB.BONE_ITEMS_N, used)
+		n = bn + clampi(n - bn, 0, 2)
+	# 107번: 빨간 컬러 렌즈 (돋보기로 얼굴을 비춰야 보임). 자석 속눈썹과는 같이 안 나옴
+	if sp.get("redeye", false) and CharLib.has_acc(cs, str(DB.COLORLENS["id"]), "clens"):
+		var cl2: Dictionary = DB.COLORLENS
+		p["items"].append({"kind": "item", "id": cl2["id"], "name": cl2["name"], "anchor": "clens", "layer": cl2["layer"],
+			"destroy": cl2["destroy"], "action": cl2["action"], "removed": false})
+		used["clens"] = true
+		used["eyes"] = true
+		n = maxi(2, n)
 	var pool := []
 	for it in DB.ITEMS:
 		if int(it["stage"]) <= stage and int(p["age"]) >= int(it.get("min_age", 0)):
@@ -557,9 +635,9 @@ static func _add_microchip(p: Dictionary, rng: RandomNumberGenerator) -> void:
 				continue
 			if (e[1] in DB.MICROCHIP_NEAR) != ok:
 				options.append(e)
-		var e: Array = _pick(options, rng)
-		p["exam"] = e[0]
-		p["exam_anchor"] = e[1]
+		var ex: Array = _pick(options, rng)
+		p["exam"] = ex[0]
+		p["exam_anchor"] = ex[1]
 	p["vendor"] = {"need": true, "ok": ok, "called": false, "device": imp["name"], "say": _pick(DB.MICROCHIP_LINES["ok" if ok else "no"], rng)}
 	if not ok:
 		_add_reason(p, line, imp["anchor"], "medical", DB.MICROCHIP_WHY)

@@ -681,6 +681,15 @@ func _in_lens(at: Vector2) -> bool:
 	return lens_on and p.get("changed", false) and at.distance_to(lens_pos) <= LENS_R
 
 
+## 돋보기가 지금 정면 그림의 그 부위(예: 눈)를 비추고 있는지
+func lens_over(key: String) -> bool:
+	if not (shown and lens_on and facing == "front" and p.get("changed", false)) or cs.is_empty():
+		return false
+	if not cs["landmarks"]["front"].has(key):
+		return false
+	return px_to_screen("front", CharLib.landmark(cs, "front", key)).distance_to(lens_pos) <= LENS_R * 0.75
+
+
 # ------------------------------------------------------------------ 입력
 
 func _is_touch() -> bool:
@@ -1133,6 +1142,12 @@ func _process(delta: float) -> void:
 		else:
 			var sp := head_screen()
 			bubble.position = (sp - Vector2(bubble.size.x * 0.5, bubble.size.y + 10)).clamp(Vector2(8, 8), size - bubble.size - Vector2(8, 8))
+			# 돋보기가 얼굴 위에 있으면 말풍선이 돋보기에 가려지므로 돋보기 위(자리가 없으면 아래)로 비켜 줌
+			if lens_on and Rect2(bubble.position, bubble.size).intersects(Rect2(lens_pos - Vector2(LENS_R, LENS_R) * 1.42, Vector2(LENS_R, LENS_R) * 2.84)):
+				var by: float = lens_pos.y - LENS_R * 1.42 - bubble.size.y - 6.0
+				if by < 8.0:
+					by = lens_pos.y + LENS_R * 1.42 + 6.0
+				bubble.position.y = minf(by, size.y - bubble.size.y - 8.0)
 
 
 ## 환복 거부: 붉게 세 번 반짝이고 살짝 떨림. 누를 때마다 다시 처음부터.

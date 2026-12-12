@@ -1198,6 +1198,69 @@ func _selftest() -> void:
 	print("105번 돋보기 전용: 그림 %d개, 200번 방문 중 %d번에 하나 이상, 한 번에 가장 많이 %d개" % [lens_n, lens_visits, lens_most])
 	if lens_n < 30 or lens_visits < 30:
 		cast_ok = false
+	# 106번 해골: 갈비뼈 안 물건(돋보기 전용)을 꼭 들고 오고, 이식물·질환 이력·틀니 없음, 뼈·관절 검사만, 나이 "불명"
+	var t106s := CharLib.tag_of("106")
+	var cs106 := CharLib.get_set(t106s)
+	var bone_ok := true
+	var bone_n := 0
+	for i in 200:
+		var p106 := PatientGen.make(72000 + i, 31, 8, false, t106s)
+		var ribs := 0
+		for it in p106["items"]:
+			if str(it["id"]).begins_with("rib"):
+				ribs += 1
+				if not CharLib.lens_only(cs106, str(it["id"]), str(it["anchor"])):
+					bone_ok = false
+			if str(it["id"]) == "denture":
+				bone_ok = false
+		bone_n += ribs
+		if p106["refer"] or p106["vendor"]["need"] or not p106["cards"].is_empty() or DB.age_label(p106) != "불명" or p106["contrast"] \
+				or not (str(p106["exam_anchor"]) in DB.BONE_EXAMS) or (ribs == 0) != bool(p106.get("clean", false)) or ribs > int(DB.BONE_ITEMS_N[1]):
+			print("106번 설정 오류 ", i, " ", p106["exam"], " ", ribs, " ", p106["reasons"])
+			bone_ok = false
+	print("106번 해골: 200번 방문에 갈비뼈 속 물건 ", bone_n, "개 ", bone_ok)
+	# 107번: 깨끗한 날만 빼고 언제나 빨간 컬러 렌즈(돋보기 전용), 자석 속눈썹과는 같이 안 나옴
+	var t107s := CharLib.tag_of("107")
+	var cs107 := CharLib.get_set(t107s)
+	var eye_ok: bool = CharLib.lens_only(cs107, "colorlens", "clens")
+	for i in 200:
+		var p107 := PatientGen.make(73000 + i, 31, 8, false, t107s)
+		var cl_n := 0
+		for it in p107["items"]:
+			if str(it["id"]) == "colorlens":
+				cl_n += 1
+			if str(it["id"]) == "maglash":
+				eye_ok = false
+		if not p107.get("redeye", false) or cl_n != (0 if p107.get("clean", false) else 1):
+			print("107번 렌즈 오류 ", i, " ", cl_n)
+			eye_ok = false
+	print("107번 빨간 렌즈: ", eye_ok)
+	# 108번: 뇌 검사로 온 날(절반쯤)은 머리 코일 때문에 이관이 정답이고 촬영하면 의료 사고, 다른 부위는 평소대로
+	var t108s := CharLib.tag_of("108")
+	var coil_ok := true
+	var coil_n := 0
+	for i in 200:
+		var p108 := PatientGen.make(74000 + i, 31, 8, false, t108s)
+		var is_head: bool = str(p108["exam_anchor"]) == "head"
+		var circ := false
+		for line in p108["history"]:
+			if str(line).begins_with("머리 둘레"):
+				circ = true
+		if is_head != bool(p108.get("coil_no", false)) or not circ:
+			coil_ok = false
+		if is_head:
+			coil_n += 1
+			p108["changed"] = true
+			for it in p108["items"]:
+				it["removed"] = true
+			var j108: Dictionary = PatientGen.judge_scan(p108)
+			if not p108["refer"] or str(p108["reasons"][0]["why"]) != DB.BIGHEAD_WHY or j108["ok"] or not j108["medical"] or p108["vendor"]["need"]:
+				print("108번 머리 코일 판정 오류 ", i)
+				coil_ok = false
+	if coil_n < 70 or coil_n > 130:
+		coil_ok = false
+	print("108번 머리 코일: 200번 방문 중 뇌 검사 ", coil_n, "번 ", coil_ok)
+	cast_ok = cast_ok and bone_ok and eye_ok and coil_ok
 	# 46번(가슴까지 내려오는 흰 수염): 목이 수염에 통째로 가려져 목걸이류·목 문신이 아예 안 나옴 (2026-12-12 사용자 "아예 안나오게 하자")
 	var cs46 := CharLib.get_set(CharLib.tag_of("46"))
 	for a46 in cs46.get("accessories", []):
@@ -1544,7 +1607,7 @@ func _shot_patient(seed_value: int, day: int, ids: Array, exam := "", char_tag :
 		if CharLib.SWAP_ITEMS.has(pair[0]):
 			p.erase(CharLib.SWAP_ITEMS[pair[0]][1])
 			cs = CharLib.set_for(p)
-		for it in DB.ITEMS + [DB.PROSTHESIS, DB.CANE, DB.COLLAR]:
+		for it in DB.ITEMS + [DB.PROSTHESIS, DB.CANE, DB.COLLAR, DB.COLORLENS] + DB.BONE_ITEMS.values():
 			if it["id"] == pair[0] and CharLib.has_acc(cs, pair[0], pair[1]):
 				p["items"].append({"kind": "item", "id": it["id"], "name": it["name"], "anchor": pair[1], "layer": it["layer"],
 					"destroy": it["destroy"], "action": it["action"], "removed": false, "gown_only": it.get("gown_only", false)})
@@ -1577,14 +1640,16 @@ func _shots() -> void:
 		print("INPUT earrings and refit: ", await _shots_fit(fw))
 		get_tree().quit()
 		return
-	if OS.get_environment("SHOT_ONLY") == "special":
+	if OS.get_environment("SHOT_ONLY") in ["special", "special2"]:      # special2 = 106~108 만
 		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
 		Game.s = Game._blank()
 		var sw: Control = WorkScreen.new()
 		_show(sw)
 		sw.begin(true)
 		await _wait(1.0)
-		print("INPUT special characters: ", await _shots_special(sw))
+		if OS.get_environment("SHOT_ONLY") == "special":
+			print("INPUT special characters: ", await _shots_special(sw))
+		print("INPUT special characters 106-108: ", await _shots_special2(sw))
 		# 도감 마지막 쪽: 특수 캐릭터 칸
 		var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
 		var dc2: Dictionary = keep_dc.duplicate()
@@ -1993,6 +2058,7 @@ func _shots() -> void:
 	Game.s = Game._blank()
 	Game.start_day()
 	print("INPUT special characters: ", await _shots_special(w))
+	print("INPUT special characters 106-108: ", await _shots_special2(w))
 	Game.mode = keep_mode_sp
 	Game.s = keep_s_sp
 	var with_collar := 0
@@ -2652,7 +2718,7 @@ func _shots_fit(w: Control) -> bool:
 	return ok
 
 
-## 특수 캐릭터 101~105 (2026-12-12): 수컷 표기, 요정 비행·확대, 로봇 나사·폭발(패널티 없음), 샴쌍둥이 발찌·목걸이, 수염 링
+## 특수 캐릭터 101~105 (2026-12-12, 106~108 은 _shots_special2): 수컷 표기, 요정 비행·확대, 로봇 나사·폭발(패널티 없음), 샴쌍둥이 발찌·목걸이, 수염 링
 func _shots_special(w: Control) -> bool:
 	var st: Control = w.stage
 	var ok := true
@@ -2903,6 +2969,159 @@ func _shots_special(w: Control) -> bool:
 		await _wait(0.6)
 	print("INPUT 105 lens-only items: ", lens_ok)
 	ok = ok and lens_ok
+	return ok
+
+
+## 돋보기를 그 물건 위에 놓고(확대), 그림에서 가운데에 가장 가까운 칸을 눌러 뗌. 찍을 이름이 있으면 누르기 전에 한 컷.
+func _lens_pick(w: Control, id: String, an: String, zoom: float, shot := "") -> bool:
+	var st: Control = w.stage
+	var la: Dictionary = CharLib.acc(st.cs, id, an)["front"]
+	var lr: Rect2 = st._item_screen_rect(la, "front")
+	st._zoom_to(zoom, lr.get_center())
+	await _wait(0.9)
+	lr = st._item_screen_rect(la, "front")
+	w.mag.place_lens_at(st.position + lr.get_center())
+	await _wait(0.5)
+	if shot != "":
+		await _snap(shot)
+	var limg: Image = CharLib.acc_image(st.cs, la, "body")
+	var lc := Vector2(limg.get_size()) * 0.5
+	var lbest := lc
+	var lbd := INF
+	for yy in limg.get_height():
+		for xx in limg.get_width():
+			if limg.get_pixel(xx, yy).a > 0.5 and Vector2(xx + 0.5, yy + 0.5).distance_to(lc) < lbd:
+				lbd = Vector2(xx + 0.5, yy + 0.5).distance_to(lc)
+				lbest = Vector2(xx + 0.5, yy + 0.5)
+	await _tap(st.position + st.px_to_screen("front", Vector2(float(la["pos"][0]), float(la["pos"][1])) + lbest))
+	await _wait(0.3)
+	for it in w.p["items"]:
+		if str(it["id"]) == id and str(it["anchor"]) == an:
+			return it["removed"]
+	return false
+
+
+## 특수 캐릭터 106~108 (2026-12-12): 해골의 갈비뼈 속 물건, 감은 눈 속 빨간 렌즈, 머리 코일에 안 들어가는 머리
+func _shots_special2(w: Control) -> bool:
+	var st: Control = w.stage
+	var ok := true
+	var p: Dictionary
+	var stage8 := 8
+	w.running = true
+	# 106 해골: 일상복(가발·목도리) → 검사복 → 돋보기로 갈비뼈 안을 봄
+	var t106 := CharLib.tag_of("106")
+	p = _shot_patient(6106, 31, [["ribcoin", "ribcoin_1"], ["ribkey", "ribkey_1"], ["ribphone", "ribphone_1"], ["watch", "wrist_l"]], "knee", t106)
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39u_bone_street")
+	if p["items"].size() != 4 or DB.age_label(p) != "불명" or st.hits["front_show"].size() > 1:      # 손목시계는 코트 소매 속일 수 있음
+		print("106번: 물건·나이 표기 오류 ", p["items"].size(), " ", DB.age_label(p), " ", st.hits["front_show"].size())
+		ok = false
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	await _snap("39v_bone_gown")
+	if st.hits["front_show"].size() != 1 or st.hits["front_lens"].size() != 4:
+		print("106번: 갈비뼈 속 물건이 돋보기 전용이 아님 ", st.hits["front_show"].size(), " ", st.hits["front_lens"].size())
+		ok = false
+	var first := true
+	for pair in [["ribkey", "ribkey_1"], ["ribcoin", "ribcoin_1"], ["ribphone", "ribphone_1"]]:
+		if not await _lens_pick(w, pair[0], pair[1], 1.6, "39w_bone_lens_ribs" if first else ""):
+			print("106번: 돋보기 속 ", pair[0], " 이(가) 안 빠짐")
+			ok = false
+		first = false
+	await _snap("39x_bone_lens_empty")
+	w.mag.dock()
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.6)
+	st.rotate_step(1)
+	await _wait(0.9)
+	await _snap("39y_bone_back")
+	st.rotate_step(1)
+	await _wait(0.6)
+	# 107: 감은 눈 → 돋보기 속에서는 빨간 눈과 마주침 → 렌즈를 눌러 뺌
+	var t107 := CharLib.tag_of("107")
+	p = _shot_patient(6107, 31, [["colorlens", "clens"], ["necklace", "neck"]], "knee", t107)
+	p["redeye"] = true
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39z_eye_street")
+	w._on_touched("change", -1)
+	await _wait(2.4)
+	var pen7: int = int(Game.s["penalties"])
+	var eye_px := CharLib.landmark(st.cs, "front", "clens")
+	st._zoom_to(2.6, st.px_to_screen("front", eye_px))
+	await _wait(0.9)
+	await _snap("39za_eye_gown_closed")
+	if p.get("eye_met", false):
+		print("107번: 돋보기 없이 눈이 마주침")
+		ok = false
+	w.mag.place_lens_at(st.position + st.px_to_screen("front", eye_px))
+	await _wait(0.6)
+	await _snap("39zb_eye_lens_met")
+	if not p.get("eye_met", false) or not st.bubble.visible:
+		print("107번: 돋보기로 비춰도 눈 마주침 대사가 없음")
+		ok = false
+	if not await _lens_pick(w, "colorlens", "clens", 2.6):
+		print("107번: 컬러 렌즈가 안 빠짐")
+		ok = false
+	await _wait(0.4)
+	await _snap("39zc_eye_lens_removed")
+	if int(Game.s["penalties"]) != pen7:
+		print("107번: 렌즈를 뺐는데 패널티 ", Game.s["penalties"])
+		ok = false
+	w.mag.dock()
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.6)
+	# 108: 뇌 검사로 온 날. 차트 과거력의 머리 둘레, 장비회사 답, 그대로 찍으면 의료 사고
+	var t108 := CharLib.tag_of("108")
+	p = {}
+	for i in 60:
+		var cand := PatientGen.make(64000 + i, 31, stage8, false, t108)
+		if cand.get("coil_no", false) and cand["items"].size() <= 2:
+			p = cand
+			break
+	if p.is_empty():
+		print("108번: 뇌 검사로 온 방문이 없음")
+		return false
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39zd_head_chart")
+	w._vendor_answer(p)
+	await _wait(0.5)
+	await _snap("39ze_head_vendor")
+	if not p.get("vendor_none", false) or not p["refer"]:
+		print("108번: 콜·이관 설정 오류")
+		ok = false
+	await _wait(3.2)
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	await _snap("39zf_head_gown")
+	for it in p["items"]:
+		it["removed"] = true
+	# 징계 한 번에 근무가 끝나는 방사선사 모드 대신 출근 모드 장부로 판정만 확인
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 22
+	Game.start_day()
+	var disc0: int = int(Game.s["discipline"])
+	await _scan_shots(w, "39zg_head_coil", [1.4, 3.0, 4.4])
+	await _wait(1.0)
+	if int(Game.s["discipline"]) != disc0 + 1:
+		print("108번: 뇌 검사를 그대로 찍었는데 징계가 없음 ", Game.s["discipline"])
+		ok = false
+	Game.mode = keep_mode
+	Game.s = keep_s
 	return ok
 
 

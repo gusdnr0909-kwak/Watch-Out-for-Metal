@@ -1071,6 +1071,67 @@ def hair_cuff():
     return p, (2, 1)
 
 
+def rib_coin():
+    """갈비뼈 사이에 낀 동전 (106번 해골: 주머니가 없어 갈비뼈 안에 넣고 다님)."""
+    p = Pix()
+    p.disc(2, 2, 2.2, "S")
+    p.rect(1, 1, 3, 3, "H")
+    p.set(1, 1, "W")
+    p.set(2, 2, "s", False)
+    p.set(3, 3, "S", False)
+    p.set(3, 4, "s")
+    p.set(4, 3, "s")
+    return p, (2, 2)
+
+
+def rib_key():
+    """갈비뼈에 걸어 둔 열쇠: 둥근 손잡이를 뼈에 걸고 아래로 늘어짐."""
+    p = Pix()
+    p.ring(2, 2, 2.0, "G", thick=1.2)
+    p.set(1, 0, "Y")
+    p.set(2, 0, "Y")
+    p.rect(2, 4, 2, 9, "G")
+    p.set(2, 9, "g")
+    p.set(3, 7, "g")
+    p.set(3, 9, "g")
+    p.set(3, 8, "o", False)
+    return p, (2, 0)
+
+
+def rib_phone():
+    """갈비뼈 안에 세워 둔 휴대폰 (주머니 선 없는 통짜 그림)."""
+    p = Pix()
+    p.rect(0, 0, 6, 11, "b")
+    p.rect(1, 1, 5, 10, "n", False)
+    p.rect(1, 1, 5, 4, "d", False)
+    p.set(1, 1, "h", False)
+    p.set(2, 1, "h", False)
+    p.set(3, 0, "h", False)
+    p.set(5, 2, "t", False)
+    p.set(3, 9, "c", False)
+    return p, (3, 6)
+
+
+LENS_TINT = (255, 122, 170, 185)      # 컬러 렌즈의 분홍빛 테 (맨눈의 짙은 빨강과 구분되게)
+LENS_GLINT = (255, 232, 240, 225)
+LENS_FILM = (255, 150, 185, 96)
+
+
+def color_lens(eye_dist):
+    """컬러 콘택트렌즈 한 쌍 (107번): 눈동자 둘레의 분홍 테(네 칸짜리 고리) + 반짝이는 점. 가운데(동공)는 비워 둠.
+    기준점 = 두 눈동자의 한가운데 (칸 경계에 맞추려고 pivot 을 반 칸 당김)."""
+    p = Pix()
+    half = int(round(eye_dist / 2.0))
+    for sx in (-1, 1):
+        x0 = sx * half - 2            # 고리가 차지하는 네 칸의 왼쪽 칸
+        for dx, dy in ((1, 0), (2, 0), (0, 1), (3, 1), (0, 2), (3, 2), (1, 3), (2, 3)):
+            p.set(x0 + dx, dy - 2, LENS_TINT, False)
+        for dx, dy in ((1, 1), (1, 2), (2, 2)):
+            p.set(x0 + dx, dy - 2, LENS_FILM, False)      # 옅은 막: 가운데를 눌러도 렌즈가 집히게
+        p.set(x0 + 2, -1, LENS_GLINT, False)
+    return p, (-0.5, -0.5)
+
+
 # ================================================================ 배치
 
 # 맞춤 규칙: 기준점에 놓은 뒤 그림을 보고 한 번 더 다듬는 방법
@@ -1230,6 +1291,16 @@ def specs(lms, P):
                 add("beardring", k, view, beard_ring())
             elif k.startswith("lock_"):
                 add("haircuff", k, view, hair_cuff())
+            # 해골(106번): 갈비뼈 안에 넣고 다니는 물건. 손으로 찍어 둔 점 (2026-12-12)
+            elif k.startswith("ribcoin_"):
+                add("ribcoin", k, view, rib_coin())
+            elif k.startswith("ribkey_"):
+                add("ribkey", k, view, rib_key())
+            elif k.startswith("ribphone_"):
+                add("ribphone", k, view, rib_phone())
+            # 107번: 빨간 눈동자 위의 컬러 렌즈. "clens" = 두 눈동자 가운데, "clens_w" = 눈동자 사이 거리 (앞에서만)
+            elif k == "clens" and view == "front":
+                add("colorlens", k, view, color_lens(_wd(L, "clens_w", P, 16)), outline=False)
     return out
 
 

@@ -335,7 +335,7 @@ func _chart() -> String:
 	var nm := _esc(str(p["name"]))
 	if nm.length() > 6 and " " in nm:
 		nm = nm.replace(" ", "\n")
-	for cell in ["이름", nm, "성별/나이", "%s / %s" % [sex, str(p["age"]) if p["age"] else "??"],
+	for cell in ["이름", nm, "성별/나이", "%s / %s" % [sex, DB.age_label(p)],
 			"생년월일", str(p["birth"]), "키/몸무게", "%dcm / %dkg" % [p["height"], p["weight"]]]:
 		o += "[cell padding=0,0,14,5]%s[/cell]" % cell
 	o += "[/table]\n"
