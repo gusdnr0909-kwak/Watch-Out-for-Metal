@@ -12,6 +12,10 @@ const WEIRD_TAG := "weird"
 ## 지팡이를 든 캐릭터의 "지팡이 없는" 그림 세트 (tools/cane.py). character.json 의 cane_free 가 이 폴더의 태그.
 const SPECIAL_ROOT := "res://assets/characters_special/"
 
+## 물건 id -> [character.json 의 다른 한 벌 키, 환자에 남기는 표시]. 그 물건을 치우면 그림 세트가 통째로 바뀜
+const SWAP_ITEMS := {"cane": ["cane_free", "cane_off"], "collar": ["collar_free", "collar_off"]}
+const SWAP_KEYS := ["cane_free", "collar_free"]
+
 static var _sets := {}        # tag -> Dictionary
 static var _tags: Array = []
 static var _img := {}         # 경로 -> Image
@@ -33,16 +37,18 @@ static func _ensure() -> void:
 			_index_accessories(d)
 			_sets[tag] = d
 			_tags.append(tag)
-			if d.has("cane_free"):
-				var ft := str(d["cane_free"])
-				var f = _json(SPECIAL_ROOT + ft + "/character.json")
-				if f is Dictionary:
-					f["dir"] = SPECIAL_ROOT + ft + "/"
-					f["tag"] = ft
-					_index_accessories(f)
-					_sets[ft] = f
-				else:
-					d.erase("cane_free")
+			# 누르면 통째로 바뀌는 다른 한 벌: 지팡이 없는 그림(86번), 목걸이 없는 그림(101번)
+			for fk in SWAP_KEYS:
+				if d.has(fk):
+					var ft := str(d[fk])
+					var f = _json(SPECIAL_ROOT + ft + "/character.json")
+					if f is Dictionary:
+						f["dir"] = SPECIAL_ROOT + ft + "/"
+						f["tag"] = ft
+						_index_accessories(f)
+						_sets[ft] = f
+					else:
+						d.erase(fk)
 	var w = _json(WEIRD_DIR + "character.json")
 	if w is Dictionary:
 		w["dir"] = WEIRD_DIR
@@ -90,10 +96,12 @@ static func pick(rng: RandomNumberGenerator, cast := -1) -> Dictionary:
 ## 이 환자가 지금 보여 줄 그림 세트: 지팡이를 안 들고 왔거나 치웠으면 지팡이 없는 세트
 static func set_for(p: Dictionary) -> Dictionary:
 	var cs := get_set(str(p.get("char", "")))
-	if p.get("cane_off", false) and cs.has("cane_free"):
-		var f := get_set(str(cs["cane_free"]))
-		if not f.is_empty():
-			return f
+	for id in SWAP_ITEMS:
+		var pair: Array = SWAP_ITEMS[id]
+		if p.get(pair[1], false) and cs.has(pair[0]):
+			var f := get_set(str(cs[pair[0]]))
+			if not f.is_empty():
+				return f
 	return cs
 
 
@@ -185,7 +193,7 @@ static func anchor_height(cs: Dictionary, anchor: String) -> float:
 	var key: String = {
 		"head_top": "head", "hair_back": "head", "hair_side_r": "head", "hair_side_l": "head",
 		"face": "eyes", "ear_back_r": "ear_r", "ear_back_l": "ear_l", "body": "belly",
-		"arm": "arm_upper_r", "hand": "wrist_r",
+		"arm": "arm_upper_r", "hand": "wrist_r", "collar": "neck",
 	}.get(anchor, anchor)
 	if not l.has(key):
 		key = "belly"

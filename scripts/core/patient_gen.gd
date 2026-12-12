@@ -33,8 +33,11 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 	if not p["clean"]:
 		_items(p, rng, stage, day)
 		_risks(p, rng, stage)
-	elif CharLib.get_set(str(p["char"])).has("cane_free"):
-		p["cane_off"] = true     # 깨끗한 환자는 지팡이도 없이
+	else:
+		# 깨끗한 환자는 지팡이·목걸이도 없이
+		for sid in CharLib.SWAP_ITEMS:
+			if CharLib.get_set(str(p["char"])).has(CharLib.SWAP_ITEMS[sid][0]):
+				p[CharLib.SWAP_ITEMS[sid][1]] = true
 	_decoys(p, rng, stage)
 	_questionnaire(p, rng, stage)
 	_shuffle(p["history"], rng)
@@ -189,6 +192,20 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 		else:
 			p["cane_off"] = true
 			cs = CharLib.set_for(p)
+	# 목걸이(금속 버클 목줄): 목걸이 그림이 있는 캐릭터(101번)만. 안 하고 오면 처음부터 목걸이 없는 그림 세트 (2026-12-12 사용자)
+	if cs.has("collar_free"):
+		if CharLib.has_acc(cs, "collar", "collar") and rng.randf() < DB.COLLAR_CHANCE:
+			var cl: Dictionary = DB.COLLAR
+			p["items"].append({"kind": "item", "id": cl["id"], "name": cl["name"], "anchor": "collar", "layer": cl["layer"],
+				"destroy": cl["destroy"], "action": cl["action"], "removed": false})
+			used["collar"] = true
+			n = max(1, n - 1)
+			# 목걸이를 빼면 그림이 통째로 바뀌므로 두 벌에서 같은 자리인 물건만, 목 자리 물건은 빼고
+			for k in cs.get("collar_ok", []):
+				cane_ok[k] = true
+		else:
+			p["collar_off"] = true
+			cs = CharLib.set_for(p)
 	var pool := []
 	for it in DB.ITEMS:
 		if int(it["stage"]) <= stage and int(p["age"]) >= int(it.get("min_age", 0)):
@@ -263,6 +280,10 @@ static func _implant_line(p: Dictionary, imp: Dictionary, rng: RandomNumberGener
 
 static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
 	if stage < DB.REFER_STAGE:
+		return
+	# 마이크로칩 캐릭터(101번)는 다른 이식물·사고 이력 대신 언제나 칩 확인이 숙제 (2026-12-12 사용자)
+	if stage >= DB.VENDOR_STAGE and str(p.get("char", "")).get_slice("_", 0) in DB.MICROCHIP_CHARS:
+		_add_microchip(p, rng)
 		return
 	var refer_chance: float = [0, 0, 0, 0.2, 0.25, 0.3, 0.3, 0.3, 0.32][stage]
 	var wants_refer := rng.randf() < refer_chance
@@ -440,6 +461,33 @@ static func _add_active(p: Dictionary, rng: RandomNumberGenerator) -> void:
 		return
 	_vctx(p, "unsafe" if imp.get("card", false) else "leads")
 	_add_reason(p, line, imp["anchor"], "explode", "전기 이식기기")
+
+
+## 반려동물 마이크로칩: 카드는 언제나 MR Conditional → 장비회사 콜. 칩 옆(경추) 검사면 불가(이관), 떨어진 부위면 가능(촬영).
+## 답이 반반 나오도록 검사 부위를 답에 맞춰 다시 고름.
+static func _add_microchip(p: Dictionary, rng: RandomNumberGenerator) -> void:
+	var imp: Dictionary = DB.MICROCHIP
+	var line := _implant_line(p, imp, rng)
+	p["history"].append(line)
+	p["important"].append(line)
+	p["cards"].append({"holder": p["name"], "birth": p["birth"], "device": imp["name"], "model": imp["model"],
+		"label": "MR Conditional", "issued": "%s-%02d" % [line.substr(0, 4), rng.randi_range(1, 12)], "flaw": ""})
+	var ok := rng.randf() < DB.VENDOR_OK_CHANCE
+	if (str(p.get("exam_anchor", "")) in DB.MICROCHIP_NEAR) == ok:
+		var options := []
+		for e in DB.EXAMS:
+			if e.size() > 2 and e[2] != p["sex"]:
+				continue
+			if e.size() > 3 and int(p["age"]) < int(e[3]):
+				continue
+			if (e[1] in DB.MICROCHIP_NEAR) != ok:
+				options.append(e)
+		var e: Array = _pick(options, rng)
+		p["exam"] = e[0]
+		p["exam_anchor"] = e[1]
+	p["vendor"] = {"need": true, "ok": ok, "called": false, "device": imp["name"], "say": _pick(DB.MICROCHIP_LINES["ok" if ok else "no"], rng)}
+	if not ok:
+		_add_reason(p, line, imp["anchor"], "medical", DB.MICROCHIP_WHY)
 
 
 static func _vrank(p: Dictionary, k: String) -> bool:

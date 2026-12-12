@@ -598,6 +598,8 @@ func _on_scan_done(judge: Dictionary) -> void:
 			what = "일상복 그대로 촬영 · 전신 파괴"
 		elif judge.get("medical", false):
 			what = "의료 사고"
+			if str(judge["hits"][0]["name"]) == DB.MICROCHIP_WHY:
+				what = "칩 옆 영상 판독 불가"
 		toast("%s  %s · 징계" % [Game.won(int(r["delta"])), what], UI.RED_D, 3.0)
 	elif kind == "ok":
 		toast("+%s  촬영 완료" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)

@@ -472,14 +472,15 @@ func remove_item(index: int, at := Vector2(-1, -1)) -> void:
 			var c := Vector2(float(a["pos"][0]), float(a["pos"][1])) + Vector2(ai.get_size()) * 0.5
 			_fly(ai, px_to_screen(facing, c), 1.0, false)
 	it["removed"] = true
-	if str(it.get("id", "")) == "cane" and not p.get("cane_off", false):
-		_drop_cane()
+	var swap: Array = CharLib.SWAP_ITEMS.get(str(it.get("id", "")), [])
+	if not swap.is_empty() and not p.get(swap[1], false):
+		_drop_swap(str(swap[1]))
 	_compose()
 
 
-## 지팡이를 치우면 지팡이 없는 그림 세트로 통째로 바꿈 (86번, tools/cane.py). 판 윤곽·입 자리도 새 그림 것으로.
-func _drop_cane() -> void:
-	p["cane_off"] = true
+## 지팡이(86번, tools/cane.py)·목걸이(101번, tools/collar.py)를 치우면 그것이 없는 그림 세트로 통째로 바꿈. 판 윤곽·입 자리도 새 그림 것으로.
+func _drop_swap(flag: String) -> void:
+	p[flag] = true
 	var f := CharLib.set_for(p)
 	if f.is_empty() or f == cs:
 		return

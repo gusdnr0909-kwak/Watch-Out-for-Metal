@@ -139,13 +139,15 @@ def scan(folders):
         # "지팡이" 가 들어간 하위 폴더 = 지팡이 없는 6장 (86번처럼 지팡이를 든 캐릭터, tools/cane.py)
         for d in sorted(os.listdir(folder)):
             sub = os.path.join(folder, d)
-            if not (os.path.isdir(sub) and "지팡이" in nfc(d)):
+            # "목걸이" 가 들어간 하위 폴더 = 목걸이(금속 버클 목줄) 없는 6장 (101번, tools/collar.py)
+            kind = "cane_free" if "지팡이" in nfc(d) else ("collar_free" if "목걸이" in nfc(d) else "")
+            if not (os.path.isdir(sub) and kind):
                 continue
             pngs = [nfc(f) for f in os.listdir(sub) if f.lower().endswith(".png")]
             ids = {"%02d" % int(f.split("_")[0]) for f in pngs if f.split("_")[0].isdigit()}
             for cid in ids:
                 if cid in found:
-                    found[cid]["cane_free"] = sub
+                    found[cid][kind] = sub
     for cid, e in found.items():
         picked = {}
         for key, cands in e["files"].items():
@@ -276,6 +278,9 @@ def main():
             if e.get("cane_free"):
                 cmd += ["--cane-free", e["cane_free"]]
                 res["notes"].append("지팡이 없는 그림 세트도 함께 (지팡이를 치우면 바뀜)")
+            if e.get("collar_free"):
+                cmd += ["--collar-free", e["collar_free"]]
+                res["notes"].append("목걸이 없는 그림 세트도 함께 (목걸이를 빼면 바뀜)")
             pr = subprocess.run(cmd, capture_output=True, text=True)
         log = pr.stdout + pr.stderr
         if pr.returncode != 0 or "OK " not in pr.stdout:

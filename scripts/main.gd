@@ -507,9 +507,7 @@ func _dex(tab := 0, page := 0) -> void:
 		_dex_items(box)
 		return
 	var dc: Dictionary = Game.profile.get("dex_chars", {})
-	var tags: Array = CharLib.tags().duplicate()
-	tags.sort()
-	tags.append(CharLib.WEIRD_TAG)       # 100번째 칸: 이상한 캐릭터 (칭호 조건에는 안 들어감)
+	var tags: Array = _dex_order()
 	var pages := int(ceil(float(tags.size()) / DEX_PER_PAGE))
 	page = clampi(page, 0, pages - 1)
 	for k in DEX_PER_PAGE:
@@ -518,7 +516,7 @@ func _dex(tab := 0, page := 0) -> void:
 			break
 		var tag: String = str(tags[idx])
 		var cell := Vector2(36 + (k % 9) * 104, 118 + (k / 9) * 162)
-		_dex_cell(box, cell, tag, idx + 1, int(dc.get(tag, 0)))
+		_dex_cell(box, cell, tag, _dex_no(tag), int(dc.get(tag, 0)))
 	var pl := UI.label(box, "%d / %d" % [page + 1, pages], 17, UI.INK, UI.bold())
 	pl.position = Vector2(470, 622)
 	pl.size = Vector2(60, 24)
@@ -531,6 +529,19 @@ func _dex(tab := 0, page := 0) -> void:
 	UI.place(nxt, Vector2(540, 612), Vector2(50, 44))
 	nxt.disabled = page >= pages - 1
 	nxt.pressed.connect(_dex.bind(0, page + 1))
+
+
+## 도감 순서: 번호순. 100번 칸은 이상한 캐릭터 (칭호 조건에는 안 들어감), 그 뒤로 101번~
+func _dex_order() -> Array:
+	var tags: Array = CharLib.tags().duplicate()
+	tags.append(CharLib.WEIRD_TAG)
+	tags.sort_custom(func(a, b): return _dex_no(str(a)) < _dex_no(str(b)))
+	return tags
+
+
+## 도감 번호: 폴더 이름 맨 앞 숫자. 이상한 캐릭터는 100번.
+func _dex_no(tag: String) -> int:
+	return 100 if tag == CharLib.WEIRD_TAG else int(tag.get_slice("_", 0))
 
 
 ## 환자 한 칸: 얼굴 사진(일상복 정면에서 얼굴만), 이름, 만난 횟수. 아직 못 만났으면 검은 실루엣과 ???
@@ -798,11 +809,12 @@ func _selftest() -> void:
 		ok = false
 	for tag in CharLib.tags():
 		var cs := CharLib.get_set(tag)
-		if cs.has("cane_free"):
-			var fs := CharLib.get_set(str(cs["cane_free"]))
-			if fs.is_empty() or CharLib.outfit_image(fs, "gown", "back").get_size() != CharLib.outfit_image(cs, "gown", "back").get_size():
-				print("지팡이 없는 그림 세트가 없거나 틀이 다름 ", tag)
-				ok = false
+		for sk in CharLib.SWAP_KEYS:
+			if cs.has(sk):
+				var fs := CharLib.get_set(str(cs[sk]))
+				if fs.is_empty() or CharLib.outfit_image(fs, "gown", "back").get_size() != CharLib.outfit_image(cs, "gown", "back").get_size():
+					print("바꿔 낄 그림 세트가 없거나 틀이 다름 ", tag, " ", sk)
+					ok = false
 		for o in ["body", "gown", "street"]:
 			for v in ["front", "back"]:
 				var im := CharLib.outfit_image(cs, o, v)
@@ -1072,7 +1084,7 @@ func _selftest() -> void:
 			Game.s["day"] = 1 + i / 23
 			Game.start_day()
 		rseq.append(Game.draw_char(hash("radio:%d" % i), rcast))
-	var radio_ok := rcast == 99
+	var radio_ok := rcast == 100
 	for c in 4:
 		var block := {}
 		for t in rseq.slice(c * rcast, (c + 1) * rcast):
@@ -1105,7 +1117,7 @@ func _selftest() -> void:
 	for row in [[1, 15], [2, 18], [5, 27], [6, 27], [8, 31], [12, 47], [15, 52], [19, 72], [22, 76], [25, 85], [31, 85]]:
 		if DB.cast_size(int(row[0])) != int(row[1]):
 			cast_ok = false
-	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 99:
+	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 100:
 		cast_ok = false
 	var order_set := {}
 	for cid in DB.CAST_ORDER:
@@ -1129,7 +1141,12 @@ func _selftest() -> void:
 		if seen.size() != allowed.size():
 			print("그날 나와야 할 캐릭터가 덜 나옴 ", row, " ", seen.size(), "/", allowed.size())
 			cast_ok = false
-	print("cast steps ", cast_ok, " pool sizes ", CharLib.cast_pool(15).size(), "/", CharLib.cast_pool(35).size(), "/", CharLib.cast_pool(85).size(), "/", CharLib.cast_pool(99).size())
+	# 101번(목걸이)은 방사선사 모드 전용: 출근 모드 최대 인원(85명)엔 없고 방사선사 모드엔 있음
+	var t101 := CharLib.tag_of("101")
+	if t101 == "" or CharLib.cast_pool(85).has(t101) or not CharLib.cast_pool(100).has(t101):
+		print("101번이 방사선사 전용이 아님")
+		cast_ok = false
+	print("cast steps ", cast_ok, " pool sizes ", CharLib.cast_pool(15).size(), "/", CharLib.cast_pool(35).size(), "/", CharLib.cast_pool(85).size(), "/", CharLib.cast_pool(100).size())
 	ok = ok and cast_ok
 	# 대사: 나이대·성별마다 상황별 대사가 나오고, 어린이에게는 어른용 잘못된 터치 대사가 안 나옴
 	var lines_ok := true
@@ -1290,8 +1307,8 @@ func _selftest_polish() -> bool:
 			if p.get("revisit_today", false):
 				re_today += 1
 			Game.finish_patient("ok", p)
-		var want_cap := 30 if m == "career" else 198
-		if cap != want_cap or n != want_cap or not first_ok or re != n - (15 if m == "career" else 99) or re_today != re:
+		var want_cap := 30 if m == "career" else 200
+		if cap != want_cap or n != want_cap or not first_ok or re != n - (15 if m == "career" else 100) or re_today != re:
 			print("접수 마감·단골 오류 ", m, " cap ", cap, " n ", n, " ", first_ok, " re ", re, " today ", re_today)
 			ok = false
 	for age in [8, 16, 25, 45, 70]:
@@ -1328,7 +1345,7 @@ func _selftest_polish() -> bool:
 	for it in DB.dex_items():
 		Game.dex_item(str(it[0]))
 	var c1: Array = Game.dex_counts()
-	if c0[0] != 0 or c0[2] != 0 or c0[1] != 99 or half or not Game.dex_complete() or c1[0] != 99 or c1[2] != c1[3]:
+	if c0[0] != 0 or c0[2] != 0 or c0[1] != 100 or half or not Game.dex_complete() or c1[0] != 100 or c1[2] != c1[3]:
 		print("도감 오류 ", c0, " ", c1, " ", half)
 		ok = false
 	print("도감: 환자 %d명, 금속 %d종" % [c1[1], c1[3]])
@@ -1389,9 +1406,10 @@ func _shot_patient(seed_value: int, day: int, ids: Array, exam := "", char_tag :
 	p["reasons"] = []
 	p["refer"] = false
 	for pair in ids:
-		if pair[0] == "cane":
-			p.erase("cane_off")
-		for it in DB.ITEMS + [DB.PROSTHESIS, DB.CANE]:
+		if CharLib.SWAP_ITEMS.has(pair[0]):
+			p.erase(CharLib.SWAP_ITEMS[pair[0]][1])
+			cs = CharLib.set_for(p)
+		for it in DB.ITEMS + [DB.PROSTHESIS, DB.CANE, DB.COLLAR]:
 			if it["id"] == pair[0] and CharLib.has_acc(cs, pair[0], pair[1]):
 				p["items"].append({"kind": "item", "id": it["id"], "name": it["name"], "anchor": pair[1], "layer": it["layer"],
 					"destroy": it["destroy"], "action": it["action"], "removed": false, "gown_only": it.get("gown_only", false)})
@@ -1408,6 +1426,19 @@ func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(shots_dir)
 	if OS.get_environment("SHOT_ONLY") == "polish":
 		await _shots_polish()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "collar":
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var cw: Control = WorkScreen.new()
+		_show(cw)
+		cw.begin(true)
+		await _wait(0.6)
+		print("INPUT collar: ", await _shots_collar(cw))
+		_dex(0, 3)
+		await _wait(0.6)
+		await _snap("34b_dex_last_page")
 		get_tree().quit()
 		return
 	_title()
@@ -1785,6 +1816,56 @@ func _shots() -> void:
 						print("지팡이 없는 그림에 없는 물건 ", it["id"])
 						cane_ok = false
 	print("INPUT cane: ", cane_ok, " (", with_cane, "/", n86, " with cane)")
+	var collar_ok: bool = await _shots_collar(w)
+	var with_collar := 0
+	var n101 := 0
+	var chip_scan := 0
+	var ltag := CharLib.tag_of("101")
+	if ltag != "":
+		var lbase := CharLib.get_set(ltag)
+		var lok := {}
+		for k in lbase.get("collar_ok", []):
+			lok[k] = true
+		for i in 120:
+			var cp := PatientGen.make(9300 + i, 27, DB.stage_of(27), false, ltag)
+			n101 += 1
+			# 마이크로칩: 깨끗한 환자만 빼고 언제나 콜 대상. 경추면 불가(이관), 다른 부위면 가능(촬영)
+			if not cp.get("clean", false):
+				var cv: Dictionary = cp["vendor"]
+				var near: bool = str(cp["exam_anchor"]) in DB.MICROCHIP_NEAR
+				if not cv["need"] or cp["cards"].size() != 1 or bool(cv["ok"]) == near or cp["refer"] == bool(cv["ok"]):
+					print("마이크로칩 판정이 어긋남 ", i, " ", cp["exam"], " ", cv)
+					collar_ok = false
+				if cv["ok"]:
+					chip_scan += 1
+			var has_collar := false
+			for it in cp["items"]:
+				if it["id"] == "collar":
+					has_collar = true
+			if has_collar:
+				with_collar += 1
+				for it in cp["items"]:
+					if it.get("kind", "") == "item" and it["id"] != "collar" and not it.get("hidden", false) and not lok.has("%s:%s" % [it["id"], it["anchor"]]):
+						print("목걸이와 안 맞는 물건 ", it["id"], ":", it["anchor"])
+						collar_ok = false
+			elif not cp.get("collar_off", false):
+				print("목걸이 없는데 목걸이 그림 ", i)
+				collar_ok = false
+			else:
+				var lfs := CharLib.set_for(cp)
+				for it in cp["items"]:
+					if it.get("kind", "") == "item" and not it.get("hidden", false) and not CharLib.has_acc(lfs, it["id"], it["anchor"]):
+						print("목걸이 없는 그림에 없는 물건 ", it["id"])
+						collar_ok = false
+	# 다른 캐릭터에는 마이크로칩이 나오지 않음
+	for i in 300:
+		var op := PatientGen.make(9500 + i, 27, DB.stage_of(27), false, "", 100)
+		if str(op["char"]) != ltag:
+			for h in op["history"]:
+				if str(h).find("마이크로칩") >= 0:
+					print("다른 캐릭터에 마이크로칩 ", op["char"])
+					collar_ok = false
+	print("INPUT collar: ", collar_ok, " (", with_collar, "/", n101, " with collar, chip scan ok ", chip_scan, ")")
 	# 가장 큰 체형과 가장 작은 체형이 기계에 들어가는 모습
 	for tag in CharLib.tags():
 		if not (str(tag).begins_with("61") or str(tag).begins_with("14")):
@@ -2230,6 +2311,62 @@ func _shots_polish() -> void:
 	Game.profile = keep_pf
 	Game.save_profile()
 	Sfx.apply_volumes()
+
+
+## 목걸이 (2026-12-12): 101번(방사선사 모드 전용). 버클은 뒤에 있음. 누르면 풀리고 목걸이 없는 그림 세트로 바뀜
+func _shots_collar(w: Control) -> bool:
+	var collar_ok := false
+	var st: Control = w.stage
+	var p: Dictionary
+	var ltag := CharLib.tag_of("101")
+	if ltag != "" and CharLib.has_acc(CharLib.get_set(ltag), "collar", "collar"):
+		p = _shot_patient(5006, 27, [["collar", "collar"], ["watch", "wrist_l"]], "knee", ltag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(27))
+		# 마이크로칩: 과거력 + 등록 카드 + 장비회사 콜
+		var chip: Dictionary = DB.MICROCHIP
+		var cline: String = chip["line"] % 2016
+		p["history"] = [cline, "2023년 건강검진 (이상 없음)"]
+		p["cards"] = [{"holder": p["name"], "birth": p["birth"], "device": chip["name"], "model": chip["model"], "label": "MR Conditional", "issued": "2016-05", "flaw": ""}]
+		p["card_note"] = ""
+		p["vendor"] = {"need": true, "ok": true, "called": false, "device": chip["name"], "say": DB.MICROCHIP_LINES["ok"][1]}
+		w.board.set_patient(p, DB.stage_of(27))
+		await _wait(0.5)
+		await _snap("29g_collar_street")
+		w.board.tab = "card"
+		w.board.refresh()
+		await _wait(0.2)
+		await _snap("29g2_chip_card")
+		w._on_vendor()
+		await _wait(DB.VENDOR_CALL_SEC + 0.8)
+		await _snap("29g3_chip_call_ok")
+		w.board.tab = "chart"
+		w.board.refresh()
+		st.yaw = PI
+		st.yaw_target = PI
+		st._apply_camera()
+		await _wait(0.3)
+		await _snap("29h_collar_back")
+		st.yaw = 0.0
+		st.yaw_target = 0.0
+		p["changed"] = true
+		st._compose()
+		st._swap_cores()
+		st._apply_camera()
+		await _wait(0.3)
+		await _snap("29i_collar_gown")
+		var lac = CharLib.acc(st.cs, "collar", "collar")
+		var lr: Rect2 = st._item_screen_rect(lac["front"], "front")
+		var lbefore: String = str(st.cs["tag"])
+		await _tap(st.position + lr.get_center())
+		await _wait(0.25)
+		await _snap("29j_collar_flying")
+		await _wait(1.2)
+		collar_ok = p["items"][0]["removed"] and str(st.cs["tag"]) != lbefore and p.get("collar_off", false)
+		await _snap("29k_collar_removed")
+	return collar_ok
 
 
 func _scan_shots(w: Control, name: String, times: Array) -> void:

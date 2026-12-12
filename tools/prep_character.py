@@ -883,6 +883,8 @@ def main():
     ap.add_argument("--frame-with", default=None, help="이 폴더의 그림까지 포함한 틀로 자름 (두 벌을 같은 자리에 겹치려고)")
     ap.add_argument("--cane-free", default=None,
                     help="지팡이 없는 6장 폴더. 지팡이를 물건(cane)으로 굽고, 지팡이 없는 세트를 assets/characters_special 에 따로 만듦 (tools/cane.py)")
+    ap.add_argument("--collar-free", default=None,
+                    help="목걸이(금속 버클 목줄) 없는 6장 폴더. 목걸이를 물건(collar)으로 굽고, 목걸이 없는 세트를 따로 만듦 (tools/collar.py)")
     args = ap.parse_args()
     files = []
     for i in args.inputs:
@@ -903,7 +905,7 @@ def main():
 
     # 함께 겹칠 다른 한 벌 (지팡이 있는/없는 그림): 같은 틀로 잘라야 바꿔 끼워도 자리가 안 움직임
     extra = {}
-    other_dir = args.cane_free or args.frame_with
+    other_dir = args.cane_free or args.collar_free or args.frame_with
     if other_dir:
         for f in sorted(os.listdir(other_dir)):
             if f.lower().endswith(".png"):
@@ -982,6 +984,11 @@ def main():
     bmi = float(min(45.0, max(15.0, bmi)))
     if args.bmi:
         bmi = args.bmi
+    if os.path.exists(ov_path):
+        # landmarks_override.json 의 "bmi": 사람과 비율이 다른 캐릭터(101번 강아지 수인처럼 머리·귀가 큰 그림)의 차트 체형 직접 지정
+        ov_bmi = json.load(open(ov_path, encoding="utf-8")).get("bmi")
+        if ov_bmi:
+            bmi = float(ov_bmi)
 
     # 옷이 가린 곳
     covers = {}
@@ -1030,6 +1037,33 @@ def main():
         "landmarks": lms,
         "accessories": [{k: v for k, v in acc.items() if k not in ("img", "demo")} for acc in placed],
     }
+    if args.collar_free:
+        # 목걸이 (2026-12-12 사용자, 101번): 지팡이와 같은 방식. 누르면 목걸이 없는 세트로 통째로 바뀜
+        import collar
+        free_tag = tag + "_목걸이없음"
+        free_out = os.path.join(root, "assets", "characters_special", free_tag)
+        cmd = [sys.executable, os.path.abspath(__file__), args.collar_free, "--id", args.id, "--name", args.name,
+               "--sex", args.sex, "--age", str(args.age), "--tag", free_tag, "--out", free_out,
+               "--frame-with", os.path.dirname(srcs[("body", "front")])]
+        if args.height:
+            cmd += ["--height", str(args.height[0]), str(args.height[1])]
+        if args.keep_source:
+            cmd += ["--keep-source", os.path.join(args.keep_source, tag + "_목걸이 미착용")]
+        # 두 벌은 목 둘레만 다른 같은 그림: 손으로 잡은 보정(landmarks_override.json)도 그대로 물려줌
+        if os.path.exists(ov_path):
+            os.makedirs(free_out, exist_ok=True)
+            shutil.copyfile(ov_path, os.path.join(free_out, "landmarks_override.json"))
+        import subprocess
+        pr = subprocess.run(cmd, capture_output=True, text=True)
+        if pr.returncode != 0 or "OK " not in pr.stdout:
+            sys.exit("목걸이 없는 그림 처리 실패: " + (pr.stdout + pr.stderr).strip()[-400:])
+        free_meta = json.load(open(os.path.join(free_out, "character.json"), encoding="utf-8"))
+        ce = collar.build(out_dir, imgs, extra)
+        placed += ce
+        cane_meta = {"collar_free": free_tag, "collar_ok": collar.shared_items(placed, free_meta["accessories"])}
+        print("  목걸이:", ", ".join("%s %dx%d" % (e["view"], e["size"][0], e["size"][1]) for e in ce) or "못 찾음",
+              "/ 목걸이를 한 채로 붙일 수 있는 물건 %d 개" % len(cane_meta["collar_ok"]))
+        meta["accessories"] = [{k: v for k, v in acc.items() if k not in ("img", "demo")} for acc in placed]
     meta.update(cane_meta)
     json.dump(meta, open(os.path.join(out_dir, "character.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     # 게임이 읽는 캐릭터 목록
