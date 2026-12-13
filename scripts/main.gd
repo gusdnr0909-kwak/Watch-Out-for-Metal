@@ -147,7 +147,7 @@ const INTRO_LINE := "이건 내가 제대로 인정받는 방사선사가 되기
 # 맨 처음 어두운 화면에 뜨는 안내문 (2026-12-13 사용자 문구, 약 2초). 이 동안은 건너뛸 수 없음
 const INTRO_NOTICE := "이 게임은 의료 교육 목적이 아닌,\nMRI 기계의 위험성과 정보를 전달하기 위해 제작되었습니다.\n\n실제 검사와는 차이가 있을 수 있으며,\n어린이나 심약자가 보면 깜짝 놀랄 연출이 다수 포함되어 있습니다.\n\n재미있게 즐겨 주세요."
 const INTRO_NOTICE_IN := 0.3
-const INTRO_NOTICE_SEC := 2.0
+const INTRO_NOTICE_SEC := 3.5       # 2026-12-14 사용자: 2초 → 3.5초
 const INTRO_NOTICE_OUT := 0.3
 const INTRO_NOTICE_GAP := 0.2
 const INTRO_HEAD_DROP := 168.0      # 인트로 동안 로고가 화면 가운데쯤에 있도록 내려 두는 높이
@@ -185,6 +185,9 @@ func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Con
 	UI.full(catcher)
 	catcher.mouse_filter = Control.MOUSE_FILTER_STOP
 	c.add_child(catcher)
+	# 건너뛰기 표시: 다른 화면과 같은 자리(오른쪽 아래). 안내문이 지나가 건너뛸 수 있게 된 뒤부터 보임
+	var skip := SkipHint.add_to(c)
+	c.set_meta("skip_hint", skip)
 	var menu_y := menu.position.y - INTRO_MENU_DROP
 	var tw := c.create_tween()
 	var done := [false]
@@ -196,6 +199,7 @@ func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Con
 		tw.kill()
 		black.queue_free()
 		catcher.queue_free()
+		skip.queue_free()
 		Sfx.loop("mri_hum", false)
 		c.remove_meta("skip_intro")
 		logo.finish()
@@ -208,6 +212,7 @@ func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Con
 				f.modulate.a = 1.0
 		Sfx.music("title")
 	c.set_meta("skip_intro", end)
+	skip.skip_pressed.connect(end)
 	catcher.gui_input.connect(func(ev: InputEvent):
 		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
 			end.call())
@@ -223,7 +228,9 @@ func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Con
 	tw.tween_interval(INTRO_NOTICE_SEC)
 	tw.tween_property(notice, "modulate:a", 0.0, INTRO_NOTICE_OUT)
 	tw.tween_interval(INTRO_NOTICE_GAP)
-	tw.tween_callback(func(): locked[0] = false)
+	tw.tween_callback(func():
+		locked[0] = false
+		skip.show_skip(true))
 	tw.tween_interval(0.25)
 	tw.tween_method(type_words, 0.0, float(words.size()) + 0.99, 1.35)
 	tw.tween_interval(0.9)
@@ -384,8 +391,7 @@ func _weekend_card(off: Array, i: int) -> void:
 		var stw := c.create_tween()
 		stw.tween_interval(0.5)
 		stw.tween_property(sum, "modulate:a", 1.0, 0.5)
-	var hint := UI.label(c, "Space ▶", 14, Color("#6b7c84"), UI.small())
-	hint.position = Vector2(1280 - 120, 720 - 40)
+	SkipHint.add_to(c).show_next(true)
 	var done := [false]
 	var cid := c.get_instance_id()   # 넘긴 뒤 c 가 지워져도 타이머가 안전하게 비교하도록 id 로
 	var go := func():
@@ -2293,6 +2299,10 @@ func _shots() -> void:
 		await _shots_nosave()
 		get_tree().quit()
 		return
+	if OS.get_environment("SHOT_ONLY") == "skip":
+		await _shots_skip()
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") == "fit":
 		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
 		Game.s = Game._blank()
@@ -3312,6 +3322,69 @@ func _shots_nosave() -> void:
 	await _wait(0.3)
 	var after := FileAccess.get_file_as_string(Game.CAREER_PATH) if Game.has_career() else "(없음)"
 	print("INPUT nosave career: ", mid and not Game.nosave and before == after)
+
+
+## 넘기기·건너뛰기 표시가 어느 화면에서나 같은 자리·같은 모양인지 (2026-12-14 사용자)
+func _shots_skip() -> void:
+	var ok := true
+	var spots := []       # [화면 이름, 표시의 오른쪽 아래 끝]
+	var corner := func(h: SkipHint) -> Vector2:
+		return h.global_position + h.size
+	# 타이틀 인트로: 안내문 동안은 표시 없음, 그 뒤엔 건너뛰기
+	_title(true)
+	await _wait(1.6)
+	var ih: SkipHint = cur.get_meta("skip_hint")
+	ok = ok and not ih.skip_btn.visible and not ih.next_box.visible
+	await _snap("49a_skip_intro_notice")
+	await _wait(_intro_notice_sec() - 1.6 + 1.0)
+	ok = ok and ih.skip_btn.visible and not ih.next_box.visible
+	spots.append(["intro", corner.call(ih), ih.skip_btn.global_position + ih.skip_btn.size])
+	await _snap("49b_skip_intro_line")
+	await _wait(3.2)
+	await _snap("49c_skip_intro_logo")
+	await _tap(ih.skip_btn.global_position + ih.skip_btn.size * 0.5)
+	await _wait(0.2)
+	ok = ok and not cur.has_meta("skip_intro")
+	# 스토리: 처음 보는 장면(Space 만) / 본 장면(건너뛰기 + Space)
+	_story(DB.OPENING, "", false, func(): pass)
+	await _wait(2.4)
+	var sh: SkipHint = cur.hint
+	ok = ok and not sh.skip_btn.visible and sh.next_box.visible
+	spots.append(["story", corner.call(sh), sh.next_box.global_position + sh.next_box.size])
+	await _snap("49d_skip_story_first")
+	var fin := [false]
+	_story(DB.ENDINGS["jail"]["cuts"], "엔딩 · " + DB.ENDINGS["jail"]["title"], true, func(): fin[0] = true)
+	await _wait(2.4)
+	sh = cur.hint
+	ok = ok and sh.skip_btn.visible and sh.next_box.visible and sh.skip_btn.global_position.x < sh.next_box.global_position.x
+	spots.append(["story seen", corner.call(sh), sh.next_box.global_position + sh.next_box.size])
+	await _snap("49e_skip_story_seen")
+	await _tap(sh.skip_btn.global_position + sh.skip_btn.size * 0.5)
+	await _wait(0.2)
+	ok = ok and fin[0]
+	# 주말 자막: Space
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+	Game.s = Game._blank()
+	_weekend_card([6, 7], 0)
+	await _wait(1.2)
+	var wh: SkipHint = null
+	for ch in cur.get_children():
+		if ch is SkipHint:
+			wh = ch
+	ok = ok and wh != null and wh.next_box.visible and not wh.skip_btn.visible
+	if wh:
+		spots.append(["weekend", corner.call(wh), wh.next_box.global_position + wh.next_box.size])
+	await _snap("49f_skip_weekend")
+	_title()
+	Game.mode = keep_mode
+	Game.s = keep_s
+	for sp in spots:
+		if (sp[1] as Vector2).distance_to(spots[0][1]) > 0.5 or (sp[2] as Vector2).distance_to(spots[0][2]) > 0.5:
+			print("넘기기 표시 자리가 다름 ", sp)
+			ok = false
+	print("INPUT skip hints same place: ", ok, " ", spots[0][2])
 
 
 func _shots_intro() -> void:
