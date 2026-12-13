@@ -1299,6 +1299,11 @@ def main():
         if o == "body":
             continue
         cov = cover_mask(a, imgs[("body", v)], lms[v]["chin"][1])
+        if o in ov_pre.get("cover_full", []):
+            # landmarks_override.json 의 "cover_full": ["street"] = 턱 아래가 전부 옷인 그림 (113번: 살색과 비슷한 코트가 온몸을 덮음).
+            # 색으로는 옷과 살을 못 가르므로 턱 아래 실루엣 전체를 옷이 가린 곳으로 침
+            cov = a[:, :, 3] > 0
+            cov[:int(lms[v]["chin"][1])] = False
         covers[(o, v)] = cov
         Image.fromarray(np.where(cov, 255, 0).astype(np.uint8)).save(os.path.join(out_dir, fname(o, v).replace(".png", "_cover.png")), optimize=True)
 
