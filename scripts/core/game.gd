@@ -65,13 +65,18 @@ func _stored_profile() -> Dictionary:
 
 ## 저장하지 않는 출근 모드로 1일차부터. 출근 저장 파일은 읽지도 쓰지도 않음
 func new_career_nosave() -> void:
-	end_nosave()
-	_keep_profile = profile.duplicate(true)
-	nosave = true
+	_begin_nosave()
 	mode = "career"
 	s = _blank()
 	s["day"] = 1
 	_pick_weird_plan()
+
+
+## 저장하지 않는 판을 시작: 지금 진행 기록을 따로 떠 두고, 이 판 동안 파일에는 그 값만 씀
+func _begin_nosave() -> void:
+	end_nosave()
+	_keep_profile = profile.duplicate(true)
+	nosave = true
 
 
 ## 저장하지 않는 판을 끝냄 (타이틀로 돌아올 때): 이 판에서 생긴 도감·엔딩 기록을 버림
@@ -151,8 +156,12 @@ func new_career() -> void:
 	save_career()
 
 
+## 운영자 모드의 "특수 캐릭터만 등장" 을 켠 판은 저장하지 않는 판 (2026-12-14 사용자: 운영자 판이 도감에 남으면 안 됨).
+## 도감·히든 해금(거죽 벗긴 기록 등)은 타이틀로 돌아오면 버리고, 랭킹에도 올리지 않음
 func new_radio() -> void:
 	end_nosave()
+	if operator and special_only:
+		_begin_nosave()
 	mode = "radio"
 	s = _blank()
 	s["day"] = 1
@@ -365,7 +374,7 @@ func draw_char(seed_value: int, cast: int) -> String:
 		return ""
 	if mode == "career":
 		return _draw_weighted(seed_value, pool)
-	var only: bool = operator and special_only
+	var only: bool = operator and special_only and nosave      # 판을 시작할 때 켜져 있었던 경우만
 	if only:
 		# 운영자 모드 "특수 캐릭터만 등장": 덱을 특수 캐릭터로만 채움 (한 바퀴 다 나와야 다시 섞는 것은 그대로)
 		var sp_pool := pool.filter(func(t): return DB.is_special(str(t)))
