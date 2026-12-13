@@ -1087,10 +1087,11 @@ const DIRECTOR_LAST_LINES := ["오늘이 평가 마지막 날이야.", "오늘 �
 const DAY_CAP_MULT := 2
 
 ## 콤보 (2026-12-13 사용자 "콤보 혜택 강화"): 실수 없이 연속 5·10·13명째에 보너스, 15명째부터는 한 명마다 보너스.
-## 대신 한 번에 받는 금액은 줄임: 그날 환자 1명분의 COMBO_BONUS_RATE (예전에는 5명마다 절반. 비율은 밸런스 시뮬로 Claude 가 고름)
+## 대신 한 번에 받는 금액은 줄임: 그날 환자 1명분의 COMBO_BONUS_RATE (예전에는 5명마다 절반).
+## 비율은 Claude 가 시뮬로 0.15 를 골랐다가 같은 날 사용자 확정 "20%하자" 로 0.2
 const COMBO_MARKS := [5, 10, 13]
 const COMBO_STREAK_FROM := 15
-const COMBO_BONUS_RATE := 0.15
+const COMBO_BONUS_RATE := 0.2
 
 ## n명 연속일 때 보너스가 나오는지
 static func combo_pays(n: int) -> bool:
