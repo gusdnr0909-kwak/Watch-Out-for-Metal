@@ -36,7 +36,9 @@ static func _ensure() -> void:
 			d["dir"] = ROOT + str(tag) + "/"
 			_index_accessories(d)
 			_sets[tag] = d
-			_tags.append(tag)
+			# 잠깐 막아 둔 캐릭터(DB.BLOCKED_CAST): 그림은 읽어 두되(이어하기에 남아 있을 수 있음) 등장·도감 목록에는 안 넣음
+			if not DB.is_blocked(str(tag)):
+				_tags.append(tag)
 			# 누르면 통째로 바뀌는 다른 한 벌: 지팡이 없는 그림(86번), 목걸이 없는 그림(101번)
 			for fk in SWAP_KEYS:
 				if d.has(fk):

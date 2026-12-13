@@ -44,7 +44,11 @@ class Rules:
         self.rent3 = list(meta["rent"])
         self.H, self.PR, self.D = meta["end"]
         self.B = meta["bribe"]
-        self.combo_every, self.combo_rate = meta["combo"]
+        # 콤보: [보너스가 나오는 연속 수들, 이 수부터는 매번, 한 번의 금액 비율]. 예전 표본(5명마다)은 [5, 비율]
+        if len(meta["combo"]) == 2:
+            self.combo_marks, self.combo_from, self.combo_rate = None, meta["combo"][0], meta["combo"][1]
+        else:
+            self.combo_marks, self.combo_from, self.combo_rate = meta["combo"]
         self.cap_mult = meta["cap_mult"]
         self.cast = meta["cast"]
         self.call_sec = meta["vendor_call_sec"] + 1.0
@@ -59,6 +63,11 @@ class Rules:
         for k, v in over.items():
             setattr(self, k, v)
         self.days = [d for d in range(1, 32) if (d - 1) % 7 < 5]
+
+    def combo_pays(self, n):
+        if self.combo_marks is None:          # 예전 규칙: combo_from 명마다
+            return n % self.combo_from == 0
+        return n >= self.combo_from or n in self.combo_marks
 
     def stage(self, d):
         return max(i for i, s in enumerate(self.stage_days) if d >= s)
@@ -134,7 +143,7 @@ def career(t, rng, R, data):
                 tot += u
                 if not touch:
                     combo += 1
-                    if R.combo and combo % R.combo_every == 0:
+                    if R.combo and R.combo_pays(combo):
                         tot += round(u * R.combo_rate)
                 else:
                     combo = 0
@@ -215,6 +224,7 @@ def radio(t, rng, data, meta, days=40):
     fee, every = meta["edu"]
     call = meta["vendor_call_sec"] + 1.0
     R = type("R", (), dict(call_sec=call))
+    RR = Rules(meta)
     for d in range(1, days + 1):
         time = 420.0
         while True:
@@ -235,8 +245,8 @@ def radio(t, rng, data, meta, days=40):
                 tot += u
                 if not touch:
                     combo += 1
-                    if combo % 5 == 0:
-                        tot += u // 2
+                    if RR.combo_pays(combo):
+                        tot += round(u * RR.combo_rate)
                 else:
                     combo = 0
             else:
@@ -268,6 +278,9 @@ def main():
         print("---- 비교·조정안 ----")
         table(Rules(meta, H=6e6, PR=4.5e6, D=2.5e6, pen_cap=10, grace=0), data, "2026-12-13 이전 값 (600/450/250만, 상한 10회, 수습 없음)")
         table(Rules(meta, combo=False), data, "콤보 보너스가 없다면")
+        table(Rules(meta, combo_marks=None, combo_from=5, combo_rate=0.5), data, "예전 콤보 (5명마다 절반)")
+        for r in (0.1, 0.15, 0.2, 0.25, 0.3):
+            table(Rules(meta, combo_rate=r), data, "콤보 금액 비율 %.2f" % r)
         table(Rules(meta, heal=True), data, "무사고 하루 = 징계 1회 지움")
         table(Rules(meta, jail_at=15), data, "감옥 기준 징계 15회")
         table(Rules(meta, B=50000), data, "원장 뇌물 5만 원")

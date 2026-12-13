@@ -472,7 +472,7 @@ func _payslip(quiet := false) -> void:
 		["오늘 수당", "+" + Game.won(int(s["day_income"]))],
 		["오늘 차감", "-" + Game.won(int(s["day_deduct"]))],
 	]
-	# 콤보 보너스 (2026-12-11 사용자): 실수 없이 연속 5명마다
+	# 콤보 보너스 (2026-12-11 사용자, 12-13 강화): 실수 없이 연속 5·10·13명째, 15명째부터는 매번
 	var bonus := int(s.get("day_bonus", 0))
 	if bonus > 0:
 		rows.append(["콤보 보너스 (%d회)" % int(s.get("day_combo_n", 0)), "+" + Game.won(bonus)])
@@ -1258,8 +1258,8 @@ func _selftest() -> void:
 			for k in lap:
 				if not DB.is_special(str(k)):
 					regular += 1
-			if regular != 99:
-				print("방사선사 덱 %d바퀴째 일반 캐릭터 %d/99" % [laps + 1, regular])
+			if regular != 99 - DB.BLOCKED_CAST.size():
+				print("방사선사 덱 %d바퀴째 일반 캐릭터 %d/%d" % [laps + 1, regular, 99 - DB.BLOCKED_CAST.size()])
 				radio_ok = false
 			lap = {}
 			laps += 1
@@ -1294,6 +1294,15 @@ func _selftest() -> void:
 			cast_ok = false
 	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 99 + DB.SPECIAL_CAST.size():
 		cast_ok = false
+	# 잠깐 막아 둔 캐릭터(DB.BLOCKED_CAST, 2026-12-13 사용자 "95번 잠깐 등장 막아줘"): 어느 인원에도 없고, 그림은 그대로 읽힘
+	for bid in DB.BLOCKED_CAST:
+		if CharLib.tag_of(str(bid)) != "":
+			print("막아 둔 캐릭터가 목록에 있음 ", bid)
+			cast_ok = false
+		for tg in CharLib.cast_pool(DB.CAST_ORDER.size()):
+			if DB.is_blocked(str(tg)):
+				print("막아 둔 캐릭터가 등장 인원에 있음 ", tg)
+				cast_ok = false
 	var order_set := {}
 	for cid in DB.CAST_ORDER:
 		order_set[cid] = true
@@ -1693,6 +1702,25 @@ func _selftest_trailer() -> bool:
 		if not Sfx.streams.has(n):
 			print("소리 없음 ", n)
 			ok = false
+	# 사고 촬영 전용 MRI 음원 (2026-12-13 사용자: 터질 때만 새 음원, 평소엔 원래 소리)
+	if not Sfx.streams.has("mri_start") or not Sfx.streams.has("mri_scan") or not ("mri_scan" in Sfx.LOOP_SFX):
+		print("사고 촬영 소리 없음")
+		ok = false
+	# 매뉴얼: 새로 배운 것이 맨 위 (2026-12-13 사용자). 최근 단계부터, 같은 단계 안은 원래 순서
+	var man: Control = ManualScreen.new()
+	man.open(4, 4)
+	var heads := []
+	for card in man.list.get_children():
+		heads.append(str((card.get_child(0) as Label).text))
+	var want := []
+	for stg in range(4, -1, -1):
+		for pg in DB.MANUAL:
+			if int(pg["stage"]) == stg:
+				want.append(str(pg["title"]))
+	if heads != want or heads.is_empty() or heads[0] != "전기 이식기기" or heads[-1] != "돋보기":
+		print("매뉴얼 순서 오류 ", heads)
+		ok = false
+	man.free()
 	print("trailer fx ", ok)
 	return ok
 
@@ -1793,7 +1821,7 @@ func _selftest_polish() -> bool:
 	var keep_s := Game.s
 	var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
 	var keep_di: Dictionary = Game.profile.get("dex_items", {}).duplicate()
-	# 콤보: 5명 연속 깔끔하면 그날 1명분의 절반, 실수하면 0부터 다시. 시간 종료는 세지도 끊지도 않음
+	# 콤보 (2026-12-13 강화): 5·10·13명째와 15명째부터 매번 보너스(그날 1명분의 DB.COMBO_BONUS_RATE), 실수하면 0부터 다시. 시간 종료는 세지도 끊지도 않음
 	Game.mode = "career"
 	Game.s = Game._blank()
 	Game.s["day"] = 1
@@ -1801,20 +1829,26 @@ func _selftest_polish() -> bool:
 	var unit := Game.pay_unit()
 	var fake := {"name": "시험", "items": [], "reasons": [], "refer": false, "touches": 0}
 	var bonuses := []
-	for i in 12:
+	for i in 17:
 		if i == 7:
 			Game.finish_patient("timeout", fake)
 		var r: Dictionary = Game.finish_patient("ok", fake)
 		bonuses.append(int(r["bonus"]))
 	var want := int(round(unit * DB.COMBO_BONUS_RATE))
-	if bonuses != [0, 0, 0, 0, want, 0, 0, 0, 0, want, 0, 0] or int(Game.s["day_bonus"]) != want * 2 or int(Game.s["total"]) != unit * 12 + want * 2:
+	var steps := []
+	for cn in range(1, 17):
+		steps.append(DB.combo_step(cn))
+	if steps != [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 1, 2, 3] or want <= 0 or want >= unit / 2:
+		print("콤보 걸음 오류 ", steps, " ", want)
+		ok = false
+	if bonuses != [0, 0, 0, 0, want, 0, 0, 0, 0, want, 0, 0, want, 0, want, want, want] or int(Game.s["day_bonus"]) != want * 6 or int(Game.s["total"]) != unit * 17 + want * 6:
 		print("콤보 보너스 오류 ", bonuses, " ", Game.s["day_bonus"], " ", Game.s["total"])
 		ok = false
 	Game.finish_patient("unneeded", fake)
 	var after: Dictionary = Game.finish_patient("ok", fake)
 	var touched := fake.duplicate()
 	Game.wrong_touch(touched)
-	if int(after["combo"]) != 1 or int(Game.s["combo"]) != 0 or int(Game.s["day_combo_n"]) != 2:
+	if int(after["combo"]) != 1 or int(Game.s["combo"]) != 0 or int(Game.s["day_combo_n"]) != 6:
 		print("콤보 끊김 오류 ", after, " ", Game.s["combo"])
 		ok = false
 	# 주말 요약: 금요일 [출근] 때 이번 주 환자 수·실수 횟수를 넘겨주고 0으로
@@ -1824,7 +1858,7 @@ func _selftest_polish() -> bool:
 	var wm := int(Game.s["week_miss"])
 	Game.on_clock_in()
 	var ws: Dictionary = Game.s["week_sum"]
-	if wn != 14 or wm != 2 or int(ws.get("n", -1)) != 14 or int(ws.get("miss", -1)) != 2 or int(Game.s["week_n"]) != 0 or Game.s["weekend"] != [6, 7]:
+	if wn != 19 or wm != 2 or int(ws.get("n", -1)) != 19 or int(ws.get("miss", -1)) != 2 or int(Game.s["week_n"]) != 0 or Game.s["weekend"] != [6, 7]:
 		print("주말 요약 오류 ", wn, " ", wm, " ", ws, " ", Game.s["weekend"])
 		ok = false
 	# 접수 마감: 그날 등장 인원의 2배. 단골: 두 번째 방문부터 revisit, 같은 날이면 revisit_today
@@ -1887,7 +1921,7 @@ func _selftest_polish() -> bool:
 	for it in DB.dex_items():
 		Game.dex_item(str(it[0]))
 	var c1: Array = Game.dex_counts()
-	if c0[0] != 0 or c0[2] != 0 or c0[1] != 99 or half or not Game.dex_complete() or c1[0] != 99 or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
+	if c0[0] != 0 or c0[2] != 0 or c0[1] != 99 - DB.BLOCKED_CAST.size() or half or not Game.dex_complete() or c1[0] != c1[1] or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
 		print("도감 오류 ", c0, " ", c1, " ", half)
 		ok = false
 	print("도감: 환자 %d명 + 특수 %d명, 금속 %d종" % [c1[1], c1[5], c1[3]])
@@ -3894,6 +3928,7 @@ func _shots_juice() -> void:
 	st.start_scan(PatientGen.judge_scan(p2))
 	var moved := 0.0
 	var guard := 0
+	var crash_loop := false      # 사고가 나는 동안에만 새 MRI 박동 소리가 켜져 있어야 함
 	while st.scan.active and guard < 400:
 		guard += 1
 		await get_tree().process_frame
@@ -3901,10 +3936,12 @@ func _shots_juice() -> void:
 			moved = w.position.length()
 			if moved > 3.0 and guard < 399:
 				guard = 399
+				crash_loop = Sfx.loops.has("mri_scan")
 				await _snap("40e_explosion_shake")
 	await _wait(1.2)
 	var settled: bool = w.position == Vector2.ZERO
 	st.clear()
+	var loop_off: bool = not Sfx.loops.has("mri_scan")
 	w._set_dim(false)
 	Game.profile["shake"] = false
 	w.juice.impact(1.0)
@@ -3915,6 +3952,7 @@ func _shots_juice() -> void:
 	var still: bool = w.position == Vector2.ZERO and w.juice.flash == 0.0
 	Game.profile["shake"] = true
 	print("INPUT screen shake: ", moved > 3.0 and settled and still, "  (moved=", moved, " settled=", settled, " still=", still, ")")
+	print("INPUT crash scan sound: ", crash_loop and loop_off, "  (on=", crash_loop, " off after=", loop_off, ")")
 	# 4) 설정 > 보기 편하게, 색약 모드, 아주 큰 글씨
 	var p3 := _shot_patient(4244, 9, ids, "knee", tag)
 	w.p = p3
@@ -3963,6 +4001,11 @@ func _shots_juice() -> void:
 	await _wait(0.3)
 	await _snap("41f_manual_huge")
 	print("INPUT accessibility: ", cb_ok and UI.fs(20) == 28)
+	# 새로 배운 쪽이 맨 위 + NEW (11일차 아침 = 전기 이식기기가 열린 날)
+	Game.profile["font_size"] = 1
+	w.manual_layer.open(4, 4)
+	await _wait(0.3)
+	await _snap("41g_manual_new_on_top")
 	for k in keep:
 		if keep[k] == null:
 			Game.profile.erase(k)

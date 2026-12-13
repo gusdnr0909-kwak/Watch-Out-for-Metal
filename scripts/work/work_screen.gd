@@ -257,7 +257,10 @@ func _open_settings() -> void:
 
 
 func _open_manual() -> void:
-	manual_layer.open(Game.stage())
+	# 오늘 새로 열린 쪽이 있으면(강화일) 근무 중에 펼쳐도 NEW 표시
+	var day := int(Game.s["day"])
+	var fresh_stage := Game.stage() if Game.mode == "career" and day in DB.STAGE_DAYS else -1
+	manual_layer.open(Game.stage(), fresh_stage)
 	manual_layer.visible = true
 	paused = true
 
@@ -414,12 +417,14 @@ func _combo_toast(r: Dictionary) -> void:
 	if bonus <= 0:
 		if n >= 2:
 			juice.combo(n, false)
-			get_tree().create_timer(0.14).timeout.connect(func(): Sfx.combo_step((n - 1) % DB.COMBO_EVERY + 1))
+			get_tree().create_timer(0.14).timeout.connect(func(): Sfx.combo_step(DB.combo_step(n)))
 		return
 	var praise := str(DB.COMBO_LINES[randi() % DB.COMBO_LINES.size()])
 	get_tree().create_timer(0.9).timeout.connect(func():
 		toast("+%s  %d명 연속 %s 콤보 보너스" % [Game.won(bonus), n, praise], UI.TEAL_D, 2.4)
-		Sfx.play("badge", 1.0, -3.0)
+		# 15명째부터는 매번 보너스: 이어질수록 소리가 반음씩 올라감 (최대 7반음)
+		var up := clampi(n - DB.COMBO_STREAK_FROM, 0, 7)
+		Sfx.play("badge", pow(2.0, up / 12.0), -3.0)
 		Sfx.play("sparkle", 1.0, -4.0)
 		juice.combo(n, true)
 		_refresh_hud())
