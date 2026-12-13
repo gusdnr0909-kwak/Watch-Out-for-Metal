@@ -112,7 +112,7 @@ func _title(intro := false) -> void:
 		# 운영자 모드 (2026-12-13 사용자): 방사선사 모드 아래 체크 상자. 켜면 특수 캐릭터(101번~)만 나옴
 		var ck := UI.checkbox(null, "특수 캐릭터만 등장", 15)
 		ck.button_pressed = Game.special_only
-		ck.tooltip_text = "운영자용: 방사선사 모드에 특수 캐릭터만 나옵니다. 게임을 끄면 꺼집니다"
+		ck.tooltip_text = "운영자용: 방사선사 모드에 특수 캐릭터만 나옵니다. 이 판은 도감·랭킹·해금 기록에 남지 않습니다. 게임을 끄면 꺼집니다"
 		ck.toggled.connect(func(on: bool):
 			Game.special_only = on
 			Sfx.play("tick", 1.2))
@@ -504,7 +504,7 @@ func _payslip(quiet := false) -> void:
 	var box := UI.panel(c, Rect2(300, 30, 680, 660), Color.WHITE)
 	var t := UI.label(box, "급여명세서" if Game.mode == "career" else "일일 결산", 30, UI.INK, UI.bold())
 	t.position = Vector2(40, 26)
-	var d := UI.label(box, ("%d일차 (%s)   ·   출근 모드%s" % [int(s["day"]), DB.weekday(int(s["day"])), " (저장 안 함)" if Game.nosave else ""]) if Game.mode == "career" else ("%d일차   ·   방사선사 모드" % int(s["day"])), 16, UI.MUTED, UI.small())
+	var d := UI.label(box, ("%d일차 (%s)   ·   출근 모드%s" % [int(s["day"]), DB.weekday(int(s["day"])), " (저장 안 함)" if Game.nosave else ""]) if Game.mode == "career" else ("%d일차   ·   방사선사 모드%s" % [int(s["day"]), " (저장 안 함)" if Game.nosave else ""]), 16, UI.MUTED, UI.small())
 	d.position = Vector2(42, 72)
 	var rent := int(s.get("day_rent", 0))
 	var fee := int(s.get("day_fee", 0))
@@ -827,6 +827,15 @@ func _result(why: String) -> void:
 	big.position = Vector2(40, 130)
 	var info := UI.label(box, "총 소득   ·   %d일 근무   ·   패널티 %d회" % [int(s["day"]), int(s["penalties"])], 17, UI.MUTED)
 	info.position = Vector2(42, 196)
+	if Game.nosave:
+		# 운영자 판(특수 캐릭터만 등장): 랭킹에 올리지 않고, 도감·해금 기록도 타이틀로 가면 버림
+		var note := UI.label(box, "운영자 판 (특수 캐릭터만 등장)\n랭킹·도감·해금 기록에 남지 않습니다.", 17, UI.MUTED)
+		note.position = Vector2(42, 262)
+		var back := UI.button(box, "타이틀로", "primary", 20)
+		UI.place(back, Vector2(40, 460), Vector2(200, 46))
+		back.pressed.connect(_title)
+		Sfx.play("coin_down" if why == "gameover" else "badge")
+		return
 	var nl := UI.label(box, "랭킹에 올릴 이름", 17)
 	nl.position = Vector2(42, 262)
 	var name_edit := LineEdit.new()
@@ -1816,9 +1825,11 @@ func _selftest_special4() -> bool:
 	op_ok = op_ok and Game.operator
 	sp.free()
 	# 특수 캐릭터만 등장: 방사선사 모드 덱이 특수 캐릭터로만 채워짐 (꺼져 있으면 평소대로)
-	Game.mode = "radio"
-	Game.s = Game._blank()
 	Game.special_only = true
+	Game.new_radio()
+	if not Game.nosave:
+		print("특수 캐릭터만 등장 판이 저장하는 판으로 시작됨")
+		op_ok = false
 	var seen_sp := {}
 	for i in 36:
 		var tg := Game.draw_char(5100 + i, DB.cast_size(1, true))
@@ -1827,8 +1838,32 @@ func _selftest_special4() -> bool:
 		seen_sp[tg] = true
 	if seen_sp.size() != DB.SPECIAL_CAST.size():
 		op_ok = false
+	# 이 판에서 만난 환자·찾은 금속·거죽 벗긴 기록은 파일에 안 쓰이고, 타이틀로 돌아오면 메모리에서도 사라짐
+	var dex_before: Dictionary = (Game.profile.get("dex_chars", {}) as Dictionary).duplicate(true)
+	var items_before: Dictionary = (Game.profile.get("dex_items", {}) as Dictionary).duplicate(true)
+	var alien_before: bool = bool(Game.profile.get("alien_seen", false))
+	var disk_before := FileAccess.get_file_as_string(Game.PROFILE_PATH)
+	Game.dex_char(CharLib.tag_of("111"))
+	Game.dex_item("ring")
+	Game.profile["alien_seen"] = true
+	Game.save_profile()
+	var disk_mid = Game._read_json(Game.PROFILE_PATH)
+	var kept: bool = disk_mid is Dictionary and (disk_mid.get("dex_chars", {}) as Dictionary).size() == dex_before.size() \
+		and bool(disk_mid.get("alien_seen", false)) == alien_before
+	Game.end_nosave()
+	kept = kept and (Game.profile.get("dex_chars", {}) as Dictionary) == dex_before and (Game.profile.get("dex_items", {}) as Dictionary) == items_before \
+		and bool(Game.profile.get("alien_seen", false)) == alien_before
+	if disk_before != "":
+		var f := FileAccess.open(Game.PROFILE_PATH, FileAccess.WRITE)      # 점검 전 파일 그대로
+		f.store_string(disk_before)
+		f.close()
+	if not kept:
+		print("특수 캐릭터만 등장 판의 기록이 남음")
+		op_ok = false
 	Game.operator = false          # 운영자 모드가 꺼져 있으면 체크해 둔 것도 안 먹음
-	Game.s = Game._blank()
+	Game.new_radio()
+	if Game.nosave:
+		op_ok = false
 	var normal := 0
 	for i in 40:
 		if not DB.is_special(Game.draw_char(5200 + i, DB.cast_size(1, true))):
@@ -4463,6 +4498,25 @@ func _shots_operator() -> bool:
 		if not Game.special_only:
 			print("체크 상자를 눌렀는데 안 켜짐")
 			ok = false
+	# 특수 캐릭터만 등장 판: 근무 화면에 "비저장", 끝나면 랭킹 등록 없이 타이틀로, 도감 파일은 그대로
+	var disk0 := FileAccess.get_file_as_string(Game.PROFILE_PATH)
+	var dex0: Dictionary = (Game.profile.get("dex_chars", {}) as Dictionary).duplicate(true)
+	_start_radio()
+	await _wait(2.8)
+	var met: bool = Game.nosave and (Game.profile.get("dex_chars", {}) as Dictionary) != dex0      # 이 판 안에서는 만난 기록이 생김
+	await _snap("48g_special_only_run")
+	if cur.get("running") != null:
+		cur.running = false
+	_result("quit")
+	await _wait(0.4)
+	await _snap("48h_special_only_result")
+	_title()
+	await _wait(0.3)
+	var clean: bool = not Game.nosave and (Game.profile.get("dex_chars", {}) as Dictionary) == dex0 \
+		and FileAccess.get_file_as_string(Game.PROFILE_PATH) == disk0
+	if not met or not clean:
+		print("특수 캐릭터만 등장 판의 기록 오류 met=", met, " clean=", clean)
+		ok = false
 	Game.operator = false
 	Game.special_only = false
 	return ok
