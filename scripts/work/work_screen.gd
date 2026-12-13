@@ -55,6 +55,7 @@ const PHONE_TEX := preload("res://assets/tools/phone_call.png")
 
 var p := {}
 var basket := 0
+var last_pop := Vector2(-1, -1)      # 방금 물건이 떨어져 나온 자리 (109번 털 뭉치용)
 var busy := true
 var running := false
 var paused := false
@@ -75,7 +76,9 @@ func _ready() -> void:
 	stage.size = Vector2(STAGE_W, 668)
 	add_child(stage)
 	stage.touched.connect(_on_touched)
-	stage.item_popped.connect(func(at: Vector2): juice.pop(stage.position + at))
+	stage.item_popped.connect(func(at: Vector2):
+		last_pop = stage.position + at
+		juice.pop(last_pop))
 	stage.impact.connect(func(power: float): juice.impact(power))
 	stage.scan_finished.connect(_on_scan_done)
 	board = preload("res://scripts/work/board.gd").new()
@@ -439,6 +442,20 @@ func _on_touched(kind: String, index: int) -> void:
 			var it: Dictionary = p["items"][index]
 			if it["removed"]:
 				return
+			# 110번: 공들인 치장(자석 속눈썹·마그네틱 네일)은 처음 한 번은 못 뗀다고 버팀. 물건은 그대로, 패널티 없음
+			var fid := str(it.get("id", ""))
+			var fussy: bool = p.get("fussy", false) and fid in DB.FUSSY_IDS
+			if fussy and not (p.get("fussed", {}) as Dictionary).has(fid):
+				if not p.has("fussed"):
+					p["fussed"] = {}
+				p["fussed"][fid] = true
+				var fl: Array = DB.FUSSY_LINES[fid]
+				stage.say(fl[randi() % fl.size()], 2.2)
+				Sfx.voice(float(p.get("voice", 1.0)) * 1.2, 4)
+				Sfx.play("tick", 0.8, -6.0)
+				return
+			var wax: bool = p.get("fur", false) and str(it.get("action", "")) == "peel" and stage.leaves_mark(index)
+			last_pop = Vector2(-1, -1)
 			stage.remove_item(index)
 			Game.dex_item(str(it.get("id", "")))
 			basket += 1
@@ -456,6 +473,16 @@ func _on_touched(kind: String, index: int) -> void:
 			var cool: bool = it.get("action", "remove") == "cool"
 			if str(it.get("id", "")) == str(DB.COLORLENS["id"]):
 				stage.say(DB.REDEYE_AFTER_LINES[randi() % DB.REDEYE_AFTER_LINES.size()], 2.2)
+			elif wax:
+				# 109번: 털 위 패치를 떼면 왁싱. 비명 + 털 뭉치 (패널티는 없음)
+				stage.say(DB.WAX_LINES[randi() % DB.WAX_LINES.size()], 2.0)
+				Sfx.voice(float(p.get("voice", 1.0)) * 1.6, 3)
+				if last_pop.x >= 0.0:
+					juice.tufts(last_pop)
+				juice.jolt(0.22)
+			elif fussy and not (p["fussed"] as Dictionary).has("gave"):
+				p["fussed"]["gave"] = true
+				stage.say(DB.FUSSY_GIVE_LINES[randi() % DB.FUSSY_GIVE_LINES.size()], 2.0)
 			elif randf() < (0.7 if cool else 0.45):
 				stage.say(DB.line_for("cool" if cool else "item", p), 1.6)
 		"wrong":

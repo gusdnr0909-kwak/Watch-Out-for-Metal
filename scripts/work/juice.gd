@@ -35,6 +35,17 @@ func pop(at: Vector2, n := 7, warm := true) -> void:
 	queue_redraw()
 
 
+## 109번: 털 위 패치를 떼면 털 뭉치가 날림. 반짝이보다 크고, 천천히 떨어짐
+func tufts(at: Vector2, n := 12) -> void:
+	for i in n:
+		var ang := randf_range(-PI * 0.95, -PI * 0.05)
+		var sp := randf_range(70.0, 190.0)
+		sparks.append({"p": at + Vector2(randf_range(-8, 8), randf_range(-8, 8)), "v": Vector2(cos(ang), sin(ang)) * sp,
+			"t": 0.0, "life": randf_range(0.7, 1.15), "s": float([4, 5, 6][randi() % 3]), "col": Color(DB.FUR_COLORS[i % DB.FUR_COLORS.size()]),
+			"g": 260.0, "tuft": true})
+	queue_redraw()
+
+
 ## 콤보가 이어짐: 화면 가장자리가 한 번 빛남. 보너스(bonus)면 빛줄기가 화면을 가로지르고 반짝이가 더 튐
 func combo(n: int, bonus: bool) -> void:
 	glint = 1.0
@@ -92,7 +103,9 @@ func _process(delta: float) -> void:
 	if not sparks.is_empty():
 		for s in sparks:
 			s["t"] += d
-			s["v"] = (s["v"] as Vector2) + Vector2(0, 620.0) * d
+			s["v"] = (s["v"] as Vector2) + Vector2(0, float(s.get("g", 620.0))) * d
+			if s.has("tuft"):
+				s["v"] = (s["v"] as Vector2) * (1.0 - minf(1.0, d * 2.2))      # 털은 공기에 걸려 느려짐
 			s["p"] = (s["p"] as Vector2) + (s["v"] as Vector2) * d
 		sparks = sparks.filter(func(s): return s["t"] < s["life"])
 		busy = true
@@ -129,7 +142,12 @@ func _draw() -> void:
 		var sz: float = s["s"]
 		var p: Vector2 = (s["p"] as Vector2).round()
 		var c2 := Color(s["col"], 1.0 - k * k)
-		if k < 0.45:
+		if s.has("tuft"):
+			# 털 뭉치: 삐죽한 세 가닥
+			draw_rect(Rect2(p - Vector2(sz, sz * 0.5), Vector2(sz * 2.0, sz)), c2)
+			draw_rect(Rect2(p - Vector2(sz * 0.5, sz * 1.5), Vector2(sz * 0.5, sz)), c2)
+			draw_rect(Rect2(p + Vector2(sz * 0.25, -sz * 1.2), Vector2(sz * 0.5, sz * 0.8)), c2)
+		elif k < 0.45:
 			# 막 튄 반짝이는 십자 모양
 			draw_rect(Rect2(p - Vector2(sz * 1.5, sz * 0.5), Vector2(sz * 3.0, sz)), c2)
 			draw_rect(Rect2(p - Vector2(sz * 0.5, sz * 1.5), Vector2(sz, sz * 3.0)), c2)

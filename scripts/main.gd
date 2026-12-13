@@ -1266,6 +1266,55 @@ func _selftest() -> void:
 		coil_ok = false
 	print("108번 머리 코일: 200번 방문 중 뇌 검사 ", coil_n, "번 ", coil_ok)
 	cast_ok = cast_ok and bone_ok and eye_ok and coil_ok
+	# 109번: 깨끗한 날만 빼고 털 위 패치가 1~3개, 전부 뗀 자국 그림이 있음. 털 때문에 배꼽 피어싱·팔·등 문신은 없음
+	var t109s := CharLib.tag_of("109")
+	var cs109 := CharLib.get_set(t109s)
+	var fur_ok := true
+	var fur_n := 0
+	var fur_spots := 0
+	for a109 in cs109.get("accessories", []):
+		if str(a109["item"]) in ["navelpierce", "tattoo_arm", "tattoo_back"]:
+			fur_ok = false
+		if str(a109["anchor"]).begins_with("fur"):
+			fur_spots += 1
+			if not a109.has("after") or not FileAccess.file_exists(str(cs109["dir"]) + str(a109["after"]) + ".import"):
+				print("109번 뗀 자국 그림 없음 ", a109["anchor"])
+				fur_ok = false
+	for i in 200:
+		var p109 := PatientGen.make(75000 + i, 31, 8, false, t109s)
+		var fn9 := 0
+		for it in p109["items"]:
+			if str(it["anchor"]).begins_with("fur"):
+				fn9 += 1
+				if str(it["action"]) != "peel":
+					fur_ok = false
+		fur_n += fn9
+		var clean9: bool = p109.get("clean", false)
+		if not p109.get("fur", false) or (clean9 and fn9 != 0) or (not clean9 and (fn9 < 1 or fn9 > 3)):
+			print("109번 패치 오류 ", i, " ", fn9)
+			fur_ok = false
+	if fur_spots < 5:
+		fur_ok = false
+	print("109번 털 위 패치: 자리 ", fur_spots, "곳, 200번 방문에 ", fur_n, "개 ", fur_ok)
+	# 110번: 깨끗한 날만 빼고 언제나 자석 속눈썹 1 + 마그네틱 네일 1~2 (처음 누르면 한 번 버팀 → 화면 점검은 스크린샷 쪽)
+	var t110s := CharLib.tag_of("110")
+	var cs110 := CharLib.get_set(t110s)
+	var fussy_ok: bool = CharLib.has_acc(cs110, "maglash", "eyes") and CharLib.has_acc(cs110, "magnail", "hand_r")
+	for i in 200:
+		var p110 := PatientGen.make(76000 + i, 31, 8, false, t110s)
+		var lash := 0
+		var nail := 0
+		for it in p110["items"]:
+			if str(it["id"]) == "maglash":
+				lash += 1
+			if str(it["id"]) == "magnail":
+				nail += 1
+		var clean10: bool = p110.get("clean", false)
+		if not p110.get("fussy", false) or lash != (0 if clean10 else 1) or (clean10 and nail != 0) or (not clean10 and (nail < 1 or nail > 2)):
+			print("110번 치장 오류 ", i, " ", lash, " ", nail)
+			fussy_ok = false
+	print("110번 자석 속눈썹·네일: ", fussy_ok)
+	cast_ok = cast_ok and fur_ok and fussy_ok
 	# 46번(가슴까지 내려오는 흰 수염): 목이 수염에 통째로 가려져 목걸이류·목 문신이 아예 안 나옴 (2026-12-12 사용자 "아예 안나오게 하자")
 	var cs46 := CharLib.get_set(CharLib.tag_of("46"))
 	for a46 in cs46.get("accessories", []):
@@ -1739,7 +1788,7 @@ func _shots() -> void:
 		print("INPUT earrings and refit: ", await _shots_fit(fw))
 		get_tree().quit()
 		return
-	if OS.get_environment("SHOT_ONLY") in ["special", "special2"]:      # special2 = 106~108 만
+	if OS.get_environment("SHOT_ONLY") in ["special", "special2", "special3"]:      # special2 = 106~108 만, special3 = 109·110 만
 		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
 		Game.s = Game._blank()
 		var sw: Control = WorkScreen.new()
@@ -1748,7 +1797,9 @@ func _shots() -> void:
 		await _wait(1.0)
 		if OS.get_environment("SHOT_ONLY") == "special":
 			print("INPUT special characters: ", await _shots_special(sw))
-		print("INPUT special characters 106-108: ", await _shots_special2(sw))
+		if OS.get_environment("SHOT_ONLY") != "special3":
+			print("INPUT special characters 106-108: ", await _shots_special2(sw))
+		print("INPUT special characters 109-110: ", await _shots_special3(sw))
 		# 도감 마지막 쪽: 특수 캐릭터 칸
 		var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
 		var dc2: Dictionary = keep_dc.duplicate()
@@ -2158,6 +2209,7 @@ func _shots() -> void:
 	Game.start_day()
 	print("INPUT special characters: ", await _shots_special(w))
 	print("INPUT special characters 106-108: ", await _shots_special2(w))
+	print("INPUT special characters 109-110: ", await _shots_special3(w))
 	Game.mode = keep_mode_sp
 	Game.s = keep_s_sp
 	var with_collar := 0
@@ -3222,6 +3274,159 @@ func _shots_special2(w: Control) -> bool:
 	for c in conns:
 		w.stopped.connect(c["callable"])
 	Game.s = keep_s
+	w.running = true
+	w.busy = false
+	return ok
+
+
+## 옷 위에 보이는 물건을 확대해서 한 번 누름 (view = 지금 보고 있는 면). 눌러서 빠졌으면 true
+func _show_pick(w: Control, id: String, an: String, view: String, zoom: float, shot := "") -> bool:
+	var st: Control = w.stage
+	var la: Dictionary = CharLib.acc(st.cs, id, an)[view]
+	var lr: Rect2 = st._item_screen_rect(la, view)
+	# 이미 확대해 둔 채로 화면 밖의 다른 물건으로 갈 때는 먼저 전체 보기로 돌아옴
+	if not Rect2(Vector2(40, 40), st.size - Vector2(80, 80)).has_point(lr.get_center()):
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.8)
+		lr = st._item_screen_rect(la, view)
+	st._zoom_to(zoom, lr.get_center())
+	await _wait(0.9)
+	if shot != "":
+		await _snap(shot)
+	var limg: Image = CharLib.acc_image(st.cs, la, st.outfit())
+	var lc := Vector2(limg.get_size()) * 0.5
+	var lbest := lc
+	var lbd := INF
+	for yy in limg.get_height():
+		for xx in limg.get_width():
+			if limg.get_pixel(xx, yy).a > 0.5 and Vector2(xx + 0.5, yy + 0.5).distance_to(lc) < lbd:
+				lbd = Vector2(xx + 0.5, yy + 0.5).distance_to(lc)
+				lbest = Vector2(xx + 0.5, yy + 0.5)
+	await _tap(st.position + st.px_to_screen(view, Vector2(st._acc_pos(la, st.outfit())) + lbest))
+	await _wait(0.12)
+	for it in w.p["items"]:
+		if str(it["id"]) == id and str(it["anchor"]) == an:
+			return it["removed"]
+	return false
+
+
+## 특수 캐릭터 109·110 (2026-12-13): 털 위 패치를 떼면 왁싱(비명·털 뭉치·맨살 자국), 공들인 치장은 한 번 버팀
+func _shots_special3(w: Control) -> bool:
+	var st: Control = w.stage
+	var ok := true
+	var p: Dictionary
+	var stage8 := 8
+	w.running = true
+	w.mag.dock()
+	st._zoom_to(1.0, st.size * 0.5)
+	# 109: 일상복 → 검사복(팔뚝·발등 패치가 보임) → 떼면 비명 + 털 뭉치 + 맨살 자국
+	var t109 := CharLib.tag_of("109")
+	p = _shot_patient(6109, 31, [["nicotine", "furnic_1"], ["nicotine", "furnic_2"], ["magtherapy", "furmag_1"], ["fentanyl", "furfen_1"], ["fentanyl", "furfen_2"]], "knee", t109)
+	p["fur"] = true
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39zh_fur_street")
+	if p["items"].size() != 5:
+		print("109번: 털 위 패치가 다 안 붙음 ", p["items"].size())
+		ok = false
+	w._on_touched("change", -1)
+	await _wait(2.4)
+	await _snap("39zi_fur_gown")
+	var pen9: int = int(Game.s["penalties"])
+	var base9: Image = st.img["front_show"].duplicate()
+	if not await _show_pick(w, "nicotine", "furnic_1", "front", 2.4, "39zj_fur_patch"):
+		print("109번: 팔뚝 패치가 안 떼짐")
+		ok = false
+	await _wait(0.16)
+	await _snap("39zk_fur_wax")
+	if not st.bubble.visible or not str(st.bubble_label.text) in DB.WAX_LINES or w.juice.sparks.size() < 8:
+		print("109번: 왁싱 비명·털 뭉치가 없음 ", st.bubble_label.text, " ", w.juice.sparks.size())
+		ok = false
+	await _wait(1.6)
+	await _snap("39zl_fur_mark")
+	# 뗀 자리가 패치 붙기 전(털)과도, 패치가 붙어 있을 때와도 다른 그림이어야 함 = 맨살 자국
+	var a9: Dictionary = CharLib.acc(st.cs, "nicotine", "furnic_1")["front"]
+	var c9: Vector2i = st._acc_pos(a9, "gown") + Vector2i(int(a9["size"][0]) / 2, int(a9["size"][1]) / 2)
+	var fur_px: Color = CharLib.outfit_image(st.cs, "gown", "front").get_pixelv(c9)
+	var now_px: Color = st.img["front_show"].get_pixelv(c9)
+	if now_px.is_equal_approx(fur_px) or now_px.is_equal_approx(base9.get_pixelv(c9)):
+		print("109번: 뗀 자리에 맨살 자국이 없음 ", now_px, " ", fur_px)
+		ok = false
+	if not await _show_pick(w, "magtherapy", "furmag_1", "front", 2.4):
+		print("109번: 발등 패치가 안 떼짐")
+		ok = false
+	if not await _show_pick(w, "fentanyl", "furfen_1", "front", 2.4):
+		print("109번: 발등 진통제 패치가 안 떼짐")
+		ok = false
+	await _wait(1.4)
+	await _snap("39zm_fur_feet")
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.6)
+	st.rotate_step(1)
+	await _wait(0.9)
+	if not await _show_pick(w, "fentanyl", "furfen_2", "back", 2.0, "39zn_fur_back"):
+		print("109번: 뒤쪽 팔 패치가 안 떼짐")
+		ok = false
+	await _wait(1.4)
+	if int(Game.s["penalties"]) != pen9:
+		print("109번: 패치를 뗐는데 패널티 ", Game.s["penalties"])
+		ok = false
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.6)
+	st.rotate_step(1)
+	await _wait(0.8)
+	# 110: 자석 속눈썹·마그네틱 네일. 처음 누르면 버팀(물건 그대로·패널티 없음), 한 번 더 누르면 뗌
+	var t110 := CharLib.tag_of("110")
+	p = _shot_patient(6110, 31, [["maglash", "eyes"], ["magnail", "hand_r"], ["magnail", "hand_l"]], "knee", t110)
+	p["fussy"] = true
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("39zo_fussy_street")
+	if p["items"].size() != 3:
+		print("110번: 속눈썹·네일이 다 안 붙음 ", p["items"].size())
+		ok = false
+	w._on_touched("change", -1)
+	await _wait(2.4)
+	await _snap("39zp_fussy_gown")
+	var pen10: int = int(Game.s["penalties"])
+	var basket10: int = w.basket
+	if await _show_pick(w, "maglash", "eyes", "front", 2.6, "39zq_fussy_face"):
+		print("110번: 속눈썹이 한 번에 떼짐(버티지 않음)")
+		ok = false
+	await _snap("39zr_fussy_no")
+	if not st.bubble.visible or not str(st.bubble_label.text) in DB.FUSSY_LINES["maglash"] or w.basket != basket10:
+		print("110번: 버티는 대사가 없음 ", st.bubble_label.text)
+		ok = false
+	await _wait(0.8)
+	if not await _show_pick(w, "maglash", "eyes", "front", 2.6):
+		print("110번: 두 번째에도 속눈썹이 안 떼짐")
+		ok = false
+	await _snap("39zs_fussy_give")
+	if not str(st.bubble_label.text) in DB.FUSSY_GIVE_LINES:
+		print("110번: 떼어 줄 때 대사가 없음 ", st.bubble_label.text)
+		ok = false
+	await _wait(0.8)
+	# 네일도 종류마다 한 번만 버팀: 오른손에서 버티면 왼손은 바로 뗌
+	if await _show_pick(w, "magnail", "hand_r", "front", 2.6):
+		print("110번: 네일이 한 번에 떼짐(버티지 않음)")
+		ok = false
+	await _snap("39zt_fussy_nail_no")
+	await _wait(0.6)
+	if not await _show_pick(w, "magnail", "hand_r", "front", 2.6) or not await _show_pick(w, "magnail", "hand_l", "front", 2.6):
+		print("110번: 네일이 안 떼짐")
+		ok = false
+	if int(Game.s["penalties"]) != pen10 or w.basket != basket10 + 3:
+		print("110번: 패널티·바구니 오류 ", Game.s["penalties"], " ", w.basket)
+		ok = false
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.8)
+	await _snap("39zu_fussy_done")
 	w.running = true
 	w.busy = false
 	return ok

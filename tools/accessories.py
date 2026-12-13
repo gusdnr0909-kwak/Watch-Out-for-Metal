@@ -1298,6 +1298,13 @@ def specs(lms, P):
                 add("ribkey", k, view, rib_key())
             elif k.startswith("ribphone_"):
                 add("ribphone", k, view, rib_phone())
+            # 109번(온몸이 털): 털 위에 그냥 붙이고 온 패치. 검사복 밖으로 보이는 아래팔·종아리에 손으로 찍어 둔 점 (2026-12-13)
+            elif k.startswith("furnic_"):
+                add("nicotine", k, view, patch_square(6))
+            elif k.startswith("furfen_"):
+                add("fentanyl", k, view, patch_rect())
+            elif k.startswith("furmag_"):
+                add("magtherapy", k, view, mag_discs())
             # 107번: 빨간 눈동자 위의 컬러 렌즈. "clens" = 두 눈동자 가운데, "clens_w" = 눈동자 사이 거리 (앞에서만)
             elif k == "clens" and view == "front":
                 add("colorlens", k, view, color_lens(_wd(L, "clens_w", P, 16)), outline=False)
@@ -1348,13 +1355,19 @@ def _window(mask2d, x, y, shape):
     return out
 
 
-def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=None, suffix="", skip=None, clear=True, lens=None):
+# 붙였다 떼는 물건: 털 위에 붙어 있었다면 떼면서 털이 같이 뽑힘 (109번, build_all 의 bald)
+PEEL_ITEMS = ("nicotine", "fentanyl", "motion", "cgm", "insulinpump", "ecgpad", "magtherapy")
+
+
+def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=None, suffix="", skip=None, clear=True, lens=None, bald=None):
     """액세서리를 구워 acc/ 에 저장하고 배치 정보를 돌려줍니다.
 
     shows[옷] = "full"(다 보임) / "part"(옷에 일부 가림: 가려진 부분을 지운 그림 file_<옷> 사용) / "none"(옷 속)
     pos_<옷>  = 그 옷 그림에서만 쓰는 자리 (손 자세가 신체 그림과 달라 따로 맞춘 경우). 없으면 pos.
     olms[(옷, 면)] = 옷 입은 그림에서 다시 찾은 손목·손·손끝 기준점 (prep_character.outfit_hands)
     suffix = 자리 이름 뒤에 붙일 말 (샴쌍둥이의 둘째 "_b"), skip(자리) 가 참이면 그 자리는 안 만듦, clear=False 면 앞서 구운 그림을 안 지움
+    bald = {"fur": 털 찾는 함수, "skin": 맨살 찾는 함수} 이면 털 캐릭터: 떼는 물건(PEEL_ITEMS)이 털 위에 놓였을 때
+           뗀 뒤에 남는 맨살 자국 그림을 같이 굽고 항목에 "after" 로 적음 (게임이 뗀 자리에 그림)
     lens(자리) 가 참이면 돋보기 전용: 수염·머리카락에 덮인 자리라 살에 맞추지 않고 기준점에 그대로 놓고,
            어느 옷에서도 안 보이게(shows 모두 "none") 함. 게임에서는 돋보기 속 신체 그림에만 그려짐 (2026-12-12 사용자, 105번)
     """
@@ -1391,13 +1404,14 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
     report = []
     skipped = []
     pose_drop = set()
+    bald_cache = {}
     stats = {"scaled": 0, "refit": 0, "hidden_street": 0}
     outfit_fig = {(o, v): imgs[(o, v)][:, :, 3] > 0 for o in ("street", "gown") for v in ("front", "back")}
     outfit_skin = {(o, v): skin_fn(imgs[(o, v)]) for o in ("street", "gown") for v in ("front", "back")}
     KO = {"street": "일상복", "gown": "검사복"}
 
     for item, anchor, view, pz, pivot, (ax, ay), outline, fit, lkey in specs(lms, P):
-        if skip is not None and (skip(anchor) or skip(anchor + "@" + view)):
+        if skip is not None and (skip(anchor) or skip(anchor + "@" + view) or skip("item:" + item)):
             continue
         only_lens = lens is not None and (lens(anchor) or lens(anchor + "@" + view))
         if only_lens and fit != "paint":
@@ -1560,13 +1574,35 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
             skipped.append({"key": key, "note": (note + " " + floats).strip() + " → 자세가 달라 자리 없음"})
             pose_drop.add((item, anchor))
             continue
+        if bald and item in PEEL_ITEMS and not only_lens:
+            # 털 위에 붙은 패치: 떼면 그 모양대로 털이 뽑혀 불그스름한 맨살이 남음 (테두리는 털 그림의 짙은 선 색)
+            if view not in bald_cache:
+                body = imgs[("body", view)]
+                fm = bald["fur"](body)
+                sk = body[bald["skin"](body)][:, :3]
+                tone = np.median(sk, axis=0) if len(sk) else np.array([250, 190, 158])
+                fur_px = body[fm][:, :3].astype(int)
+                dark = fur_px[fur_px.sum(axis=1) < np.percentile(fur_px.sum(axis=1), 12)] if len(fur_px) else fur_px
+                line = np.median(dark, axis=0) if len(dark) else np.array([70, 28, 18])
+                bald_cache[view] = (fm, (tone * 0.8 + np.array([238, 112, 100]) * 0.2).astype(np.uint8), line.astype(np.uint8))
+            fm, tone, line = bald_cache[view]
+            spot = ndimage.binary_opening(ndimage.binary_fill_holes(a), iterations=max(1, int(P * 0.5))) & _window(fm, x, y, a.shape)
+            if spot.sum() >= 0.5 * max(1, int(a.sum())):
+                ring = spot & ~ndimage.binary_erosion(spot, iterations=max(1, int(round(P))))
+                ba = np.zeros(arr.shape, dtype=np.uint8)
+                ba[spot] = (int(tone[0]), int(tone[1]), int(tone[2]), 255)
+                ba[ring] = (int(line[0]), int(line[1]), int(line[2]), 255)
+                fnb = fn.replace(".png", "_after.png")
+                Image.fromarray(ba).save(os.path.join(acc_dir, fnb), optimize=True)
+                entry["after"] = "acc/" + fnb
+                note += " 뗀 자국"
         report.append({"key": key, "note": note.strip(), "off_body": round(off, 2),
                        "warn": off > OFF_BODY_WARN.get(item, 0.34)})
         placed.append(entry)
     # 한쪽 면에서 자세가 안 맞아 뺀 물건은 반대쪽 면에서도 뺌 (앞에서는 안 보이고 뒤에서만 보이는 물건이 되지 않게)
     for e in [e for e in placed if (e["item"], e["anchor"]) in pose_drop]:
         placed.remove(e)
-        for f in [e["file"]] + [e[k] for k in ("file_street", "file_gown") if k in e]:
+        for f in [e["file"]] + [e[k] for k in ("file_street", "file_gown", "after") if k in e]:
             os.remove(os.path.join(out_dir, f))
         key = "%s@%s@%s" % (e["item"], e["anchor"], e["view"])
         report[:] = [r for r in report if r["key"] != key]
