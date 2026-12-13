@@ -120,6 +120,12 @@ func _title(intro := false) -> void:
 
 
 const INTRO_LINE := "이건 내가 제대로 인정받는 방사선사가 되기까지의 이야기이다."      # 오프닝 마지막 문장 (확정 문장, 트레일러 표기대로)
+# 맨 처음 어두운 화면에 뜨는 안내문 (2026-12-13 사용자 문구, 약 2초). 이 동안은 건너뛸 수 없음
+const INTRO_NOTICE := "이 게임은 의료 교육 목적이 아닌,\nMRI 기계의 위험성과 정보를 전달하기 위해 제작되었습니다.\n\n실제 검사와는 차이가 있을 수 있으며,\n어린이나 심약자가 보면 깜짝 놀랄 연출이 다수 포함되어 있습니다.\n\n재미있게 즐겨 주세요."
+const INTRO_NOTICE_IN := 0.3
+const INTRO_NOTICE_SEC := 2.0
+const INTRO_NOTICE_OUT := 0.3
+const INTRO_NOTICE_GAP := 0.2
 const INTRO_HEAD_DROP := 168.0      # 인트로 동안 로고가 화면 가운데쯤에 있도록 내려 두는 높이
 const INTRO_MENU_DROP := 400.0      # 메뉴가 올라오기 전에 숨어 있는 깊이
 
@@ -140,6 +146,13 @@ func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Con
 	black.color = Color("#0b0f12")
 	UI.full(black)
 	c.add_child(black)
+	var notice := UI.label(black, INTRO_NOTICE, 22, Color("#f4f7f7"))
+	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	notice.add_theme_constant_override("line_spacing", 10)
+	notice.position = Vector2(0, 0)
+	notice.size = Vector2(1280, 720)
+	notice.modulate.a = 0.0
 	var words := INTRO_LINE.split(" ")
 	var line := UI.label(black, "", 24, Color("#f4f7f7"))
 	line.position = Vector2((1280.0 - UI.font().get_string_size(INTRO_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x) * 0.5, 640)
@@ -151,8 +164,9 @@ func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Con
 	var menu_y := menu.position.y - INTRO_MENU_DROP
 	var tw := c.create_tween()
 	var done := [false]
+	var locked := [true]      # 안내문이 떠 있는 동안은 눌러도 넘어가지 않음
 	var end := func():
-		if done[0]:
+		if done[0] or locked[0]:
 			return
 		done[0] = true
 		tw.kill()
@@ -180,6 +194,12 @@ func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Con
 			shown[0] = n
 			line.text = " ".join(words.slice(0, n))
 			Sfx.play("tick", 1.5, -13.0)
+	tw.tween_interval(0.2)
+	tw.tween_property(notice, "modulate:a", 1.0, INTRO_NOTICE_IN)
+	tw.tween_interval(INTRO_NOTICE_SEC)
+	tw.tween_property(notice, "modulate:a", 0.0, INTRO_NOTICE_OUT)
+	tw.tween_interval(INTRO_NOTICE_GAP)
+	tw.tween_callback(func(): locked[0] = false)
 	tw.tween_interval(0.25)
 	tw.tween_method(type_words, 0.0, float(words.size()) + 0.99, 1.35)
 	tw.tween_interval(0.9)
@@ -200,6 +220,11 @@ func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Con
 		if f:
 			tw.parallel().tween_property(f, "modulate:a", 1.0, 0.4).set_delay(0.45)
 	tw.tween_callback(end)
+
+
+## 안내문이 나오는 시간 (인트로 맨 앞)
+func _intro_notice_sec() -> float:
+	return 0.2 + INTRO_NOTICE_IN + INTRO_NOTICE_SEC + INTRO_NOTICE_OUT + INTRO_NOTICE_GAP
 
 
 ## 도트 톱니 전환을 거쳐 다음 화면으로 (2026-12-13 사용자: 모드를 눌렀을 때 넘어가는 연출을 더 고급스럽게)
@@ -687,7 +712,10 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> vo
 			tr.size = Vector2(88, 88)
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			if met <= 0:
-				tr.modulate = Color(0.12, 0.16, 0.18, 1.0)      # 실루엣
+				# 실루엣: 얼굴·옷 무늬가 비치지 않게 한 가지 색으로 칠함 (2026-12-13 사용자: 더 어둡게)
+				var sm := ShaderMaterial.new()
+				sm.shader = _dex_sil_shader()
+				tr.material = sm
 			frame.add_child(tr)
 	var weird := tag == CharLib.WEIRD_TAG
 	var nm := "???"
@@ -705,6 +733,15 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> vo
 	il.position = pos + Vector2(-4, 119)
 	il.size = Vector2(104, 14)
 	il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+var _dex_sil: Shader
+
+func _dex_sil_shader() -> Shader:
+	if _dex_sil == null:
+		_dex_sil = Shader.new()
+		_dex_sil.code = "shader_type canvas_item;\nvoid fragment() {\n\tCOLOR = vec4(0.035, 0.05, 0.06, step(0.5, texture(TEXTURE, UV).a));\n}\n"
+	return _dex_sil
 
 
 func _dex_items(box: Control) -> void:
@@ -2946,6 +2983,16 @@ func _shots_junk() -> void:
 func _shots_intro() -> void:
 	_title(true)
 	var intro_on: bool = cur.has_meta("skip_intro")
+	# 맨 앞 안내문: 떠 있는 동안은 아무 키를 눌러도 그대로
+	await _wait(1.3)
+	await _snap("42_0_intro_notice")
+	var ev0 := InputEventKey.new()
+	ev0.keycode = KEY_SPACE
+	ev0.pressed = true
+	Input.parse_input_event(ev0)
+	await _wait(0.2)
+	var held: bool = cur.has_meta("skip_intro")
+	await _wait(_intro_notice_sec() - 1.5)
 	for step in [[1.2, "42a_intro_line"], [1.75, "42b_intro_gather1"], [0.35, "42c_intro_gather2"], [0.35, "42d_intro_gather3"],
 			[0.55, "42e_intro_bang"], [0.6, "42f_intro_shine"], [0.3, "42g_intro_star"], [0.55, "42h_intro_rise"], [1.2, "42i_intro_done"]]:
 		await _wait(step[0])
@@ -2953,7 +3000,7 @@ func _shots_intro() -> void:
 	var settled: bool = not cur.has_meta("skip_intro")
 	# 건너뛰기: 다시 틀고 아무 키
 	_title(true)
-	await _wait(0.6)
+	await _wait(_intro_notice_sec() + 0.6)
 	var ev := InputEventKey.new()
 	ev.keycode = KEY_SPACE
 	ev.pressed = true
@@ -2961,7 +3008,7 @@ func _shots_intro() -> void:
 	await _wait(0.2)
 	var skipped: bool = not cur.has_meta("skip_intro")
 	await _snap("42j_intro_skipped")
-	print("INPUT title intro: ", intro_on and settled and skipped, "  (on=", intro_on, " settled=", settled, " skipped=", skipped, ")")
+	print("INPUT title intro: ", intro_on and held and settled and skipped, "  (on=", intro_on, " notice held=", held, " settled=", settled, " skipped=", skipped, ")")
 	# 화면 전환: 덮는 중 → 다 덮임(이때 화면이 바뀜) → 걷히는 중
 	var keep_mode: String = Game.mode
 	var keep_s: Dictionary = Game.s
