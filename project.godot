@@ -6,8 +6,16 @@ config_version=5
 
 config/name="금속을 조심해!"
 config/description="MRI 안전 게임 (가제)"
+config/icon="res://assets/brand/icon_256.png"
+config/windows_native_icon="res://assets/brand/icon.ico"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[autoload]
+
+Game="*res://scripts/core/game.gd"
+Sfx="*res://scripts/core/sfx.gd"
+Ranking="*res://scripts/ranking/ranking.gd"
 
 [display]
 
@@ -16,8 +24,13 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=0

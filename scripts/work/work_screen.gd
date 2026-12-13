@@ -1,0 +1,991 @@
+extends Control
+## 근무 화면. 왼쪽 캐릭터, 오른쪽 보드판, 위 근무 정보.
+## 환자는 라운드 시간이 끝날 때까지 계속 들어옵니다 (확정).
+## 출근 모드: ESC·매뉴얼 열면 시간 정지. 방사선사 모드: 시간 계속 흐름 (확정).
+
+signal day_over
+signal stopped(kind: String)     # jail / gameover
+signal quit_to_title
+
+const STAGE_W := 500   # 캐릭터 영역 가로 축소 (2026-12-05 사용자)
+const HUD_H := 52
+
+var stage: Control
+var board: Control
+var dim: Control                # 촬영 중 보드판·정보창을 덮는 그늘
+var hud: Control
+var l_day: Label
+var l_time: Label
+var l_today: Label
+var l_total: Label
+var l_pen: Label
+var l_disc: Label
+var l_combo: Label              # 이어지는 콤보 (2명 연속부터 보임)
+var juice: Control              # 손맛 연출 층: 반짝이·가장자리 빛·화면 흔들림 (juice.gd)
+var _combo_shown := 0
+var save_icon: Label
+var desk_glasses: Control     # 안경 치트: 돋보기 아래 책상 위에 놓인 AI 글라스 (desk_glasses.gd)
+var skip_btn: Button
+var toasts: VBoxContainer
+var hud_row: HBoxContainer
+var pause_layer: Control
+var manual_layer: Control
+var mag: Control   # 돋보기 도구 (트레이에서 끌어 씀)
+var phone: TextureRect     # 장비회사 콜: 사용자가 준 스마트폰(통화 중) 그림이 아래에서 올라옴
+var phone_ring := -1.0     # 신호가 가는 동안(초). 이 동안 폰이 진동
+var phone_tw: Tween
+var phone_bubble: Label   # 장비회사 직원 말: 폰 바로 위 말풍선 (2026-12-10 사용자)
+# 쓸데없는 전화 (2026-12-12 사용자): 출근 모드 22~24일. 폰을 눌러 끊을 때까지 촬영 버튼이 잠김.
+var junk_times: Array = []   # 남은 근무 시간이 이 값 아래로 내려가면 전화가 옴 (큰 값부터)
+var junk_on := false
+var junk_caller := {}
+var junk_t := 0.0
+var junk_beep := 0.0
+var junk_nag := false
+var boss_bubble: Label    # 마지막 주: 원장이 지나가며 한마디 (2026-12-11 사용자)
+var boss: TextureRect     # 원장 그림 (2026-12-12 사용자 승인: 보관해 둔 원장 그림 사용). 왼쪽 아래로 들어와 말하고 돌아서 나감
+var boss_tw: Tween
+var boss_walk := false    # 걷는 동안 위아래로 살짝 흔들림
+const BOSS_FRONT := preload("res://assets/credits/director_front.png")
+const BOSS_BACK := preload("res://assets/credits/director_back.png")
+const BOSS_Y := 404.0     # 정수리 높이. 허리 아래는 화면 밖 (환자보다 앞에 선 느낌으로 크게)
+const BOSS_X := -36.0
+var settings_layer: Control
+const PHONE_TEX := preload("res://assets/tools/phone_call.png")
+
+var p := {}
+var basket := 0
+var busy := true
+var running := false
+var paused := false
+var time_left := 0.0
+var save_flash := 0.0
+var glasses_on := false
+var t := 0.0
+var idle_t := 0.0     # 환자가 기다린 시간: 오래 아무것도 안 하면 한마디 (대사용)
+const IDLE_SEC := 25.0
+var _save_tick := 0.0
+
+
+func _ready() -> void:
+	UI.full(self)
+	UI.wall_bg(self)
+	stage = preload("res://scripts/work/character_stage.gd").new()
+	stage.position = Vector2(0, 52)
+	stage.size = Vector2(STAGE_W, 668)
+	add_child(stage)
+	stage.touched.connect(_on_touched)
+	stage.item_popped.connect(func(at: Vector2): juice.pop(stage.position + at))
+	stage.impact.connect(func(power: float): juice.impact(power))
+	stage.scan_finished.connect(_on_scan_done)
+	board = preload("res://scripts/work/board.gd").new()
+	board.position = Vector2(STAGE_W, HUD_H)
+	board.size = Vector2(1280 - STAGE_W, 720 - HUD_H)
+	add_child(board)
+	board.scan_pressed.connect(_on_scan)
+	board.refer_pressed.connect(_on_refer)
+	board.vendor_pressed.connect(_on_vendor)
+	mag = preload("res://scripts/work/magnifier.gd").new()
+	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
+	# 안경 (멍청이 월드 엔딩 뒤 해금, 확정): 안경집 없이 돋보기 바로 아래 책상 위 제자리에 놓임 (2026-12-10 사용자)
+	desk_glasses = preload("res://scripts/work/desk_glasses.gd").new()
+	add_child(desk_glasses)
+	desk_glasses.position = (Vector2(mag.tray_rect.get_center().x - desk_glasses.size.x * 0.5, mag.tray_rect.end.y + 14)).round()
+	desk_glasses.visible = false
+	desk_glasses.toggled.connect(func(on: bool):
+		if on != glasses_on:
+			_toggle_glasses())
+	add_child(mag)
+	phone = TextureRect.new()
+	phone.texture = PHONE_TEX
+	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phone.size = PHONE_TEX.get_size()
+	phone.pivot_offset = phone.size * 0.5
+	phone.position = _phone_pos(false)
+	phone.visible = false
+	phone.gui_input.connect(_on_phone_input)
+	add_child(phone)
+	phone_bubble = UI.label(null, "", 17, UI.INK)
+	phone_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phone_bubble.visible = false
+	add_child(phone_bubble)
+	boss = TextureRect.new()
+	boss.texture = BOSS_FRONT
+	boss.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	boss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss.size = BOSS_FRONT.get_size()
+	boss.visible = false
+	add_child(boss)
+	boss_bubble = UI.label(null, "", 16, Color.WHITE)
+	boss_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var boss_bg := UI.box(Color("#1d2a30"), UI.INK, 2, 2)
+	boss_bg.content_margin_left = 10
+	boss_bg.content_margin_right = 10
+	boss_bg.content_margin_top = 6
+	boss_bg.content_margin_bottom = 6
+	boss_bubble.add_theme_stylebox_override("normal", boss_bg)
+	boss_bubble.visible = false
+	add_child(boss_bubble)
+	_build_hud()
+	# 촬영 중에는 보드판과 정보창이 그늘져 어두워짐 (2026-12-09 사용자)
+	dim = Control.new()
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.full(dim)
+	for r in [Rect2(0, 0, 1280, HUD_H), Rect2(STAGE_W, HUD_H, 1280 - STAGE_W, 720 - HUD_H)]:
+		var cr := ColorRect.new()
+		cr.color = Color(0.03, 0.05, 0.07, 0.72)
+		cr.position = r.position
+		cr.size = r.size
+		cr.mouse_filter = Control.MOUSE_FILTER_STOP
+		dim.add_child(cr)
+	dim.modulate.a = 0.0
+	dim.visible = false
+	add_child(dim)
+	# 알림(물건 뺌·급여 변화 등)은 상단 바의 빈 자리에 한 줄로. 캐릭터 머리 위 말풍선과 겹치지 않게 (2026-12-10 사용자)
+	toasts = UI.vbox(self, 0)
+	toasts.position = Vector2(560, 9)
+	toasts.size = Vector2(10, 34)
+	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	juice = preload("res://scripts/work/juice.gd").new()
+	juice.target = self
+	add_child(juice)
+	_build_pause()
+
+
+func _build_hud() -> void:
+	hud = UI.panel(self, Rect2(0, 0, 1280, HUD_H), UI.PAPER, UI.INK, 0)
+	var row := UI.hbox(hud, 16)
+	row.position = Vector2(12, 12)
+	hud_row = row
+	l_day = UI.label(row, "", 20, UI.INK, UI.bold())
+	l_time = UI.label(row, "", 20, UI.INK, UI.bold())
+	l_today = UI.label(row, "", 16)
+	l_total = UI.label(row, "", 16)
+	l_pen = UI.label(row, "", 16, UI.MUTED)
+	l_disc = UI.label(row, "", 16, UI.RED_D)
+	l_combo = UI.label(row, "", 16, UI.TEAL_D, UI.bold())
+	l_combo.custom_minimum_size = Vector2(62, 0)       # 자리는 늘 잡아 둠: 알림이 콤보 숫자를 덮지 않게
+	save_icon = UI.label(hud, "▣", 18, UI.MUTED)
+	save_icon.position = Vector2(1280 - 92, 13)
+	var man := UI.button(hud, "?", "plain", 16)
+	UI.place(man, Vector2(1280 - 70, 9), Vector2(30, 32))
+	man.tooltip_text = "매뉴얼"
+	man.pressed.connect(func(): _open_manual())
+	var pa := UI.button(hud, "Ⅱ", "plain", 16)
+	UI.place(pa, Vector2(1280 - 36, 9), Vector2(30, 32))
+	pa.pressed.connect(func(): _set_paused(true))
+	# 운영자 모드: 하루 스킵 (출근 모드에서만. 지금 하루를 바로 끝내고 급여명세서로)
+	if DB.OPERATOR_MODE and Game.mode != "radio":
+		skip_btn = UI.button(hud, "하루 스킵 ▶▶", "plain", 14)
+		UI.place(skip_btn, Vector2(1280 - 92 - 124, 9), Vector2(116, 32))
+		skip_btn.pressed.connect(_skip_day)
+
+
+func _build_pause() -> void:
+	pause_layer = ColorRect.new()
+	(pause_layer as ColorRect).color = Color(0.1, 0.14, 0.16, 0.6)
+	UI.full(pause_layer)
+	pause_layer.visible = false
+	add_child(pause_layer)
+	var box := UI.panel(pause_layer, Rect2(440, 180, 400, 350))
+	var v := UI.vbox(box, 12)
+	v.position = Vector2(40, 28)
+	v.size = Vector2(320, 390)
+	var title := UI.label(v, "일시 정지", 26, UI.INK, UI.bold())
+	title.name = "Title"
+	var note := UI.label(v, "", 14, UI.MUTED, UI.small())
+	note.name = "Note"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(320, 0)
+	var b1 := UI.button(v, "계속", "primary", 20)
+	b1.pressed.connect(func(): _set_paused(false))
+	var b2 := UI.button(v, "매뉴얼", "plain", 20)
+	b2.pressed.connect(func(): _open_manual())
+	# 소리·화면·글씨·키 안내는 설정 창으로 (2026-12-11 사용자: 볼륨 세분화·음소거·창/전체화면·키 안내)
+	var bs := UI.button(v, "설정", "plain", 20)
+	bs.pressed.connect(func(): _open_settings())
+	var b3 := UI.button(v, "타이틀로", "danger", 20)
+	b3.pressed.connect(func():
+		_set_paused(false)
+		running = false
+		stage.clear()
+		_set_dim(false)
+		Engine.time_scale = 1.0
+		quit_to_title.emit())
+	manual_layer = preload("res://scripts/screens/manual_screen.gd").new()
+	manual_layer.visible = false
+	add_child(manual_layer)
+	manual_layer.closed.connect(func():
+		manual_layer.visible = false
+		if not pause_layer.visible:
+			paused = false)
+	settings_layer = preload("res://scripts/screens/settings_panel.gd").new()
+	settings_layer.visible = false
+	add_child(settings_layer)
+	settings_layer.font_changed.connect(func(): board.apply_font())
+	settings_layer.look_changed.connect(_apply_look)
+	settings_layer.closed.connect(func(): settings_layer.visible = false)
+
+
+func _set_paused(on: bool) -> void:
+	pause_layer.visible = on
+	paused = on
+	var note: Label = pause_layer.find_child("Note", true, false)
+	if Game.mode == "radio":
+		note.text = "방사선사 모드는 일시 정지 중에도 시간이 흐릅니다. 타이틀로 나가면 이번 판은 끝나고 결과로 갑니다."
+	else:
+		note.text = "출근 모드는 일시 정지 중 시간이 멈춥니다. 진료 중에 나가면 지금 환자는 다음에 불필요 이관으로 처리됩니다."
+	Sfx.play("click")
+
+
+## 색약 모드를 바꾸면 이미 만들어 둔 버튼·글자 색을 다시 칠함
+func _apply_look() -> void:
+	board.apply_palette()
+	l_disc.add_theme_color_override("font_color", UI.RED_D)
+	l_combo.add_theme_color_override("font_color", UI.TEAL_D)
+	_refresh_hud()
+
+
+func _open_settings() -> void:
+	settings_layer.open()
+	settings_layer.visible = true
+
+
+func _open_manual() -> void:
+	manual_layer.open(Game.stage())
+	manual_layer.visible = true
+	paused = true
+
+
+# ------------------------------------------------------------------ 하루 흐름
+
+## fresh: 새 날 시작이면 true, 저장에서 이어하면 false
+func begin(fresh: bool) -> void:
+	if fresh:
+		Game.start_day()
+	time_left = float(Game.s["time_left"])
+	if time_left <= 0:
+		time_left = Game.round_seconds()
+	_set_dim(false)
+	desk_glasses.visible = bool(Game.profile.get("glasses", false)) and Game.mode == "career"   # 방사선사 모드에는 안경 없음 (확정)
+	glasses_on = false
+	desk_glasses.set_worn(false, false)
+	stage.glasses = false
+	board.set_glasses(false)
+	mag.dock()
+	running = true
+	paused = false
+	pause_layer.visible = false
+	_refresh_hud()
+	Sfx.music(Sfx.work_track(int(Game.s["day"]), Game.mode == "radio"))
+	Sfx.duck(false)
+	_plan_junk_calls()
+	if Game.forced_quit_note != "":
+		toast(Game.forced_quit_note, UI.RED_D, 4.5)
+		Game.forced_quit_note = ""
+	_next()
+
+
+func _next() -> void:
+	stage.clear()
+	if not junk_on:
+		_phone_down()
+	if time_left <= 0:
+		_end_day()
+		return
+	if Game.day_cap_hit():
+		_end_day(1.4, "오늘 접수 마감!")      # 하루 최대 인원 (2026-12-11 사용자)
+		return
+	p = Game.next_patient()
+	idle_t = 0.0
+	save_flash = 1.0
+	Sfx.play("save", 1.0, -8.0)
+	stage.set_patient(p)
+	board.set_patient(p, Game.stage())
+	basket = 0
+	board.set_basket(0)
+	board.set_scan_enabled(true)   # 일상복 그대로도 촬영은 눌림: 대신 통째로 박살 (2026-12-09 사용자)
+	if p.get("weird", false):
+		board.set_scan_enabled(false)   # 이상한 캐릭터는 진료과로 이관만 가능 (2026-12-10 사용자)
+	if junk_on:
+		board.set_scan_enabled(false)   # 전화가 울리는 동안은 촬영 잠김
+	busy = true
+	if not stage.fairy:
+		Sfx.play("steps")       # 요정(102번)은 날아 들어와서 발소리가 없음
+	stage.walk_in(func():
+		busy = false
+		Sfx.voice(float(p.get("voice", 1.0)), 5)
+		if p.get("weird", false):
+			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 3.0)
+		else:
+			stage.say(_enter_line(), 2.0)
+		_boss_pass())
+	_refresh_hud()
+
+
+## 들어오며 하는 말. 두 번째 방문부터는 단골 대사가 섞임 (2026-12-11 사용자, 비율은 Claude 판단)
+func _enter_line() -> String:
+	if int(p.get("revisit", 0)) > 0:
+		var today: bool = p.get("revisit_today", false)
+		if randf() < (0.85 if today else 0.45):
+			var rl := DB.line_for("revisit_today" if today else "revisit", p)
+			if rl != "":
+				return rl
+	return DB.line_for("enter", p)
+
+
+## 마지막 주 (근무일 D20부터): 환자 몇 명마다 원장이 지나가며 한마디
+func _boss_pass() -> void:
+	if Game.mode != "career" or p.get("weird", false):
+		return
+	var day := int(Game.s["day"])
+	if DB.workdays_until(day) < DB.FINAL_WEEK_D:
+		return
+	if int(Game.s["patient_index"]) % DB.DIRECTOR_EVERY != 1:
+		return
+	var pool: Array = DB.DIRECTOR_LINES.duplicate()
+	if day >= Game.LAST_DAY:
+		pool += DB.DIRECTOR_LAST_LINES
+	boss_say(str(pool[randi() % pool.size()]))
+
+
+func boss_say(text: String) -> void:
+	if boss_tw:
+		boss_tw.kill()
+	boss_bubble.add_theme_font_size_override("font_size", mini(UI.fs(16), 19))
+	boss_bubble.text = "원장\n" + _wrap(text, 10)
+	boss_bubble.size = Vector2.ZERO
+	boss_bubble.reset_size()
+	boss_bubble.position = Vector2(12.0, BOSS_Y - boss_bubble.size.y - 8.0)
+	boss_bubble.modulate.a = 0.0
+	boss_bubble.visible = true
+	boss.texture = BOSS_FRONT
+	boss.position = Vector2(-boss.size.x - 10.0, BOSS_Y)
+	boss.modulate.a = 1.0
+	boss.visible = true
+	boss_walk = true
+	Sfx.play("steps", 0.6, -5.0)
+	boss_tw = create_tween()
+	boss_tw.tween_property(boss, "position:x", BOSS_X, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	boss_tw.tween_callback(func():
+		boss_walk = false
+		Sfx.voice(0.75, 4))
+	boss_tw.tween_property(boss_bubble, "modulate:a", 1.0, 0.15)
+	boss_tw.tween_interval(2.8)
+	boss_tw.tween_property(boss_bubble, "modulate:a", 0.0, 0.25)
+	boss_tw.tween_callback(func():
+		boss_bubble.visible = false
+		boss.texture = BOSS_BACK       # 돌아서 나감
+		boss_walk = true
+		Sfx.play("steps", 0.6, -7.0))
+	boss_tw.tween_property(boss, "position:x", -boss.size.x - 10.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	boss_tw.tween_callback(func():
+		boss_walk = false
+		boss.visible = false)
+
+
+## 촬영이 시작되거나 하루가 끝나면 원장은 바로 비켜남
+func _boss_leave() -> void:
+	if not boss.visible:
+		return
+	if boss_tw:
+		boss_tw.kill()
+	boss_bubble.visible = false
+	boss_walk = false
+	boss_tw = create_tween()
+	boss_tw.tween_property(boss, "modulate:a", 0.0, 0.2)
+	boss_tw.tween_callback(func(): boss.visible = false)
+
+
+## 콤보 보너스 알림 (촬영 완료·이관 알림 조금 뒤에)
+## 손맛 (2026-12-13 사용자): 콤보가 이어지면(2명 연속부터) 화면 가장자리가 반짝이고 한 음씩 올라감
+func _combo_toast(r: Dictionary) -> void:
+	var bonus := int(r.get("bonus", 0))
+	var n := int(r.get("combo", 0))
+	if bonus <= 0:
+		if n >= 2:
+			juice.combo(n, false)
+			get_tree().create_timer(0.14).timeout.connect(func(): Sfx.combo_step((n - 1) % DB.COMBO_EVERY + 1))
+		return
+	var praise := str(DB.COMBO_LINES[randi() % DB.COMBO_LINES.size()])
+	get_tree().create_timer(0.9).timeout.connect(func():
+		toast("+%s  %d명 연속 %s 콤보 보너스" % [Game.won(bonus), n, praise], UI.TEAL_D, 2.4)
+		Sfx.play("badge", 1.0, -3.0)
+		Sfx.play("sparkle", 1.0, -4.0)
+		juice.combo(n, true)
+		_refresh_hud())
+
+
+func _on_touched(kind: String, index: int) -> void:
+	if busy or paused or not running:
+		return
+	idle_t = 0.0
+	match kind:
+		"change":
+			if not p.get("changed", false):
+				if p.get("shy", false) and not p.get("shy_done", false):
+					p["shy_done"] = true
+					stage.say(DB.SHY_LINE, 2.0)
+					Sfx.play("buzz", 1.4, -10.0)
+					return
+				stage.change_clothes()
+				Sfx.play("gown")
+				toast("검사복으로 환복", UI.TEAL_D)
+				var who := p
+				get_tree().create_timer(0.6).timeout.connect(func():
+					if who == p and randf() < 0.7:
+						stage.say(DB.line_for("change", p), 1.8))
+		"item":
+			var it: Dictionary = p["items"][index]
+			if it["removed"]:
+				return
+			stage.remove_item(index)
+			Game.dex_item(str(it.get("id", "")))
+			basket += 1
+			board.set_basket(basket)
+			var verb := "뺌"
+			match it.get("action", "remove"):
+				"peel":
+					verb = "뗌"
+				"cool":
+					verb = "찬 물수건 조치"
+			Sfx.item_sound(it)       # 물건 모양마다 다른 소리: 사슬은 짤랑, 반지는 띵, 패치는 찌익
+			if it["kind"] == "layered":
+				verb = "벗김"
+			toast("%s %s" % [it["name"], verb], UI.MUTED, 1.6)
+			var cool: bool = it.get("action", "remove") == "cool"
+			if str(it.get("id", "")) == str(DB.COLORLENS["id"]):
+				stage.say(DB.REDEYE_AFTER_LINES[randi() % DB.REDEYE_AFTER_LINES.size()], 2.2)
+			elif randf() < (0.7 if cool else 0.45):
+				stage.say(DB.line_for("cool" if cool else "item", p), 1.6)
+		"wrong":
+			var r: Dictionary = Game.wrong_touch(p)
+			Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 3)
+			Sfx.play("buzz", 1.4, -6.0)
+			juice.jolt(0.34)
+			if r.get("left", false):
+				busy = true
+				stage.say(DB.line_for("angry", p), 2.2)
+				toast("%s  환자 퇴장 · 징계" % Game.won(-int(round(Game.pay_unit() * 0.5))), UI.RED_D, 2.5)
+				_refresh_hud()
+				stage.walk_out(true, func(): _after(r))
+			else:
+				stage.say(DB.line_for("wrong", p), 1.6)
+				toast("%s  잘못된 터치" % Game.won(int(r["delta"])), UI.RED, 1.8)
+				_refresh_hud()
+		"bits":
+			# 로봇(103번): 환복 뒤에는 어디를 눌러도 나사만 (패널티 없음, 무대가 조각을 그림)
+			if randf() < 0.3:
+				stage.say(DB.ROBOT_TOUCH_LINES[randi() % DB.ROBOT_TOUCH_LINES.size()], 1.4)
+		"weird":
+			Sfx.play("glitch")
+			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 2.4)
+			save_flash = 1.0
+		"weird_change":
+			# 검사복은 끝까지 거부: 붉게 반짝 + 말풍선. 진료과로 이관만 가능 (2026-12-10 사용자)
+			Sfx.play("glitch")
+			Sfx.play("buzz")
+			stage.say(DB.WEIRD_REFUSE[randi() % DB.WEIRD_REFUSE.size()], 2.2)
+			save_flash = 1.0
+
+
+func _set_dim(on: bool) -> void:
+	if dim == null:
+		return
+	dim.visible = true
+	var tw := dim.create_tween()
+	tw.tween_property(dim, "modulate:a", 1.0 if on else 0.0, 0.3 if on else 0.2)
+	if not on:
+		tw.tween_callback(func(): dim.visible = false)
+
+
+func _on_scan() -> void:
+	if busy or paused or not running or p.get("weird", false) or junk_on:
+		return
+	busy = true
+	mag.dock()
+	_set_dim(true)
+	_boss_leave()
+	Sfx.duck(true)
+	stage.start_scan(PatientGen.judge_scan(p))
+
+
+## 장비회사 확인이 필요한데 콜을 안 한 환자인지
+func _skipped_check() -> bool:
+	var v: Dictionary = p.get("vendor", {})
+	return v.get("need", false) and not v.get("called", false)
+
+
+## 장비회사 콜: 통화하는 동안에도 근무 시계는 흐릅니다. 답은 버튼에 남습니다.
+func _on_vendor() -> void:
+	if busy or paused or not running or p.is_empty() or p.get("weird", false):
+		return
+	if Game.stage() < DB.VENDOR_STAGE:
+		return          # 아직 잠긴 버튼
+	var v: Dictionary = p.get("vendor", {})
+	if v.get("called", false) or p.get("vendor_none", false) or junk_on:
+		return
+	busy = true
+	board.set_vendor_result("통화 중…")
+	_phone_up()
+	for i in 3:
+		get_tree().create_timer(0.1 + i * 0.7).timeout.connect(func(): Sfx.play("tick", 1.6, -4.0))
+	get_tree().create_timer(DB.VENDOR_CALL_SEC).timeout.connect(_vendor_answer.bind(p))
+
+
+## 쓸데없는 전화가 올 시각을 정함: 하루 한 번은 꼭, 그 뒤로는 확률로 더 (최대 DB.JUNK_CALL_MAX 번)
+func _plan_junk_calls() -> void:
+	junk_times.clear()
+	junk_on = false
+	if Game.mode != "career" or not DB.junk_call_day(int(Game.s["day"])) or time_left < 40.0:
+		return
+	var at := time_left * randf_range(0.55, 0.85)     # 첫 전화: 남은 근무 시간의 15~45%가 지났을 때
+	junk_times.append(at)
+	for i in DB.JUNK_CALL_MAX - 1:
+		if randf() > DB.JUNK_CALL_MORE:
+			break
+		at -= randf_range(40.0, 75.0)
+		if at < 20.0:
+			break
+		junk_times.append(at)
+
+
+func _junk_ring() -> void:
+	junk_on = true
+	junk_t = 0.0
+	junk_beep = 0.0
+	junk_nag = false
+	junk_caller = DB.junk_caller()
+	if phone_tw:
+		phone_tw.kill()
+	phone.visible = true
+	phone.rotation = 0.0
+	phone.modulate = Color.WHITE
+	phone.position = _phone_pos(false)
+	phone.mouse_filter = Control.MOUSE_FILTER_STOP
+	phone_ring = 0.0
+	phone_bubble.visible = false
+	var who := str(junk_caller["who"])
+	phone_tw = phone.create_tween()
+	phone_tw.tween_property(phone, "position", _phone_pos(true), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	phone_tw.tween_callback(func(): _phone_say("전화: " + who, UI.RED_D))
+	board.set_scan_enabled(false)
+
+
+func _on_phone_input(event: InputEvent) -> void:
+	if not junk_on or paused:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		_junk_hangup()
+
+
+## 폰을 눌러 끊음. 곽소년이면 문자가 하나 옴.
+func _junk_hangup() -> void:
+	junk_on = false
+	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phone_ring = -1.0
+	phone.rotation = 0.0
+	Sfx.play("click")
+	board.set_scan_enabled(not p.get("weird", false))
+	var after := str(junk_caller.get("after", ""))
+	if after != "":
+		_phone_say(str(junk_caller["who"]) + ": " + after, UI.TEAL_D)
+		_phone_down(2.8)
+	else:
+		phone_bubble.visible = false
+		_phone_down(0.15)
+
+
+## 폰 자리: 캐릭터와 보드판 사이(돋보기 아래) 가운데 칸의 아래쪽. 숨을 때는 화면 밖 아래
+func _phone_pos(shown: bool) -> Vector2:
+	var left := float(STAGE_W)
+	var right: float = board.position.x + board.CLIPBOARD.position.x
+	var x := left + (right - left - phone.size.x) * 0.5
+	return Vector2(x, 720.0 - phone.size.y - 14.0 if shown else 732.0)
+
+
+## 폰 위 말풍선. 폰이 올라와 있는 동안만 보임
+func _phone_say(text: String, col: Color) -> void:
+	if UI.cb and col in [UI.TEAL, UI.TEAL_D, UI.RED, UI.RED_D] and text.begins_with("장비회사"):
+		text = UI.mark(col in [UI.TEAL, UI.TEAL_D]) + text        # 색약 모드: 가능·불가를 기호로도
+	phone_bubble.text = _wrap(text, 22)
+	phone_bubble.add_theme_font_size_override("font_size", mini(UI.fs(17), 20))
+	phone_bubble.add_theme_color_override("font_color", UI.INK)
+	var bg := UI.box(Color.WHITE, col, 3, 2)
+	bg.content_margin_left = 10
+	bg.content_margin_right = 10
+	bg.content_margin_top = 6
+	bg.content_margin_bottom = 6
+	phone_bubble.add_theme_stylebox_override("normal", bg)
+	phone_bubble.size = Vector2.ZERO
+	phone_bubble.reset_size()
+	phone_bubble.visible = true
+	_place_phone_bubble()
+
+
+## 띄어쓰기 기준으로 한 줄 n 글자 안쪽에서 줄바꿈
+func _wrap(text: String, n: int) -> String:
+	var out := []
+	var line := ""
+	for word in text.split(" "):
+		if line != "" and (line + " " + word).length() > n:
+			out.append(line)
+			line = word
+		else:
+			line = word if line == "" else line + " " + word
+	if line != "":
+		out.append(line)
+	return "\n".join(out)
+
+
+func _place_phone_bubble() -> void:
+	if not phone_bubble.visible:
+		return
+	var sz := phone_bubble.size
+	var x: float = phone.position.x + phone.size.x * 0.5 - sz.x * 0.5
+	x = clampf(x, float(STAGE_W) - 60.0, 1276.0 - sz.x)
+	phone_bubble.position = Vector2(x, phone.position.y - sz.y - 10.0)
+
+
+func _phone_up() -> void:
+	if phone_tw:
+		phone_tw.kill()
+	phone.visible = true
+	phone.rotation = 0.0
+	phone.modulate = Color.WHITE
+	phone.position = _phone_pos(false)
+	phone_ring = 0.0
+	phone_tw = phone.create_tween()
+	phone_tw.tween_property(phone, "position", _phone_pos(true), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	phone_bubble.visible = false
+	phone_tw.tween_callback(func(): _phone_say("뚜르르…", UI.MUTED))
+
+
+func _phone_down(after := 0.0) -> void:
+	phone_ring = -1.0
+	if phone == null or not phone.visible:
+		return
+	if after <= 0.0:
+		phone_bubble.visible = false
+	if phone_tw:
+		phone_tw.kill()
+	phone.rotation = 0.0
+	phone_tw = phone.create_tween()
+	phone_tw.tween_interval(after)
+	phone_tw.tween_callback(func(): phone_bubble.visible = false)
+	phone_tw.tween_property(phone, "position", _phone_pos(false), 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	phone_tw.tween_callback(func(): phone.visible = false)
+
+
+func _vendor_answer(who: Dictionary) -> void:
+	if who != p or not running:
+		return          # 통화 중에 근무가 끝났거나 환자가 바뀜
+	busy = false
+	phone_ring = -1.0
+	phone.rotation = 0.0
+	var v: Dictionary = p.get("vendor", {})
+	if v.get("need", false):
+		v["called"] = true
+		var ok: bool = v.get("ok", false)
+		board.set_vendor_result("콜: 촬영 가능" if ok else "콜: 촬영 불가")
+		_phone_say("장비회사: " + str(v.get("say", "")), UI.TEAL_D if ok else UI.RED_D)
+		_phone_down(4.5)
+		Sfx.play("page")
+	else:
+		p["vendor_none"] = true
+		board.set_vendor_result("콜: 해당 없음")
+		if p.get("bighead", false):
+			board.set_vendor_result("콜: 머리 코일 불가" if p.get("coil_no", false) else "콜: 코일 문제없음")
+		_phone_say("장비회사: " + DB.vendor_none_line(p), UI.MUTED)
+		_phone_down(3.0)
+		Sfx.play("buzz", 1.2, -8.0)
+
+
+func _on_scan_done(judge: Dictionary) -> void:
+	var kind := "ok" if judge["ok"] else "destroyed"
+	if kind == "ok" and _skipped_check():
+		kind = "skip_check"
+	if p.get("weird", false):
+		kind = "weird"
+	if judge.get("robot", false):
+		kind = "robot_boom"     # 로봇 폭발: 패널티·징계 없음, 게임도 계속 (2026-12-12 사용자)
+	var r: Dictionary = Game.finish_patient(kind, p)
+	if kind == "robot_boom":
+		toast("로봇 폭발 · 패널티 없음", UI.MUTED, 2.6)
+	elif kind == "destroyed":
+		var what := "신체 파괴"
+		if not judge["hits"].is_empty() and judge["hits"][0]["destroy"] == "whole":
+			what = "일상복 그대로 촬영 · 전신 파괴"
+		elif judge.get("medical", false):
+			what = "의료 사고"
+			if str(judge["hits"][0]["name"]) == DB.MICROCHIP_WHY:
+				what = "칩 옆 영상 판독 불가"
+			elif str(judge["hits"][0]["name"]) == DB.BIGHEAD_WHY:
+				what = "머리가 코일에 끼임"
+		toast("%s  %s · 징계" % [Game.won(int(r["delta"])), what], UI.RED_D, 3.0)
+	elif kind == "ok":
+		toast("+%s  촬영 완료" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
+		Sfx.play("coin_up")
+	elif kind == "skip_check":
+		toast("%s  장비회사 확인 없이 촬영" % Game.won(int(r["delta"])), UI.RED, 2.6)
+		Sfx.play("coin_down")
+	stage.clear()
+	_set_dim(false)
+	Sfx.duck(false)
+	_combo_toast(r)
+	_after(r)
+
+
+func _on_refer() -> void:
+	if busy or paused or not running:
+		return
+	if Game.stage() < DB.REFER_STAGE:
+		return          # 아직 잠긴 버튼
+	busy = true
+	var kind := "refer_ok" if p["refer"] else "unneeded"
+	if _skipped_check():
+		kind = "skip_check"
+	if p.get("weird", false):
+		kind = "weird"
+	var r: Dictionary = Game.finish_patient(kind, p)
+	board.show_stamp("진료과로 이관")
+	if not p.get("weird", false):
+		stage.say(DB.line_for("refer", p), 1.6)
+	if kind == "refer_ok":
+		toast("+%s  진료과로 이관" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
+		Sfx.play("coin_up")
+	elif kind == "unneeded":
+		toast("%s  불필요 이관" % Game.won(int(r["delta"])), UI.RED, 2.2)
+		Sfx.play("coin_down")
+	elif kind == "skip_check":
+		toast("%s  장비회사 확인 없이 이관" % Game.won(int(r["delta"])), UI.RED, 2.6)
+		Sfx.play("coin_down")
+	_refresh_hud()
+	_combo_toast(r)
+	stage.walk_out(false, func(): _after(r))
+
+
+func _after(r: Dictionary) -> void:
+	_refresh_hud()
+	if r.get("stop", "") != "":
+		running = false
+		var why: String = r["stop"]
+		get_tree().create_timer(0.8).timeout.connect(func(): stopped.emit(why))
+		return
+	_next()
+
+
+## 운영자 모드: 남은 시간과 상관없이 오늘 근무를 바로 끝냅니다 (보던 환자는 시간 종료와 똑같이 처리)
+func _skip_day() -> void:
+	if not running:
+		return
+	if paused:
+		_set_paused(false)
+	mag.dock()
+	_set_dim(false)
+	Game.s["skip_day"] = int(Game.s["day"])   # 스킵한 날은 임대료 없음 (2026-12-10 사용자)
+	_end_day(0.5)
+
+
+func _end_day(wait: float = 1.4, note := "근무 종료!") -> void:
+	junk_on = false
+	junk_times.clear()
+	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_phone_down()
+	running = false
+	busy = true
+	if skip_btn:
+		skip_btn.disabled = true
+	if Game.s.get("in_patient", false) and not p.is_empty():
+		Game.finish_patient("timeout", p)
+	stage.clear()
+	Sfx.play("alarm", 1.2, -4.0)
+	toast(note, UI.INK, 2.0)
+	_boss_leave()
+	Sfx.duck(false)
+	Game.set_time_left(0.0)
+	get_tree().create_timer(wait).timeout.connect(func(): day_over.emit())
+
+
+func _toggle_glasses() -> void:
+	glasses_on = not glasses_on
+	if glasses_on:
+		Game.wear_glasses()
+		Sfx.play("glasses")
+	else:
+		Sfx.play("click")
+	desk_glasses.set_worn(glasses_on)
+	stage.glasses = glasses_on
+	stage.overlay.queue_redraw()
+	board.set_glasses(glasses_on)
+
+
+# ------------------------------------------------------------------ 표시
+
+func toast(text: String, col: Color, sec := 2.0) -> void:
+	# 한 번에 하나만: 새 알림이 오면 앞의 것은 바로 치움
+	for c in toasts.get_children():
+		toasts.remove_child(c)
+		c.queue_free()
+	var left := hud_row.position.x + hud_row.get_combined_minimum_size().x + 28.0
+	var right := (skip_btn.position.x if skip_btn else 1280.0 - 100.0) - 12.0
+	var fs := mini(UI.fs(17), 21)
+	# 색약 모드: 좋은 알림·나쁜 알림을 색 말고 기호로도 구별
+	if UI.cb and col in [UI.TEAL, UI.TEAL_D]:
+		text = UI.mark(true) + text
+	elif UI.cb and col in [UI.RED, UI.RED_D]:
+		text = UI.mark(false) + text
+	var l := UI.label(null, text, fs, col, UI.bold())
+	var bg := UI.box(Color(UI.PAPER, 0.96), col, 2, 2)
+	bg.content_margin_left = 10
+	bg.content_margin_right = 10
+	l.add_theme_stylebox_override("normal", bg)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	# 먼저 붙여야 실제 글꼴로 폭을 잼. 긴 알림 뒤의 짧은 알림이 늘어나지 않게 상자 폭도 매번 처음으로
+	toasts.size = Vector2(10, 34)
+	toasts.add_child(l)
+	while fs > 12 and l.get_combined_minimum_size().x > right - left:
+		fs -= 1
+		l.add_theme_font_size_override("font_size", fs)
+	toasts.position = Vector2(left, (HUD_H - l.get_combined_minimum_size().y) * 0.5)
+	l.modulate.a = 0.0
+	var tw := l.create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.1)
+	tw.tween_interval(sec)
+	tw.tween_property(l, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(l.queue_free)
+
+
+func _refresh_hud() -> void:
+	var s: Dictionary = Game.s
+	l_day.text = ("%d일차(%s)" % [int(s["day"]), DB.weekday(int(s["day"]))]) if Game.mode == "career" else ("방사선사 %d일" % int(s["day"]))
+	var sec := int(ceil(max(0.0, time_left)))
+	l_time.text = "%d:%02d" % [sec / 60, sec % 60]
+	l_time.add_theme_color_override("font_color", UI.RED if sec <= 30 else UI.INK)
+	if UI.cb and sec <= 30:
+		l_time.text += " !"          # 색약 모드: 마감 임박을 색 말고 느낌표로도
+	var cmb := int(s.get("combo", 0))
+	l_combo.text = ("콤보 %d" % cmb) if cmb >= 2 else ""
+	if cmb != _combo_shown:
+		if cmb > _combo_shown and cmb >= 2:
+			# 숫자가 오를 때 한 번 통 튐
+			l_combo.pivot_offset = l_combo.size * 0.5
+			l_combo.scale = Vector2(1.5, 1.5)
+			l_combo.create_tween().tween_property(l_combo, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_combo_shown = cmb
+	l_today.text = "오늘 +%s" % Game.won(int(s["day_income"]) + int(s.get("day_bonus", 0))).trim_suffix("원")
+	l_total.text = "누계 %s" % Game.won(int(s["total"]))
+	l_pen.text = "패널티 %d" % int(s["penalties"])
+	if Game.mode == "career":
+		l_disc.text = "징계 %d/10" % int(s["discipline"])
+	else:
+		l_disc.text = "징계 %d/1 · 불필요 %d/3" % [int(s["discipline"]), int(s["unneeded"])]
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not running:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k := event as InputEventKey
+		if k.keycode == KEY_ESCAPE:
+			if settings_layer.visible:
+				settings_layer.closed.emit()
+			elif manual_layer.visible:
+				manual_layer.closed.emit()
+			else:
+				_set_paused(not pause_layer.visible)
+			get_viewport().set_input_as_handled()
+			return
+		if paused or busy or stage.scan.active:
+			return
+		match k.keycode:
+			KEY_A, KEY_LEFT:
+				stage.rotate_step(-1)
+			KEY_D, KEY_RIGHT:
+				stage.rotate_step(1)
+			KEY_Q:
+				stage.zoom_out()
+			KEY_E:
+				stage.zoom_in(stage.size * 0.5)
+
+
+func _process(delta: float) -> void:
+	t += delta
+	_sync_lens()
+	# 107번: 감고 있던 눈이 돋보기 속에서는 뜨여 있음. 처음 마주친 순간 한마디
+	if running and not busy and p.get("redeye", false) and not p.get("eye_met", false) and stage.lens_over("clens"):
+		p["eye_met"] = true
+		stage.say(DB.REDEYE_SEEN_LINES[randi() % DB.REDEYE_SEEN_LINES.size()], 2.2)
+		Sfx.play("glitch", 0.7, -8.0)
+	if save_flash > 0:
+		save_flash -= delta
+		if p.get("weird", false):
+			save_icon.text = ["▣", "▦", "?", "▤", "#"][int(t * 12) % 5]
+			save_icon.add_theme_color_override("font_color", Color("#b04ad9") if int(t * 9) % 2 == 0 else UI.MUTED)
+			save_flash = 1.0
+		else:
+			save_icon.text = "▣"
+			save_icon.add_theme_color_override("font_color", UI.TEAL_D if save_flash > 0 else UI.MUTED)
+	if phone.visible:
+		_place_phone_bubble()
+	if boss.visible:
+		boss.position.y = BOSS_Y + (absf(sin(t * 13.0)) * 6.0 if boss_walk else 0.0)
+	if phone_ring >= 0.0:
+		# 신호음에 맞춰 부르르 (0.1·0.8·1.5초에 한 번씩 0.35초)
+		phone_ring += delta
+		var ph := fmod(phone_ring - 0.1, 0.7)
+		var buzz := phone_ring > 0.1 and ph < 0.35
+		phone.rotation = sin(phone_ring * 70.0) * 0.045 if buzz else 0.0
+	if not running:
+		return
+	if junk_on and not paused:
+		junk_t += delta
+		junk_beep -= delta
+		if junk_beep <= 0.0:
+			junk_beep = 0.7
+			Sfx.play("tick", 1.9, -2.0)
+		if not junk_nag and junk_t > 3.5 and not busy and not p.is_empty() and not p.get("weird", false):
+			junk_nag = true
+			stage.say(str(DB.JUNK_NAG_LINES[randi() % DB.JUNK_NAG_LINES.size()]), 1.8)
+	elif not junk_times.is_empty() and time_left <= float(junk_times[0]) and not paused and not busy and not phone.visible \
+			and not stage.scan.active and not p.is_empty():
+		junk_times.pop_front()
+		_junk_ring()
+	stage.enabled = not paused and not busy
+	if not paused and not busy and not stage.scan.active and not p.is_empty() and not p.get("weird", false):
+		idle_t += delta
+		if idle_t > IDLE_SEC:
+			idle_t = 0.0
+			stage.say(DB.line_for("idle", p), 1.8)
+	stage.frozen = paused and Game.mode != "radio"     # 출근 모드는 일시 정지 중 촬영 연출도 멈춤
+	if not paused and not busy and not stage.scan.active:
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			stage.pan(delta * 0.9)
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			stage.pan(-delta * 0.9)
+	var clock_runs: bool = not stage.scan.active and (not paused or Game.mode == "radio")
+	if clock_runs:
+		time_left -= delta
+		_save_tick += delta
+		if _save_tick > 1.0:
+			_save_tick = 0.0
+			Game.set_time_left(max(0.0, time_left))
+			_refresh_hud()
+		if time_left <= 0 and not busy:
+			_end_day()
+		elif time_left <= 0 and busy and not stage.scan.active:
+			# 걸어 나가는 중이면 그 환자가 끝난 뒤 _next 에서 하루를 마칩니다
+			pass
+
+
+## 돋보기 위치를 캐릭터 무대의 렌즈로 전달 (렌즈 중심이 무대 위에 있을 때만 검사복 속이 보임)
+func _sync_lens() -> void:
+	var want: bool = not mag.docked and mag.visible
+	var lp: Vector2 = mag.lens_center() - stage.position
+	want = want and Rect2(Vector2.ZERO, stage.size).grow(40.0).has_point(lp)
+	if want != stage.lens_on or (want and lp != stage.lens_pos):
+		stage.lens_on = want
+		stage.lens_pos = lp
+		stage._update_lens()
