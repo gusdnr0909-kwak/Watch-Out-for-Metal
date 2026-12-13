@@ -934,11 +934,9 @@
     11
    ],
    "shows": {
-    "street": "part",
-    "gown": "part"
-   },
-   "file_street": "acc/magnail_hand_r_front_street.png",
-   "file_gown": "acc/magnail_hand_r_front_gown.png"
+    "street": "none",
+    "gown": "none"
+   }
   },
   {
    "item": "earring",
@@ -1455,9 +1453,8 @@
    ],
    "shows": {
     "street": "full",
-    "gown": "part"
-   },
-   "file_gown": "acc/magnail_hand_l_front_gown.png"
+    "gown": "none"
+   }
   },
   {
    "item": "earring",
@@ -2215,7 +2212,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    446,
+    915
+   ]
   },
   {
    "item": "couplering",
@@ -2233,7 +2234,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    446,
+    921
+   ]
   },
   {
    "item": "magnail",
@@ -2249,9 +2254,13 @@
     11
    ],
    "shows": {
-    "street": "none",
+    "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    440,
+    963
+   ]
   },
   {
    "item": "earring",
@@ -2720,7 +2729,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    914
+   ]
   },
   {
    "item": "couplering",
@@ -2738,7 +2751,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    920
+   ]
   },
   {
    "item": "magnail",
@@ -2754,9 +2771,13 @@
     11
    ],
    "shows": {
-    "street": "none",
+    "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    82,
+    961
+   ]
   },
   {
    "item": "earring",

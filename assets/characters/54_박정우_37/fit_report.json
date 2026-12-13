@@ -494,13 +494,13 @@
   },
   {
    "key": "ring@hand_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -13,-21",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "couplering@hand_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -13,-21",
    "off_body": 0.0,
    "warn": false
   },
@@ -644,31 +644,31 @@
   },
   {
    "key": "anklet@ankle_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +6,+6",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +6,+6",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +6,+6",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "ring@hand_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +11,-22",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "couplering@hand_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +11,-22",
    "off_body": 0.0,
    "warn": false
   },
@@ -821,6 +821,12 @@
  "stats": {
   "scaled": 2,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 7,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 0,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

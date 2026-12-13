@@ -476,19 +476,19 @@
   },
   {
    "key": "anklet@ankle_r@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_r@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_r@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -566,7 +566,7 @@
   },
   {
    "key": "pearlpin@hair_side_r@back",
-   "note": "hair 맞춤 +0,+0 (97%)",
+   "note": "hair 맞춤 -1,-1 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -644,19 +644,19 @@
   },
   {
    "key": "anklet@ankle_l@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_l@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_l@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -693,13 +693,13 @@
   {
    "key": "earring_chandelier@ear_l@back",
    "note": "",
-   "off_body": 0.1,
+   "off_body": 0.14,
    "warn": false
   },
   {
    "key": "earring_heart@ear_l@back",
    "note": "",
-   "off_body": 0.1,
+   "off_body": 0.13,
    "warn": false
   },
   {
@@ -758,7 +758,7 @@
   },
   {
    "key": "tattoo_snake@calf_l@back",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +0,+0 (100%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -821,6 +821,12 @@
  "stats": {
   "scaled": 1,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 7,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

@@ -73,6 +73,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_r@front",
+   "note": "nail 맞춤 -2,-5 (87%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@front",
    "note": "",
    "off_body": 0.37,
@@ -231,6 +237,12 @@
   {
    "key": "couplering@hand_l@front",
    "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_l@front",
+   "note": "nail 맞춤 -2,-2 (98%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -422,43 +434,43 @@
   },
   {
    "key": "watch@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -7,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -7,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -5,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -5,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -5,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -7,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -5,-4",
    "off_body": 0.0,
    "warn": false
   },
@@ -482,13 +494,19 @@
   },
   {
    "key": "ring@hand_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -17,-18 검사복 자리 따로 -4,-21",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "couplering@hand_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -18,-17 검사복 자리 따로 -22,+11",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_r@back",
+   "note": "nail 맞춤 +0,-3 (98%) 검사복 자리 따로 -4,-19",
    "off_body": 0.0,
    "warn": false
   },
@@ -578,49 +596,49 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +0,+0 (100%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "watch@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +8,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +8,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +8,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +8,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +8,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +8,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +8,-4",
    "off_body": 0.0,
    "warn": false
   },
@@ -644,13 +662,19 @@
   },
   {
    "key": "ring@hand_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +17,-18 검사복 자리 따로 +9,-23",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "couplering@hand_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +21,-13 검사복 자리 따로 +9,-23",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_l@back",
+   "note": "nail 맞춤 +0,-3 (97%) 검사복 자리 따로 +8,-22",
    "off_body": 0.0,
    "warn": false
   },
@@ -793,27 +817,16 @@
    "warn": false
   }
  ],
- "skipped": [
-  {
-   "key": "magnail@hand_r@back",
-   "note": "nail 맞춤 +0,-3 (98%) 검사복 그림에서 손끝에 5% 만 걸침 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magnail@hand_l@back",
-   "note": "nail 맞춤 +0,-3 (97%) 검사복 그림에서 손끝에 0% 만 걸침 → 자세가 달라 자리 없음"
-  },
-  {
-   "key": "magnail@hand_r@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
-  },
-  {
-   "key": "magnail@hand_l@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
-  }
- ],
+ "skipped": [],
  "stats": {
   "scaled": 2,
-  "refit": 0,
-  "hidden_street": 0
+  "refit": 2,
+  "hidden_street": 0,
+  "nudged": 22,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 1,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

@@ -459,12 +459,12 @@
     385
    ],
    "ear_back_l": [
-    161.9,
-    159.1
+    173.9,
+    158.3
    ],
    "ear_back_r": [
-    480.1,
-    159.1
+    465.1,
+    156.1
    ],
    "neck": [
     322,
@@ -866,9 +866,8 @@
    ],
    "shows": {
     "street": "none",
-    "gown": "part"
-   },
-   "file_gown": "acc/anklet_double_ankle_r_front_gown.png"
+    "gown": "none"
+   }
   },
   {
    "item": "ring",
@@ -1103,7 +1102,12 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    92,
+    759
+   ],
+   "file_gown": "acc/tattoo_arm_forearm_r_front_gown.png"
   },
   {
    "item": "watch",
@@ -1284,9 +1288,8 @@
    ],
    "shows": {
     "street": "none",
-    "gown": "part"
-   },
-   "file_gown": "acc/anklet_double_ankle_l_front_gown.png"
+    "gown": "none"
+   }
   },
   {
    "item": "ring",
@@ -1645,8 +1648,8 @@
     11
    ],
    "shows": {
-    "street": "full",
-    "gown": "full"
+    "street": "none",
+    "gown": "none"
    }
   },
   {
@@ -2105,8 +2108,8 @@
    "view": "back",
    "file": "acc/hearingaid_ear_back_r_back.png",
    "pos": [
-    478,
-    140
+    463,
+    137
    ],
    "size": [
     22,
@@ -2123,7 +2126,7 @@
    "view": "back",
    "file": "acc/motion_ear_back_r_back.png",
    "pos": [
-    446,
+    434,
     162
    ],
    "size": [
@@ -2537,8 +2540,8 @@
    "view": "back",
    "file": "acc/hearingaid_ear_back_l_back.png",
    "pos": [
-    142,
-    140
+    154,
+    139
    ],
    "size": [
     22,
@@ -2555,8 +2558,8 @@
    "view": "back",
    "file": "acc/motion_ear_back_l_back.png",
    "pos": [
-    163,
-    162
+    175,
+    161
    ],
    "size": [
     33,
@@ -2637,7 +2640,12 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    93,
+    764
+   ],
+   "file_gown": "acc/tattoo_arm_forearm_l_back_gown.png"
   },
   {
    "item": "headband",

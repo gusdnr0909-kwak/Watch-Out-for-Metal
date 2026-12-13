@@ -164,7 +164,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@front",
-   "note": "paint 맞춤 -1,-2 (97%)",
+   "note": "paint 맞춤 -1,-2 (97%) 검사복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -821,6 +821,12 @@
  "stats": {
   "scaled": 2,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 1,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

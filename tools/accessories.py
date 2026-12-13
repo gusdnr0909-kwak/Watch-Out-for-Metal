@@ -1149,7 +1149,11 @@ FIT = {
 }
 FIT_MIN_ITEM = {"ecgpad": 0.4, "motion": 0.5}          # 여러 조각이거나 자리가 좁은 물건은 기준을 낮춤
 # on_skin = 밀지는 않지만 살이 드러난 곳이어야 함 (뒷목 목걸이·귀 뒤 물건이 긴 머리 위에 뜨지 않게)
-FIT_BACK = {"necklace": "on_skin", "cross": "on_skin"}
+FIT_BACK = {"necklace": "on_skin", "cross": "on_skin",
+            # near_skin = 뒷모습의 귀 물건: 귀(살)가 바로 곁에 드러나 있어야 함. 긴 머리가 귀를 덮은 뒷모습에서는 머리카락 위에 떠 보여서
+            # 그 면에는 안 만듦 (앞에서는 그대로 보임, 2026-12-13 점검)
+            "earring": "near_skin", "earring_drop": "near_skin", "earring_chandelier": "near_skin", "earring_heart": "near_skin",
+            "earcuff": "near_skin", "cartilage": "near_skin", "hearingaid": "near_skin"}
 SNAP_CELLS = {"skin": 5, "paint": 3, "hair": 4, "on_skin": 0, "nail": 3}   # 밀어 맞출 수 있는 최대 거리(칸)
 FIT_MIN = {"skin": 0.62, "paint": 0.5, "hair": 0.6, "on_skin": 0.3, "nail": 0.6}   # 이만큼도 못 올라가면 그 자리는 비움
 TORSO_HIDE_BELOW = 0.75    # 배·가슴·등의 물건은 옷 틈으로 조각만 비치면 옷 속으로 침
@@ -1332,6 +1336,15 @@ NO_TIDY = ("ecgpad",)                    # 여러 조각이 넓게 퍼진 물건
 TIDY_BELOW = {"skin": 0.8, "hair": 0.8}
 # 옷 입은 그림에서 손·팔 자세가 달라 허공에 뜨면: 그 옷 그림에서 손을 다시 찾아 그 자리에 따로 맞춤 (pos_<옷>)
 REFIT_SCALES = (1.0, 0.85, 0.72)
+# ---- 2026-12-13 전수 점검에서 고친 것들
+BANDS = ("watch", "smartwatch", "bracelet", "rosary", "medalert", "bangle", "magbracelet", "anklet", "anklet_charm", "anklet_double")
+# 손목·발목 띠는 원래 팔다리 폭에 꼭 맞게 그려짐(신체 그림에서는 거의 100% 몸 위). 옷 그림에서 이만큼 넘게 허공이면 자세가 다른 것
+BAND_AIR_MAX = 0.40
+# 옷 그림에서 허공에 나간 비율이 신체 그림보다 이만큼 넘게 늘면(팔이 한두 칸 옆에 그려짐) 그 옷 그림에 맞춰 살짝 옮겨 봄
+NUDGE_AIR = 0.10
+# 모자·마스크·후드: 턱 위에서 살이던 곳이 살이 아니게 되거나 머리카락이던 곳이 머리카락 색이 아니게 된 곳. 물건 자리의 이만큼이 그러면 그 옷에서는 가려진 것으로 침
+HEAD_CHANGED = 0.40
+LIMB_ANCHORS = ("wrist_", "hand_", "ankle_", "forearm_", "arm_upper_", "calf_")
 SKIN_ITEMS = ("ring", "couplering", "magnail", "earcuff", "cartilage", "hearingaid", "motion")   # 옷 그림에서도 살 위에 있어야 하는 물건
 LIMB_KEYS = ("wrist_", "hand_", "finger_", "nail_")
 
@@ -1353,6 +1366,59 @@ def _window(mask2d, x, y, shape):
     if gx1 > gx0 and gy1 > gy0:
         out[gy0 - y:gy1 - y, gx0 - x:gx1 - x] = mask2d[gy0:gy1, gx0:gx1]
     return out
+
+
+def _moved(mask2d, dx, dy):
+    """mask2d 를 (dx, dy) 만큼 옮긴 것 (밀려 들어온 자리는 False)."""
+    out = np.zeros_like(mask2d)
+    H, W = mask2d.shape
+    ys0, ys1 = max(0, dy), min(H, H + dy)
+    xs0, xs1 = max(0, dx), min(W, W + dx)
+    if ys1 > ys0 and xs1 > xs0:
+        out[ys0:ys1, xs0:xs1] = mask2d[ys0 - dy:ys1 - dy, xs0 - dx:xs1 - dx]
+    return out
+
+
+def face_shift(body, outfit, L, P):
+    """옷 그림의 얼굴이 신체 그림보다 얼마나 옮겨 그려졌는지 (dx, dy). 모자·비니·후드·마스크를 쓴 일상복 그림은
+    얼굴이 서너 칸 아래에 그려지곤 해서, 신체 그림 기준 자리에 두면 안경이 이마에, 피어싱이 눈썹 위에 얹힘.
+    눈 둘레 띠를 옷 그림 위에서 밀어 보며 가장 잘 겹치는 자리를 찾음. 뚜렷하지 않으면 (0, 0)."""
+    if not all(k in L for k in ("face_l", "face_r", "eyes")):
+        return 0, 0
+    fl, fr = L["face_l"][0], L["face_r"][0]
+    fw = fr - fl
+    ey = L["eyes"][1]
+    x0, x1 = int(fl + fw * 0.08), int(fr - fw * 0.08)
+    y0, y1 = int(ey - fw * 0.20), int(ey + fw * 0.16)
+    H, W = outfit.shape[:2]
+    if x1 - x0 < 8 or y1 - y0 < 6 or y0 < 0 or y1 > H:
+        return 0, 0
+    T = body[y0:y1, x0:x1].astype(int)
+    tm = T[:, :, 3] > 0
+    if tm.sum() < 0.5 * tm.size:
+        return 0, 0
+
+    def score(dx, dy):
+        if y0 + dy < 0 or y1 + dy > H or x0 + dx < 0 or x1 + dx > W:
+            return None
+        S = outfit[y0 + dy:y1 + dy, x0 + dx:x1 + dx].astype(int)
+        d = np.abs(S[:, :, :3] - T[:, :, :3]).sum(axis=2)
+        d[(S[:, :, 3] > 0) != tm] = 765
+        return float(d[tm].mean())
+
+    zero = score(0, 0)
+    if zero is None or zero < 60:
+        return 0, 0             # 거의 같은 얼굴 (그림마다 한두 픽셀 다른 것은 그대로 둠)
+    ry, rx = int(round(P * 7)), int(round(P * 3))
+    best = (zero, 0, 0)
+    for dy in range(-ry, ry + 1):
+        for dx in range(-rx, rx + 1):
+            sc = score(dx, dy)
+            if sc is not None and sc < best[0]:
+                best = (sc, dx, dy)
+    if best[0] > zero * 0.5 or abs(best[1]) + abs(best[2]) < P:
+        return 0, 0
+    return best[1], best[2]
 
 
 # 붙였다 떼는 물건: 털 위에 붙어 있었다면 떼면서 털이 같이 뽑힘 (109번, build_all 의 bald)
@@ -1385,7 +1451,8 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
     skin_in = {v: ndimage.binary_erosion(skin[v], iterations=max(1, int(P * 0.4))) for v in skin}
     hair = {}
     for v in ("front", "back"):
-        st = imgs[("street", v)]
+        # 신체 그림의 머리에서 찾음 (일상복 그림으로 찾으면 비니·모자 위에 핀이 꽂히고, 검사복에서는 그 핀이 허공에 뜸)
+        st = imgs[("body", v)]
         hm = (st[:, :, 3] > 0) & ~skin_fn(st)
         chin = int(lms[v].get("face_chin", lms[v].get("chin", lms[v]["neck"]))[1])
         hm[chin:] = False
@@ -1405,9 +1472,46 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
     skipped = []
     pose_drop = set()
     bald_cache = {}
-    stats = {"scaled": 0, "refit": 0, "hidden_street": 0}
+    stats = {"scaled": 0, "refit": 0, "hidden_street": 0, "nudged": 0, "limb_snap": 0, "head_hidden": 0, "sliver_hidden": 0, "ear_covered": 0, "head_moved": 0}
     outfit_fig = {(o, v): imgs[(o, v)][:, :, 3] > 0 for o in ("street", "gown") for v in ("front", "back")}
     outfit_skin = {(o, v): skin_fn(imgs[(o, v)]) for o in ("street", "gown") for v in ("front", "back")}
+    body_fig = {v: imgs[("body", v)][:, :, 3] > 0 for v in ("front", "back")}
+    # 옷 밖으로 드러난 몸 (손·팔·다리): 띠를 옷 그림에 다시 맞출 때는 옷이 아닌 이곳에 올림
+    outfit_bare = {k: outfit_fig[k] & ~covers[k] for k in outfit_fig}
+    # 턱 위에서 옷 그림이 가린 곳 = 모자·비니·마스크·후드 (옷이 가린 곳 계산은 턱 아래만 봄).
+    # 얼굴은 그림마다 새로 그려져 픽셀 색이 조금씩 다르므로 색 차이가 아니라 "살이던 곳이 아직 살인가, 머리카락이던 곳이 아직 머리카락 색인가"로 봄
+    head_base = {}
+    head_kept = {}
+    # 옷 그림의 얼굴이 옮겨 그려진 만큼 (앞모습만 잼, 뒷모습은 얼굴이 없어 0)
+    head_off = {(o, v): (face_shift(imgs[("body", v)], imgs[(o, v)], lms[v], P) if v == "front" else (0, 0))
+                for o in ("street", "gown") for v in ("front", "back")}
+    for v in ("front", "back"):
+        B = imgs[("body", v)]
+        hv = hair[v] | (ndimage.binary_dilation(hair[v], iterations=max(1, int(P * 0.3))) & body_fig[v] & ~skin[v])
+        chin_y = int(lms[v]["chin"][1])
+        pal = []
+        if hv.any():
+            q = (B[:, :, :3][hv] // 24).astype(int)
+            keys, counts = np.unique(q[:, 0] * 10000 + q[:, 1] * 100 + q[:, 2], return_counts=True)
+            for kk, c in zip(keys, counts):
+                if c >= 0.02 * hv.sum():
+                    pal.append((kk // 10000 * 24 + 12, kk // 100 % 100 * 24 + 12, kk % 100 * 24 + 12))
+        sk = skin[v].copy(); sk[chin_y:] = False
+        hv = hv.copy(); hv[chin_y:] = False
+        head_base[v] = (sk, hv)
+        for o in ("street", "gown"):
+            A = imgs[(o, v)]
+            like = np.zeros(hv.shape, bool)
+            rgb = A[:, :, :3].astype(int)
+            for c in pal:
+                like |= np.abs(rgb - np.array(c)).sum(axis=2) <= 36
+            like &= outfit_fig[(o, v)] & ~outfit_skin[(o, v)]
+            # 한두 칸 어긋난 것은 같은 자리로 봄 (그림마다 귀·앞머리 선이 조금씩 다름). 얼굴이 옮겨 그려졌으면 그만큼 되돌려 겹쳐 봄
+            near = max(1, int(round(P * 0.5)))
+            hdx, hdy = head_off[(o, v)]
+            o_skin = _moved(ndimage.binary_dilation(outfit_skin[(o, v)], iterations=near), -hdx, -hdy)
+            o_hair = _moved(ndimage.binary_dilation(like, iterations=near), -hdx, -hdy)
+            head_kept[(o, v)] = (sk & o_skin) | (hv & o_hair)
     KO = {"street": "일상복", "gown": "검사복"}
 
     for item, anchor, view, pz, pivot, (ax, ay), outline, fit, lkey in specs(lms, P):
@@ -1422,6 +1526,14 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
         im, arr, a, x, y = _render_at(pz, pivot, outline, P, ax, ay)
         note = ""
         scale = 1.0
+        if fit == "near_skin":
+            r_ = int(round(P * 2.0))
+            near = skin[view][max(0, int(ay) - r_):int(ay) + r_ + 1, max(0, int(ax) - r_):int(ax) + r_ + 1]
+            if near.sum() < P * P:
+                skipped.append({"key": key, "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"})
+                stats["ear_covered"] += 1
+                continue
+            fit = None
         if fit:
             target = hair[view] if fit == "hair" else (skin[view] if fit in ("on_skin", "nail") else skin_in[view])
             need = FIT_MIN_ITEM.get(item, FIT_MIN.get(fit, 0.0))
@@ -1460,6 +1572,16 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
                 arr[~keep] = 0
                 im = Image.fromarray(arr)
                 a = arr[:, :, 3] > 40
+        if fit is None and not only_lens and base_anchor.startswith(("wrist_", "ankle_", "hand_")):
+            # 팔에 짙은 주름·그림자가 있어 손목 폭을 좁게 잡은 캐릭터(75번 뒷모습): 띠가 팔 밖으로 반쯤 나감 → 몸 위로 밀어 넣음
+            n0 = float(a.sum()) or 1.0
+            on0 = float((a & _window(body_fig[view], x, y, a.shape)).sum()) / n0
+            if on0 < 0.9:
+                dx, dy, on1 = snap_to(a, body_fig[view], x, y, int(round(3 * P)))
+                if on1 >= on0 + 0.05:
+                    x, y = x + dx, y + dy
+                    note = (note + " 몸 위로 %+d,%+d (%.0f%%→%.0f%%)" % (dx, dy, on0 * 100, on1 * 100)).strip()
+                    stats["limb_snap"] += 1
         ov = (overrides or {}).get(key)
         if ov:
             x, y = x + int(ov[0]), y + int(ov[1])
@@ -1475,6 +1597,8 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
         # 몸(실루엣) 밖으로 나간 비율: 크면 위치가 어긋났다는 신호
         sil = (imgs[("body", view)][:, :, 3] > 0) | (imgs[("street", view)][:, :, 3] > 0)
         off = 1.0 - (float((a & _window(sil, x, y, a.shape)).sum()) / n if n else 0.0)
+        air_body = 1.0 - (float((a & _window(body_fig[view], x, y, a.shape)).sum()) / n if n else 0.0)
+        head_item = (y + a.shape[0] * 0.5) < lms[view]["chin"][1]
 
         def look(outfit, a_, x_, y_):
             """그 옷 그림의 (x_, y_) 에 놓았을 때: (옷 밖으로 보이는 비율, 뜬 이유 또는 "", 옷이 가린 칸)."""
@@ -1482,32 +1606,48 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
             cov = _window(covers[(outfit, view)], x_, y_, a_.shape)
             vis = 1.0 - float((a_ & cov).sum()) / n_
             why = ""
+            air = 0.0
             if vis >= HIDE_BELOW:
                 seen = a_ & ~cov
                 ns = max(1.0, float(seen.sum()))
                 air = 1.0 - float((seen & _window(outfit_fig[(outfit, view)], x_, y_, a_.shape)).sum()) / ns
-                if item not in DANGLING and air > OFF_BODY_WARN.get(item, 0.34) + 0.12:
+                air_max = BAND_AIR_MAX if item in BANDS else OFF_BODY_WARN.get(item, 0.34) + 0.12
+                if item not in DANGLING and air > air_max:
                     why = "%s 그림에서 %.0f%% 가 허공" % (KO[outfit], air * 100)
                 elif fit == "nail":
                     on_sk = float((seen & _window(outfit_skin[(outfit, view)], x_, y_, a_.shape)).sum()) / ns
                     if on_sk < 0.25:
                         why = "%s 그림에서 손끝에 %.0f%% 만 걸침" % (KO[outfit], on_sk * 100)
-            return vis, why, cov
+            return vis, why, cov, air
 
-        def refit(outfit):
-            """옷 그림에서 손(또는 그 부위)을 다시 찾아 거기에 맞춤. (그림, 배열, 칸, x, y, 크기 비율) 또는 None."""
+        def refit(outfit, x0, y0, soft_air=None):
+            """옷 그림에서 손(또는 그 부위)을 다시 찾아 거기에 맞춤. (그림, 배열, 칸, x, y, 크기 비율) 또는 None.
+            soft_air = 지금 자리의 허공 비율: 크게 뜬 것은 아니고 살짝 어긋난 것을 다듬는 경우. 그만큼 나아지지 않으면 None (그대로 둠)."""
             ol = olms.get((outfit, view), {})
             base = lms[view].get(lkey)
             limb = lkey.startswith(LIMB_KEYS)
-            if limb and (lkey not in ol or base is None):
-                return None
-            ddx, ddy = (ol[lkey][0] - base[0], ol[lkey][1] - base[1]) if limb else (0.0, 0.0)
+            found = limb and lkey in ol and base is not None
+            ddx, ddy = (ol[lkey][0] - base[0], ol[lkey][1] - base[1]) if found else (0.0, 0.0)
             if abs(ddx) > H * 0.09 or abs(ddy) > H * 0.09:
-                return None
-            tgt = outfit_skin[(outfit, view)] if (item in SKIN_ITEMS or fit in ("nail", "paint")) else outfit_fig[(outfit, view)]
-            for s in REFIT_SCALES:
+                if soft_air is None:
+                    return None
+                ddx, ddy, found = 0.0, 0.0, False
+            # 신체 그림에서 이미 밀어 맞춘 만큼(x0, y0 와 기준점의 차이)은 옷 그림에서도 그대로 출발점으로 삼음
+            bx, by = _render_at(pz, pivot, outline, P * scale, ax, ay)[3:5]
+            ox, oy = x0 - bx, y0 - by
+            if item in SKIN_ITEMS or fit in ("nail", "paint", "skin"):
+                tgt = outfit_skin[(outfit, view)]
+            elif limb or base_anchor.startswith(LIMB_ANCHORS):
+                tgt = outfit_bare[(outfit, view)]
+            else:
+                tgt = outfit_fig[(outfit, view)]
+            # 옷 그림에서 손을 다시 찾았으면 그 둘레만, 못 찾았으면 원래 자리 둘레를 조금 더 넓게 훑음
+            reach = int(round((2.5 if found else (4.5 if limb or base_anchor.startswith(LIMB_ANCHORS) else 3.5)) * P))
+            # 신체 그림에서 줄여 맞춘 물건을 옷 그림에서 도로 키우지는 않음
+            for s in ([q for q in (REFIT_SCALES if soft_air is None else REFIT_SCALES[:2]) if q <= scale + 1e-6] or [scale]):
                 im2, arr2, a2, x2, y2 = _render_at(pz, pivot, outline, P * s, ax + ddx, ay + ddy)
-                sx, sy, on2 = snap_to(a2, tgt, x2, y2, int(round((2.5 if limb else 3.5) * P)))
+                x2, y2 = x2 + ox, y2 + oy
+                sx, sy, on2 = snap_to(a2, tgt, x2, y2, reach)
                 x2, y2 = x2 + sx, y2 + sy
                 if on2 < (0.3 if fit == "nail" else 0.55):
                     continue
@@ -1517,9 +1657,9 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
                     arr2[~_window(tgt, x2, y2, a2.shape)] = 0
                     im2 = Image.fromarray(arr2)
                     a2 = arr2[:, :, 3] > 40
-                vis2, why2, cov2 = look(outfit, a2, x2, y2)
+                vis2, why2, cov2, air2 = look(outfit, a2, x2, y2)
                 # 옮긴 자리에서는 온전히 보여야 함 (소매에 반쯤 잘린 시계는 차라리 옷 속으로)
-                if not why2 and vis2 >= 0.88:
+                if not why2 and vis2 >= 0.88 and (soft_air is None or air2 <= soft_air - 0.08):
                     return im2, arr2, a2, x2, y2, s, cov2, vis2
             return None
 
@@ -1533,23 +1673,70 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
             if item == "pocketphone":
                 entry["shows"][outfit] = "full" if outfit == "gown" else "none"
                 continue
-            vis, why, cov = look(outfit, a, x, y)
+            if head_item:
+                # 모자·비니·마스크·후드에 가린 자리: 그 옷에서는 안 보이고 검사복으로 갈아입으면 드러남 (턱 위는 옷이 가린 곳 계산에 없었음)
+                foot = a.copy()
+                if item in DANGLING:
+                    foot[int(round(P * 3)):] = False          # 늘어지는 귀걸이는 귀에 걸리는 윗부분만 봄
+                foot = ndimage.binary_dilation(foot, iterations=max(1, int(round(P * 0.6))))
+                # 살에 다는 물건은 그 밑의 살이, 머리에 꽂는 물건은 그 밑의 머리카락이 그 옷 그림에도 남아 있는지 봄
+                b_skin = foot & _window(head_base[view][0], x, y, a.shape)
+                b_hair = foot & _window(head_base[view][1], x, y, a.shape)
+                need = max(4.0, 0.08 * foot.sum())
+                if fit == "hair":
+                    base = b_hair if b_hair.sum() >= need else (b_skin | b_hair)
+                else:
+                    base = b_skin if b_skin.sum() >= need else (b_skin | b_hair)
+                chg = 0.0
+                if base.sum() >= need:
+                    chg = 1.0 - float((base & _window(head_kept[(outfit, view)], x, y, a.shape)).sum()) / float(base.sum())
+                if chg >= HEAD_CHANGED:
+                    entry["shows"][outfit] = "none"
+                    stats["head_hidden"] += 1
+                    note += " %s에서는 모자·마스크에 가림(%.0f%%)" % (KO[outfit], chg * 100)
+                    continue
+            # 그 옷 그림에서 얼굴이 옮겨 그려졌으면 머리·목 물건은 그만큼 따라감
+            px, py = x, y
+            hdx, hdy = head_off[(outfit, view)] if (head_item or base_anchor.startswith("neck")) else (0, 0)
+            if hdx or hdy:
+                px, py = x + hdx, y + hdy
+                entry["pos_" + outfit] = [px, py]
+                stats["head_moved"] += 1
+                note += " %s 얼굴 자리 따라 %+d,%+d" % (KO[outfit], hdx, hdy)
+            vis, why, cov, air = look(outfit, a, px, py)
+            if item in DANGLING and vis >= HIDE_BELOW:
+                # 귀걸이 고리(윗부분)가 그 옷 그림의 몸에 닿아 있어야 함: 귀가 그 자리에 없으면 허공에 매달려 보임
+                hook = a.copy()
+                hook[int(round(P * 3)):] = False
+                hk = float((hook & _window(outfit_fig[(outfit, view)], px, py, a.shape)).sum()) / max(1.0, float(hook.sum()))
+                if hk < 0.5:
+                    entry["shows"][outfit] = "none"
+                    stats["head_hidden"] += 1
+                    note += " %s 그림에는 걸 귀가 없음" % KO[outfit]
+                    entry.pop("pos_" + outfit, None)
+                    continue
             src_arr = arr
             moved = False
-            if why:
+            # 크게 뜬 것은 아니어도 신체 그림보다 눈에 띄게 더 삐져나오면(팔이 한두 칸 옆에 그려진 옷 그림) 살짝 옮겨 맞춤
+            soft = (not why and vis >= HIDE_BELOW and item not in DANGLING and not head_item
+                    and air > air_body + NUDGE_AIR)
+            if why or soft:
                 # 옷 입은 그림에서 손·팔 자세가 신체 그림과 달라 물건이 허공에 뜸 → 그 옷 그림에 맞춰 자리(와 크기)를 따로 잡음
-                r = refit(outfit)
-                if r is not None:
+                r = refit(outfit, px, py, air if soft else None)
+                if r is None and soft:
+                    pass        # 더 나은 자리가 없으면 그대로
+                elif r is not None:
                     im2, src_arr, a2, x2, y2, s2, cov, vis = r
                     entry["pos_" + outfit] = [x2, y2]
                     moved = True
-                    stats["refit"] += 1
-                    note += " %s 자리 따로 %+d,%+d%s" % (KO[outfit], x2 - x, y2 - y, "" if s2 == 1.0 else " 크기 %d%%" % int(round(s2 * 100)))
+                    stats["nudged" if soft else "refit"] += 1
+                    note += " %s 자리 따로 %+d,%+d%s" % (KO[outfit], x2 - x, y2 - y, "" if s2 == scale else " 크기 %d%%" % int(round(s2 * 100)))
                 elif outfit == "street":
                     # 일상복에서는 손이 주머니에 있거나 소매에 가린 것: 옷 속에 있는 물건으로 침 (검사복으로 갈아입으면 보임)
                     entry["shows"][outfit] = "none"
                     stats["hidden_street"] += 1
                     note += " 일상복에서는 안 보임(%s)" % why
+                    entry.pop("pos_" + outfit, None)
                     continue
                 else:
                     floats = why
@@ -1557,14 +1744,27 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
             if vis >= 0.88 and not moved:
                 entry["shows"][outfit] = "full"
             elif vis >= (TORSO_HIDE_BELOW if base_anchor in ("belly", "chest", "back_upper") else HIDE_BELOW):
+                if vis < 0.88 and base_anchor.startswith(LIMB_ANCHORS):
+                    # 바짓단·소매에 가려 남은 부분이 양옆 귀퉁이 조각들뿐이면 금 부스러기처럼 보임 → 옷 속에 있는 것으로
+                    seen_lab, seen_k = ndimage.label(a & ~cov)
+                    if seen_k > 1:
+                        sizes = ndimage.sum(a & ~cov, seen_lab, range(1, seen_k + 1))
+                        if float(max(sizes)) < 0.7 * float(sum(sizes)):
+                            entry["shows"][outfit] = "none"
+                            entry.pop("pos_" + outfit, None)
+                            stats["sliver_hidden"] += 1
+                            note += " %s에서는 옷에 가려 조각만 남아 숨김" % KO[outfit]
+                            continue
                 entry["shows"][outfit] = "part" if vis < 0.88 else "full"
                 clip = src_arr.copy()
                 if vis < 0.88:
                     clip[cov] = 0
-                fn2 = fn.replace(".png", "_%s.png" % outfit)
-                Image.fromarray(clip).save(os.path.join(acc_dir, fn2), optimize=True)
-                entry["file_" + outfit] = "acc/" + fn2
-                made_files.append("acc/" + fn2)
+                # 자리만 옮기고 그림은 그대로면 옷별 그림을 따로 두지 않음 (게임은 file_<옷> 이 없으면 기본 그림을 씀)
+                if vis < 0.88 or clip.shape != arr.shape or not np.array_equal(clip, arr):
+                    fn2 = fn.replace(".png", "_%s.png" % outfit)
+                    Image.fromarray(clip).save(os.path.join(acc_dir, fn2), optimize=True)
+                    entry["file_" + outfit] = "acc/" + fn2
+                    made_files.append("acc/" + fn2)
             else:
                 entry["shows"][outfit] = "none"
                 entry.pop("pos_" + outfit, None)
@@ -1610,6 +1810,8 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
     build_all.report = report
     build_all.skipped = skipped
     build_all.stats = stats
+    # 옷 그림에서 얼굴이 옮겨 그려진 만큼: 게임이 입 자리(틀니)를 그 옷 그림에 맞춰 잡는 데 씀
+    build_all.face_shift = {o: [int(d[0]), int(d[1])] for (o, v), d in head_off.items() if v == "front" and (d[0] or d[1])}
     im, org = denture()[0].render(P)
     im.save(os.path.join(acc_dir, "denture.png"), optimize=True)
     return placed

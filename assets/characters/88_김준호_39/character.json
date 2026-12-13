@@ -703,7 +703,12 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    59,
+    830
+   ],
+   "file_gown": "acc/watch_wrist_r_front_gown.png"
   },
   {
    "item": "smartwatch",
@@ -739,7 +744,12 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    59,
+    837
+   ],
+   "file_gown": "acc/bracelet_wrist_r_front_gown.png"
   },
   {
    "item": "rosary",
@@ -775,7 +785,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    58,
+    826
+   ]
   },
   {
    "item": "bangle",
@@ -793,7 +807,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    57,
+    833
+   ]
   },
   {
    "item": "magbracelet",
@@ -811,7 +829,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    56,
+    835
+   ]
   },
   {
    "item": "anklet",
@@ -829,7 +851,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    178,
+    1422
+   ]
   },
   {
    "item": "anklet_charm",
@@ -847,7 +873,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    178,
+    1422
+   ]
   },
   {
    "item": "anklet_double",
@@ -865,7 +895,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    178,
+    1422
+   ]
   },
   {
    "item": "ring",
@@ -883,7 +917,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    916
+   ]
   },
   {
    "item": "couplering",
@@ -901,7 +939,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    921
+   ]
   },
   {
    "item": "magnail",
@@ -1334,7 +1376,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    313,
+    1422
+   ]
   },
   {
    "item": "anklet_charm",
@@ -1352,7 +1398,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    313,
+    1422
+   ]
   },
   {
    "item": "anklet_double",
@@ -1370,7 +1420,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    313,
+    1422
+   ]
   },
   {
    "item": "ring",
@@ -1423,9 +1477,12 @@
    ],
    "shows": {
     "street": "full",
-    "gown": "part"
+    "gown": "none"
    },
-   "file_gown": "acc/magnail_hand_l_front_gown.png"
+   "pos_street": [
+    441,
+    965
+   ]
   },
   {
    "item": "earring",

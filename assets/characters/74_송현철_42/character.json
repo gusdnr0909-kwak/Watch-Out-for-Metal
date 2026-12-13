@@ -793,7 +793,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    75,
+    828
+   ]
   },
   {
    "item": "magbracelet",

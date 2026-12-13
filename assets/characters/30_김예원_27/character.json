@@ -866,10 +866,9 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/anklet_double_ankle_r_front_street.png"
+   }
   },
   {
    "item": "ring",
@@ -921,9 +920,13 @@
     11
    ],
    "shows": {
-    "street": "none",
+    "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    97,
+    932
+   ]
   },
   {
    "item": "earring",
@@ -1429,9 +1432,13 @@
     11
    ],
    "shows": {
-    "street": "none",
+    "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    372,
+    932
+   ]
   },
   {
    "item": "earring",

@@ -2456,10 +2456,9 @@
     55
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "none"
-   },
-   "file_street": "acc/tattoo_tribal_arm_upper_r_back_street.png"
+   }
   },
   {
    "item": "tattoo_snake",

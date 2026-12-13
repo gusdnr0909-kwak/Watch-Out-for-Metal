@@ -947,7 +947,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    195,
+    227
+   ]
   },
   {
    "item": "earring_drop",
@@ -965,7 +969,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    204,
+    227
+   ]
   },
   {
    "item": "earring_chandelier",
@@ -983,7 +991,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    187,
+    227
+   ]
   },
   {
    "item": "earring_heart",
@@ -1001,7 +1013,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    187,
+    227
+   ]
   },
   {
    "item": "earcuff",
@@ -1019,7 +1035,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    198,
+    202
+   ]
   },
   {
    "item": "cartilage",
@@ -1037,7 +1057,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    202,
+    194
+   ]
   },
   {
    "item": "hearingaid",
@@ -1055,7 +1079,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    194,
+    181
+   ]
   },
   {
    "item": "bobbypin",
@@ -1063,7 +1091,7 @@
    "view": "front",
    "file": "acc/bobbypin_hair_side_r_front.png",
    "pos": [
-    198,
+    195,
     152
    ],
    "size": [
@@ -1071,7 +1099,7 @@
     11
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -1081,7 +1109,7 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_r_front.png",
    "pos": [
-    194,
+    190,
     143
    ],
    "size": [
@@ -1089,7 +1117,7 @@
     28
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -1099,15 +1127,15 @@
    "view": "front",
    "file": "acc/pearlpin_hair_side_r_front.png",
    "pos": [
-    200,
-    134
+    184,
+    142
    ],
    "size": [
     60,
     28
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -1182,6 +1210,10 @@
     "street": "part",
     "gown": "part"
    },
+   "pos_street": [
+    260,
+    367
+   ],
    "file_street": "acc/tattoo_rose_neck_side_r_front_street.png",
    "file_gown": "acc/tattoo_rose_neck_side_r_front_gown.png"
   },
@@ -1456,7 +1488,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    413,
+    226
+   ]
   },
   {
    "item": "earring_drop",
@@ -1474,7 +1510,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    421,
+    226
+   ]
   },
   {
    "item": "earring_chandelier",
@@ -1492,7 +1532,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    404,
+    226
+   ]
   },
   {
    "item": "earring_heart",
@@ -1510,7 +1554,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    404,
+    226
+   ]
   },
   {
    "item": "earcuff",
@@ -1528,7 +1576,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    416,
+    201
+   ]
   },
   {
    "item": "cartilage",
@@ -1546,7 +1598,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    418,
+    193
+   ]
   },
   {
    "item": "hearingaid",
@@ -1564,7 +1620,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    420,
+    181
+   ]
   },
   {
    "item": "bobbypin",
@@ -1572,15 +1632,15 @@
    "view": "front",
    "file": "acc/bobbypin_hair_side_l_front.png",
    "pos": [
-    397,
-    152
+    398,
+    153
    ],
    "size": [
     50,
     11
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -1590,7 +1650,7 @@
    "view": "front",
    "file": "acc/snapclip_hair_side_l_front.png",
    "pos": [
-    391,
+    396,
     143
    ],
    "size": [
@@ -1598,7 +1658,7 @@
     28
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -1608,15 +1668,15 @@
    "view": "front",
    "file": "acc/pearlpin_hair_side_l_front.png",
    "pos": [
-    387,
-    133
+    401,
+    142
    ],
    "size": [
     60,
     28
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -1691,6 +1751,10 @@
     "street": "part",
     "gown": "part"
    },
+   "pos_street": [
+    340,
+    366
+   ],
    "file_street": "acc/tattoo_rose_neck_side_l_front_street.png",
    "file_gown": "acc/tattoo_rose_neck_side_l_front_gown.png"
   },
@@ -1726,7 +1790,7 @@
     72
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -1746,7 +1810,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    238,
+    177
+   ]
   },
   {
    "item": "glasses_round",
@@ -1764,7 +1832,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    238,
+    166
+   ]
   },
   {
    "item": "glasses_horn",
@@ -1782,7 +1854,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    238,
+    177
+   ]
   },
   {
    "item": "glasses_aviator",
@@ -1800,7 +1876,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    238,
+    172
+   ]
   },
   {
    "item": "maglash",
@@ -1818,7 +1898,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    244,
+    172
+   ]
   },
   {
    "item": "nosepierce",
@@ -1836,7 +1920,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    325,
+    250
+   ]
   },
   {
    "item": "browpierce",
@@ -1854,7 +1942,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    374,
+    164
+   ]
   },
   {
    "item": "lippierce",
@@ -1872,7 +1964,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    322,
+    283
+   ]
   },
   {
    "item": "necklace",
@@ -1906,10 +2002,13 @@
     38
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/choker_neck_front_street.png"
+   "pos_street": [
+    273,
+    377
+   ]
   },
   {
    "item": "cross",
@@ -2375,7 +2474,7 @@
     11
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -2393,7 +2492,7 @@
     28
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -2411,7 +2510,7 @@
     28
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -2880,7 +2979,7 @@
     11
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -2898,7 +2997,7 @@
     28
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -2916,7 +3015,7 @@
     28
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -3025,7 +3124,7 @@
     72
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -3097,7 +3196,7 @@
     55
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -3155,5 +3254,11 @@
     "gown": "none"
    }
   }
- ]
+ ],
+ "face_shift": {
+  "street": [
+   0,
+   -11
+  ]
+ }
 }

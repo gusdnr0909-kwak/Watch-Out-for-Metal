@@ -73,6 +73,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_r@front",
+   "note": "nail 맞춤 -1,-2 (85%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@front",
    "note": "",
    "off_body": 0.61,
@@ -231,6 +237,12 @@
   {
    "key": "couplering@hand_l@front",
    "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_l@front",
+   "note": "nail 맞춤 +1,-2 (89%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -493,6 +505,12 @@
    "warn": false
   },
   {
+   "key": "magnail@hand_r@back",
+   "note": "nail 맞춤 +2,-4 (82%) 검사복 자리 따로 +5,-7",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_r@back",
    "note": "",
    "off_body": 0.46,
@@ -620,13 +638,13 @@
   },
   {
    "key": "anklet@ankle_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +1,+10",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +1,+10",
    "off_body": 0.0,
    "warn": false
   },
@@ -645,6 +663,12 @@
   {
    "key": "couplering@hand_l@back",
    "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "magnail@hand_l@back",
+   "note": "nail 맞춤 -1,-4 (82%) 검사복 자리 따로 -4,-7",
    "off_body": 0.0,
    "warn": false
   },
@@ -771,16 +795,8 @@
  ],
  "skipped": [
   {
-   "key": "magnail@hand_r@back",
-   "note": "nail 맞춤 +2,-4 (82%) 검사복 그림에서 손끝에 22% 만 걸침 → 자세가 달라 자리 없음"
-  },
-  {
    "key": "motion@ear_back_r@back",
    "note": "skin 맞춤 +16,-2 (35%, 크기 72% 까지 줄여 봄) → 자리 없음"
-  },
-  {
-   "key": "magnail@hand_l@back",
-   "note": "nail 맞춤 -1,-4 (82%) 검사복 그림에서 손끝에 25% 만 걸침 → 자세가 달라 자리 없음"
   },
   {
    "key": "motion@ear_back_l@back",
@@ -793,19 +809,17 @@
   {
    "key": "tattoo_back@back_upper@back",
    "note": "paint 맞춤 +0,-26 (6%, 크기 60% 까지 줄여 봄) → 자리 없음"
-  },
-  {
-   "key": "magnail@hand_r@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
-  },
-  {
-   "key": "magnail@hand_l@front",
-   "note": "반대쪽 면에서 자세가 달라 함께 비움"
   }
  ],
  "stats": {
   "scaled": 1,
-  "refit": 0,
-  "hidden_street": 0
+  "refit": 2,
+  "hidden_street": 0,
+  "nudged": 2,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 0,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

@@ -883,7 +883,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    60,
+    926
+   ]
   },
   {
    "item": "couplering",
@@ -901,7 +905,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    60,
+    931
+   ]
   },
   {
    "item": "magnail",
@@ -1259,10 +1267,9 @@
     50
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/rosary_wrist_l_front_street.png"
+   }
   },
   {
    "item": "medalert",
@@ -2182,7 +2189,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    456,
+    920
+   ]
   },
   {
    "item": "couplering",
@@ -2200,7 +2211,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    456,
+    926
+   ]
   },
   {
    "item": "magnail",
@@ -2687,7 +2702,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    55,
+    919
+   ]
   },
   {
    "item": "couplering",
@@ -2705,7 +2724,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    55,
+    925
+   ]
   },
   {
    "item": "magnail",

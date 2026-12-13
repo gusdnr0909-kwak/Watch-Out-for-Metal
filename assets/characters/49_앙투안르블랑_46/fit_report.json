@@ -2,13 +2,13 @@
  "placed": [
   {
    "key": "watch@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +9,+0",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +9,+0",
    "off_body": 0.0,
    "warn": false
   },
@@ -26,19 +26,19 @@
   },
   {
    "key": "medalert@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +9,+0",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +9,+0",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +9,+0",
    "off_body": 0.0,
    "warn": false
   },
@@ -170,7 +170,7 @@
   },
   {
    "key": "watch@wrist_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 -9,+0",
    "off_body": 0.0,
    "warn": false
   },
@@ -182,7 +182,7 @@
   },
   {
    "key": "bracelet@wrist_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 -9,+0",
    "off_body": 0.0,
    "warn": false
   },
@@ -200,13 +200,13 @@
   },
   {
    "key": "bangle@wrist_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 -8,+0",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 -9,+0",
    "off_body": 0.0,
    "warn": false
   },
@@ -434,43 +434,43 @@
   },
   {
    "key": "watch@wrist_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -16,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -16,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -16,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -16,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -16,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -16,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -16,+2",
    "off_body": 0.0,
    "warn": false
   },
@@ -596,43 +596,43 @@
   },
   {
    "key": "watch@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +15,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +15,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +15,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +15,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +15,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +15,+2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +15,+2",
    "off_body": 0.0,
    "warn": false
   },
@@ -818,6 +818,12 @@
  "stats": {
   "scaled": 0,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 23,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 0,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

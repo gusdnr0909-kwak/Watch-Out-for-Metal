@@ -793,7 +793,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    56,
+    1065
+   ]
   },
   {
    "item": "magbracelet",
@@ -829,7 +833,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    142,
+    1441
+   ]
   },
   {
    "item": "anklet_charm",
@@ -847,7 +855,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    142,
+    1441
+   ]
   },
   {
    "item": "anklet_double",
@@ -865,7 +877,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    142,
+    1441
+   ]
   },
   {
    "item": "ring",
@@ -1297,7 +1313,12 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    358,
+    1068
+   ],
+   "file_street": "acc/bangle_wrist_l_front_street.png"
   },
   {
    "item": "magbracelet",
@@ -1333,7 +1354,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    254,
+    1391
+   ]
   },
   {
    "item": "anklet_charm",
@@ -1351,7 +1376,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    254,
+    1391
+   ]
   },
   {
    "item": "anklet_double",
@@ -1369,7 +1398,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    254,
+    1441
+   ]
   },
   {
    "item": "ring",
@@ -2001,7 +2034,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    337,
+    1043
+   ]
   },
   {
    "item": "smartwatch",
@@ -2019,7 +2056,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    337,
+    1043
+   ]
   },
   {
    "item": "bracelet",
@@ -2037,7 +2078,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    337,
+    1044
+   ]
   },
   {
    "item": "rosary",
@@ -2055,7 +2100,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    337,
+    1044
+   ]
   },
   {
    "item": "medalert",
@@ -2073,7 +2122,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    337,
+    1044
+   ]
   },
   {
    "item": "bangle",
@@ -2091,7 +2144,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    337,
+    1043
+   ]
   },
   {
    "item": "magbracelet",
@@ -2109,7 +2166,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    337,
+    1044
+   ]
   },
   {
    "item": "anklet",
@@ -2127,7 +2188,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    258,
+    1432
+   ]
   },
   {
    "item": "anklet_charm",
@@ -2145,7 +2210,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    258,
+    1432
+   ]
   },
   {
    "item": "anklet_double",
@@ -2163,7 +2232,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    258,
+    1432
+   ]
   },
   {
    "item": "ring",
@@ -2469,10 +2542,9 @@
     132
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "none"
-   },
-   "file_street": "acc/tattoo_snake_calf_r_back_street.png"
+   }
   },
   {
    "item": "tattoo_arm",
@@ -2508,7 +2580,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    76,
+    1044
+   ]
   },
   {
    "item": "smartwatch",
@@ -2526,7 +2602,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    76,
+    1044
+   ]
   },
   {
    "item": "bracelet",
@@ -2544,7 +2624,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    76,
+    1045
+   ]
   },
   {
    "item": "rosary",
@@ -2562,7 +2646,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    76,
+    1045
+   ]
   },
   {
    "item": "medalert",
@@ -2580,7 +2668,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    76,
+    1045
+   ]
   },
   {
    "item": "bangle",
@@ -2598,7 +2690,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    76,
+    1044
+   ]
   },
   {
    "item": "magbracelet",
@@ -2616,7 +2712,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    76,
+    1045
+   ]
   },
   {
    "item": "anklet",
@@ -2976,10 +3076,9 @@
     132
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "none"
-   },
-   "file_street": "acc/tattoo_snake_calf_l_back_street.png"
+   }
   },
   {
    "item": "tattoo_arm",

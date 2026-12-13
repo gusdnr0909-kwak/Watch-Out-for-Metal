@@ -158,7 +158,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@front",
-   "note": "paint 맞춤 +2,-10 (90%)",
+   "note": "paint 맞춤 +2,-10 (90%) 검사복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -416,44 +416,44 @@
   },
   {
    "key": "watch@wrist_r@back",
-   "note": "",
-   "off_body": 0.02,
+   "note": "몸 위로 -5,+2 (87%→97%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_r@back",
-   "note": "",
-   "off_body": 0.02,
+   "note": "몸 위로 -5,+2 (87%→97%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_r@back",
-   "note": "",
-   "off_body": 0.01,
+   "note": "몸 위로 -4,+2 (89%→97%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_r@back",
-   "note": "",
-   "off_body": 0.01,
+   "note": "몸 위로 -4,+2 (89%→97%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_r@back",
-   "note": "",
-   "off_body": 0.01,
+   "note": "몸 위로 -4,+2 (89%→97%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_r@back",
-   "note": "",
-   "off_body": 0.02,
+   "note": "몸 위로 -5,+2 (87%→97%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_r@back",
-   "note": "",
-   "off_body": 0.01,
+   "note": "몸 위로 -4,+2 (89%→97%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
@@ -494,25 +494,25 @@
   },
   {
    "key": "earring@ear_r@back",
-   "note": "",
+   "note": "일상복 그림에는 걸 귀가 없음 검사복 그림에는 걸 귀가 없음",
    "off_body": 0.81,
    "warn": true
   },
   {
    "key": "earring_drop@ear_r@back",
-   "note": "",
+   "note": "일상복 그림에는 걸 귀가 없음 검사복 그림에는 걸 귀가 없음",
    "off_body": 0.9,
    "warn": true
   },
   {
    "key": "earring_chandelier@ear_r@back",
-   "note": "",
+   "note": "일상복 그림에는 걸 귀가 없음 검사복 그림에는 걸 귀가 없음",
    "off_body": 0.92,
    "warn": true
   },
   {
    "key": "earring_heart@ear_r@back",
-   "note": "",
+   "note": "일상복 그림에는 걸 귀가 없음 검사복 그림에는 걸 귀가 없음",
    "off_body": 0.93,
    "warn": true
   },
@@ -578,7 +578,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 -6,-9 (90%)",
+   "note": "paint 맞춤 -6,-9 (90%) 검사복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -668,13 +668,13 @@
   },
   {
    "key": "earring_drop@ear_l@back",
-   "note": "",
+   "note": "일상복 그림에는 걸 귀가 없음 검사복 그림에는 걸 귀가 없음",
    "off_body": 0.89,
    "warn": true
   },
   {
    "key": "earring_chandelier@ear_l@back",
-   "note": "",
+   "note": "일상복 그림에는 걸 귀가 없음 검사복 그림에는 걸 귀가 없음",
    "off_body": 0.89,
    "warn": false
   },
@@ -791,6 +791,12 @@
  "stats": {
   "scaled": 1,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 7,
+  "head_hidden": 12,
+  "sliver_hidden": 2,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

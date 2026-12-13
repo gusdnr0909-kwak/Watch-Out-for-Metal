@@ -1439,10 +1439,9 @@
     11
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/magnail_hand_l_front_street.png"
+   }
   },
   {
    "item": "earring",

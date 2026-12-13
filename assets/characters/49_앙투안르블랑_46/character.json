@@ -703,7 +703,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    57,
+    801
+   ]
   },
   {
    "item": "smartwatch",
@@ -721,7 +725,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    57,
+    790
+   ]
   },
   {
    "item": "bracelet",
@@ -775,7 +783,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    57,
+    798
+   ]
   },
   {
    "item": "bangle",
@@ -793,7 +805,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    57,
+    806
+   ]
   },
   {
    "item": "magbracelet",
@@ -811,7 +827,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    57,
+    809
+   ]
   },
   {
    "item": "anklet",
@@ -1207,7 +1227,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    460,
+    801
+   ]
   },
   {
    "item": "smartwatch",
@@ -1243,7 +1267,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    460,
+    809
+   ]
   },
   {
    "item": "rosary",
@@ -1297,7 +1325,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    461,
+    806
+   ]
   },
   {
    "item": "magbracelet",
@@ -1315,7 +1347,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    460,
+    809
+   ]
   },
   {
    "item": "anklet",
@@ -2002,7 +2038,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    461,
+    805
+   ]
   },
   {
    "item": "smartwatch",
@@ -2020,7 +2060,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    461,
+    805
+   ]
   },
   {
    "item": "bracelet",
@@ -2038,7 +2082,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    461,
+    808
+   ]
   },
   {
    "item": "rosary",
@@ -2056,7 +2104,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    461,
+    808
+   ]
   },
   {
    "item": "medalert",
@@ -2074,7 +2126,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    461,
+    808
+   ]
   },
   {
    "item": "bangle",
@@ -2092,7 +2148,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    461,
+    805
+   ]
   },
   {
    "item": "magbracelet",
@@ -2110,7 +2170,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    461,
+    808
+   ]
   },
   {
    "item": "anklet",
@@ -2488,7 +2552,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    59,
+    805
+   ]
   },
   {
    "item": "smartwatch",
@@ -2506,7 +2574,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    59,
+    805
+   ]
   },
   {
    "item": "bracelet",
@@ -2524,7 +2596,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    59,
+    808
+   ]
   },
   {
    "item": "rosary",
@@ -2542,7 +2618,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    59,
+    808
+   ]
   },
   {
    "item": "medalert",
@@ -2560,7 +2640,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    59,
+    808
+   ]
   },
   {
    "item": "bangle",
@@ -2578,7 +2662,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    59,
+    805
+   ]
   },
   {
    "item": "magbracelet",
@@ -2596,7 +2684,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    59,
+    808
+   ]
   },
   {
    "item": "anklet",

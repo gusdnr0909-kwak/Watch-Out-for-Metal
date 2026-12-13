@@ -788,18 +788,17 @@
    "view": "front",
    "file": "acc/bangle_wrist_r_front.png",
    "pos": [
-    161,
-    768
+    171,
+    756
    ],
    "size": [
     55,
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/bangle_wrist_r_front_street.png"
+   }
   },
   {
    "item": "magbracelet",
@@ -1344,10 +1343,9 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/anklet_ankle_l_front_street.png"
+   }
   },
   {
    "item": "anklet_charm",
@@ -1363,10 +1361,9 @@
     33
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/anklet_charm_ankle_l_front_street.png"
+   }
   },
   {
    "item": "anklet_double",
@@ -1382,10 +1379,9 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/anklet_double_ankle_l_front_street.png"
+   }
   },
   {
    "item": "ring",
@@ -2134,7 +2130,7 @@
    "view": "back",
    "file": "acc/anklet_ankle_r_back.png",
    "pos": [
-    446,
+    442,
     1394
    ],
    "size": [
@@ -2152,7 +2148,7 @@
    "view": "back",
    "file": "acc/anklet_charm_ankle_r_back.png",
    "pos": [
-    446,
+    442,
     1394
    ],
    "size": [

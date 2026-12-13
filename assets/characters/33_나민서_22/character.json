@@ -920,9 +920,13 @@
     11
    ],
    "shows": {
-    "street": "none",
+    "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    72,
+    921
+   ]
   },
   {
    "item": "earring",
@@ -1192,10 +1196,9 @@
     110
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/tattoo_arm_forearm_r_front_street.png"
+   }
   },
   {
    "item": "watch",

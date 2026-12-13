@@ -1894,7 +1894,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    581,
+    891
+   ]
   },
   {
    "item": "smartwatch",
@@ -1912,7 +1916,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    581,
+    891
+   ]
   },
   {
    "item": "bracelet",
@@ -1930,7 +1938,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    581,
+    894
+   ]
   },
   {
    "item": "rosary",
@@ -1948,7 +1960,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    581,
+    894
+   ]
   },
   {
    "item": "medalert",
@@ -1966,7 +1982,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    581,
+    894
+   ]
   },
   {
    "item": "bangle",
@@ -1984,7 +2004,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    581,
+    891
+   ]
   },
   {
    "item": "magbracelet",
@@ -2002,7 +2026,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    581,
+    894
+   ]
   },
   {
    "item": "anklet",
@@ -2074,7 +2102,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    580,
+    959
+   ]
   },
   {
    "item": "couplering",
@@ -2092,7 +2124,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    580,
+    965
+   ]
   },
   {
    "item": "magnail",
@@ -2344,7 +2380,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    892
+   ]
   },
   {
    "item": "smartwatch",
@@ -2362,7 +2402,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    892
+   ]
   },
   {
    "item": "bracelet",
@@ -2380,7 +2424,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    895
+   ]
   },
   {
    "item": "rosary",
@@ -2398,7 +2446,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    895
+   ]
   },
   {
    "item": "medalert",
@@ -2416,7 +2468,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    895
+   ]
   },
   {
    "item": "bangle",
@@ -2434,7 +2490,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    892
+   ]
   },
   {
    "item": "magbracelet",
@@ -2452,7 +2512,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    58,
+    895
+   ]
   },
   {
    "item": "anklet",
@@ -2524,7 +2588,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    85,
+    956
+   ]
   },
   {
    "item": "couplering",
@@ -2542,7 +2610,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    85,
+    962
+   ]
   },
   {
    "item": "magnail",

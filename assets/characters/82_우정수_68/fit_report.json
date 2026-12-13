@@ -32,7 +32,7 @@
   },
   {
    "key": "bangle@wrist_r@front",
-   "note": "",
+   "note": "일상복 자리 따로 +6,+0",
    "off_body": 0.0,
    "warn": false
   },
@@ -44,19 +44,19 @@
   },
   {
    "key": "anklet@ankle_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +0,+25",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +0,+25",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +0,+25",
    "off_body": 0.0,
    "warn": false
   },
@@ -200,7 +200,7 @@
   },
   {
    "key": "bangle@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 +2,+2 크기 85%",
    "off_body": 0.0,
    "warn": false
   },
@@ -212,19 +212,19 @@
   },
   {
    "key": "anklet@ankle_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 +0,-25",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 +0,-25",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 +0,+25",
    "off_body": 0.0,
    "warn": false
   },
@@ -434,61 +434,61 @@
   },
   {
    "key": "watch@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -22,-17",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -22,-17",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -22,-19",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -22,-19",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -22,-19",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -22,-17",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -22,-19",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet@ankle_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 +6,+0",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 +6,+0",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 +6,+0",
    "off_body": 0.0,
    "warn": false
   },
@@ -590,7 +590,7 @@
   },
   {
    "key": "tattoo_snake@calf_r@back",
-   "note": "paint 맞춤 +0,+0 (99%)",
+   "note": "paint 맞춤 +0,+0 (99%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -602,43 +602,43 @@
   },
   {
    "key": "watch@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +23,-16",
    "off_body": 0.02,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +23,-16",
    "off_body": 0.02,
    "warn": false
   },
   {
    "key": "bracelet@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +23,-18",
    "off_body": 0.01,
    "warn": false
   },
   {
    "key": "rosary@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +23,-18",
    "off_body": 0.01,
    "warn": false
   },
   {
    "key": "medalert@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +23,-18",
    "off_body": 0.01,
    "warn": false
   },
   {
    "key": "bangle@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +23,-16",
    "off_body": 0.02,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +23,-18",
    "off_body": 0.01,
    "warn": false
   },
@@ -758,7 +758,7 @@
   },
   {
    "key": "tattoo_snake@calf_l@back",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +0,+0 (100%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -821,6 +821,12 @@
  "stats": {
   "scaled": 4,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 25,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 2,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

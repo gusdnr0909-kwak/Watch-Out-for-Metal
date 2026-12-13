@@ -2215,9 +2215,8 @@
    ],
    "shows": {
     "street": "full",
-    "gown": "part"
-   },
-   "file_gown": "acc/magnail_hand_r_back_gown.png"
+    "gown": "none"
+   }
   },
   {
    "item": "earring",
@@ -2486,10 +2485,9 @@
     110
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/tattoo_arm_forearm_r_back_street.png"
+   }
   },
   {
    "item": "watch",
@@ -2722,9 +2720,8 @@
    ],
    "shows": {
     "street": "full",
-    "gown": "part"
-   },
-   "file_gown": "acc/magnail_hand_l_back_gown.png"
+    "gown": "none"
+   }
   },
   {
    "item": "earring",

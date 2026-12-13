@@ -224,7 +224,7 @@
   },
   {
    "key": "anklet_double@ankle_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -511,48 +511,6 @@
    "warn": false
   },
   {
-   "key": "earring@ear_r@back",
-   "note": "",
-   "off_body": 0.0,
-   "warn": false
-  },
-  {
-   "key": "earring_drop@ear_r@back",
-   "note": "",
-   "off_body": 0.0,
-   "warn": false
-  },
-  {
-   "key": "earring_chandelier@ear_r@back",
-   "note": "",
-   "off_body": 0.11,
-   "warn": false
-  },
-  {
-   "key": "earring_heart@ear_r@back",
-   "note": "",
-   "off_body": 0.11,
-   "warn": false
-  },
-  {
-   "key": "earcuff@ear_r@back",
-   "note": "",
-   "off_body": 0.0,
-   "warn": false
-  },
-  {
-   "key": "cartilage@ear_r@back",
-   "note": "",
-   "off_body": 0.0,
-   "warn": false
-  },
-  {
-   "key": "hearingaid@ear_back_r@back",
-   "note": "",
-   "off_body": 0.0,
-   "warn": false
-  },
-  {
    "key": "bobbypin@hair_side_r@back",
    "note": "hair 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
@@ -673,48 +631,6 @@
    "warn": false
   },
   {
-   "key": "earring@ear_l@back",
-   "note": "",
-   "off_body": 0.0,
-   "warn": false
-  },
-  {
-   "key": "earring_drop@ear_l@back",
-   "note": "",
-   "off_body": 0.0,
-   "warn": false
-  },
-  {
-   "key": "earring_chandelier@ear_l@back",
-   "note": "",
-   "off_body": 0.11,
-   "warn": false
-  },
-  {
-   "key": "earring_heart@ear_l@back",
-   "note": "",
-   "off_body": 0.12,
-   "warn": false
-  },
-  {
-   "key": "earcuff@ear_l@back",
-   "note": "",
-   "off_body": 0.0,
-   "warn": false
-  },
-  {
-   "key": "cartilage@ear_l@back",
-   "note": "",
-   "off_body": 0.0,
-   "warn": false
-  },
-  {
-   "key": "hearingaid@ear_back_l@back",
-   "note": "",
-   "off_body": 0.0,
-   "warn": false
-  },
-  {
    "key": "bobbypin@hair_side_l@back",
    "note": "hair 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
@@ -807,8 +723,64 @@
  ],
  "skipped": [
   {
+   "key": "earring@ear_r@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "earring_drop@ear_r@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "earring_chandelier@ear_r@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "earring_heart@ear_r@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "earcuff@ear_r@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "cartilage@ear_r@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "hearingaid@ear_back_r@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
    "key": "motion@ear_back_r@back",
    "note": "skin 맞춤 +0,+0 (0%, 크기 72% 까지 줄여 봄) → 자리 없음"
+  },
+  {
+   "key": "earring@ear_l@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "earring_drop@ear_l@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "earring_chandelier@ear_l@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "earring_heart@ear_l@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "earcuff@ear_l@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "cartilage@ear_l@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
+   "key": "hearingaid@ear_back_l@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
   },
   {
    "key": "motion@ear_back_l@back",
@@ -818,6 +790,12 @@
  "stats": {
   "scaled": 0,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 1,
+  "ear_covered": 14,
+  "head_moved": 0
  }
 }
