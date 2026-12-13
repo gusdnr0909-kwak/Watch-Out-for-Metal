@@ -56,6 +56,7 @@ func _screen() -> Control:
 ## 검은 화면에 오프닝 마지막 문장 → 밝은 화면에서 도트가 모여 로고 → 느낌표 → 빛줄기 → 로고가 올라가고 메뉴가 아래에서 올라옴.
 ## 클릭·아무 키로 바로 건너뜀. 게임 도중 타이틀로 돌아올 때는 인트로 없이 바로 메뉴.
 func _title(intro := false) -> void:
+	Game.end_nosave()      # 저장하지 않는 출근 모드에서 돌아왔으면 그 판의 도감·엔딩 기록을 버림
 	var c := _screen()
 	if not intro:
 		Sfx.music("title")
@@ -87,12 +88,23 @@ func _title(intro := false) -> void:
 	b1.custom_minimum_size = Vector2(340, 54)
 	b1.pressed.connect(func(): _go(_start_career))      # 모드로 들어갈 때는 도트 톱니 전환
 	# 저장이 있을 때만: 이어하기 바로 아래 작은 버튼 (2026-12-10 사용자: 오른쪽 아래에선 면책 글과 겹침)
+	# 운영자 모드에서는 그 옆에 "저장 없이 출근" (2026-12-13 사용자: 저장 데이터를 건드리지 않는 출근 모드)
+	var sub_row := UI.hbox(v, 8)
+	var sub_n := (1 if Game.has_career() else 0) + (1 if DB.OPERATOR_MODE else 0)
+	var sub_w := 340.0 if sub_n <= 1 else 166.0
 	if Game.has_career():
-		var nb := UI.button(v, "출근 모드 처음부터", "plain", 13)
-		nb.custom_minimum_size = Vector2(340, 28)
+		var nb := UI.button(sub_row, "출근 모드 처음부터", "plain", 13)
+		nb.custom_minimum_size = Vector2(sub_w, 28)
 		nb.pressed.connect(func(): _confirm("저장된 출근 기록을 지우고 1일차부터 시작할까요?", func():
 			Game.delete_career()
 			_go(_start_career)))
+	if DB.OPERATOR_MODE:
+		var pb := UI.button(sub_row, "저장 없이 출근", "plain", 13)
+		pb.custom_minimum_size = Vector2(sub_w, 28)
+		pb.tooltip_text = "운영자용: 1일차부터, 아무것도 저장하지 않음. 지금 저장은 그대로"
+		pb.pressed.connect(func(): _go(_start_career_nosave))
+	if sub_n == 0:
+		sub_row.queue_free()
 	var b2 := UI.button(v, "방사선사 모드", "plain", 22)
 	b2.custom_minimum_size = Vector2(340, 54)
 	b2.pressed.connect(func(): _go(_start_radio))
@@ -287,6 +299,12 @@ func _start_career() -> void:
 			_begin_day())
 
 
+## 저장하지 않는 출근 모드 (운영자용): 1일차부터, 저장 파일·도감·엔딩 기록은 그대로 둠. 오프닝은 건너뜀
+func _start_career_nosave() -> void:
+	Game.new_career_nosave()
+	_begin_day()
+
+
 func _resume() -> void:
 	var s: Dictionary = Game.s
 	if s.get("day_done", false):
@@ -464,7 +482,7 @@ func _payslip(quiet := false) -> void:
 	var box := UI.panel(c, Rect2(300, 30, 680, 660), Color.WHITE)
 	var t := UI.label(box, "급여명세서" if Game.mode == "career" else "일일 결산", 30, UI.INK, UI.bold())
 	t.position = Vector2(40, 26)
-	var d := UI.label(box, ("%d일차 (%s)   ·   출근 모드" % [int(s["day"]), DB.weekday(int(s["day"]))]) if Game.mode == "career" else ("%d일차   ·   방사선사 모드" % int(s["day"])), 16, UI.MUTED, UI.small())
+	var d := UI.label(box, ("%d일차 (%s)   ·   출근 모드%s" % [int(s["day"]), DB.weekday(int(s["day"])), " (저장 안 함)" if Game.nosave else ""]) if Game.mode == "career" else ("%d일차   ·   방사선사 모드" % int(s["day"])), 16, UI.MUTED, UI.small())
 	d.position = Vector2(42, 72)
 	var rent := int(s.get("day_rent", 0))
 	var fee := int(s.get("day_fee", 0))
@@ -1652,6 +1670,64 @@ func _selftest() -> void:
 
 
 ## 트레일러 연출 점검 (2026-12-13): 타이틀 로고 조각, 화면 전환, 귀여운 버릇 표, 새 소리
+## 저장하지 않는 출근 모드 (2026-12-13 사용자): 출근 저장 파일·도감·엔딩 기록은 그대로, 설정만 저장됨
+func _selftest_nosave() -> bool:
+	var ok := true
+	var keep_mode := Game.mode
+	var keep_s := Game.s
+	var keep_pf: Dictionary = Game.profile.duplicate(true)
+	var had_career := FileAccess.file_exists(Game.CAREER_PATH)
+	var career_txt := FileAccess.get_file_as_string(Game.CAREER_PATH) if had_career else ""
+	var had_pf := FileAccess.file_exists(Game.PROFILE_PATH)
+	var pf_txt := FileAccess.get_file_as_string(Game.PROFILE_PATH) if had_pf else ""
+	# 진짜 저장이 하나 있는 상태에서 시작
+	Game.new_career()
+	Game.s["day"] = 9
+	Game.s["total"] = 123456
+	Game.save_career()
+	var real_txt := FileAccess.get_file_as_string(Game.CAREER_PATH)
+	Game.profile["seen"] = ["mom"]
+	Game.profile["dex_chars"] = {}
+	Game.profile["dex_items"] = {}
+	Game.profile["volume"] = 0.8
+	Game.save_profile()
+	# 저장 없이 한 판: 환자를 받고, 도감·엔딩이 생기고, 엔딩이 저장을 지우려 해도
+	Game.new_career_nosave()
+	Game.start_day()
+	var p := Game.next_patient()
+	Game.finish_patient("ok", p)
+	Game.dex_item("ring")
+	Game.mark_seen("fired")
+	Game.delete_career()
+	Game.profile["volume"] = 0.33      # 설정은 평소처럼 저장돼야 함
+	Game.save_profile()
+	var disk = Game._read_json(Game.PROFILE_PATH)
+	var in_game: bool = Game.nosave and int(Game.s["day"]) == 1 and Game.has_seen("fired") and not (Game.profile["dex_chars"] as Dictionary).is_empty()
+	var files_ok: bool = FileAccess.get_file_as_string(Game.CAREER_PATH) == real_txt and disk is Dictionary \
+		and disk["seen"] == ["mom"] and (disk["dex_chars"] as Dictionary).is_empty() and (disk["dex_items"] as Dictionary).is_empty() and is_equal_approx(float(disk["volume"]), 0.33)
+	Game.end_nosave()
+	var back_ok: bool = not Game.nosave and Game.profile["seen"] == ["mom"] and (Game.profile["dex_chars"] as Dictionary).is_empty() \
+		and is_equal_approx(float(Game.profile["volume"]), 0.33)
+	# 이어하기는 진짜 저장 그대로
+	Game.load_career()
+	var resume_ok: bool = int(Game.s["day"]) == 9 and int(Game.s["total"]) == 123456
+	if not (in_game and files_ok and back_ok and resume_ok):
+		print("저장 없는 출근 모드 오류 ", in_game, " ", files_ok, " ", back_ok, " ", resume_ok)
+		ok = false
+	# 점검 전 상태로
+	Game.mode = keep_mode
+	Game.s = keep_s
+	Game.profile = keep_pf
+	for row in [[Game.CAREER_PATH, had_career, career_txt], [Game.PROFILE_PATH, had_pf, pf_txt]]:
+		if row[1]:
+			var f := FileAccess.open(str(row[0]), FileAccess.WRITE)
+			f.store_string(str(row[2]))
+			f.close()
+		elif FileAccess.file_exists(str(row[0])):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(str(row[0])))
+	return ok
+
+
 func _selftest_trailer() -> bool:
 	var ok := true
 	# 로고: 조각으로 나뉘고, 느낌표 칸이 따로 잡혀야 함
@@ -1721,6 +1797,7 @@ func _selftest_trailer() -> bool:
 		print("매뉴얼 순서 오류 ", heads)
 		ok = false
 	man.free()
+	ok = _selftest_nosave() and ok
 	print("trailer fx ", ok)
 	return ok
 
@@ -1761,11 +1838,12 @@ func _selftest_juice() -> bool:
 	Game.mode = "radio"            # 저장 파일을 건드리지 않게 만든 뒤 출근 모드 값으로
 	Game.s = Game._blank()
 	var ends := []
-	for row in [[7000000, 0], [7000000, 1], [6999999, 15], [5000000, 16], [3000000, 15], [2999999, 0]]:
+	# 2026-12-13 밤 사용자: 내 집 마련은 패널티 0회 + 500만 원, 나머지는 그대로
+	for row in [[7000000, 0], [5000000, 0], [4999999, 0], [7000000, 1], [6999999, 15], [5000000, 16], [3000000, 15], [2999999, 0]]:
 		Game.s["total"] = row[0]
 		Game.s["penalties"] = row[1]
 		ends.append(Game._salary_ending())
-	if ends != ["home", "luxury", "promo", "mom", "decent", "fired"]:
+	if ends != ["home", "home", "decent", "luxury", "promo", "mom", "decent", "fired"]:
 		print("엔딩 기준 ", ends)
 		ok = false
 	var grace := []
@@ -2027,6 +2105,10 @@ func _shots() -> void:
 		return
 	if OS.get_environment("SHOT_ONLY") == "intro":
 		await _shots_intro()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "nosave":
+		await _shots_nosave()
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "fit":
@@ -3014,6 +3096,29 @@ func _shots_junk() -> void:
 
 
 ## 타이틀 인트로 · 화면 전환 · 귀여운 버릇 (2026-12-13 사용자: 트레일러 연출을 게임에)
+## 저장 없이 출근 (운영자용): 타이틀 버튼 → 1일차 브리핑 → 근무 화면 표시 → 급여명세서 표시. 저장 파일은 그대로여야 함
+func _shots_nosave() -> void:
+	var before := FileAccess.get_file_as_string(Game.CAREER_PATH) if Game.has_career() else "(없음)"
+	_title()
+	await _wait(0.4)
+	await _snap("45a_title_nosave_button")
+	_start_career_nosave()
+	await _wait(0.4)
+	await _snap("45b_nosave_briefing")
+	_work(true)
+	await _wait(2.6)
+	await _snap("45c_nosave_hud")
+	Game.end_day()
+	_payslip(true)
+	await _wait(0.4)
+	await _snap("45d_nosave_payslip")
+	var mid: bool = Game.nosave
+	_title()
+	await _wait(0.3)
+	var after := FileAccess.get_file_as_string(Game.CAREER_PATH) if Game.has_career() else "(없음)"
+	print("INPUT nosave career: ", mid and not Game.nosave and before == after)
+
+
 func _shots_intro() -> void:
 	_title(true)
 	var intro_on: bool = cur.has_meta("skip_intro")

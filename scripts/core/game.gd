@@ -11,6 +11,11 @@ var s := {}                   # 현재 판 상태
 var profile := {}
 var weird_quit_detected := false
 var forced_quit_note := ""
+## 저장하지 않는 출근 모드 (2026-12-13 사용자, 운영자 모드): 출근 저장 파일과 진행 기록(도감·엔딩·안경)을 건드리지 않음.
+## 이 판 동안 생긴 진행 기록은 메모리에만 있다가 타이틀로 돌아가면 버림. 설정(소리·글씨 등)을 바꾼 것은 평소처럼 저장.
+var nosave := false
+var _keep_profile := {}
+const PROGRESS_KEYS := ["seen", "glasses", "opening_seen", "radio_guide_seen", "dex_chars", "dex_items"]
 
 
 func _ready() -> void:
@@ -39,7 +44,38 @@ func shake_on() -> bool:
 
 
 func save_profile() -> void:
-	_write_json(PROFILE_PATH, profile)
+	_write_json(PROFILE_PATH, _stored_profile() if nosave else profile)
+
+
+## 저장하지 않는 판에서 파일에 쓸 프로필: 설정은 지금 값, 진행 기록은 이 판을 시작하기 전 값
+func _stored_profile() -> Dictionary:
+	var out: Dictionary = profile.duplicate(true)
+	for k in PROGRESS_KEYS:
+		if _keep_profile.has(k):
+			out[k] = _keep_profile[k]
+		else:
+			out.erase(k)
+	return out
+
+
+## 저장하지 않는 출근 모드로 1일차부터. 출근 저장 파일은 읽지도 쓰지도 않음
+func new_career_nosave() -> void:
+	end_nosave()
+	_keep_profile = profile.duplicate(true)
+	nosave = true
+	mode = "career"
+	s = _blank()
+	s["day"] = 1
+	_pick_weird_plan()
+
+
+## 저장하지 않는 판을 끝냄 (타이틀로 돌아올 때): 이 판에서 생긴 도감·엔딩 기록을 버림
+func end_nosave() -> void:
+	if not nosave:
+		return
+	profile = _stored_profile()
+	nosave = false
+	_keep_profile = {}
 
 
 func has_seen(ending_id: String) -> bool:
@@ -77,6 +113,8 @@ func has_career() -> bool:
 
 
 func delete_career() -> void:
+	if nosave:
+		return      # 저장하지 않는 판의 엔딩이 진짜 저장을 지우면 안 됨
 	if has_career():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(CAREER_PATH))
 
@@ -84,6 +122,7 @@ func delete_career() -> void:
 # ------------------------------------------------------------------ 판 시작
 
 func new_career() -> void:
+	end_nosave()
 	mode = "career"
 	s = _blank()
 	s["day"] = 1
@@ -92,6 +131,7 @@ func new_career() -> void:
 
 
 func new_radio() -> void:
+	end_nosave()
 	mode = "radio"
 	s = _blank()
 	s["day"] = 1
@@ -124,6 +164,7 @@ func _pick_weird_plan() -> void:
 ## 저장을 불러와 이어하기. 강제 종료 처리까지 여기서 합니다.
 ## 돌려주는 값: "" 정상, "dumbworld" 멍청이 월드 엔딩
 func load_career() -> String:
+	end_nosave()
 	mode = "career"
 	var d = _read_json(CAREER_PATH)
 	if not (d is Dictionary):
@@ -149,7 +190,7 @@ func load_career() -> String:
 
 
 func save_career() -> void:
-	if mode != "career":
+	if mode != "career" or nosave:
 		return
 	_write_json(CAREER_PATH, s)
 
@@ -577,7 +618,7 @@ func _salary_ending() -> String:
 	var pen: int = s["penalties"]
 	if t >= DB.END_HOME and pen == 0:
 		return "home"
-	if t >= DB.END_HOME:
+	if t >= DB.END_LUXURY:
 		return "luxury"
 	if t >= DB.END_PROMO and pen <= DB.END_PEN_CAP:
 		return "promo"

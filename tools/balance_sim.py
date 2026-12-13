@@ -42,7 +42,8 @@ class Rules:
         self.stage_days = meta["stage_days"]
         self.round = meta["round"]
         self.rent3 = list(meta["rent"])
-        self.H, self.PR, self.D = meta["end"]
+        self.H, self.PR, self.D = meta["end"]       # 럭셔리 / 승진 / 번듯한 직장인 금액
+        self.HC = meta.get("end_home", self.H)      # 내 집 마련 금액 (패널티 0회일 때)
         self.B = meta["bribe"]
         # 콤보: [보너스가 나오는 연속 수들, 이 수부터는 매번, 한 번의 금액 비율]. 예전 표본(5명마다)은 [5, 비율]
         if len(meta["combo"]) == 2:
@@ -171,7 +172,7 @@ def career(t, rng, R, data):
             return dict(end="early", tot=tot, day=d, pen=pen, bribes=bribes, n=n_all)
     if tot < 0:
         e = "volunteer"
-    elif tot >= R.H and pen == 0:
+    elif tot >= R.HC and pen == 0:
         e = "home"
     elif tot >= R.H:
         e = "luxury"
