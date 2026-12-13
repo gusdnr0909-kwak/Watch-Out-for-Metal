@@ -33,6 +33,11 @@ AI 부정 시험으로 무자격자가 자격자로 둔갑한 디스토피아 �
 
 ## 실행 방법
 
+**Windows에서 바로 하기**
+
+[WatchOutForMetal-windows.zip](https://github.com/gusdnr0909-kwak/Watch-Out-for-Metal/releases/latest/download/WatchOutForMetal-windows.zip) 을 받아 압축을 풀고 `WatchOutForMetal.exe` 를 실행합니다.
+이 주소는 항상 최신 빌드를 가리킵니다. `main` 에 변경이 합쳐질 때마다 GitHub Actions(`.github/workflows/release.yml`)가 자체 점검을 돌리고 새로 빌드해 [릴리스](https://github.com/gusdnr0909-kwak/Watch-Out-for-Metal/releases)에 올립니다.
+
 **Godot로 열기**
 
 1. [Godot 4.3](https://godotengine.org/download/archive/4.3-stable/) 표준판을 설치합니다.
