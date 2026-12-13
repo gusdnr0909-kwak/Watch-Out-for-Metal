@@ -144,6 +144,11 @@ def scan(folders):
             # "날개" 하위 폴더 = 몸과 따로 그린 날개 두 프레임 (102번 요정). 번호는 파일 이름 맨 앞에서 읽음
             if os.path.isdir(sub) and "날개" in nfc(d):
                 kind = "wings"
+            # "외계인" 하위 폴더 = 거죽 속 본모습 6장, "거죽" 하위 폴더 = 벗겨진 거죽 2장 (112번)
+            if os.path.isdir(sub) and "외계인" in nfc(d):
+                kind = "alien"
+            elif os.path.isdir(sub) and "거죽" in nfc(d):
+                kind = "skin"
             if not (os.path.isdir(sub) and kind):
                 continue
             pngs = [nfc(f) for f in os.listdir(sub) if f.lower().endswith(".png")]
@@ -284,6 +289,11 @@ def main():
             if e.get("wings"):
                 cmd += ["--wings", e["wings"]]
                 res["notes"].append("날개 두 프레임도 함께 (게임에서 번갈아 그려 날갯짓)")
+            if e.get("alien"):
+                cmd += ["--alien", e["alien"]]
+                res["notes"].append("거죽 속 본모습 세트도 함께 (지퍼를 내리면 바뀜)")
+            if e.get("skin"):
+                cmd += ["--skin", e["skin"]]
             if e.get("collar_free"):
                 cmd += ["--collar-free", e["collar_free"]]
                 res["notes"].append("목걸이 없는 그림 세트도 함께 (목걸이를 빼면 바뀜)")

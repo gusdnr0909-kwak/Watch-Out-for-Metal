@@ -90,7 +90,7 @@ func _title(intro := false) -> void:
 	# 저장이 있을 때만: 이어하기 바로 아래 작은 버튼 (2026-12-10 사용자: 오른쪽 아래에선 면책 글과 겹침)
 	# 운영자 모드에서는 그 옆에 "저장 없이 출근" (2026-12-13 사용자: 저장 데이터를 건드리지 않는 출근 모드)
 	var sub_row := UI.hbox(v, 8)
-	var sub_n := (1 if Game.has_career() else 0) + (1 if DB.OPERATOR_MODE else 0)
+	var sub_n := (1 if Game.has_career() else 0) + (1 if Game.operator else 0)
 	var sub_w := 340.0 if sub_n <= 1 else 166.0
 	if Game.has_career():
 		var nb := UI.button(sub_row, "출근 모드 처음부터", "plain", 13)
@@ -98,7 +98,7 @@ func _title(intro := false) -> void:
 		nb.pressed.connect(func(): _confirm("저장된 출근 기록을 지우고 1일차부터 시작할까요?", func():
 			Game.delete_career()
 			_go(_start_career)))
-	if DB.OPERATOR_MODE:
+	if Game.operator:
 		var pb := UI.button(sub_row, "저장 없이 출근", "plain", 13)
 		pb.custom_minimum_size = Vector2(sub_w, 28)
 		pb.tooltip_text = "운영자용: 1일차부터, 아무것도 저장하지 않음. 지금 저장은 그대로"
@@ -108,6 +108,18 @@ func _title(intro := false) -> void:
 	var b2 := UI.button(v, "방사선사 모드", "plain", 22)
 	b2.custom_minimum_size = Vector2(340, 54)
 	b2.pressed.connect(func(): _go(_start_radio))
+	if Game.operator:
+		# 운영자 모드 (2026-12-13 사용자): 방사선사 모드 아래 체크 상자. 켜면 특수 캐릭터(101번~)만 나옴
+		var ck := UI.checkbox(null, "특수 캐릭터만 등장", 15)
+		ck.button_pressed = Game.special_only
+		ck.tooltip_text = "운영자용: 방사선사 모드에 특수 캐릭터만 나옵니다. 게임을 끄면 꺼집니다"
+		ck.toggled.connect(func(on: bool):
+			Game.special_only = on
+			Sfx.play("tick", 1.2))
+		var ckc := CenterContainer.new()
+		ckc.add_child(ck)
+		v.add_child(ckc)
+		c.set_meta("special_only_box", ck)
 	var b3 := UI.button(v, "랭킹", "plain", 20)
 	b3.custom_minimum_size = Vector2(340, 46)
 	b3.pressed.connect(_ranking)
@@ -252,10 +264,14 @@ func _open_settings(c: Control) -> void:
 	c.add_child(sp)
 	sp.open()
 	var cb0 := UI.cb
+	var op0 := Game.operator
+	var redraw := [false]
+	sp.records_reset.connect(func(): redraw[0] = true)
 	sp.closed.connect(func():
 		sp.queue_free()
-		if UI.cb != cb0:
-			_title())          # 색약 모드를 바꿨으면 타이틀을 새 색으로 다시 그림
+		# 색약 모드를 바꿨거나, 운영자 모드가 켜졌거나, 기록을 지웠으면 타이틀을 다시 그림
+		if UI.cb != cb0 or Game.operator != op0 or redraw[0]:
+			_title())
 
 
 func _confirm(text: String, yes: Callable) -> void:
@@ -1031,12 +1047,20 @@ func _selftest() -> void:
 					ok = false
 			# 일상복 그대로 촬영하면 무조건 전체 파괴
 			var j := PatientGen.judge_scan(p)
-			if j["ok"] or j["hits"][0]["destroy"] != ("robot" if p.get("robot", false) else "whole"):
+			var want_kind := "robot" if p.get("robot", false) else ("alien" if p.get("zipper", false) else "whole")
+			if j["ok"] or j["hits"][0]["destroy"] != want_kind:
 				print("일상복 촬영 판정 오류 ", p["name"])
 				ok = false
 			p["changed"] = true
 			for it in p["items"]:
 				it["removed"] = true
+			if p.get("zipper", false):
+				# 112번: 거죽을 쓴 채로는 무엇을 해도 터짐 → 지퍼를 내려 벗긴 것으로 치고 나머지 판정을 봄
+				if PatientGen.judge_scan(p)["ok"]:
+					print("거죽을 쓴 채 촬영했는데 터지지 않음 ", p["name"])
+					ok = false
+				p["peeled"] = true
+				p["alien"] = true
 			if PatientGen.judge_scan(p)["ok"] == p["refer"]:
 				print("환복·제거 뒤 촬영 판정이 이관 정답과 어긋남 ", p["name"])
 				ok = false
@@ -1662,6 +1686,9 @@ func _selftest() -> void:
 	ok = _selftest_polish() and ok
 	ok = _selftest_juice() and ok
 	ok = _selftest_trailer() and ok
+	var s4 := _selftest_special4()
+	print("111 투명인간 · 112 외계인 · 운영자 모드 · 기록 초기화 ", s4)
+	ok = s4 and ok
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
@@ -1671,6 +1698,161 @@ func _selftest() -> void:
 
 ## 트레일러 연출 점검 (2026-12-13): 타이틀 로고 조각, 화면 전환, 귀여운 버릇 표, 새 소리
 ## 저장하지 않는 출근 모드 (2026-12-13 사용자): 출근 저장 파일·도감·엔딩 기록은 그대로, 설정만 저장됨
+## 111번 투명인간, 112번 사람 거죽을 쓴 외계인, 운영자 모드(설정 창 버튼 다섯 번), 기록 초기화 (2026-12-13 사용자)
+func _selftest_special4() -> bool:
+	var ok := true
+	var keep_pf: Dictionary = Game.profile.duplicate(true)
+	var keep_mode := Game.mode
+	var keep_s: Dictionary = Game.s.duplicate(true)
+	# 111: 몸은 안 보이는데(얼굴 자리가 투명) 물건은 얼굴·귀·손목 자리에 구워져 있어야 함
+	var t111 := CharLib.tag_of("111")
+	var c111 := CharLib.get_set(t111)
+	if c111.is_empty() or not c111.get("invisible", false) or (c111.get("accessories", []) as Array).size() < 80:
+		print("111번 세트 오류")
+		ok = false
+	else:
+		var eye := CharLib.landmark(c111, "front", "eyes")
+		for o in ["body", "gown", "street"]:
+			if CharLib.outfit_image(c111, o, "front").get_pixelv(Vector2i(eye)).a > 0.1:
+				print("111번: 얼굴 자리가 투명하지 않음 ", o)
+				ok = false
+		for pr in [["glasses", "face"], ["earring", "ear_r"], ["watch", "wrist_r"], ["necklace", "neck"], ["ring", "hand_r"], ["anklet", "ankle_r"]]:
+			if not CharLib.has_acc(c111, pr[0], pr[1]):
+				print("111번: 허공에 뜰 물건이 없음 ", pr)
+				ok = false
+		var n_it := 0
+		for i in 60:
+			var ip := PatientGen.make(71100 + i, 31, 8, false, t111)
+			n_it += (ip["items"] as Array).size()
+			if not ip.get("invisible", false):
+				ok = false
+		if n_it < 60:
+			print("111번: 물건이 너무 적게 나옴 ", n_it)
+			ok = false
+	# 112: 지퍼 자리·외계인 세트·거죽 그림, 등장 규칙
+	var t112 := CharLib.tag_of("112")
+	var c112 := CharLib.get_set(t112)
+	var al := CharLib.get_set(str(c112.get("alien", "")))
+	if c112.is_empty() or al.is_empty() or not c112.has("zipper") or not (c112.get("skin", {}) as Dictionary).has("back") \
+			or not (al.get("accessories", []) as Array).is_empty():
+		print("112번 세트 오류")
+		ok = false
+	else:
+		Game.profile.erase("alien_seen")
+		var n_alien := 0
+		for i in 200:
+			var zp := PatientGen.make(71200 + i, 31, 8, false, t112)
+			if zp.get("alien", false) or not zp.get("zipper", false):
+				n_alien += 1
+			# 사람 모습은 환복하고 물건을 다 떼도 터짐. 거죽을 벗기면 차트 사유만 남음
+			zp["changed"] = true
+			for it in zp["items"]:
+				it["removed"] = true
+			var zj := PatientGen.judge_scan(zp)
+			if zj["ok"] or str(zj["hits"][0]["destroy"]) != "alien":
+				ok = false
+			zp["peeled"] = true
+			zp["alien"] = true
+			if PatientGen.judge_scan(zp)["ok"] == zp["refer"] or CharLib.set_for(zp) != al:
+				ok = false
+		if n_alien != 0:
+			print("112번: 거죽을 벗긴 적이 없는데 외계인으로 옴 ", n_alien)
+			ok = false
+		Game.profile["alien_seen"] = true
+		n_alien = 0
+		for i in 400:
+			var ap := PatientGen.make(71200 + i, 31, 8, false, t112)
+			if ap.get("alien", false):
+				n_alien += 1
+				if str(ap["name"]) != DB.ALIEN_NAME or not (ap["items"] as Array).is_empty() or ap.get("zipper", false) \
+						or PatientGen.judge_scan(ap)["ok"] == ap["refer"] and ap.get("changed", false):
+					print("112번: 외계인 모습 환자 오류")
+					ok = false
+		if n_alien < 160 or n_alien > 240:
+			print("112번: 외계인 모습 비율이 절반이 아님 ", n_alien, "/400")
+			ok = false
+	Game.profile = keep_pf.duplicate(true)
+	# 운영자 모드: 켤 때는 꺼져 있고, 설정 창의 "소리 · 화면" 버튼을 다섯 번 눌러야 켜짐
+	var op_ok: bool = not Game.operator and not Game.special_only
+	var sp: Control = SettingsPanel.new()
+	sp.open()
+	for i in DB.OPERATOR_TAPS - 1:
+		sp._tab_pressed(0)
+	op_ok = op_ok and not Game.operator
+	sp._tab_pressed(1)          # 다른 탭을 누르면 처음부터
+	sp._tab_pressed(0)
+	op_ok = op_ok and not Game.operator
+	for i in DB.OPERATOR_TAPS - 1:
+		sp._tab_pressed(0)
+	op_ok = op_ok and Game.operator
+	sp.free()
+	# 특수 캐릭터만 등장: 방사선사 모드 덱이 특수 캐릭터로만 채워짐 (꺼져 있으면 평소대로)
+	Game.mode = "radio"
+	Game.s = Game._blank()
+	Game.special_only = true
+	var seen_sp := {}
+	for i in 36:
+		var tg := Game.draw_char(5100 + i, DB.cast_size(1, true))
+		if not DB.is_special(tg):
+			op_ok = false
+		seen_sp[tg] = true
+	if seen_sp.size() != DB.SPECIAL_CAST.size():
+		op_ok = false
+	Game.operator = false          # 운영자 모드가 꺼져 있으면 체크해 둔 것도 안 먹음
+	Game.s = Game._blank()
+	var normal := 0
+	for i in 40:
+		if not DB.is_special(Game.draw_char(5200 + i, DB.cast_size(1, true))):
+			normal += 1
+	if normal < 30:
+		op_ok = false
+	Game.special_only = false
+	if not op_ok:
+		print("운영자 모드 오류 ", seen_sp.size())
+		ok = false
+	# 기록 초기화: 출근 저장·엔딩·도감·랭킹은 지워지고 설정은 남음 (점검 뒤 원래 파일로 되돌림)
+	var paths := [Game.CAREER_PATH, Game.PROFILE_PATH, LocalRankingBackend.PATH]
+	var backup := []
+	for pth in paths:
+		backup.append(FileAccess.get_file_as_string(pth) if FileAccess.file_exists(pth) else null)
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 7
+	Game.save_career()
+	Game.profile["seen"] = ["mom", "fired"]
+	Game.profile["glasses"] = true
+	Game.profile["dex_chars"] = {"01_서하윤_22": 3}
+	Game.profile["dex_items"] = {"ring": 2}
+	Game.profile["alien_seen"] = true
+	Game.profile["opening_seen"] = true
+	Game.profile["vol_bgm"] = 0.25
+	Game.profile["font_size"] = 3
+	Game.save_profile()
+	Ranking.submit("점검", 1000, 0, 1, func(_ok): pass)
+	Game.reset_records()
+	var disk = Game._read_json(Game.PROFILE_PATH)
+	var reset_ok: bool = not Game.has_career() and not FileAccess.file_exists(LocalRankingBackend.PATH) and disk is Dictionary \
+		and (Game.profile["seen"] as Array).is_empty() and not Game.profile["glasses"] and (Game.profile["dex_chars"] as Dictionary).is_empty() \
+		and (Game.profile["dex_items"] as Dictionary).is_empty() and not Game.profile.get("alien_seen", false) and not Game.profile["opening_seen"] \
+		and is_equal_approx(float(Game.profile["vol_bgm"]), 0.25) and int(Game.profile["font_size"]) == 3
+	if reset_ok:
+		reset_ok = (disk["seen"] as Array).is_empty() and is_equal_approx(float(disk["vol_bgm"]), 0.25) and not disk.has("alien_seen")
+	if not reset_ok:
+		print("기록 초기화 오류")
+		ok = false
+	for i in paths.size():
+		if backup[i] != null:
+			var f := FileAccess.open(str(paths[i]), FileAccess.WRITE)
+			f.store_string(str(backup[i]))
+			f.close()
+		elif FileAccess.file_exists(str(paths[i])):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(str(paths[i])))
+	Game.mode = keep_mode
+	Game.s = keep_s
+	Game.profile = keep_pf
+	return ok
+
+
 func _selftest_nosave() -> bool:
 	var ok := true
 	var keep_mode := Game.mode
@@ -2121,6 +2303,17 @@ func _shots() -> void:
 		print("INPUT earrings and refit: ", await _shots_fit(fw))
 		get_tree().quit()
 		return
+	if OS.get_environment("SHOT_ONLY") == "special4":      # 111 투명인간 · 112 외계인 · 운영자 모드
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var s4w: Control = WorkScreen.new()
+		_show(s4w)
+		s4w.begin(true)
+		await _wait(1.0)
+		print("INPUT special characters 111-112: ", await _shots_special4(s4w))
+		print("INPUT operator mode: ", await _shots_operator())
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") in ["special", "special2", "special3"]:      # special2 = 106~108 만, special3 = 109·110 만
 		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
 		Game.s = Game._blank()
@@ -2133,6 +2326,8 @@ func _shots() -> void:
 		if OS.get_environment("SHOT_ONLY") != "special3":
 			print("INPUT special characters 106-108: ", await _shots_special2(sw))
 		print("INPUT special characters 109-110: ", await _shots_special3(sw))
+		if OS.get_environment("SHOT_ONLY") == "special":
+			print("INPUT special characters 111-112: ", await _shots_special4(sw))
 		# 도감 마지막 쪽: 특수 캐릭터 칸
 		var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
 		var dc2: Dictionary = keep_dc.duplicate()
@@ -3878,6 +4073,281 @@ func _shots_special3(w: Control) -> bool:
 	await _snap("39zu_fussy_done")
 	w.running = true
 	w.busy = false
+	return ok
+
+
+## 특수 캐릭터 111·112 (2026-12-13 사용자): 투명인간의 물건은 허공에, 112번은 지퍼를 내려 거죽을 벗김·거죽째 찍으면 보랏빛 폭발
+func _shots_special4(w: Control) -> bool:
+	var st: Control = w.stage
+	var ok := true
+	var p: Dictionary
+	var stage8 := 8
+	var keep_pf: Dictionary = Game.profile.duplicate(true)
+	w.running = true
+	w.mag.dock()
+	st._zoom_to(1.0, st.size * 0.5)
+	# 111: 옷 밖 물건은 허공에, 검사복 속 물건은 돋보기 속 허공에. 눌러서 뗄 수 있어야 함
+	var t111 := CharLib.tag_of("111")
+	p = _shot_patient(6111, 31, [["glasses", "face"], ["earring", "ear_r"], ["necklace", "neck"], ["watch", "wrist_r"], ["ring", "hand_l"],
+		["anklet", "ankle_r"], ["navelpierce", "belly"], ["pearlpin", "hair_side_r"]], "knee", t111)
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("46a_invisible_street")
+	if p["items"].size() < 7:
+		print("111번: 물건이 다 안 붙음 ", p["items"].size())
+		ok = false
+	w._on_touched("change", -1)
+	await _wait(2.4)
+	await _snap("46b_invisible_gown")
+	var pen11: int = int(Game.s["penalties"])
+	if not await _show_pick(w, "glasses", "face", "front", 2.4, "46c_invisible_face"):
+		print("111번: 허공의 안경이 안 떼짐")
+		ok = false
+	await _wait(0.9)
+	if not await _show_pick(w, "watch", "wrist_r", "front", 2.4, "46d_invisible_wrist"):
+		print("111번: 허공의 시계가 안 떼짐")
+		ok = false
+	await _wait(0.9)
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.7)
+	# 검사복 속 배꼽 피어싱: 돋보기로 비춰야 보이고 눌림
+	for it in p["items"]:
+		if str(it["id"]) == "navelpierce":
+			var ba: Dictionary = CharLib.acc(st.cs, "navelpierce", "belly")["front"]
+			var br: Rect2 = st._item_screen_rect(ba, "front")
+			w.mag.place_lens_at(st.position + br.get_center())
+			await _wait(0.4)
+			await _snap("46e_invisible_lens")
+			await _tap(st.position + br.get_center())
+			await _wait(0.3)
+			if not it["removed"]:
+				print("111번: 돋보기 속 배꼽 피어싱이 안 떼짐")
+				ok = false
+	w.mag.dock()
+	if int(Game.s["penalties"]) != pen11:
+		print("111번: 물건을 뗐는데 패널티 ", Game.s["penalties"])
+		ok = false
+	await _wait(0.8)
+	await _snap("46f_invisible_done")
+
+	# 112: 사람 모습 → 환복 → 뒤로 → 돋보기 → 지퍼
+	var t112 := CharLib.tag_of("112")
+	Game.profile.erase("alien_seen")
+	p = _shot_patient(6112, 31, [["watch", "wrist_r"], ["glasses", "face"]], "knee", t112)
+	if not p.get("zipper", false):
+		print("112번: 처음인데 사람 모습이 아님")
+		ok = false
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.5)
+	await _snap("47a_zipper_street")
+	w._on_touched("change", -1)
+	await _wait(2.4)
+	st.rotate_step(1)
+	await _wait(0.9)
+	await _snap("47b_zipper_back_gown")
+	var zp: Dictionary = st.zip
+	var tab_c := func() -> Vector2: return st.position + st.px_to_screen("back", st._zip_tab_rect().get_center())
+	st._zoom_to(1.7, st.px_to_screen("back", Vector2(float(zp["x"]), (float(zp["top"]) + float(zp["bottom"])) * 0.5)))
+	await _wait(0.9)
+	w.mag.place_lens_at(st.position + st.px_to_screen("back", Vector2(float(zp["x"]), float(zp["top"]) + 60.0)))
+	await _wait(0.4)
+	await _snap("47c_zipper_lens")
+	# 지퍼 근처는 몇 번을 눌러도 패널티 없음
+	var pen12: int = int(Game.s["penalties"])
+	var touches12: int = int(p.get("touches", 0))
+	var total12: int = int(Game.s["total"])
+	for i in 4:
+		await _tap(st.position + st.px_to_screen("back", Vector2(float(zp["x"]) + 30.0, float(zp["top"]) + 60.0 + i * 40.0)))
+		await _wait(0.45)
+	if int(Game.s["penalties"]) != pen12 or int(p.get("touches", 0)) != touches12 or int(Game.s["total"]) != total12 or w.p != p:
+		print("112번: 지퍼 근처를 눌렀는데 패널티 ", Game.s["penalties"], " ", p.get("touches", 0))
+		ok = false
+	await _snap("47d_zipper_touch")
+	# 조금만 내리고 놓으면 그 자리에 멈춤
+	var from: Vector2 = tab_c.call()
+	await _drag(from, from + Vector2(0, st._zip_travel() * 0.3 * st._px_per_cm() * st.k_cm))
+	await _wait(0.5)
+	await _snap("47e_zipper_30")
+	if st.zip_k < 0.2 or st.zip_k > 0.4 or not st.zip_on or st.zip_auto:
+		print("112번: 30% 에서 놓았는데 ", st.zip_k, " ", st.zip_on, " ", st.zip_auto)
+		ok = false
+	# 절반 넘게 내리고 놓으면 저절로 끝까지 → 몸짓 → 외계인 + 바닥의 거죽 (돋보기를 손잡이 쪽으로 옮겨 다시 잡음)
+	w.mag.place_lens_at(tab_c.call() + Vector2(0, 30))
+	await _wait(0.3)
+	from = tab_c.call()
+	await _drag(from, from + Vector2(0, st._zip_travel() * 0.32 * st._px_per_cm() * st.k_cm))
+	await _wait(0.05)
+	await _snap("47f_zipper_auto")
+	if st.zip_k < 0.5 or not (st.zip_auto or st.peel_t >= 0.0):
+		print("112번: 절반 넘게 내렸는데 저절로 안 내려감 ", st.zip_k)
+		ok = false
+	var guard := 0
+	while st.peel_t < 0.0 and guard < 60:
+		await _wait(0.03)
+		guard += 1
+	await _wait(0.3)
+	await _snap("47g_peel_wobble")
+	await _wait(0.5)
+	await _snap("47h_peel_flash")
+	await _wait(0.6)
+	w.mag.dock()
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.6)
+	await _snap("47i_alien_back_skin")
+	var board_txt := str(w.board.text.get_parsed_text())
+	if not p.get("alien", false) or str(p["name"]) != DB.ALIEN_NAME or not Game.profile.get("alien_seen", false) or st.skin_alpha() < 0.9 \
+			or str(st.cs.get("tag", "")) != str(CharLib.get_set(t112)["alien"]):
+		print("112번: 거죽을 벗겼는데 외계인이 아님 ", p.get("alien", false), " ", p["name"], " ", st.skin_alpha())
+		ok = false
+	if board_txt != "" and not DB.ALIEN_NAME in board_txt:
+		print("112번: 차트 이름이 안 바뀜")
+		ok = false
+	for it in p["items"]:
+		if not it["removed"]:
+			print("112번: 거죽에 붙은 물건이 남음")
+			ok = false
+	st.rotate_step(1)
+	await _wait(0.9)
+	await _snap("47j_alien_front_skin")
+	# 거죽은 잠깐 있다가 3초에 걸쳐 사라짐
+	guard = 0
+	while st.skin_t >= 0.0 and st.skin_t < DB.ALIEN_FADE_HOLD + DB.ALIEN_FADE_SEC * 0.5 and guard < 400:
+		await _wait(0.03)
+		guard += 1
+	var mid_a: float = st.skin_alpha()
+	var mid_t: float = st.skin_t
+	await _snap("47k_skin_fading")
+	await _wait(DB.ALIEN_FADE_SEC * 0.5 + 0.4)
+	await _snap("47l_skin_gone")
+	if mid_t < 0.0 or mid_t > DB.ALIEN_FADE_HOLD + DB.ALIEN_FADE_SEC * 0.5 + 0.3:
+		print("112번: 거죽이 너무 일찍 사라짐 ", mid_t)
+		ok = false
+	if mid_a < 0.25 or mid_a > 0.75 or st.skin_alpha() > 0.0 or st.skin_root != null:
+		print("112번: 거죽이 3초에 걸쳐 사라지지 않음 ", mid_a, " ", st.skin_alpha())
+		ok = false
+	if not PatientGen.judge_scan(p)["ok"]:
+		print("112번: 거죽을 벗겼는데 촬영이 안 됨")
+		ok = false
+	# 거죽을 쓴 채 촬영: 무조건 터지고 보랏빛 액체
+	p = _shot_patient(6113, 31, [], "knee", t112)
+	p["zipper"] = true
+	p.erase("alien")
+	p.erase("peeled")
+	p["name"] = str(CharLib.get_set(t112)["name"])
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.4)
+	w._on_touched("change", -1)
+	await _wait(1.2)
+	var pen13: int = int(Game.s["penalties"])
+	w._on_scan()
+	var goo := 0
+	var shot_n := 0
+	guard = 0
+	while w.busy and guard < 400:
+		await _wait(0.05)
+		guard += 1
+		var g := 0
+		for f in st.scan.fx:
+			if str(f["kind"]) == "goo":
+				g += 1
+		goo = maxi(goo, g)
+		if g > 0 and shot_n < 4 and guard % 6 == 0:
+			shot_n += 1
+			await _snap("47m_alien_burst_%d" % shot_n)
+	if goo < 100 or int(Game.s["penalties"]) <= pen13:
+		print("112번: 거죽째 촬영했는데 보랏빛 폭발·징계가 없음 ", goo, " ", Game.s["penalties"])
+		ok = false
+	await _wait(0.5)
+	# 한 번 벗긴 뒤: 절반은 처음부터 외계인 모습으로 옴 (이름은 읽을 수 없는 글자)
+	Game.profile["alien_seen"] = true
+	var ap := {}
+	for i in 40:
+		ap = PatientGen.make(71200 + i, 31, 8, false, t112)
+		if ap.get("alien", false):
+			break
+	if not ap.get("alien", false):
+		print("112번: 외계인 모습으로 오는 환자가 없음")
+		ok = false
+	else:
+		Game.s["stop"] = ""
+		w.running = true
+		w.p = ap
+		w.busy = false
+		st.set_patient(ap)
+		w.board.set_patient(ap, stage8)
+		await _wait(0.5)
+		await _snap("47n_alien_arrives")
+		w._on_touched("change", -1)
+		await _wait(2.0)
+		await _snap("47o_alien_gown")
+	Game.profile = keep_pf
+	Game.save_profile()
+	w.running = true
+	w.busy = false
+	return ok
+
+
+## 운영자 모드 (2026-12-13 사용자): 평소엔 운영자용 버튼이 없고, 설정 창의 "소리 · 화면" 버튼을 다섯 번 누르면 켜짐
+func _shots_operator() -> bool:
+	var ok := true
+	Game.operator = false
+	Game.special_only = false
+	_title()
+	await _wait(0.5)
+	await _snap("48a_title_normal")
+	var has_op := func() -> bool:
+		for b in cur.find_children("*", "Button", true, false):
+			if (b as Button).text in ["저장 없이 출근", "특수 캐릭터만 등장"]:
+				return true
+		return false
+	if has_op.call():
+		print("운영자 모드가 꺼져 있는데 운영자용 버튼이 보임")
+		ok = false
+	_open_settings(cur)
+	await _wait(0.3)
+	await _snap("48b_settings_reset_button")
+	var sp: Control = null
+	for ch in cur.get_children():
+		if ch is SettingsPanel:
+			sp = ch
+	var tabb: Button = sp.tab_btns[0]
+	for i in DB.OPERATOR_TAPS:
+		await _tap(tabb.global_position + tabb.size * 0.5)
+		await _wait(0.1)
+	await _snap("48c_settings_operator_on")
+	if not Game.operator:
+		print("버튼을 다섯 번 눌렀는데 운영자 모드가 안 켜짐")
+		ok = false
+	sp._ask_reset()
+	await _wait(0.3)
+	await _snap("48d_reset_confirm")
+	sp.closed.emit()
+	await _wait(0.5)
+	await _snap("48e_title_operator")
+	if not has_op.call():
+		print("운영자 모드를 켰는데 버튼이 안 보임")
+		ok = false
+	var ck: CheckBox = cur.get_meta("special_only_box", null)
+	if ck == null:
+		ok = false
+	else:
+		await _tap(ck.global_position + Vector2(14, ck.size.y * 0.5))
+		await _wait(0.2)
+		await _snap("48f_special_only_checked")
+		if not Game.special_only:
+			print("체크 상자를 눌렀는데 안 켜짐")
+			ok = false
+	Game.operator = false
+	Game.special_only = false
 	return ok
 
 

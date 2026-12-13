@@ -82,6 +82,20 @@ def load_layer(path):
     return a
 
 
+def load_parts(path):
+    """여러 덩어리로 된 그림(111번 투명인간: 옷·신발·속옷이 따로 떠 있음): 덩어리를 다 살리고 작은 잡티만 지움."""
+    a = np.array(Image.open(path).convert("RGBA"))
+    m = a[:, :, 3] >= 128
+    lab, k = ndimage.label(m)
+    if k > 1:
+        sizes = ndimage.sum(m, lab, range(1, k + 1))
+        m = np.isin(lab, [i + 1 for i in range(k) if sizes[i] >= 60])
+    m = tidy_mask(m)
+    a[:, :, 3] = np.where(m, 255, 0)
+    a[~m, :3] = 0
+    return a
+
+
 def load_clean(path):
     """알파를 0/255 로 정리하고 가장 큰 덩어리만 남긴 뒤 테두리를 다듬습니다 (가장자리 잡티·가시 제거)."""
     a = np.array(Image.open(path).convert("RGBA"))
@@ -1068,7 +1082,13 @@ def main():
     ap.add_argument("--debug", default=None)
     ap.add_argument("--review", default=None, help="액세서리 맞춤 점검표(확대 컷 모음) PNG 를 여기에 저장")
     ap.add_argument("--tag", default=None, help="폴더·파일 이름 (기본: 번호_이름_나이)")
-    ap.add_argument("--frame-with", default=None, help="이 폴더의 그림까지 포함한 틀로 자름 (두 벌을 같은 자리에 겹치려고)")
+    ap.add_argument("--frame-with", default=None, nargs="*", help="이 폴더(들)의 그림까지 포함한 틀로 자름 (두 벌을 같은 자리에 겹치려고)")
+    ap.add_argument("--alien", default=None,
+                    help="거죽 속 본모습 6장 폴더 (112번). 같은 틀로 잘라 assets/characters_special/<태그>_외계인 세트를 따로 만듦")
+    ap.add_argument("--landmarks-from", default=None,
+                    help="부위를 찾지 않고 이 JSON({front, back})의 기준점을 그대로 씀 (사람과 생김새가 다른 본모습 세트: 같은 틀의 사람 그림 것을 물려받음)")
+    ap.add_argument("--skin", default=None,
+                    help="벗겨져 바닥에 놓인 거죽 2장(정면·후면) 폴더 (112번). 따로 잘라 <태그>_거죽_정면/후면.png 로 저장하고 몸 그림 틀 기준 자리를 적어 둠")
     ap.add_argument("--cane-free", default=None,
                     help="지팡이 없는 6장 폴더. 지팡이를 물건(cane)으로 굽고, 지팡이 없는 세트를 assets/characters_special 에 따로 만듦 (tools/cane.py)")
     ap.add_argument("--collar-free", default=None,
@@ -1082,11 +1102,21 @@ def main():
             files += [os.path.join(i, f) for f in sorted(os.listdir(i)) if f.lower().endswith(".png")]
         else:
             files.append(i)
+    tag = args.tag or "%s_%s_%d" % (args.id, args.name.replace(" ", ""), args.age)   # 외국 이름의 띄어쓰기는 폴더 이름에서만 뺌
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    out_dir = args.out or os.path.join(root, "assets", "characters", tag)
+    os.makedirs(out_dir, exist_ok=True)
+    ov_pre = {}
+    if os.path.exists(os.path.join(out_dir, "landmarks_override.json")):
+        ov_pre = json.load(open(os.path.join(out_dir, "landmarks_override.json"), encoding="utf-8"))
+    # "phantom": {"donor": 태그} = 몸이 안 보이는 캐릭터(111번 투명인간). 옷·속옷이 여러 덩어리로 떠 있으므로 덩어리를 다 살려 읽음
+    phantom_opt = ov_pre.get("phantom")
+    loader = load_parts if phantom_opt else load_clean
     imgs, srcs = {}, {}
     for f in files:
         o, v = classify(f)
         if o and v:
-            imgs[(o, v)] = load_clean(f)
+            imgs[(o, v)] = loader(f)
             srcs[(o, v)] = f
     need = [(o, v) for o in OUTFITS.values() for v in VIEWS.values()]
     miss = [k for k in need if k not in imgs]
@@ -1095,7 +1125,18 @@ def main():
 
     # 함께 겹칠 다른 한 벌 (지팡이 있는/없는 그림): 같은 틀로 잘라야 바꿔 끼워도 자리가 안 움직임
     extra = {}
-    other_dir = args.cane_free or args.collar_free or args.frame_with
+    frame_only = []          # 틀을 정할 때만 보는 그림들
+    fw = list(args.frame_with or [])
+    for d_ in fw[1:] + [x for x in (args.alien,) if x]:
+        for f in sorted(os.listdir(d_)):
+            if f.lower().endswith(".png"):
+                frame_only.append(load_layer(os.path.join(d_, f)))
+    # 투명인간: 기증자의 몸을 같은 틀에 맞춰 놓음 (tools/phantom.py). 계산에만 쓰고 저장하지 않음
+    ghost = {}
+    if phantom_opt:
+        import phantom
+        ghost = phantom.build(imgs, str(phantom_opt["donor"]), phantom_opt)
+    other_dir = args.cane_free or args.collar_free or (fw[0] if fw else None)
     if other_dir:
         for f in sorted(os.listdir(other_dir)):
             if f.lower().endswith(".png"):
@@ -1115,7 +1156,7 @@ def main():
         if len(wings) < 2:
             sys.exit("날개 폴더에 PNG 두 장(A, B)이 있어야 합니다")
     # 공통 틀로 자르기
-    every = list(imgs.values()) + list(extra.values()) + wings
+    every = list(imgs.values()) + list(extra.values()) + wings + frame_only + list(ghost.values())
     x0 = min(np.where(a[:, :, 3] > 0)[1].min() for a in every)
     x1 = max(np.where(a[:, :, 3] > 0)[1].max() for a in every)
     y0 = min(np.where(a[:, :, 3] > 0)[0].min() for a in every)
@@ -1130,11 +1171,8 @@ def main():
     for k in extra:
         extra[k] = crop(extra[k])
     wings = [crop(w) for w in wings]
+    ghost = {k: crop(a) for k, a in ghost.items()}
 
-    tag = args.tag or "%s_%s_%d" % (args.id, args.name.replace(" ", ""), args.age)   # 외국 이름의 띄어쓰기는 폴더 이름에서만 뺌
-    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-    out_dir = args.out or os.path.join(root, "assets", "characters", tag)
-    os.makedirs(out_dir, exist_ok=True)
     inv_o = {v: k for k, v in OUTFITS.items()}
     inv_v = {v: k for k, v in VIEWS.items()}
 
@@ -1149,6 +1187,12 @@ def main():
             if os.path.abspath(srcs[(o, v)]) != os.path.abspath(dst):
                 shutil.copyfile(srcs[(o, v)], dst)
 
+    if ghost:
+        # 여기서부터의 계산(부위 찾기·옷이 가린 곳·액세서리 맞춤)은 '있을 법한 몸'에 옷을 입힌 그림으로 함
+        fit = {}
+        for (o, v), a in imgs.items():
+            fit[(o, v)] = ghost[v] if o == "body" else phantom.over(a, ghost[v])
+        imgs = fit
     set_tone(imgs[("body", "front")])
     ov_path = os.path.join(out_dir, "landmarks_override.json")
     hint = {}
@@ -1163,9 +1207,17 @@ def main():
             TONE.update({"h": 20.0, "s": 0.38, "v": 1.0, "dark": 95.0})
             TONE.update(ov0.get("tone", {}))
             FUR["on"] = True
-    lms = {"front": detect(imgs[("body", "front")], "front", hint=hint)}
-    # 후면은 정면에서 찾은 턱·목·눈 높이를 이어받음 (화면 기준 좌표 그대로)
-    lms["back"] = detect(imgs[("body", "back")], "back", ref=lms["front"])
+    if args.landmarks_from:
+        lms = json.load(open(args.landmarks_from, encoding="utf-8"))
+        # 키(정수리·발바닥)만은 이 그림에서 다시 잼
+        for v in ("front", "back"):
+            ys_ = np.where((imgs[("body", v)][:, :, 3] > 0).any(axis=1))[0]
+            lms[v]["top"] = [lms[v]["cx"][0], float(ys_.min())]
+            lms[v]["foot_bottom"] = [lms[v]["cx"][0], float(ys_.max())]
+    else:
+        lms = {"front": detect(imgs[("body", "front")], "front", hint=hint)}
+        # 후면은 정면에서 찾은 턱·목·눈 높이를 이어받음 (화면 기준 좌표 그대로)
+        lms["back"] = detect(imgs[("body", "back")], "back", ref=lms["front"])
     ov_path = os.path.join(out_dir, "landmarks_override.json")
     acc_ov = {}
     want_prosthesis = False
@@ -1359,6 +1411,51 @@ def main():
               "/ 목걸이를 한 채로 붙일 수 있는 물건 %d 개" % len(cane_meta["collar_ok"]))
         meta["accessories"] = [{k: v for k, v in acc.items() if k not in ("img", "demo")} for acc in placed]
     meta.update(cane_meta)
+    if phantom_opt:
+        meta["invisible"] = True      # 몸이 안 보임: 물건은 '있을 법한 자리'에 떠 있음 (tools/phantom.py)
+    # 게임이 따로 읽는 손으로 잰 값 (112번 지퍼 자리 등): landmarks_override.json 의 "extra" 를 그대로 옮김
+    meta.update(ov_pre.get("extra", {}))
+    if args.skin:
+        # 벗겨진 거죽 (112번): 본모습과 같은 틀로 잘라 둠. 정면은 본모습 위에, 뒷면은 본모습 아래에 그림 (게임 쪽에서)
+        sk_files = {}
+        for f in sorted(os.listdir(args.skin)):
+            if not f.lower().endswith(".png"):
+                continue
+            v = next((vv for k, vv in VIEWS.items() if k in unicodedata.normalize("NFC", f)), None)
+            if v:
+                name = "%s_거죽_%s.png" % (tag, inv_v[v])
+                # 거죽은 발 옆으로 넓게 퍼져 있어 몸 그림 틀에 넣으면 틀이 쓸데없이 넓어짐 → 따로 자르고 몸 그림 틀 기준 자리(pos)만 적어 둠
+                la = load_layer(os.path.join(args.skin, f))
+                sy_, sx_ = np.where(la[:, :, 3] > 0)
+                bx0, bx1, by0, by1 = int(sx_.min()), int(sx_.max()), int(sy_.min()), int(sy_.max())
+                Image.fromarray(la[by0:by1 + 1, bx0:bx1 + 1]).save(os.path.join(out_dir, name), optimize=True)
+                sk_files[v] = {"file": name, "pos": [bx0 - int(x0) + MARGIN, by0 - int(y0) + MARGIN], "size": [bx1 - bx0 + 1, by1 - by0 + 1]}
+                if args.keep_source:
+                    os.makedirs(os.path.join(args.keep_source, tag + "_거죽"), exist_ok=True)
+                    shutil.copyfile(os.path.join(args.skin, f), os.path.join(args.keep_source, tag + "_거죽", f))
+        if len(sk_files) < 2:
+            sys.exit("거죽 폴더에 정면·후면 PNG 두 장이 있어야 합니다")
+        meta["skin"] = sk_files
+    if args.alien:
+        # 본모습 한 벌 (112번): 사람 그림·거죽과 같은 틀로 잘라야 바꿔 끼워도 자리가 안 움직임
+        alien_tag = tag + "_외계인"
+        alien_out = os.path.join(root, "assets", "characters_special", alien_tag)
+        cmd = [sys.executable, os.path.abspath(__file__), args.alien, "--id", args.id, "--name", args.name,
+               "--sex", args.sex, "--age", str(args.age), "--tag", alien_tag, "--out", alien_out,
+               "--frame-with", os.path.dirname(srcs[("body", "front")])]
+        if args.keep_source:
+            cmd += ["--keep-source", os.path.join(args.keep_source, tag + "_외계인")]
+        import tempfile
+        lf = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+        json.dump(lms, lf)
+        lf.close()
+        cmd += ["--landmarks-from", lf.name]
+        import subprocess
+        pr = subprocess.run(cmd, capture_output=True, text=True)
+        if pr.returncode != 0 or "OK " not in pr.stdout:
+            sys.exit("본모습 그림 처리 실패: " + (pr.stdout + pr.stderr).strip()[-600:])
+        meta["alien"] = alien_tag
+        print("  본모습 세트:", alien_tag)
     json.dump(meta, open(os.path.join(out_dir, "character.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     # 게임이 읽는 캐릭터 목록
     chars_dir = os.path.dirname(os.path.abspath(out_dir))

@@ -5,6 +5,13 @@ extends Control
 signal closed
 signal font_changed
 signal look_changed           # 색약 모드가 바뀜: 이미 만든 화면의 색을 다시 칠해야 함
+signal operator_on            # 운영자 모드가 방금 켜짐: 운영자용 버튼을 보여 줘야 함
+signal records_reset          # 기록 초기화를 함: 타이틀을 다시 그려야 함
+
+## 기록 초기화 버튼을 누를 수 있는지. 근무 중(일시 정지)에는 막아 둠: 하던 판이 엉키지 않게 타이틀에서만
+var allow_reset := true
+var op_taps := 0              # "소리 · 화면" 버튼을 이어서 누른 횟수 (2026-12-13 사용자: 다섯 번이면 운영자 모드)
+var op_note: Label
 
 var ok_btn: Button
 
@@ -28,7 +35,7 @@ func _init() -> void:
 		var tb := UI.button(tabs, ["소리 · 화면", "보기 편하게", "키 안내"][i], "plain", 17)
 		tb.custom_minimum_size = Vector2(130, 40)
 		var idx: int = i
-		tb.pressed.connect(func(): _show_tab(idx))
+		tb.pressed.connect(func(): _tab_pressed(idx))
 		tab_btns.append(tb)
 	body = Control.new()
 	body.position = Vector2(32, 128)
@@ -40,7 +47,25 @@ func _init() -> void:
 
 
 func open() -> void:
+	op_taps = 0
 	_show_tab(0)
+
+
+## 탭 버튼을 누름. "소리 · 화면"을 이어서 DB.OPERATOR_TAPS 번 누르면 운영자 모드가 켜짐 (다른 탭을 누르면 처음부터).
+## 운영자 모드는 저장하지 않아서 게임을 켤 때마다 꺼진 채로 시작함.
+func _tab_pressed(i: int) -> void:
+	if i == 0:
+		op_taps += 1
+	else:
+		op_taps = 0
+	var turned_on := false
+	if i == 0 and op_taps >= DB.OPERATOR_TAPS and not Game.operator:
+		Game.operator = true
+		turned_on = true
+	_show_tab(i)
+	if turned_on:
+		Sfx.play("badge", 1.0, -4.0)
+		operator_on.emit()
 
 
 func _mark(btns: Array, cur: int) -> void:
@@ -132,7 +157,46 @@ func _sound_tab() -> void:
 			Game.save_profile()
 			_mark(win_btns, 1 if fs else 0))
 	_mark(win_btns, 1 if bool(pf.get("fullscreen", false)) else 0)
-	y += 56.0
+	y += 62.0
+	_sep(y - 10.0)
+	# 기록 초기화 (2026-12-13 사용자). 한 번 더 물어보고 지움
+	var rl := UI.label(body, "기록", 19)
+	rl.position = Vector2(0, y + 8)
+	var rb := UI.button(body, "기록 초기화", "danger", 17)
+	UI.place(rb, Vector2(130, y), Vector2(140, 40))
+	rb.disabled = not allow_reset
+	rb.pressed.connect(_ask_reset)
+	_note("출근 저장 · 엔딩 기록 · 도감 · 랭킹을 지웁니다. 소리·화면 설정은 그대로 둡니다." if allow_reset
+		else "근무 중에는 지울 수 없습니다. 타이틀 화면의 설정에서 해 주세요.", y + 46.0)
+	if Game.operator:
+		op_note = UI.label(body, "운영자 모드 켜짐 (게임을 끄면 꺼집니다)", 14, UI.TEAL_D, UI.bold())
+		op_note.position = Vector2(0, 348)
+
+
+## 기록 초기화 확인 창: 실수로 누르지 않게 무엇이 지워지는지 보여 주고 한 번 더 물음
+func _ask_reset() -> void:
+	var layer := ColorRect.new()
+	layer.color = Color(0.1, 0.14, 0.16, 0.6)
+	UI.full(layer)
+	add_child(layer)
+	var box := UI.panel(layer, Rect2(380, 220, 520, 270))
+	var t := UI.label(box, "기록을 모두 지울까요?", 22, UI.INK, UI.bold())
+	t.position = Vector2(30, 24)
+	var l := UI.label(box, "지워지는 것: 출근 모드 저장(이어하기), 엔딩 기록, 도감과 칭호, 이 컴퓨터의 랭킹, 히든 요소 해금.\n남는 것: 소리 · 화면 · 보기 편하게 설정.\n\n지운 기록은 되돌릴 수 없습니다.", 17)
+	l.position = Vector2(30, 66)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(460, 0)
+	l.size = Vector2(460, 120)
+	var ok := UI.button(box, "지우기", "danger", 20)
+	UI.place(ok, Vector2(250, 200), Vector2(110, 46))
+	ok.pressed.connect(func():
+		Game.reset_records()
+		Sfx.play("coin_down")
+		layer.queue_free()
+		records_reset.emit())
+	var no := UI.button(box, "취소", "plain", 20)
+	UI.place(no, Vector2(380, 200), Vector2(110, 46))
+	no.pressed.connect(func(): layer.queue_free())
 
 
 ## 보기 편하게 (2026-12-13 사용자: 색약 모드 · 글씨 크기 · 화면 흔들림 끄기)

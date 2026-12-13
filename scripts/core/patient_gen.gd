@@ -50,7 +50,16 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 			p["history"].append(fl[i])
 	if sp.get("fussy", false):
 		p["fussy"] = true
-	if not p["clean"]:
+	if sp.get("invisible", false):
+		p["invisible"] = true
+		p["history"].append(DB.INVISIBLE_HISTORY[rng.randi_range(0, DB.INVISIBLE_HISTORY.size() - 1)])
+	if sp.get("zipper", false):
+		_zipper(p, seed_value)
+	if p.get("alien", false):
+		# 본모습으로 온 날: 사람 몸에 맞춘 물건은 없음. 차트의 이식물·질환 이력은 그대로 따짐
+		if not p["clean"]:
+			_risks(p, rng, stage)
+	elif not p["clean"]:
 		_items(p, rng, stage, day)
 		# 해골(106번)은 이식물·질환 이력이 없고, 108번이 뇌 검사로 온 날은 머리 코일만이 숙제
 		if not sp.get("bone", false) and not p.get("coil_no", false):
@@ -174,6 +183,22 @@ static func _appearance(p: Dictionary, rng: RandomNumberGenerator, char_tag := "
 	p["voice"] = (rng.randf_range(1.15, 1.5) if sex == "F" else rng.randf_range(0.7, 1.0)) * (0.9 if age > 65 else 1.0)
 	if age < 13:
 		p["voice"] = rng.randf_range(1.55, 1.85)
+
+
+## 112번 (2026-12-13 사용자): 거죽을 한 번도 벗긴 적이 없으면 언제나 사람 모습(등에 지퍼). 한 번 벗긴 뒤로는 절반은 처음부터 외계인 모습.
+## 따로 굴린 주사위라 다른 뽑기 순서는 그대로.
+static func _zipper(p: Dictionary, seed_value: int) -> void:
+	var zr := RandomNumberGenerator.new()
+	zr.seed = hash(str(seed_value) + ":alien")
+	if Game.profile.get("alien_seen", false) and zr.randf() < DB.ALIEN_AGAIN_CHANCE:
+		p["alien"] = true
+		p["peeled"] = true
+		p["name"] = DB.ALIEN_NAME
+		p["voice"] = zr.randf_range(1.7, 1.95)
+		p["history"].append(DB.ALIEN_HISTORY[zr.randi_range(0, DB.ALIEN_HISTORY.size() - 1)])
+	else:
+		p["zipper"] = true
+		p["history"].append(DB.ALIEN_HINTS[zr.randi_range(0, DB.ALIEN_HINTS.size() - 1)])
 
 
 ## 103번 로봇: 치울 물건도 이식물도 없고, 온몸이 금속이라 진료과로 이관만 정답 (2026-12-12 사용자: "환복해도 무조건 촬영 못하도록")
@@ -846,6 +871,9 @@ static func judge_scan(p: Dictionary) -> Dictionary:
 	if p.get("robot", false):
 		# 로봇은 환복했든 안 했든 기계에 들어가면 폭발 (패널티 없음: work_screen._on_scan_done)
 		return {"ok": false, "hits": [{"anchor": "body", "destroy": "robot", "name": DB.ROBOT_WHY}], "medical": false, "robot": true}
+	if p.get("zipper", false) and not p.get("peeled", false):
+		# 112번: 사람 거죽을 쓴 채로는 무조건 터짐 (2026-12-13 사용자). 다른 위험은 따질 것도 없음
+		return {"ok": false, "hits": [{"anchor": "body", "destroy": "alien", "name": DB.ALIEN_WHY}], "medical": false, "alien": true}
 	if not p.get("changed", false):
 		hits.append({"anchor": "body", "destroy": "whole", "name": "검사복 환복 안 함"})
 	if p["refer"]:
@@ -860,6 +888,8 @@ static func judge_scan(p: Dictionary) -> Dictionary:
 ## 남은 리스크 이름 목록 (급여명세서용)
 static func missed_names(p: Dictionary) -> Array:
 	var out := []
+	if p.get("zipper", false) and not p.get("peeled", false):
+		out.append(DB.ALIEN_WHY)
 	if not p.get("changed", false) and not p.get("weird", false):
 		out.append("검사복 환복 안 함")
 	if p["refer"]:

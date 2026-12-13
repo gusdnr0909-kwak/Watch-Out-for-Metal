@@ -15,7 +15,12 @@ var forced_quit_note := ""
 ## 이 판 동안 생긴 진행 기록은 메모리에만 있다가 타이틀로 돌아가면 버림. 설정(소리·글씨 등)을 바꾼 것은 평소처럼 저장.
 var nosave := false
 var _keep_profile := {}
-const PROGRESS_KEYS := ["seen", "glasses", "opening_seen", "radio_guide_seen", "dex_chars", "dex_items"]
+const PROGRESS_KEYS := ["seen", "glasses", "opening_seen", "radio_guide_seen", "dex_chars", "dex_items", "alien_seen"]
+## 운영자 모드 (2026-12-13 사용자): 설정 창의 "소리 · 화면" 버튼을 다섯 번 누르면 켜짐. 저장하지 않으므로 게임을 켤 때마다 꺼진 채로 시작.
+## 켜져 있을 때만 하루 스킵·저장 없이 출근·"특수 캐릭터만 등장" 체크 상자가 보임.
+var operator := false
+## 운영자 모드 체크 상자: 방사선사 모드에 특수 캐릭터(101번~)만 나옴. 운영자 모드와 함께 꺼진 채로 시작.
+var special_only := false
 
 
 func _ready() -> void:
@@ -76,6 +81,22 @@ func end_nosave() -> void:
 	profile = _stored_profile()
 	nosave = false
 	_keep_profile = {}
+
+
+## 기록 초기화 (2026-12-13 사용자: "설정 옵션에 기록 초기화 버튼도"): 출근 저장, 엔딩·도감·안경 같은 진행 기록, 이 컴퓨터의 랭킹을 지움.
+## 소리·화면·보기 편하게 설정은 그대로 둠 (무엇을 지울지는 Claude 판단).
+func reset_records() -> void:
+	end_nosave()
+	delete_career()
+	for k in PROGRESS_KEYS:
+		profile.erase(k)
+	profile["seen"] = []
+	profile["glasses"] = false
+	profile["opening_seen"] = false
+	profile["dex_chars"] = {}
+	profile["dex_items"] = {}
+	save_profile()
+	Ranking.backend.clear()
 
 
 func has_seen(ending_id: String) -> bool:
@@ -344,6 +365,14 @@ func draw_char(seed_value: int, cast: int) -> String:
 		return ""
 	if mode == "career":
 		return _draw_weighted(seed_value, pool)
+	var only: bool = operator and special_only
+	if only:
+		# 운영자 모드 "특수 캐릭터만 등장": 덱을 특수 캐릭터로만 채움 (한 바퀴 다 나와야 다시 섞는 것은 그대로)
+		var sp_pool := pool.filter(func(t): return DB.is_special(str(t)))
+		if sp_pool.is_empty():
+			only = false
+		else:
+			pool = sp_pool
 	var deck: Array = s.get("char_deck", [])
 	var recent: Array = s.get("recent_chars", [])
 	if int(s.get("deck_cast", 0)) != pool.size():
@@ -353,7 +382,7 @@ func draw_char(seed_value: int, cast: int) -> String:
 	rng.seed = seed_value
 	if deck.is_empty():
 		# 특수 캐릭터(101번~)는 한 바퀴마다 DB.SPECIAL_RATE 확률로만 덱에 들어감 (2026-12-12 사용자: 일반의 3분의 1)
-		deck = pool.filter(func(t): return not DB.is_special(str(t)) or rng.randf() < DB.SPECIAL_RATE)
+		deck = pool.filter(func(t): return only or not DB.is_special(str(t)) or rng.randf() < DB.SPECIAL_RATE)
 		for i in range(deck.size() - 1, 0, -1):
 			var j := rng.randi_range(0, i)
 			var tmp = deck[i]

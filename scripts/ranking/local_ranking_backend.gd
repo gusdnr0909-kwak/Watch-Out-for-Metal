@@ -31,5 +31,10 @@ func fetch_top(n: int, done: Callable) -> void:
 	done.call(all)
 
 
+func clear() -> void:
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
 func label() -> String:
 	return "로컬 (이 컴퓨터)"
