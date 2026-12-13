@@ -33,7 +33,7 @@ func _init() -> void:
 	out["meta"] = {
 		"stage_days": DB.STAGE_DAYS, "round": DB.ROUND_STEPS, "rent": [DB.RENT_1, DB.RENT_10, DB.RENT_30],
 		"end": [DB.END_HOME, DB.END_PROMO, DB.END_DECENT], "pen_cap": DB.END_PEN_CAP, "trainee": DB.TRAINEE_DAYS, "bribe": DB.BRIBE_COST,
-		"combo": [DB.COMBO_EVERY, DB.COMBO_BONUS_RATE], "cap_mult": DB.DAY_CAP_MULT,
+		"combo": [DB.COMBO_MARKS, DB.COMBO_STREAK_FROM, DB.COMBO_BONUS_RATE], "cap_mult": DB.DAY_CAP_MULT,
 		"cast": DB.CAST_BY_WORKDAY, "refer_stage": DB.REFER_STAGE, "vendor_stage": DB.VENDOR_STAGE,
 		"edu": [DB.EDU_FEE, DB.EDU_EVERY], "vendor_call_sec": DB.VENDOR_CALL_SEC,
 	}

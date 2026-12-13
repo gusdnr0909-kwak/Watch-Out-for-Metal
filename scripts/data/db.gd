@@ -1086,9 +1086,24 @@ const DIRECTOR_LAST_LINES := ["오늘이 평가 마지막 날이야.", "오늘 �
 ## 하루 최대 인원: 그날 등장 인원의 2배를 받으면 접수 마감 (그날 근무 끝)
 const DAY_CAP_MULT := 2
 
-## 콤보: 실수 없이 연속 5명마다 보너스 (그날 환자 1명분의 절반)
-const COMBO_EVERY := 5
-const COMBO_BONUS_RATE := 0.5
+## 콤보 (2026-12-13 사용자 "콤보 혜택 강화"): 실수 없이 연속 5·10·13명째에 보너스, 15명째부터는 한 명마다 보너스.
+## 대신 한 번에 받는 금액은 줄임: 그날 환자 1명분의 COMBO_BONUS_RATE (예전에는 5명마다 절반. 비율은 밸런스 시뮬로 Claude 가 고름)
+const COMBO_MARKS := [5, 10, 13]
+const COMBO_STREAK_FROM := 15
+const COMBO_BONUS_RATE := 0.15
+
+## n명 연속일 때 보너스가 나오는지
+static func combo_pays(n: int) -> bool:
+	return n >= COMBO_STREAK_FROM or n in COMBO_MARKS
+
+
+## 다음 보너스까지 몇 걸음째인지 (1부터. 소리가 한 음씩 올라가는 데 씀)
+static func combo_step(n: int) -> int:
+	var last := 0
+	for m in COMBO_MARKS:
+		if n > int(m):
+			last = int(m)
+	return maxi(1, n - last)
 const COMBO_LINES := ["깔끔!", "정확!", "완벽!", "이 맛이지!", "손이 빠르다!"]
 
 ## 도감

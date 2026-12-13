@@ -472,7 +472,7 @@ func _payslip(quiet := false) -> void:
 		["오늘 수당", "+" + Game.won(int(s["day_income"]))],
 		["오늘 차감", "-" + Game.won(int(s["day_deduct"]))],
 	]
-	# 콤보 보너스 (2026-12-11 사용자): 실수 없이 연속 5명마다
+	# 콤보 보너스 (2026-12-11 사용자, 12-13 강화): 실수 없이 연속 5·10·13명째, 15명째부터는 매번
 	var bonus := int(s.get("day_bonus", 0))
 	if bonus > 0:
 		rows.append(["콤보 보너스 (%d회)" % int(s.get("day_combo_n", 0)), "+" + Game.won(bonus)])
@@ -1821,7 +1821,7 @@ func _selftest_polish() -> bool:
 	var keep_s := Game.s
 	var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
 	var keep_di: Dictionary = Game.profile.get("dex_items", {}).duplicate()
-	# 콤보: 5명 연속 깔끔하면 그날 1명분의 절반, 실수하면 0부터 다시. 시간 종료는 세지도 끊지도 않음
+	# 콤보 (2026-12-13 강화): 5·10·13명째와 15명째부터 매번 보너스(그날 1명분의 DB.COMBO_BONUS_RATE), 실수하면 0부터 다시. 시간 종료는 세지도 끊지도 않음
 	Game.mode = "career"
 	Game.s = Game._blank()
 	Game.s["day"] = 1
@@ -1829,20 +1829,26 @@ func _selftest_polish() -> bool:
 	var unit := Game.pay_unit()
 	var fake := {"name": "시험", "items": [], "reasons": [], "refer": false, "touches": 0}
 	var bonuses := []
-	for i in 12:
+	for i in 17:
 		if i == 7:
 			Game.finish_patient("timeout", fake)
 		var r: Dictionary = Game.finish_patient("ok", fake)
 		bonuses.append(int(r["bonus"]))
 	var want := int(round(unit * DB.COMBO_BONUS_RATE))
-	if bonuses != [0, 0, 0, 0, want, 0, 0, 0, 0, want, 0, 0] or int(Game.s["day_bonus"]) != want * 2 or int(Game.s["total"]) != unit * 12 + want * 2:
+	var steps := []
+	for cn in range(1, 17):
+		steps.append(DB.combo_step(cn))
+	if steps != [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 1, 2, 3] or want <= 0 or want >= unit / 2:
+		print("콤보 걸음 오류 ", steps, " ", want)
+		ok = false
+	if bonuses != [0, 0, 0, 0, want, 0, 0, 0, 0, want, 0, 0, want, 0, want, want, want] or int(Game.s["day_bonus"]) != want * 6 or int(Game.s["total"]) != unit * 17 + want * 6:
 		print("콤보 보너스 오류 ", bonuses, " ", Game.s["day_bonus"], " ", Game.s["total"])
 		ok = false
 	Game.finish_patient("unneeded", fake)
 	var after: Dictionary = Game.finish_patient("ok", fake)
 	var touched := fake.duplicate()
 	Game.wrong_touch(touched)
-	if int(after["combo"]) != 1 or int(Game.s["combo"]) != 0 or int(Game.s["day_combo_n"]) != 2:
+	if int(after["combo"]) != 1 or int(Game.s["combo"]) != 0 or int(Game.s["day_combo_n"]) != 6:
 		print("콤보 끊김 오류 ", after, " ", Game.s["combo"])
 		ok = false
 	# 주말 요약: 금요일 [출근] 때 이번 주 환자 수·실수 횟수를 넘겨주고 0으로
@@ -1852,7 +1858,7 @@ func _selftest_polish() -> bool:
 	var wm := int(Game.s["week_miss"])
 	Game.on_clock_in()
 	var ws: Dictionary = Game.s["week_sum"]
-	if wn != 14 or wm != 2 or int(ws.get("n", -1)) != 14 or int(ws.get("miss", -1)) != 2 or int(Game.s["week_n"]) != 0 or Game.s["weekend"] != [6, 7]:
+	if wn != 19 or wm != 2 or int(ws.get("n", -1)) != 19 or int(ws.get("miss", -1)) != 2 or int(Game.s["week_n"]) != 0 or Game.s["weekend"] != [6, 7]:
 		print("주말 요약 오류 ", wn, " ", wm, " ", ws, " ", Game.s["weekend"])
 		ok = false
 	# 접수 마감: 그날 등장 인원의 2배. 단골: 두 번째 방문부터 revisit, 같은 날이면 revisit_today

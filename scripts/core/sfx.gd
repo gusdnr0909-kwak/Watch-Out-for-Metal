@@ -287,7 +287,7 @@ func item_sound(it: Dictionary) -> void:
 		play(n, randf_range(0.95, 1.07))
 
 
-## 콤보가 이어질 때: 다음 보너스에 가까울수록 높은 음 (step 1~COMBO_EVERY)
+## 콤보가 이어질 때: 다음 보너스에 가까울수록 높은 음 (step = DB.combo_step)
 func combo_step(step: int) -> void:
 	play("combo", pow(2.0, float(clampi(step, 1, 8) - 1) * 2.0 / 12.0), -5.0)
 

@@ -447,11 +447,11 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 	if kind in ["ok", "refer_ok", "unneeded", "skip_check", "destroyed", "left", "forced"]:
 		s["patients_total"] += 1
 		s["week_n"] = int(s.get("week_n", 0)) + 1
-	# 콤보 (2026-12-11 사용자): 실수 없이 연속 DB.COMBO_EVERY 명마다 보너스. 시간 종료·이상한 캐릭터는 세지도 끊지도 않음
+	# 콤보 (2026-12-11 사용자, 12-13 강화): 실수 없이 연속 5·10·13명째와 15명째부터 매번 보너스(DB.combo_pays). 시간 종료·이상한 캐릭터는 세지도 끊지도 않음
 	var bonus := 0
 	if kind in ["ok", "refer_ok"] and not p.get("touch_penalized", false):
 		s["combo"] = int(s.get("combo", 0)) + 1
-		if int(s["combo"]) % DB.COMBO_EVERY == 0:
+		if DB.combo_pays(int(s["combo"])):
 			bonus = int(round(unit * DB.COMBO_BONUS_RATE))
 			s["total"] += bonus
 			s["day_bonus"] = int(s.get("day_bonus", 0)) + bonus
