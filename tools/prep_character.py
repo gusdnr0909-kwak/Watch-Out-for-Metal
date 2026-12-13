@@ -159,12 +159,41 @@ def lum(a):
     return a[:, :, :3].astype(int).sum(axis=2) / 3.0
 
 
+# 온몸이 털로 덮인 캐릭터(109번, landmarks_override.json 의 "fur": true): 털도 몸 표면으로 침.
+# 털 색은 머리카락과 같아서 턱 아래(top)부터만 털로 봄.
+FUR = {"on": False, "h": 0.0, "top": 0}
+
+
+def fur_mask(a):
+    """털로 덮인 몸 (109번). 털 색(짙은 무늬·테두리 포함)이고 턱 아래인 곳."""
+    if not FUR["on"]:
+        return np.zeros(a.shape[:2], dtype=bool)
+    h, sat, v = _hsv(a)
+    dh = np.abs(((h - FUR["h"] + 180.0) % 360.0) - 180.0)
+    fm = (dh < 11.0) & (sat > 0.5) & (v > 0.2) & (a[:, :, 3] > 0)
+    fm[:int(FUR["top"])] = False
+    return ndimage.binary_closing(fm, iterations=2) & (a[:, :, 3] > 0)
+
+
 def skin_mask(a):
     """그 캐릭터의 살색: 기본색 + 그늘 + 하이라이트. 머리카락·속옷·외곽선·입술은 빠집니다."""
     h, sat, v = _hsv(a)
     dh = np.abs(((h - TONE["h"] + 180.0) % 360.0) - 180.0)
     sk = (dh < 13.0) & (sat > TONE["s"] - 0.17) & (sat < TONE["s"] + 0.19) & (v > TONE["v"] * 0.66) & (v > 0.4)
-    return sk & (a[:, :, 3] > 0) & (lum(a) > TONE["dark"])
+    sk = sk & (a[:, :, 3] > 0) & (lum(a) > TONE["dark"])
+    if FUR["on"]:
+        sk = sk | fur_mask(a)
+    return sk
+
+
+def bare_skin(a):
+    """털을 뺀 맨살만 (털 캐릭터의 패치 자국용)."""
+    on = FUR["on"]
+    FUR["on"] = False
+    try:
+        return skin_mask(a)
+    finally:
+        FUR["on"] = on
 
 
 def dark_mask(a):
@@ -1123,8 +1152,17 @@ def main():
     set_tone(imgs[("body", "front")])
     ov_path = os.path.join(out_dir, "landmarks_override.json")
     hint = {}
+    FUR["on"] = False
     if os.path.exists(ov_path):
-        hint = json.load(open(ov_path, encoding="utf-8")).get("hint", {})
+        ov0 = json.load(open(ov_path, encoding="utf-8"))
+        hint = ov0.get("hint", {})
+        if ov0.get("fur"):
+            # 몸에서 가장 흔한 따뜻한 색이 털이므로 방금 배운 색은 털 색으로 쓰고, 살색은 기본값(또는 "tone")으로 되돌림
+            FUR["h"] = TONE["h"]
+            FUR["top"] = int(ov0.get("front", {}).get("chin", [0, 0])[1] + ART_PX * 2)
+            TONE.update({"h": 20.0, "s": 0.38, "v": 1.0, "dark": 95.0})
+            TONE.update(ov0.get("tone", {}))
+            FUR["on"] = True
     lms = {"front": detect(imgs[("body", "front")], "front", hint=hint)}
     # 후면은 정면에서 찾은 턱·목·눈 높이를 이어받음 (화면 기준 좌표 그대로)
     lms["back"] = detect(imgs[("body", "back")], "back", ref=lms["front"])
@@ -1147,7 +1185,9 @@ def main():
         #   "skip_anchors": [...]    = 이 자리에는 아무것도 굽지 않음 (105번: 머리카락에 묻힌 발목 등). "ear_r@back" 처럼 한쪽 면만도 가능
         #   "lens_only": [...]       = 수염·머리카락에 덮인 자리: 물건은 있지만 돋보기로만 보임 (105번, 2026-12-12 사용자). "ear_r@back" 꼴도 가능
         #   "height": [a, b]         = 차트 키 범위 직접 지정 (102번 요정)
-        opt = {k: ov[k] for k in ("no_accessories", "twin", "skip_anchors", "lens_only", "height") if k in ov}
+        #   "fur": true              = 쇄골 아래가 전부 털 (109번): 털도 몸으로 보고 물건을 맞추고, 떼는 물건은 뗀 자리에 맨살 자국 그림(after)을 같이 구움
+        #   skip_anchors 에 "item:tattoo_arm" 꼴로 쓰면 그 물건은 어느 자리에도 굽지 않음
+        opt = {k: ov[k] for k in ("no_accessories", "twin", "skip_anchors", "lens_only", "height", "fur") if k in ov}
     h = lms["front"]["foot_bottom"][1] - lms["front"]["top"][1]
     art_px = float(lms["front"].get("art_px", [ART_PX])[0])
     # 키·체형: 그림 크기에서 어림 (같은 틀이라 캐릭터끼리 키 차이가 그대로 살아남)
@@ -1245,7 +1285,8 @@ def main():
                 if k not in keep:
                     lms[v][k + "_b"] = val
     else:
-        placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask, olms, skip=skip_fn, lens=lens_fn)
+        placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask, olms, skip=skip_fn, lens=lens_fn,
+                               bald=({"fur": fur_mask, "skin": bare_skin} if opt.get("fur") else None))
     st_ = getattr(ACC.build_all, "stats", {})
     print("  크기 줄여 맞춤 %d, 옷 그림에 따로 맞춤 %d, 일상복에서는 가려짐 %d" % (st_.get("scaled", 0), st_.get("refit", 0), st_.get("hidden_street", 0)))
     if want_prosthesis:

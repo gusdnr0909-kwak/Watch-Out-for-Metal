@@ -502,7 +502,7 @@ func _compose() -> void:
 		var items: Array = p.get("items", [])
 		for i in items.size():
 			var it: Dictionary = items[i]
-			if it.get("removed", false) or it.get("kind", "item") != "item" or it.get("hidden", false):
+			if it.get("kind", "item") != "item" or it.get("hidden", false):
 				continue
 			if it.get("gown_only", false) and not changed:
 				continue
@@ -511,6 +511,20 @@ func _compose() -> void:
 				continue
 			var a: Dictionary = pair[v]
 			var pos := Vector2i(int(a["pos"][0]), int(a["pos"][1]))
+			if it.get("removed", false):
+				# 109번: 털 위에 붙어 있던 패치를 뗀 자리는 맨살이 남음 (tools/accessories.py 의 *_after.png)
+				if a.has("after"):
+					var mk := CharLib.image(str(cs["dir"]) + str(a["after"]))
+					var mk_rect := Rect2i(Vector2i.ZERO, mk.get_size())
+					if a["shows"].get(o, "full") != "none":
+						var clip := CharLib.acc_image(cs, a, o)
+						if clip.get_size() == mk.get_size():
+							show.blend_rect_mask(mk, clip, mk_rect, _acc_pos(a, o))
+						else:
+							show.blend_rect(mk, mk_rect, _acc_pos(a, o))
+					if lens != null:
+						lens.blend_rect(mk, mk_rect, pos)
+				continue
 			var full := CharLib.acc_image(cs, a, "body")
 			var mode: String = a["shows"].get(o, "full")
 			if mode != "none":
@@ -570,6 +584,16 @@ func remove_item(index: int, at := Vector2(-1, -1)) -> void:
 	if not swap.is_empty() and not p.get(swap[1], false):
 		_drop_swap(str(swap[1]))
 	_compose()
+
+
+## 뗀 자리에 자국이 남는 물건인지 (109번 털 위 패치)
+func leaves_mark(index: int) -> bool:
+	var it: Dictionary = p["items"][index]
+	var pair := CharLib.acc(cs, str(it.get("id", "")), str(it.get("anchor", "")))
+	for v in pair:
+		if (pair[v] as Dictionary).has("after"):
+			return true
+	return false
 
 
 ## 지팡이(86번, tools/cane.py)·목걸이(101번, tools/collar.py)를 치우면 그것이 없는 그림 세트로 통째로 바꿈. 판 윤곽·입 자리도 새 그림 것으로.

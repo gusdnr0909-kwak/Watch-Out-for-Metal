@@ -42,6 +42,14 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		p["redeye"] = true
 	if sp.get("bighead", false):
 		_bighead(p, rng)
+	if sp.get("fur", false):
+		p["fur"] = true
+		var fl: Array = DB.FUR_HISTORY.duplicate()
+		_shuffle(fl, rng)
+		for i in rng.randi_range(1, 2):
+			p["history"].append(fl[i])
+	if sp.get("fussy", false):
+		p["fussy"] = true
 	if not p["clean"]:
 		_items(p, rng, stage, day)
 		# 해골(106번)은 이식물·질환 이력이 없고, 108번이 뇌 검사로 온 날은 머리 코일만이 숙제
@@ -343,6 +351,33 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 		used["clens"] = true
 		used["eyes"] = true
 		n = maxi(2, n)
+	# 109번: 털 위에 붙이고 온 패치 (자리 이름 fur*_N). 떼면 왁싱. 그 밖의 물건은 평소대로 조금
+	if sp.get("fur", false):
+		var fn := _spot_items(p, rng, cs, DB.FUR_ITEMS, DB.FUR_ITEMS_N, used)
+		n = fn + clampi(n - fn, 0, 3)
+	# 110번: 언제나 자석 속눈썹, 손에는 마그네틱 네일(한 손이나 양손). 처음 누르면 한 번 버팀 (work_screen)
+	if sp.get("fussy", false):
+		var fussy_n := 0
+		for fid in DB.FUSSY_IDS:
+			var src: Dictionary = {}
+			for it0 in DB.ITEMS:
+				if str(it0["id"]) == fid:
+					src = it0
+			var spots: Array = (src.get("anchors", []) as Array).duplicate()
+			if fid == "magnail" and spots.size() > 1 and rng.randf() < 0.5:
+				_shuffle(spots, rng)
+				spots.resize(1)
+			for an in spots:
+				if used.has(an) or not CharLib.has_acc(cs, fid, str(an)):
+					continue
+				p["items"].append({"kind": "item", "id": fid, "name": src["name"], "anchor": an, "layer": src["layer"],
+					"destroy": src["destroy"], "action": src["action"], "removed": false})
+				used[an] = true
+				for other in CLASH.get(str(an), []):
+					used[other] = true
+				fussy_n += 1
+			used["id_" + fid] = true
+		n = fussy_n + clampi(n - fussy_n, 0, 3)
 	var pool := []
 	for it in DB.ITEMS:
 		if int(it["stage"]) <= stage and int(p["age"]) >= int(it.get("min_age", 0)):
