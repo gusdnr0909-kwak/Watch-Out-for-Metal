@@ -68,7 +68,6 @@ func setup(stage: Control) -> void:
 
 func reset() -> void:
 	active = false
-	Sfx.loop("mri_scan", false)
 	hitstop = 0.0
 	phase = ""
 	alarm = false
@@ -167,7 +166,7 @@ func run(j: Dictionary) -> void:
 	st.anchor_on = false
 	Sfx.play("door", 0.8)
 	_at(0.75, func(): Sfx.play("stamp", 0.6, -2.0))
-	_at(0.8, func(): Sfx.play("mri_start"))      # 기계가 돌기 시작 (2026-12-13 사용자 제공 효과음)
+	_at(0.8, func(): Sfx.play("whine", 0.7, -6.0))      # 촬영 소리는 원래 소리 그대로 (2026-12-13 사용자: 이것만 되돌림)
 	_build_fragments()
 
 
@@ -226,11 +225,10 @@ func _process(delta: float) -> void:
 			elif k2 >= 1.0:
 				_start_scan()
 		"scan":
-			# 촬영 중: 기계 박동 소리가 이어지고(반복 효과음), 박자마다 살짝 떨림
-			Sfx.loop("mri_scan", true)
 			knock_t -= delta
 			if knock_t <= 0:
 				knock_t = 0.36
+				Sfx.play("knock", 1.0, -4.0)
 				shake = max(shake, 0.08)
 	_update_frags(delta)
 	if alarm:
@@ -302,7 +300,6 @@ func _start_scan() -> void:
 		_at(0.5, func(): Sfx.play("glitch"))
 	_at(1.25, func():
 		phase = "done"
-		Sfx.loop("mri_scan", false)
 		Sfx.play("beep"))
 	_at(1.6, _finish)
 

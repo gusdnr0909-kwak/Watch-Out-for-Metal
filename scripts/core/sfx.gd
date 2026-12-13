@@ -29,9 +29,7 @@ const FILE_SFX := {
 	"click": ["ui_click", 5.0],                 # 버튼 누르는 소리
 	"change_gown": ["change_gown", -3.0],       # 검사복으로 갈아입을 때
 	"pay_stamp": ["pay_deduction", -3.0],       # 급여명세서 도장
-	"mri_start": ["mri_start", -5.0],           # 촬영 연출: 기계가 돌기 시작
 	"mri_hum": ["mri_hum_loop", -7.0],          # 인트로의 검은 화면에 깔리는 낮은 자석 소리 (반복)
-	"mri_scan": ["mri_scan_loop", -5.0],        # 촬영 중 기계 박동 (반복)
 	"pixel_break": ["pixel_break", -2.0],       # 몸이 박살 나는 순간
 	"phone_loop": ["phone_loop", -6.0],         # 쓸데없는 전화: 끊을 때까지 벨과 진동 (반복)
 	"phone_bell": ["phone_bell_only", -10.0],   # 장비회사 콜: 거는 동안 신호음
@@ -40,7 +38,7 @@ const FILE_SFX := {
 	"m_necklace": ["metal_removed", -3.0],      # 목걸이를 뺄 때
 	"m_watch": ["watch_bounce", -2.0],          # 손목시계를 뺄 때 (바닥에 튀는 소리)
 }
-const LOOP_SFX := ["mri_hum", "mri_scan", "phone_loop"]
+const LOOP_SFX := ["mri_hum", "phone_loop"]
 var file_gain := {}
 var loops := {}                # 이름 -> 반복 재생 중인 AudioStreamPlayer
 const FADE_SEC := 0.7
