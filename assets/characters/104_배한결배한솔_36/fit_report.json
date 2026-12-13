@@ -410,14 +410,14 @@
   },
   {
    "key": "ring@hand_r@back",
-   "note": "",
-   "off_body": 0.11,
+   "note": "몸 위로 +2,-3 (89%→98%)",
+   "off_body": 0.02,
    "warn": false
   },
   {
    "key": "couplering@hand_r@back",
-   "note": "",
-   "off_body": 0.12,
+   "note": "몸 위로 +2,-3 (88%→97%)",
+   "off_body": 0.03,
    "warn": false
   },
   {
@@ -800,14 +800,14 @@
   },
   {
    "key": "ring@hand_l_b@front",
-   "note": "",
-   "off_body": 0.11,
+   "note": "몸 위로 +2,-3 (89%→98%)",
+   "off_body": 0.02,
    "warn": false
   },
   {
    "key": "couplering@hand_l_b@front",
-   "note": "",
-   "off_body": 0.12,
+   "note": "몸 위로 +2,-3 (88%→97%)",
+   "off_body": 0.03,
    "warn": false
   },
   {
@@ -1142,14 +1142,14 @@
   },
   {
    "key": "ring@hand_l_b@back",
-   "note": "",
-   "off_body": 0.11,
+   "note": "몸 위로 +0,-4 (89%→97%)",
+   "off_body": 0.03,
    "warn": false
   },
   {
    "key": "couplering@hand_l_b@back",
-   "note": "",
-   "off_body": 0.12,
+   "note": "몸 위로 -1,-4 (88%→97%)",
+   "off_body": 0.03,
    "warn": false
   },
   {
@@ -1301,6 +1301,12 @@
  "stats": {
   "scaled": 4,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 6,
+  "head_hidden": 0,
+  "sliver_hidden": 0,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

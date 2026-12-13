@@ -176,7 +176,7 @@
   },
   {
    "key": "glasses_round@face@front",
-   "note": "",
+   "note": "일상복에서는 모자·마스크에 가림(47%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -450,6 +450,12 @@
   "scaled": 0,
   "refit": 0,
   "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 0,
+  "head_hidden": 1,
+  "sliver_hidden": 0,
+  "ear_covered": 0,
+  "head_moved": 0,
   "lens_only": 10
  }
 }

@@ -2002,7 +2002,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    403,
+    815
+   ]
   },
   {
    "item": "smartwatch",
@@ -2020,7 +2024,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    403,
+    815
+   ]
   },
   {
    "item": "bracelet",
@@ -2038,7 +2046,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    404,
+    821
+   ]
   },
   {
    "item": "rosary",
@@ -2056,7 +2068,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    404,
+    821
+   ]
   },
   {
    "item": "medalert",
@@ -2074,7 +2090,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    404,
+    821
+   ]
   },
   {
    "item": "bangle",
@@ -2092,7 +2112,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    403,
+    815
+   ]
   },
   {
    "item": "magbracelet",
@@ -2110,7 +2134,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    404,
+    821
+   ]
   },
   {
    "item": "anklet",
@@ -2218,7 +2246,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    400,
+    922
+   ]
   },
   {
    "item": "earring",
@@ -2507,7 +2539,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    49,
+    815
+   ]
   },
   {
    "item": "smartwatch",
@@ -2525,7 +2561,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    49,
+    815
+   ]
   },
   {
    "item": "bracelet",
@@ -2543,7 +2583,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    49,
+    816
+   ]
   },
   {
    "item": "rosary",
@@ -2561,7 +2605,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    49,
+    816
+   ]
   },
   {
    "item": "medalert",
@@ -2579,7 +2627,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    49,
+    816
+   ]
   },
   {
    "item": "bangle",
@@ -2597,7 +2649,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    49,
+    815
+   ]
   },
   {
    "item": "magbracelet",
@@ -2615,7 +2671,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    49,
+    816
+   ]
   },
   {
    "item": "anklet",
@@ -2633,7 +2693,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    156,
+    1424
+   ]
   },
   {
    "item": "anklet_charm",
@@ -2651,7 +2715,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    156,
+    1424
+   ]
   },
   {
    "item": "anklet_double",
@@ -2669,7 +2737,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    156,
+    1419
+   ]
   },
   {
    "item": "ring",

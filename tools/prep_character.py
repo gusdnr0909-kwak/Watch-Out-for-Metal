@@ -48,6 +48,13 @@ VIEWS = {"정면": "front", "후면": "back"}
 MARGIN = 28
 
 
+def _copy(src, dst):
+    """원본 보관용 복사. 보관 폴더(art_source/characters)의 그림으로 다시 구울 때는 제자리라 건너뜀."""
+    if os.path.exists(dst) and os.path.samefile(src, dst):
+        return
+    shutil.copyfile(src, dst)
+
+
 def classify(path):
     base = unicodedata.normalize("NFC", os.path.basename(path))
     o = next((v for k, v in OUTFITS.items() if k in base), None)
@@ -555,6 +562,11 @@ def detect(a, view, ref=None, hint=None):
         if c:
             f = max(c, key=lambda f: f["area"])
             mouth = [f["x"], f["y"], (f["x1"] - f["x0"]) / 2.0 + 1]
+            # 입 덩어리에 팔자 주름·입꼬리 그림자가 한쪽만 붙으면 가운데가 옆으로 밀림 (08·42번: 입술 피어싱이 볼에 찍힘).
+            # 입은 두 눈 한가운데 아래에 있으므로 많이 벗어나면 눈 가운데로 되돌림
+            eyes_mid = (eye_xl + eye_xr) / 2.0
+            if abs(mouth[0] - eyes_mid) > face_w * 0.03:
+                mouth[0] = eyes_mid
         # 눈썹: 화면 오른쪽 눈 바로 위의 가로로 긴 덩어리
         c = [f for f in feats if abs(f["x"] - eye_xr) < eye_w * 0.8 and f["y1"] < eye_y - eye_h * 0.3
              and f["y"] > eye_y - eye_h * 2.2 and (f["x1"] - f["x0"]) > (f["y1"] - f["y0"]) * 1.5]
@@ -594,22 +606,41 @@ def detect(a, view, ref=None, hint=None):
         ya, yb = int(eye_y - (mouth_y - eye_y) * 0.35), int(mouth_y + (chin_y - mouth_y) * 0.3)
         if view == "back" and ref is None:
             ya, yb = int(top + head_h * 0.5), int(chin_y)
-        reg = sk[ya:yb].copy()
-        if view == "back":
-            # 뒷목이 승모근까지 넓게 잡힌 체형은 귀까지 지워져서, 정면 목 폭보다 많이 넓게는 안 지움
-            nw = min(neck_w, float(ref["neck_w"][0]) * 1.1) if ref is not None else neck_w
-            xa, xb = int(neck_x - nw * 0.6), int(neck_x + nw * 0.6)
-            if ref is not None:
-                # 목이 얼굴만큼 굵어도 얼굴 폭 바깥(귀 자리)까지는 안 지움
-                xa, xb = max(xa, int(ref["face_l"][0]) + 2), min(xb, int(ref["face_r"][0]) - 2)
-            reg[:, xa:max(xa, xb)] = False
-        reach = max(face_w * 0.95, h * 0.07)
-        reg[:, :max(0, int(cx - reach))] = False
-        reg[:, int(cx + reach):] = False
-        if side == "l":
-            reg[:, int(cx):] = False
-        else:
-            reg[:, :int(cx)] = False
+
+        def region(cut_neck):
+            reg = sk[ya:yb].copy()
+            if view == "back" and cut_neck:
+                # 뒷목이 승모근까지 넓게 잡힌 체형은 귀까지 지워져서, 정면 목 폭보다 많이 넓게는 안 지움
+                nw = min(neck_w, float(ref["neck_w"][0]) * 1.1) if ref is not None else neck_w
+                xa, xb = int(neck_x - nw * 0.6), int(neck_x + nw * 0.6)
+                if ref is not None:
+                    # 목이 얼굴만큼 굵어도 얼굴 폭 바깥(귀 자리)까지는 안 지움
+                    xa, xb = max(xa, int(ref["face_l"][0]) + 2), min(xb, int(ref["face_r"][0]) - 2)
+                reg[:, xa:max(xa, xb)] = False
+            reach = max(face_w * 0.95, h * 0.07)
+            reg[:, :max(0, int(cx - reach))] = False
+            reg[:, int(cx + reach):] = False
+            if side == "l":
+                reg[:, int(cx):] = False
+            else:
+                reg[:, :int(cx)] = False
+            if view == "back" and ref is not None:
+                # 어깨·승모근이 귀 높이까지 올라온 뒷모습(목이 짧거나 어깨가 솟은 체형)에서는 가장 바깥쪽 살색이 귀가 아니라 어깨였음
+                # (83번: 귀걸이가 어깨 위 허공에 뜸, 2026-12-13 점검). 귀는 귓불에서 끝나지만 목·어깨 살은 아래로 계속 이어지므로,
+                # 세로줄마다 이 구간 아래까지 이어지는 살색 줄은 몸으로 보고 뺌
+                deeper = max(2, int(h * 0.01))
+                for x_ in np.where(reg[-1])[0]:
+                    if yb >= H or not sk[yb:min(H, yb + deeper), x_].any():
+                        continue
+                    y_ = reg.shape[0] - 1
+                    while y_ >= 0 and reg[y_, x_]:
+                        y_ -= 1
+                    reg[y_ + 1:, x_] = False
+            return reg
+        reg = region(True)
+        if view == "back" and ref is not None and not reg.any():
+            # 목이 굵어 귀가 '목 자리'로 지워진 체형(61번): 목 기둥을 지우지 않고, 아래로 이어지는 살색만 빼고 다시 찾음
+            reg = region(False)
         yy, xx = np.where(reg)
         if not len(yy):
             return None
@@ -1185,7 +1216,7 @@ def main():
             os.makedirs(args.keep_source, exist_ok=True)
             dst = os.path.join(args.keep_source, fname(o, v))
             if os.path.abspath(srcs[(o, v)]) != os.path.abspath(dst):
-                shutil.copyfile(srcs[(o, v)], dst)
+                _copy(srcs[(o, v)], dst)
 
     if ghost:
         # 여기서부터의 계산(부위 찾기·옷이 가린 곳·액세서리 맞춤)은 '있을 법한 몸'에 옷을 입힌 그림으로 함
@@ -1288,7 +1319,7 @@ def main():
             if args.keep_source:
                 os.makedirs(os.path.join(args.keep_source, tag + "_날개"), exist_ok=True)
                 src_w = sorted(f for f in os.listdir(args.wings) if f.lower().endswith(".png"))[i]
-                shutil.copyfile(os.path.join(args.wings, src_w), os.path.join(args.keep_source, tag + "_날개", src_w))
+                _copy(os.path.join(args.wings, src_w), os.path.join(args.keep_source, tag + "_날개", src_w))
         for o in ("street", "gown"):
             covers[(o, "back")] = covers[(o, "back")] | wu
     skip_set = set(opt.get("skip_anchors", []))
@@ -1378,6 +1409,9 @@ def main():
         "landmarks": lms,
         "accessories": [{k: v for k, v in acc.items() if k not in ("img", "demo")} for acc in placed],
     }
+    if getattr(ACC.build_all, "face_shift", None):
+        # 모자·후드·마스크를 쓴 옷 그림은 얼굴이 몇 칸 옮겨 그려져 있음: {"street": [dx, dy]}
+        meta["face_shift"] = ACC.build_all.face_shift
     if wing_files:
         # 정면은 날개 → 몸, 뒷모습은 몸 → 날개 순서로 그림
         meta["wings"] = wing_files
@@ -1398,7 +1432,7 @@ def main():
         # 두 벌은 목 둘레만 다른 같은 그림: 손으로 잡은 보정(landmarks_override.json)도 그대로 물려줌
         if os.path.exists(ov_path):
             os.makedirs(free_out, exist_ok=True)
-            shutil.copyfile(ov_path, os.path.join(free_out, "landmarks_override.json"))
+            _copy(ov_path, os.path.join(free_out, "landmarks_override.json"))
         import subprocess
         pr = subprocess.run(cmd, capture_output=True, text=True)
         if pr.returncode != 0 or "OK " not in pr.stdout:
@@ -1432,7 +1466,7 @@ def main():
                 sk_files[v] = {"file": name, "pos": [bx0 - int(x0) + MARGIN, by0 - int(y0) + MARGIN], "size": [bx1 - bx0 + 1, by1 - by0 + 1]}
                 if args.keep_source:
                     os.makedirs(os.path.join(args.keep_source, tag + "_거죽"), exist_ok=True)
-                    shutil.copyfile(os.path.join(args.skin, f), os.path.join(args.keep_source, tag + "_거죽", f))
+                    _copy(os.path.join(args.skin, f), os.path.join(args.keep_source, tag + "_거죽", f))
         if len(sk_files) < 2:
             sys.exit("거죽 폴더에 정면·후면 PNG 두 장이 있어야 합니다")
         meta["skin"] = sk_files

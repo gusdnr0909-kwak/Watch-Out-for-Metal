@@ -2,43 +2,43 @@
  "placed": [
   {
    "key": "watch@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +11,-19",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +10,-17",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +10,-15",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +9,-14",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +9,-15",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +11,-19",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +11,-16",
    "off_body": 0.0,
    "warn": false
   },
@@ -68,7 +68,7 @@
   },
   {
    "key": "couplering@hand_r@front",
-   "note": "",
+   "note": "몸 위로 -2,-4 (90%→97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -170,43 +170,43 @@
   },
   {
    "key": "watch@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -11,+8 검사복 자리 따로 -18,-17",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -11,+15 검사복 자리 따로 -16,-15",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -11,+13 검사복 자리 따로 -17,-14",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 -16,-13",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -11,+14 검사복 자리 따로 -16,-13",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -11,+8 검사복 자리 따로 -18,-17",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -6,+21 크기 85% 검사복 자리 따로 -17,-16",
    "off_body": 0.0,
    "warn": false
   },
@@ -236,7 +236,7 @@
   },
   {
    "key": "couplering@hand_l@front",
-   "note": "",
+   "note": "몸 위로 +2,-4 (90%→97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -812,6 +812,12 @@
  "stats": {
   "scaled": 1,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 20,
+  "limb_snap": 2,
+  "head_hidden": 0,
+  "sliver_hidden": 0,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

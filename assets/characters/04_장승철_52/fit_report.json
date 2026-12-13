@@ -2,43 +2,43 @@
  "placed": [
   {
    "key": "watch@wrist_r@front",
-   "note": "",
+   "note": "일상복 자리 따로 +26,+0",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_r@front",
-   "note": "",
+   "note": "일상복 자리 따로 +26,+3",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_r@front",
-   "note": "",
+   "note": "일상복 자리 따로 +26,-6",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_r@front",
-   "note": "",
+   "note": "일상복 자리 따로 +27,-7",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_r@front",
-   "note": "",
+   "note": "일상복 자리 따로 +26,-3",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_r@front",
-   "note": "",
+   "note": "일상복 자리 따로 +28,-4",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_r@front",
-   "note": "",
+   "note": "일상복 자리 따로 +26,-6",
    "off_body": 0.0,
    "warn": false
   },
@@ -56,7 +56,7 @@
   },
   {
    "key": "anklet_double@ankle_r@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -170,43 +170,43 @@
   },
   {
    "key": "watch@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -33,-2",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -33,+3",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -33,-8",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -33,-8",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -33,-3",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -33,-6 검사복 자리 따로 -26,-35",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_l@front",
-   "note": "",
+   "note": "일상복 자리 따로 -33,-8",
    "off_body": 0.0,
    "warn": false
   },
@@ -224,7 +224,7 @@
   },
   {
    "key": "anklet_double@ankle_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -476,19 +476,19 @@
   },
   {
    "key": "anklet@ankle_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 +0,-8",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 +0,-8",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_r@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -596,79 +596,79 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 +3,-1 (97%)",
+   "note": "paint 맞춤 +3,-1 (97%) 검사복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "watch@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +20,+1",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +20,+1",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bracelet@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +20,+1",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "rosary@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +20,+1",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "medalert@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +20,+1",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bangle@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +20,+1",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +20,+1",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet@ankle_l@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_l@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_l@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "ring@hand_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +33,+12",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "couplering@hand_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +33,+13",
    "off_body": 0.0,
    "warn": false
   },
@@ -821,6 +821,12 @@
  "stats": {
   "scaled": 2,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 26,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 7,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

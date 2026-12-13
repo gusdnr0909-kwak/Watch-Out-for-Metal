@@ -711,7 +711,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    69,
+    846
+   ]
   },
   {
    "item": "smartwatch",
@@ -801,7 +805,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    69,
+    851
+   ]
   },
   {
    "item": "magbracelet",
@@ -819,7 +827,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    69,
+    854
+   ]
   },
   {
    "item": "anklet",
@@ -1216,7 +1228,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    481,
+    846
+   ]
   },
   {
    "item": "smartwatch",
@@ -1306,7 +1322,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    481,
+    851
+   ]
   },
   {
    "item": "magbracelet",
@@ -1324,7 +1344,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    481,
+    854
+   ]
   },
   {
    "item": "anklet",
@@ -1342,7 +1366,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    327,
+    1428
+   ]
   },
   {
    "item": "anklet_charm",

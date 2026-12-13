@@ -2739,12 +2739,10 @@
     102,
     983
    ],
-   "file_street": "acc/magnail_hand_l_back_street.png",
    "pos_gown": [
     102,
     982
-   ],
-   "file_gown": "acc/magnail_hand_l_back_gown.png"
+   ]
   },
   {
    "item": "earring",

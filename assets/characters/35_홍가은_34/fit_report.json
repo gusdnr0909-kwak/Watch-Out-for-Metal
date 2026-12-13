@@ -596,7 +596,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +0,+0 (100%) 검사복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -662,13 +662,13 @@
   },
   {
    "key": "ring@hand_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +15,-20",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "couplering@hand_l@back",
-   "note": "",
+   "note": "일상복 자리 따로 +15,-20",
    "off_body": 0.0,
    "warn": false
   },
@@ -820,6 +820,12 @@
  "stats": {
   "scaled": 2,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 2,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 1,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

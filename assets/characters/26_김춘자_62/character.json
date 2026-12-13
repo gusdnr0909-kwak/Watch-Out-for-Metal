@@ -865,10 +865,9 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/anklet_double_ankle_r_front_street.png"
+   }
   },
   {
    "item": "ring",
@@ -1372,10 +1371,9 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/anklet_double_ankle_l_front_street.png"
+   }
   },
   {
    "item": "ring",

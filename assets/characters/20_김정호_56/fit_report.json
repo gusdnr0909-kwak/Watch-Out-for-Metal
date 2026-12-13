@@ -506,7 +506,7 @@
   },
   {
    "key": "magnail@hand_r@back",
-   "note": "nail 맞춤 +0,-1 (98%)",
+   "note": "nail 맞춤 +0,-1 (98%) 검사복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -596,7 +596,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +0,+0 (100%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -674,7 +674,7 @@
   },
   {
    "key": "magnail@hand_l@back",
-   "note": "nail 맞춤 +0,-1 (90%)",
+   "note": "nail 맞춤 +0,-1 (90%) 검사복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -821,6 +821,12 @@
  "stats": {
   "scaled": 2,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 3,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

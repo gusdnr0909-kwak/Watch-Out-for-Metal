@@ -1404,6 +1404,29 @@ func _selftest() -> void:
 	print("105번 돋보기 전용: 그림 %d개, 200번 방문 중 %d번에 하나 이상, 한 번에 가장 많이 %d개" % [lens_n, lens_visits, lens_most])
 	if lens_n < 30 or lens_visits < 30:
 		cast_ok = false
+	# 모자·후드·마스크를 쓴 일상복 그림은 얼굴이 몇 칸 옮겨 그려져 있음: 안경이 그만큼 따라가야 하고(pos_street), 모자 밑 머리띠는 일상복에서 안 보여야 함
+	var hat_n := 0
+	for hnum in ["24", "25", "47", "76", "77", "78", "90"]:
+		var hcs := CharLib.get_set(CharLib.tag_of(hnum))
+		if hcs.is_empty():
+			continue
+		var fsh: Array = hcs.get("face_shift", {}).get("street", [])
+		var gl: Dictionary = CharLib.acc(hcs, "glasses", "face").get("front", {})
+		if fsh.size() < 2 or gl.is_empty() or not gl.has("pos_street"):
+			print("모자 쓴 캐릭터 얼굴 자리 보정이 없음 ", hnum)
+			cast_ok = false
+			continue
+		var want := Vector2(float(gl["pos"][0]) + float(fsh[0]), float(gl["pos"][1]) + float(fsh[1]))
+		if want.distance_to(Vector2(float(gl["pos_street"][0]), float(gl["pos_street"][1]))) > 1.0:
+			print("안경이 얼굴 자리를 안 따라감 ", hnum)
+			cast_ok = false
+		hat_n += 1
+	for hnum2 in ["24", "76", "78", "90"]:
+		var hb: Dictionary = CharLib.acc(CharLib.get_set(CharLib.tag_of(hnum2)), "headband", "head_top").get("front", {})
+		if not hb.is_empty() and str(hb["shows"].get("street", "full")) != "none":
+			print("모자 위에 머리띠가 보임 ", hnum2)
+			cast_ok = false
+	print("모자·마스크 얼굴 자리 보정: %d명" % hat_n)
 	# 106번 해골: 갈비뼈 안 물건(돋보기 전용)을 꼭 들고 오고, 이식물·질환 이력·틀니 없음, 뼈·관절 검사만, 나이 "불명"
 	var t106s := CharLib.tag_of("106")
 	var cs106 := CharLib.get_set(t106s)
@@ -3564,6 +3587,27 @@ func _shots_fit(w: Control) -> bool:
 		var nk := CharLib.landmark(st.cs, "front", "neck")
 		var ch := CharLib.landmark(st.cs, "front", "lip")
 		ok = ok and nk.y - ch.y > 30.0
+		st._zoom_to(1.0, st.size * 0.5)
+		await _wait(0.7)
+	# 모자를 쓴 일상복 그림(얼굴이 몇 칸 아래에 그려짐): 안경이 눈 위에 놓이고 그 자리를 눌러 뗄 수 있어야 함
+	for hnum in ["77", "90"]:
+		var htag := CharLib.tag_of(hnum)
+		if htag == "":
+			continue
+		p = _shot_patient(5014, 9, [["glasses", "face"], ["browpierce", "brow"]], "knee", htag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		var gr: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "glasses", "face")["front"], "front")
+		st._zoom_to(3.0, gr.get_center())
+		await _wait(0.9)
+		await _snap("38g_hat_glasses_%s" % hnum)
+		gr = st._item_screen_rect(CharLib.acc(st.cs, "glasses", "face")["front"], "front")
+		await _tap(st.position + gr.position + gr.size * Vector2(0.25, 0.5))      # 한가운데(코받침 아래)는 비어 있어 왼쪽 알을 누름
+		await _wait(0.3)
+		ok = ok and p["items"].size() >= 1 and p["items"][0]["removed"]
 		st._zoom_to(1.0, st.size * 0.5)
 		await _wait(0.7)
 	# 가슴까지 내려오는 수염(46번): 목걸이류는 아예 없음(사용자 결정). 입술 피어싱은 콧수염 아래 입술에

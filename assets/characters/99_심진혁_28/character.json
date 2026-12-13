@@ -1209,7 +1209,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    465,
+    867
+   ]
   },
   {
    "item": "smartwatch",
@@ -1245,7 +1249,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    465,
+    874
+   ]
   },
   {
    "item": "rosary",
@@ -1263,7 +1271,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    465,
+    873
+   ]
   },
   {
    "item": "medalert",
@@ -1299,7 +1311,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    465,
+    873
+   ]
   },
   {
    "item": "magbracelet",
@@ -1317,7 +1333,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    465,
+    875
+   ]
   },
   {
    "item": "anklet",
@@ -2510,7 +2530,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    44,
+    859
+   ]
   },
   {
    "item": "smartwatch",
@@ -2528,7 +2552,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    44,
+    859
+   ]
   },
   {
    "item": "bracelet",
@@ -2546,7 +2574,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    44,
+    862
+   ]
   },
   {
    "item": "rosary",
@@ -2564,7 +2596,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    44,
+    862
+   ]
   },
   {
    "item": "medalert",
@@ -2582,7 +2618,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    44,
+    862
+   ]
   },
   {
    "item": "bangle",
@@ -2600,7 +2640,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    44,
+    859
+   ]
   },
   {
    "item": "magbracelet",
@@ -2618,7 +2662,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    44,
+    862
+   ]
   },
   {
    "item": "anklet",

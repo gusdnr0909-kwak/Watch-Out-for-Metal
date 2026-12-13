@@ -2007,8 +2007,8 @@
    "view": "back",
    "file": "acc/watch_wrist_r_back.png",
    "pos": [
-    479,
-    835
+    470,
+    844
    ],
    "size": [
     38,
@@ -2017,7 +2017,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    448,
+    832
+   ]
   },
   {
    "item": "smartwatch",
@@ -2025,8 +2029,8 @@
    "view": "back",
    "file": "acc/smartwatch_wrist_r_back.png",
    "pos": [
-    479,
-    835
+    470,
+    844
    ],
    "size": [
     38,
@@ -2035,7 +2039,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    448,
+    832
+   ]
   },
   {
    "item": "bracelet",
@@ -2043,8 +2051,8 @@
    "view": "back",
    "file": "acc/bracelet_wrist_r_back.png",
    "pos": [
-    479,
-    838
+    470,
+    845
    ],
    "size": [
     38,
@@ -2053,7 +2061,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    447,
+    833
+   ]
   },
   {
    "item": "rosary",
@@ -2061,8 +2073,8 @@
    "view": "back",
    "file": "acc/rosary_wrist_r_back.png",
    "pos": [
-    479,
-    838
+    470,
+    845
    ],
    "size": [
     38,
@@ -2071,7 +2083,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    447,
+    833
+   ]
   },
   {
    "item": "medalert",
@@ -2079,8 +2095,8 @@
    "view": "back",
    "file": "acc/medalert_wrist_r_back.png",
    "pos": [
-    479,
-    838
+    470,
+    845
    ],
    "size": [
     38,
@@ -2089,7 +2105,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    447,
+    833
+   ]
   },
   {
    "item": "bangle",
@@ -2097,8 +2117,8 @@
    "view": "back",
    "file": "acc/bangle_wrist_r_back.png",
    "pos": [
-    479,
-    835
+    470,
+    844
    ],
    "size": [
     38,
@@ -2107,7 +2127,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    448,
+    832
+   ]
   },
   {
    "item": "magbracelet",
@@ -2115,8 +2139,8 @@
    "view": "back",
    "file": "acc/magbracelet_wrist_r_back.png",
    "pos": [
-    479,
-    838
+    470,
+    845
    ],
    "size": [
     38,
@@ -2125,7 +2149,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    447,
+    833
+   ]
   },
   {
    "item": "anklet",

@@ -701,10 +701,17 @@
     50
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/watch_wrist_r_front_street.png"
+   "pos_street": [
+    62,
+    851
+   ],
+   "pos_gown": [
+    45,
+    835
+   ]
   },
   {
    "item": "smartwatch",
@@ -720,10 +727,13 @@
     60
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/smartwatch_wrist_r_front_street.png"
+   "pos_street": [
+    60,
+    848
+   ]
   },
   {
    "item": "bracelet",
@@ -739,10 +749,17 @@
     38
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/bracelet_wrist_r_front_street.png"
+   "pos_street": [
+    60,
+    860
+   ],
+   "pos_gown": [
+    45,
+    849
+   ]
   },
   {
    "item": "rosary",
@@ -758,10 +775,17 @@
     50
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/rosary_wrist_r_front_street.png"
+   "pos_street": [
+    60,
+    860
+   ],
+   "pos_gown": [
+    45,
+    849
+   ]
   },
   {
    "item": "medalert",
@@ -777,10 +801,13 @@
     44
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/medalert_wrist_r_front_street.png"
+   "pos_street": [
+    60,
+    853
+   ]
   },
   {
    "item": "bangle",
@@ -796,10 +823,17 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/bangle_wrist_r_front_street.png"
+   "pos_street": [
+    60,
+    862
+   ],
+   "pos_gown": [
+    45,
+    846
+   ]
   },
   {
    "item": "magbracelet",
@@ -815,10 +849,17 @@
     22
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/magbracelet_wrist_r_front_street.png"
+   "pos_street": [
+    60,
+    861
+   ],
+   "pos_gown": [
+    45,
+    849
+   ]
   },
   {
    "item": "anklet",
@@ -1212,10 +1253,17 @@
     50
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/watch_wrist_l_front_street.png"
+   "pos_street": [
+    531,
+    852
+   ],
+   "pos_gown": [
+    547,
+    835
+   ]
   },
   {
    "item": "smartwatch",
@@ -1231,10 +1279,13 @@
     60
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/smartwatch_wrist_l_front_street.png"
+   "pos_street": [
+    532,
+    848
+   ]
   },
   {
    "item": "bracelet",
@@ -1250,10 +1301,13 @@
     38
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/bracelet_wrist_l_front_street.png"
+   "pos_street": [
+    532,
+    861
+   ]
   },
   {
    "item": "rosary",
@@ -1269,10 +1323,13 @@
     50
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/rosary_wrist_l_front_street.png"
+   "pos_street": [
+    532,
+    861
+   ]
   },
   {
    "item": "medalert",
@@ -1288,10 +1345,13 @@
     44
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/medalert_wrist_l_front_street.png"
+   "pos_street": [
+    532,
+    853
+   ]
   },
   {
    "item": "bangle",
@@ -1307,10 +1367,17 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/bangle_wrist_l_front_street.png"
+   "pos_street": [
+    532,
+    864
+   ],
+   "pos_gown": [
+    547,
+    846
+   ]
   },
   {
    "item": "magbracelet",
@@ -1326,10 +1393,17 @@
     22
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/magbracelet_wrist_l_front_street.png"
+   "pos_street": [
+    532,
+    863
+   ],
+   "pos_gown": [
+    547,
+    849
+   ]
   },
   {
    "item": "anklet",
@@ -2011,10 +2085,17 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/watch_wrist_r_back_street.png"
+   "pos_street": [
+    534,
+    902
+   ],
+   "pos_gown": [
+    539,
+    848
+   ]
   },
   {
    "item": "smartwatch",
@@ -2030,10 +2111,17 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/smartwatch_wrist_r_back_street.png"
+   "pos_street": [
+    534,
+    902
+   ],
+   "pos_gown": [
+    539,
+    848
+   ]
   },
   {
    "item": "bracelet",
@@ -2049,10 +2137,17 @@
     22
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/bracelet_wrist_r_back_street.png"
+   "pos_street": [
+    534,
+    905
+   ],
+   "pos_gown": [
+    539,
+    851
+   ]
   },
   {
    "item": "rosary",
@@ -2068,10 +2163,17 @@
     22
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/rosary_wrist_r_back_street.png"
+   "pos_street": [
+    534,
+    905
+   ],
+   "pos_gown": [
+    539,
+    851
+   ]
   },
   {
    "item": "medalert",
@@ -2087,10 +2189,17 @@
     22
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/medalert_wrist_r_back_street.png"
+   "pos_street": [
+    534,
+    905
+   ],
+   "pos_gown": [
+    539,
+    851
+   ]
   },
   {
    "item": "bangle",
@@ -2106,10 +2215,17 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/bangle_wrist_r_back_street.png"
+   "pos_street": [
+    534,
+    902
+   ],
+   "pos_gown": [
+    539,
+    848
+   ]
   },
   {
    "item": "magbracelet",
@@ -2125,10 +2241,17 @@
     22
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/magbracelet_wrist_r_back_street.png"
+   "pos_street": [
+    534,
+    905
+   ],
+   "pos_gown": [
+    539,
+    851
+   ]
   },
   {
    "item": "anklet",
@@ -2523,10 +2646,17 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/watch_wrist_l_back_street.png"
+   "pos_street": [
+    59,
+    902
+   ],
+   "pos_gown": [
+    54,
+    848
+   ]
   },
   {
    "item": "smartwatch",
@@ -2542,10 +2672,17 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/smartwatch_wrist_l_back_street.png"
+   "pos_street": [
+    59,
+    902
+   ],
+   "pos_gown": [
+    54,
+    848
+   ]
   },
   {
    "item": "bracelet",
@@ -2561,10 +2698,17 @@
     22
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/bracelet_wrist_l_back_street.png"
+   "pos_street": [
+    59,
+    905
+   ],
+   "pos_gown": [
+    54,
+    851
+   ]
   },
   {
    "item": "rosary",
@@ -2580,10 +2724,17 @@
     22
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/rosary_wrist_l_back_street.png"
+   "pos_street": [
+    59,
+    905
+   ],
+   "pos_gown": [
+    54,
+    851
+   ]
   },
   {
    "item": "medalert",
@@ -2599,10 +2750,17 @@
     22
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/medalert_wrist_l_back_street.png"
+   "pos_street": [
+    59,
+    905
+   ],
+   "pos_gown": [
+    54,
+    851
+   ]
   },
   {
    "item": "bangle",
@@ -2618,10 +2776,17 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/bangle_wrist_l_back_street.png"
+   "pos_street": [
+    59,
+    902
+   ],
+   "pos_gown": [
+    54,
+    848
+   ]
   },
   {
    "item": "magbracelet",
@@ -2637,10 +2802,17 @@
     22
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
    },
-   "file_street": "acc/magbracelet_wrist_l_back_street.png"
+   "pos_street": [
+    59,
+    905
+   ],
+   "pos_gown": [
+    54,
+    851
+   ]
   },
   {
    "item": "anklet",

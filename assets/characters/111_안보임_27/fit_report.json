@@ -56,7 +56,7 @@
   },
   {
    "key": "anklet_double@ankle_r@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -224,7 +224,7 @@
   },
   {
    "key": "anklet_double@ankle_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -488,7 +488,7 @@
   },
   {
    "key": "anklet_double@ankle_r@back",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -506,7 +506,7 @@
   },
   {
    "key": "magnail@hand_r@back",
-   "note": "nail 맞춤 +2,-4 (89%) 일상복에서는 안 보임(일상복 그림에서 손끝에 14% 만 걸침)",
+   "note": "nail 맞춤 +2,-4 (89%) 일상복 자리 따로 +15,-14",
    "off_body": 0.0,
    "warn": false
   },
@@ -820,7 +820,13 @@
  "skipped": [],
  "stats": {
   "scaled": 2,
-  "refit": 0,
-  "hidden_street": 1
+  "refit": 1,
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 3,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

@@ -2684,10 +2684,9 @@
     28
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/anklet_double_ankle_l_back_street.png"
+   }
   },
   {
    "item": "ring",

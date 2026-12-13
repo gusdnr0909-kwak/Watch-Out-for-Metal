@@ -44,7 +44,7 @@
   },
   {
    "key": "anklet@ankle_r@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -170,8 +170,8 @@
   },
   {
    "key": "watch@wrist_l@front",
-   "note": "",
-   "off_body": 0.06,
+   "note": "몸 위로 -1,+13 (88%→94%)",
+   "off_body": 0.05,
    "warn": false
   },
   {
@@ -182,8 +182,8 @@
   },
   {
    "key": "bracelet@wrist_l@front",
-   "note": "",
-   "off_body": 0.04,
+   "note": "몸 위로 -1,+10 (90%→96%)",
+   "off_body": 0.03,
    "warn": false
   },
   {
@@ -200,31 +200,31 @@
   },
   {
    "key": "bangle@wrist_l@front",
-   "note": "",
-   "off_body": 0.07,
-   "warn": false
-  },
-  {
-   "key": "magbracelet@wrist_l@front",
-   "note": "",
+   "note": "몸 위로 -1,+13 (86%→94%)",
    "off_body": 0.05,
    "warn": false
   },
   {
+   "key": "magbracelet@wrist_l@front",
+   "note": "몸 위로 -1,+10 (87%→95%)",
+   "off_body": 0.04,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -608,44 +608,44 @@
   },
   {
    "key": "watch@wrist_l@back",
-   "note": "",
-   "off_body": 0.05,
+   "note": "몸 위로 +5,-15 (86%→91%)",
+   "off_body": 0.08,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_l@back",
-   "note": "",
-   "off_body": 0.05,
+   "note": "몸 위로 +5,-15 (86%→91%)",
+   "off_body": 0.08,
    "warn": false
   },
   {
    "key": "bracelet@wrist_l@back",
-   "note": "",
-   "off_body": 0.04,
+   "note": "몸 위로 +5,-13 (87%→93%)",
+   "off_body": 0.07,
    "warn": false
   },
   {
    "key": "rosary@wrist_l@back",
-   "note": "",
-   "off_body": 0.04,
+   "note": "몸 위로 +5,-13 (87%→93%)",
+   "off_body": 0.07,
    "warn": false
   },
   {
    "key": "medalert@wrist_l@back",
-   "note": "",
-   "off_body": 0.04,
+   "note": "몸 위로 +5,-13 (87%→93%)",
+   "off_body": 0.07,
    "warn": false
   },
   {
    "key": "bangle@wrist_l@back",
-   "note": "",
-   "off_body": 0.05,
+   "note": "몸 위로 +5,-15 (86%→91%)",
+   "off_body": 0.08,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_l@back",
-   "note": "",
-   "off_body": 0.04,
+   "note": "몸 위로 +5,-13 (87%→93%)",
+   "off_body": 0.07,
    "warn": false
   },
   {
@@ -828,6 +828,12 @@
   "scaled": 2,
   "refit": 0,
   "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 11,
+  "head_hidden": 0,
+  "sliver_hidden": 4,
+  "ear_covered": 0,
+  "head_moved": 0,
   "lens_only": 1
  }
 }

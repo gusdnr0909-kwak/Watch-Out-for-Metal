@@ -883,7 +883,15 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    53,
+    873
+   ],
+   "pos_gown": [
+    64,
+    882
+   ]
   },
   {
    "item": "couplering",
@@ -901,7 +909,15 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    53,
+    879
+   ],
+   "pos_gown": [
+    63,
+    888
+   ]
   },
   {
    "item": "magnail",
@@ -919,7 +935,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    88,
+    933
+   ]
   },
   {
    "item": "earring",
@@ -1388,7 +1408,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    398,
+    877
+   ]
   },
   {
    "item": "couplering",
@@ -1406,7 +1430,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    398,
+    883
+   ]
   },
   {
    "item": "magnail",
@@ -1424,7 +1452,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    384,
+    933
+   ]
   },
   {
    "item": "earring",
@@ -2217,9 +2249,17 @@
     11
    ],
    "shows": {
-    "street": "none",
+    "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    377,
+    935
+   ],
+   "pos_gown": [
+    386,
+    930
+   ]
   },
   {
    "item": "earring",
@@ -2498,7 +2538,7 @@
    "file": "acc/watch_wrist_l_back.png",
    "pos": [
     60,
-    828
+    838
    ],
    "size": [
     50,
@@ -2516,7 +2556,7 @@
    "file": "acc/smartwatch_wrist_l_back.png",
    "pos": [
     60,
-    828
+    838
    ],
    "size": [
     50,
@@ -2534,7 +2574,7 @@
    "file": "acc/bracelet_wrist_l_back.png",
    "pos": [
     60,
-    831
+    839
    ],
    "size": [
     50,
@@ -2552,7 +2592,7 @@
    "file": "acc/rosary_wrist_l_back.png",
    "pos": [
     60,
-    831
+    839
    ],
    "size": [
     50,
@@ -2570,7 +2610,7 @@
    "file": "acc/medalert_wrist_l_back.png",
    "pos": [
     60,
-    831
+    839
    ],
    "size": [
     50,
@@ -2588,7 +2628,7 @@
    "file": "acc/bangle_wrist_l_back.png",
    "pos": [
     60,
-    828
+    838
    ],
    "size": [
     50,
@@ -2606,7 +2646,7 @@
    "file": "acc/magbracelet_wrist_l_back.png",
    "pos": [
     60,
-    831
+    839
    ],
    "size": [
     50,
@@ -2721,9 +2761,13 @@
     11
    ],
    "shows": {
-    "street": "none",
+    "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    100,
+    935
+   ]
   },
   {
    "item": "earring",

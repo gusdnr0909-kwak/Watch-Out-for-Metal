@@ -99,7 +99,7 @@
     244.5
    ],
    "lip": [
-    237.0,
+    243.0,
     264.5
    ],
    "mouth_w": [
@@ -1854,7 +1854,7 @@
    "view": "front",
    "file": "acc/lippierce_lip_front.png",
    "pos": [
-    240,
+    246,
     264
    ],
    "size": [
@@ -2497,9 +2497,8 @@
    ],
    "shows": {
     "street": "none",
-    "gown": "part"
-   },
-   "file_gown": "acc/tattoo_arm_forearm_r_back_gown.png"
+    "gown": "none"
+   }
   },
   {
    "item": "watch",
@@ -2697,7 +2696,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    48,
+    844
+   ]
   },
   {
    "item": "couplering",
@@ -2715,7 +2718,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    48,
+    849
+   ]
   },
   {
    "item": "magnail",

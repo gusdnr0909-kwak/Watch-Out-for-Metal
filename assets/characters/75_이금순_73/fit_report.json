@@ -434,44 +434,44 @@
   },
   {
    "key": "watch@wrist_r@back",
-   "note": "",
-   "off_body": 0.32,
+   "note": "몸 위로 -9,+9 (63%→97%) 일상복 자리 따로 -22,-12",
+   "off_body": 0.03,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_r@back",
-   "note": "",
-   "off_body": 0.32,
+   "note": "몸 위로 -9,+9 (63%→97%) 일상복 자리 따로 -22,-12",
+   "off_body": 0.03,
    "warn": false
   },
   {
    "key": "bracelet@wrist_r@back",
-   "note": "",
-   "off_body": 0.34,
+   "note": "몸 위로 -9,+7 (63%→97%) 일상복 자리 따로 -23,-12",
+   "off_body": 0.03,
    "warn": false
   },
   {
    "key": "rosary@wrist_r@back",
-   "note": "",
-   "off_body": 0.34,
+   "note": "몸 위로 -9,+7 (63%→97%) 일상복 자리 따로 -23,-12",
+   "off_body": 0.03,
    "warn": false
   },
   {
    "key": "medalert@wrist_r@back",
-   "note": "",
-   "off_body": 0.34,
+   "note": "몸 위로 -9,+7 (63%→97%) 일상복 자리 따로 -23,-12",
+   "off_body": 0.03,
    "warn": false
   },
   {
    "key": "bangle@wrist_r@back",
-   "note": "",
-   "off_body": 0.32,
+   "note": "몸 위로 -9,+9 (63%→97%) 일상복 자리 따로 -22,-12",
+   "off_body": 0.03,
    "warn": false
   },
   {
    "key": "magbracelet@wrist_r@back",
-   "note": "",
-   "off_body": 0.34,
+   "note": "몸 위로 -9,+7 (63%→97%) 일상복 자리 따로 -23,-12",
+   "off_body": 0.03,
    "warn": false
   },
   {
@@ -821,6 +821,12 @@
  "stats": {
   "scaled": 2,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 7,
+  "limb_snap": 7,
+  "head_hidden": 0,
+  "sliver_hidden": 0,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

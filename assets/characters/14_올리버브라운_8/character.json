@@ -1216,8 +1216,8 @@
    "view": "front",
    "file": "acc/smartwatch_wrist_l_front.png",
    "pos": [
-    293,
-    630
+    288,
+    631
    ],
    "size": [
     50,
@@ -1270,7 +1270,7 @@
    "view": "front",
    "file": "acc/medalert_wrist_l_front.png",
    "pos": [
-    293,
+    288,
     638
    ],
    "size": [
@@ -2129,7 +2129,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    214,
+    1108
+   ]
   },
   {
    "item": "anklet_charm",
@@ -2147,7 +2151,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    214,
+    1108
+   ]
   },
   {
    "item": "anklet_double",
@@ -2165,7 +2173,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    215,
+    1105
+   ]
   },
   {
    "item": "ring",
@@ -2183,7 +2195,15 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    292,
+    688
+   ],
+   "pos_gown": [
+    292,
+    685
+   ]
   },
   {
    "item": "couplering",
@@ -2201,7 +2221,15 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    292,
+    694
+   ],
+   "pos_gown": [
+    292,
+    691
+   ]
   },
   {
    "item": "magnail",
@@ -2634,7 +2662,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    124,
+    1108
+   ]
   },
   {
    "item": "anklet_charm",
@@ -2652,7 +2684,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    124,
+    1108
+   ]
   },
   {
    "item": "anklet_double",
@@ -2670,7 +2706,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    123,
+    1105
+   ]
   },
   {
    "item": "ring",
@@ -2688,7 +2728,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    63,
+    685
+   ]
   },
   {
    "item": "couplering",
@@ -2706,7 +2750,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    63,
+    691
+   ]
   },
   {
    "item": "magnail",

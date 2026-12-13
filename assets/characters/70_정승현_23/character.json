@@ -1188,10 +1188,9 @@
     110
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/tattoo_arm_forearm_r_front_street.png"
+   }
   },
   {
    "item": "watch",
@@ -2003,7 +2002,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    415,
+    809
+   ]
   },
   {
    "item": "smartwatch",
@@ -2021,7 +2024,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    415,
+    809
+   ]
   },
   {
    "item": "bracelet",
@@ -2093,7 +2100,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    415,
+    809
+   ]
   },
   {
    "item": "magbracelet",
@@ -2488,10 +2499,9 @@
     110
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/tattoo_arm_forearm_r_back_street.png"
+   }
   },
   {
    "item": "watch",

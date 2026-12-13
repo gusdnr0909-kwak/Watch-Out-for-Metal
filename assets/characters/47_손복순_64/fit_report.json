@@ -80,61 +80,61 @@
   },
   {
    "key": "earring@ear_r@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.12,
    "warn": false
   },
   {
    "key": "earring_drop@ear_r@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.24,
    "warn": false
   },
   {
    "key": "earring_chandelier@ear_r@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.41,
    "warn": false
   },
   {
    "key": "earring_heart@ear_r@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.46,
    "warn": false
   },
   {
    "key": "earcuff@ear_r@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "cartilage@ear_r@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "hearingaid@ear_back_r@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bobbypin@hair_side_r@front",
-   "note": "hair 맞춤 +0,+0 (100%)",
+   "note": "hair 맞춤 +0,+0 (100%) 일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_r@front",
-   "note": "hair 맞춤 +0,+0 (100%)",
+   "note": "hair 맞춤 +0,+0 (100%) 일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_r@front",
-   "note": "hair 맞춤 -1,-2 (97%)",
+   "note": "hair 맞춤 -2,-5 (97%) 일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
@@ -158,7 +158,7 @@
   },
   {
    "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 +5,+15 (90%)",
+   "note": "paint 맞춤 +5,+15 (90%) 일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
@@ -170,7 +170,7 @@
   },
   {
    "key": "watch@wrist_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -200,7 +200,7 @@
   },
   {
    "key": "bangle@wrist_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -248,61 +248,61 @@
   },
   {
    "key": "earring@ear_l@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.2,
    "warn": false
   },
   {
    "key": "earring_drop@ear_l@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.33,
    "warn": false
   },
   {
    "key": "earring_chandelier@ear_l@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.46,
    "warn": false
   },
   {
    "key": "earring_heart@ear_l@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.51,
    "warn": false
   },
   {
    "key": "earcuff@ear_l@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "cartilage@ear_l@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "hearingaid@ear_back_l@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "bobbypin@hair_side_l@front",
-   "note": "hair 맞춤 +0,+0 (100%)",
+   "note": "hair 맞춤 +0,+0 (100%) 일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_l@front",
-   "note": "hair 맞춤 +0,+0 (100%)",
+   "note": "hair 맞춤 +0,+0 (99%) 일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "pearlpin@hair_side_l@front",
-   "note": "hair 맞춤 +0,+0 (97%)",
+   "note": "hair 맞춤 +3,-7 (97%) 일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
@@ -326,7 +326,7 @@
   },
   {
    "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 -5,+15 (90%)",
+   "note": "paint 맞춤 -5,+15 (90%) 일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
@@ -338,73 +338,73 @@
   },
   {
    "key": "headband@head_top@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "glasses@face@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "glasses_round@face@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "glasses_horn@face@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "glasses_aviator@face@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "maglash@eyes@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "nosepierce@nose@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "browpierce@brow@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "lippierce@lip@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "necklace@neck@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "choker@neck@front",
-   "note": "on_skin 맞춤 +0,+0 (100%)",
+   "note": "on_skin 맞춤 +0,+0 (100%) 일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "cross@neck@front",
-   "note": "",
+   "note": "일상복 얼굴 자리 따라 -2,+9",
    "off_body": 0.0,
    "warn": false
   },
@@ -536,19 +536,19 @@
   },
   {
    "key": "earcuff@ear_r@back",
-   "note": "",
+   "note": "일상복에서는 모자·마스크에 가림(44%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "cartilage@ear_r@back",
-   "note": "",
+   "note": "일상복에서는 모자·마스크에 가림(54%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "hearingaid@ear_back_r@back",
-   "note": "",
+   "note": "일상복에서는 모자·마스크에 가림(50%)",
    "off_body": 0.02,
    "warn": false
   },
@@ -704,19 +704,19 @@
   },
   {
    "key": "earcuff@ear_l@back",
-   "note": "",
+   "note": "일상복에서는 모자·마스크에 가림(42%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "cartilage@ear_l@back",
-   "note": "",
+   "note": "일상복에서는 모자·마스크에 가림(56%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "hearingaid@ear_back_l@back",
-   "note": "",
+   "note": "일상복에서는 모자·마스크에 가림(52%)",
    "off_body": 0.03,
    "warn": false
   },
@@ -816,6 +816,12 @@
  "stats": {
   "scaled": 4,
   "refit": 2,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 0,
+  "head_hidden": 6,
+  "sliver_hidden": 2,
+  "ear_covered": 0,
+  "head_moved": 34
  }
 }

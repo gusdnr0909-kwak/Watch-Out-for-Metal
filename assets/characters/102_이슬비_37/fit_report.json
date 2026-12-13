@@ -32,8 +32,8 @@
   },
   {
    "key": "bangle@wrist_r@front",
-   "note": "",
-   "off_body": 0.05,
+   "note": "몸 위로 +10,-12 (90%→95%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
@@ -212,19 +212,19 @@
   },
   {
    "key": "anklet@ankle_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_l@front",
-   "note": "",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -476,14 +476,14 @@
   },
   {
    "key": "anklet@ankle_r@back",
-   "note": "",
-   "off_body": 0.02,
+   "note": "몸 위로 -4,+0 (88%→98%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_r@back",
-   "note": "",
-   "off_body": 0.02,
+   "note": "몸 위로 -4,+0 (88%→98%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
@@ -815,6 +815,12 @@
  "stats": {
   "scaled": 3,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 3,
+  "head_hidden": 0,
+  "sliver_hidden": 3,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

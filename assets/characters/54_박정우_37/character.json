@@ -2182,7 +2182,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    519,
+    889
+   ]
   },
   {
    "item": "couplering",
@@ -2200,7 +2204,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    519,
+    894
+   ]
   },
   {
    "item": "magnail",
@@ -2633,7 +2641,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    204,
+    1438
+   ]
   },
   {
    "item": "anklet_charm",
@@ -2651,7 +2663,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    204,
+    1438
+   ]
   },
   {
    "item": "anklet_double",
@@ -2669,7 +2685,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    204,
+    1438
+   ]
   },
   {
    "item": "ring",
@@ -2687,7 +2707,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    81,
+    888
+   ]
   },
   {
    "item": "couplering",
@@ -2705,7 +2729,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    81,
+    893
+   ]
   },
   {
    "item": "magnail",

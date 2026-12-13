@@ -74,7 +74,7 @@
   },
   {
    "key": "magnail@hand_r@front",
-   "note": "nail 맞춤 +1,-4 (94%) 일상복에서는 안 보임(일상복 그림에서 손끝에 21% 만 걸침)",
+   "note": "nail 맞춤 +1,-4 (94%) 일상복 자리 따로 -13,-7",
    "off_body": 0.0,
    "warn": false
   },
@@ -164,7 +164,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@front",
-   "note": "paint 맞춤 +0,+0 (98%)",
+   "note": "paint 맞춤 +0,+0 (98%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -817,7 +817,13 @@
  ],
  "stats": {
   "scaled": 1,
-  "refit": 0,
-  "hidden_street": 1
+  "refit": 1,
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 1,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

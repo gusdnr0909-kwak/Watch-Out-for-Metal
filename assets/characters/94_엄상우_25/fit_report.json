@@ -26,7 +26,7 @@
   },
   {
    "key": "medalert@wrist_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +8,+5",
    "off_body": 0.0,
    "warn": false
   },
@@ -44,19 +44,19 @@
   },
   {
    "key": "anklet@ankle_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +6,-11",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +7,-10",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_r@front",
-   "note": "",
+   "note": "검사복 자리 따로 +13,+0",
    "off_body": 0.0,
    "warn": false
   },
@@ -212,19 +212,19 @@
   },
   {
    "key": "anklet@ankle_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 -12,+0",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 -12,+0",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_l@front",
-   "note": "",
+   "note": "검사복 자리 따로 -12,+0",
    "off_body": 0.0,
    "warn": false
   },
@@ -476,19 +476,19 @@
   },
   {
    "key": "anklet@ankle_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -5,-11",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -5,-11",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -10,-7",
    "off_body": 0.0,
    "warn": false
   },
@@ -644,19 +644,19 @@
   },
   {
    "key": "anklet@ankle_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +6,-10",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_charm@ankle_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +6,-10",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "anklet_double@ankle_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +11,-4",
    "off_body": 0.0,
    "warn": false
   },
@@ -821,6 +821,12 @@
  "stats": {
   "scaled": 2,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 13,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 0,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

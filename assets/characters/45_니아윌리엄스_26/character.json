@@ -904,6 +904,24 @@
    }
   },
   {
+   "item": "magnail",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/magnail_hand_r_front.png",
+   "pos": [
+    85,
+    937
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "earring",
    "anchor": "ear_r",
    "view": "front",
@@ -1384,6 +1402,24 @@
    "size": [
     33,
     22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "magnail",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/magnail_hand_l_front.png",
+   "pos": [
+    369,
+    937
+   ],
+   "size": [
+    28,
+    11
    ],
    "shows": {
     "street": "full",
@@ -2167,6 +2203,28 @@
    }
   },
   {
+   "item": "magnail",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/magnail_hand_r_back.png",
+   "pos": [
+    369,
+    942
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_gown": [
+    374,
+    935
+   ]
+  },
+  {
    "item": "earring",
    "anchor": "ear_r",
    "view": "back",
@@ -2560,7 +2618,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    161,
+    1468
+   ]
   },
   {
    "item": "anklet_charm",
@@ -2578,7 +2640,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    161,
+    1468
+   ]
   },
   {
    "item": "anklet_double",
@@ -2633,6 +2699,28 @@
     "street": "full",
     "gown": "full"
    }
+  },
+  {
+   "item": "magnail",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/magnail_hand_l_back.png",
+   "pos": [
+    85,
+    942
+   ],
+   "size": [
+    28,
+    11
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_gown": [
+    81,
+    935
+   ]
   },
   {
    "item": "earring",

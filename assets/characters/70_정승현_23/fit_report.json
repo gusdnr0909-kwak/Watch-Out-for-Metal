@@ -164,7 +164,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@front",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +0,+0 (100%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -434,13 +434,13 @@
   },
   {
    "key": "watch@wrist_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -10,+4",
    "off_body": 0.07,
    "warn": false
   },
   {
    "key": "smartwatch@wrist_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -10,+4",
    "off_body": 0.07,
    "warn": false
   },
@@ -464,7 +464,7 @@
   },
   {
    "key": "bangle@wrist_r@back",
-   "note": "",
+   "note": "검사복 자리 따로 -10,+4",
    "off_body": 0.07,
    "warn": false
   },
@@ -596,7 +596,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 -16,+0 (62%)",
+   "note": "paint 맞춤 -16,+0 (62%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -821,6 +821,12 @@
  "stats": {
   "scaled": 3,
   "refit": 0,
-  "hidden_street": 0
+  "hidden_street": 0,
+  "nudged": 3,
+  "limb_snap": 0,
+  "head_hidden": 0,
+  "sliver_hidden": 2,
+  "ear_covered": 0,
+  "head_moved": 0
  }
 }

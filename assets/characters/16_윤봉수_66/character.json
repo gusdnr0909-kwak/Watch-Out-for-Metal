@@ -1188,9 +1188,8 @@
    ],
    "shows": {
     "street": "full",
-    "gown": "part"
-   },
-   "file_gown": "acc/tattoo_arm_forearm_r_front_gown.png"
+    "gown": "none"
+   }
   },
   {
    "item": "watch",

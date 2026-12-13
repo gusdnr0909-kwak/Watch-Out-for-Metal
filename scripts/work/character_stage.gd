@@ -400,9 +400,7 @@ func _build_board() -> void:
 	mat_back.set_shader_parameter("mono", 0.0)
 	refuse_t = -1.0
 	# 입 자리 (틀니 꾸물거림)
-	var lip := CharLib.landmark(cs, "front", "lip")
-	var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
-	mat_front.set_shader_parameter("mouth", Vector4(lip.x / img_size.x, lip.y / img_size.y, mw * 1.7 / img_size.x, mw * 1.1 / img_size.y))
+	_set_mouth()
 	_swap_cores()
 	if fairy:
 		_build_wings()
@@ -542,6 +540,7 @@ func _compose() -> void:
 		return
 	var o := outfit()
 	var changed: bool = p.get("changed", false)
+	_set_mouth()
 	for v in ["front", "back"]:
 		var show: Image = CharLib.outfit_image(cs, o, v).duplicate()
 		var lens: Image = CharLib.outfit_image(cs, "body", v).duplicate() if changed else null
@@ -622,7 +621,7 @@ func remove_item(index: int, at := Vector2(-1, -1)) -> void:
 	var it: Dictionary = p["items"][index]
 	# 떼어낸 그림이 모든 것 위로 올라와 커지며 사라짐
 	if it.get("hidden", false):
-		_fly(CharLib.image(str(cs["dir"]) + "acc/denture.png"), px_to_screen("front", CharLib.landmark(cs, "front", "lip")), 2.4, true)
+		_fly(CharLib.image(str(cs["dir"]) + "acc/denture.png"), px_to_screen("front", _lip_px()), 2.4, true)
 	else:
 		var pair := CharLib.acc(cs, str(it["id"]), str(it["anchor"]))
 		if pair.has(facing):
@@ -654,9 +653,7 @@ func _drop_swap(flag: String) -> void:
 	if f.is_empty() or f == cs:
 		return
 	cs = f
-	var lip := CharLib.landmark(cs, "front", "lip")
-	var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
-	mat_front.set_shader_parameter("mouth", Vector4(lip.x / img_size.x, lip.y / img_size.y, mw * 1.7 / img_size.x, mw * 1.1 / img_size.y))
+	_set_mouth()
 	_swap_cores()
 	_glow_tex.clear()
 
@@ -1063,13 +1060,31 @@ func _opaque(key: String, px: Vector2) -> bool:
 	return im.get_pixel(int(px.x), int(px.y)).a > 0.5
 
 
+## 지금 옷 그림에서 입이 있는 자리. 모자·후드·마스크를 쓴 옷 그림은 얼굴이 몇 칸 옮겨 그려져 있어 face_shift 만큼 따라감.
+func _lip_px() -> Vector2:
+	var lip := CharLib.landmark(cs, "front", "lip")
+	var sh: Array = cs.get("face_shift", {}).get(outfit(), [])
+	if sh.size() >= 2:
+		lip += Vector2(float(sh[0]), float(sh[1]))
+	return lip
+
+
+## 입 자리 (틀니 꾸물거림) 를 지금 옷 그림에 맞춤
+func _set_mouth() -> void:
+	if mat_front == null or cs.is_empty() or img_size.x <= 0:
+		return
+	var lip := _lip_px()
+	var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
+	mat_front.set_shader_parameter("mouth", Vector4(lip.x / img_size.x, lip.y / img_size.y, mw * 1.7 / img_size.x, mw * 1.1 / img_size.y))
+
+
 ## 틀니: 그림에는 없고 입가를 누르면 빠짐
 func _denture_hit(px: Vector2, tol_px: float) -> int:
 	var items: Array = p.get("items", [])
 	for i in items.size():
 		var it: Dictionary = items[i]
 		if it.get("hidden", false) and not it.get("removed", false):
-			var lip := CharLib.landmark(cs, "front", "lip")
+			var lip := _lip_px()
 			var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
 			var d := (px - lip) / Vector2(mw * 1.5 + tol_px, mw * 0.9 + tol_px)
 			if d.length() <= 1.0:
@@ -1654,9 +1669,7 @@ func _peel_swap() -> void:
 	var f := CharLib.set_for(p)
 	if not f.is_empty() and f != cs:
 		cs = f
-		var lip := CharLib.landmark(cs, "front", "lip")
-		var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
-		mat_front.set_shader_parameter("mouth", Vector4(lip.x / img_size.x, lip.y / img_size.y, mw * 1.7 / img_size.x, mw * 1.1 / img_size.y))
+		_set_mouth()
 		_swap_cores()
 		_glow_tex.clear()
 	zip_base = null
@@ -1833,7 +1846,7 @@ func _glow_brackets() -> Array[Rect2]:
 		return rects
 	for it in p.get("items", []):
 		if it.get("hidden", false) and not it.get("removed", false):
-			var c := px_to_screen("front", CharLib.landmark(cs, "front", "lip"))
+			var c := px_to_screen("front", _lip_px())
 			rects.append(Rect2(c - Vector2(14, 9), Vector2(28, 18)))
 	return rects
 

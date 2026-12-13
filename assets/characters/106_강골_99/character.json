@@ -1271,7 +1271,7 @@
     82
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
