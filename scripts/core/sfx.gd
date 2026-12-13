@@ -7,17 +7,40 @@ var players: Array[AudioStreamPlayer] = []
 var _voice_queue: Array = []
 var _voice_timer := 0.0
 
-## 배경음 (2026-12-11 사용자: "10일차마다 써먹을 bgm"). 곡은 tools/make_bgm.py 가 만든 칩튠 루프.
-## 버스: Master > Music(배경음) / SFX(효과음). 설정에서 따로 줄이고, 음소거는 Master 를 끔.
+## 배경음 (2026-12-13 사용자: 트레일러 음악을 바탕으로 한 전체 음원 패키지의 세 곡을 전부 사용. 그전의 코드로 만든 5곡은 뺌).
+## 세 곡 모두 E단조, 끝없이 이어지게 만든 OGG. 버스: Master > Music(배경음) / SFX(효과음). 설정에서 따로 줄이고, 음소거는 Master 를 끔.
+##   first  첫 출근 (기본 테마)      : 타이틀·브리핑·급여명세서, 근무 1~10일
+##   charts 쌓이는 차트 (변주)       : 근무 11일~
+##   rush   마감 1분 전 (긴박한 변주) : 날마다 근무 시간이 1분 남으면, 그리고 마지막 주는 처음부터
+## 어느 곡을 언제 쓰는지는 곡 이름·설명에 맞춰 Claude 가 정함 (사용자 확인 전)
 const BGM := {
-	"title": "res://assets/audio/bgm_title.ogg",
-	"work1": "res://assets/audio/bgm_work1.ogg",
-	"work2": "res://assets/audio/bgm_work2.ogg",
-	"work3": "res://assets/audio/bgm_work3.ogg",
-	"final": "res://assets/audio/bgm_final.ogg",
+	"first": "res://assets/audio/bgm_first_shift.ogg",
+	"charts": "res://assets/audio/bgm_charts_piling_up.ogg",
+	"rush": "res://assets/audio/bgm_one_minute_left.ogg",
 }
+const BGM_ALIAS := {"title": "first"}      # 타이틀 화면은 기본 테마. 1~10일 근무로 넘어갈 때 끊기지 않고 이어짐
 ## 곡마다 크기가 달라 맞춤 (dB). 배경음은 효과음보다 한참 뒤에 깔리게
-const BGM_GAIN := {"title": -15.0, "work1": -10.0, "work2": -11.0, "work3": -11.0, "final": -10.5}
+const BGM_GAIN := {"first": -11.0, "charts": -11.0, "rush": -11.5}
+const RUSH_SEC := 60.0                     # 근무 시간이 이만큼 남으면 '마감 1분 전' 으로 바뀜
+
+## 사용자 제공 효과음 (2026-12-13, 같은 음원 패키지의 04_SFX). 이름 → [assets/audio/sfx 안의 파일, 크기 보정 dB]
+## 같은 이름의 코드로 만든 소리가 있으면 이 파일이 대신함 (click). 반복용은 loop() 로 틀고 끔.
+const FILE_SFX := {
+	"click": ["ui_click", 5.0],                 # 버튼 누르는 소리
+	"change_gown": ["change_gown", -3.0],       # 검사복으로 갈아입을 때
+	"pay_stamp": ["pay_deduction", -3.0],       # 급여명세서 도장
+	"mri_hum": ["mri_hum_loop", -7.0],          # 인트로의 검은 화면에 깔리는 낮은 자석 소리 (반복)
+	"pixel_break": ["pixel_break", -2.0],       # 몸이 박살 나는 순간
+	"phone_loop": ["phone_loop", -6.0],         # 쓸데없는 전화: 끊을 때까지 벨과 진동 (반복)
+	"phone_bell": ["phone_bell_only", -10.0],   # 장비회사 콜: 거는 동안 신호음
+	"phone_buzz": ["phone_vibration", -5.0],    # 전화를 끊은 뒤 문자가 올 때 진동
+	"metal_found": ["metal_found", -5.0],       # 돋보기로 숨은 금속을 찾아 뺄 때 맑은 두 음
+	"m_necklace": ["metal_removed", -3.0],      # 목걸이를 뺄 때
+	"m_watch": ["watch_bounce", -2.0],          # 손목시계를 뺄 때 (바닥에 튀는 소리)
+}
+const LOOP_SFX := ["mri_hum", "phone_loop"]
+var file_gain := {}
+var loops := {}                # 이름 -> 반복 재생 중인 AudioStreamPlayer
 const FADE_SEC := 0.7
 var music_a: AudioStreamPlayer
 var music_b: AudioStreamPlayer
@@ -62,18 +85,19 @@ func apply_volumes() -> void:
 			AudioServer.set_bus_mute(idx, v <= 0.001)
 
 
-## 그날 근무에 깔리는 곡 (출근 모드). 10일마다 바뀌고, 마지막 주(근무일 D20 = 26일차)부터는 긴장된 곡.
-## 방사선사 모드는 10일마다 세 곡을 돌려 씀
+## 그날 근무에 깔리는 곡. 출근 모드: 1~10일 '첫 출근', 11일부터 '쌓이는 차트', 마지막 주(근무일 D20 = 26일차)부터는 처음부터 '마감 1분 전'.
+## 방사선사 모드는 날마다 두 곡을 번갈아. 어느 모드든 근무 시간이 1분 남으면 '마감 1분 전' 으로 바뀜 (work_screen)
 func work_track(day: int, radio := false) -> String:
 	if radio:
-		return ["work1", "work2", "work3"][((maxi(day, 1) - 1) / 10) % 3]
+		return ["charts", "first"][(maxi(day, 1) - 1) % 2]
 	if DB.workdays_until(day) >= DB.FINAL_WEEK_D:
-		return "final"
-	return "work1" if day <= 10 else ("work2" if day <= 20 else "work3")
+		return "rush"
+	return "first" if day <= 10 else "charts"
 
 
 ## 배경음 바꾸기. "" 이면 끔. 같은 곡이면 그대로 이어 감
 func music(name: String) -> void:
+	name = str(BGM_ALIAS.get(name, name))
 	if name == music_name:
 		return
 	music_name = name
@@ -148,6 +172,67 @@ func _build() -> void:
 	streams["combo"] = _tone([[1568, 0.045], [2093, 0.05]], "tri", 0.2)
 	streams["sparkle"] = _metal([[0.0, 2093.0, 0.08], [0.06, 2637.0, 0.08], [0.12, 3136.0, 0.08], [0.18, 3520.0, 0.3]], 0.2)
 	streams["thud"] = _thud()
+	# 타이틀 인트로·화면 전환·귀여운 버릇 (2026-12-13 사용자: 트레일러 연출을 게임에)
+	streams["logo_pop"] = _tone([[784, 0.04], [1175, 0.05], [1568, 0.13]], "square", 0.2)
+	streams["logo_shine"] = _metal([[0.0, 2349.0, 0.10], [0.16, 3136.0, 0.12], [0.34, 3951.0, 0.34]], 0.13)
+	streams["wipe_in"] = _noise(0.42, 0.3, 1800.0)
+	streams["wipe_out"] = _noise(0.46, 0.2, 5200.0)
+	streams["boing"] = _sweep(420, 980, 0.13, 0.17)
+	streams["logo_roll"] = _logo_roll()
+	# 사용자 제공 효과음 파일
+	for name in FILE_SFX:
+		var st = load("res://assets/audio/sfx/%s.wav" % FILE_SFX[name][0])
+		if st is AudioStreamWAV:
+			if name in LOOP_SFX:
+				st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				st.loop_begin = 0
+				st.loop_end = int(st.get_length() * st.mix_rate)
+			streams[name] = st
+			file_gain[name] = float(FILE_SFX[name][1])
+
+
+## 로고가 맞춰질 때 "또로로로록": 배경음과 같은 E단조 5음 음계를 빠르게 굴러 올라감 (트레일러 인트로의 올라가는 음을 본뜸)
+func _logo_roll() -> AudioStreamWAV:
+	var scale := [659.3, 784.0, 880.0, 987.8, 1174.7, 1318.5, 1568.0, 1760.0, 1975.5, 2349.3, 2637.0, 3136.0, 3520.0, 3951.1, 4698.6, 5274.0]
+	var step := 0.078
+	var out := PackedFloat32Array()
+	out.resize(int((scale.size() * step + 0.25) * RATE))
+	for i in scale.size():
+		var f: float = scale[i]
+		var start := int(i * step * RATE)
+		var n := int(0.2 * RATE)
+		var ph := 0.0
+		for j in n:
+			var k := float(j) / n
+			var env := pow(1.0 - k, 3.2) * minf(1.0, j / 12.0)
+			ph += f / RATE
+			out[start + j] += (_osc("tri", ph) * 0.7 + _osc("square", ph * 2.0) * 0.12 * (1.0 - k)) * 0.16 * env
+	return _wav(out)
+
+
+## 반복용 효과음을 틀거나 끔 (촬영 중 기계 소리, 전화벨). 이미 그 상태면 그대로 둠
+func loop(name: String, on: bool, vol_db := 0.0) -> void:
+	if on:
+		if loops.has(name) or not streams.has(name):
+			return
+		var pl := AudioStreamPlayer.new()
+		pl.bus = "SFX"
+		pl.stream = streams[name]
+		pl.volume_db = vol_db + float(file_gain.get(name, 0.0))
+		add_child(pl)
+		pl.play()
+		loops[name] = pl
+	elif loops.has(name):
+		var old: AudioStreamPlayer = loops[name]
+		loops.erase(name)
+		var tw := create_tween()
+		tw.tween_property(old, "volume_db", -60.0, 0.12)
+		tw.tween_callback(old.queue_free)
+
+
+func stop_loops() -> void:
+	for name in loops.keys():
+		loop(name, false)
 
 
 func play(name: String, pitch := 1.0, vol_db := 0.0) -> void:
@@ -157,14 +242,15 @@ func play(name: String, pitch := 1.0, vol_db := 0.0) -> void:
 		if not pl.playing:
 			pl.stream = streams[name]
 			pl.pitch_scale = pitch
-			pl.volume_db = vol_db
+			pl.volume_db = vol_db + float(file_gain.get(name, 0.0))
 			pl.play()
 			return
 
 
 ## 물건을 뗄 때 나는 소리. 모양(shape)·조치(action)에 따라 고름: 사슬은 짤랑, 반지는 띵, 패치는 찌익
-const ITEM_SOUND := {"chain": "m_chain", "pendant": "m_chain", "ring": "m_ring", "hoop": "m_ring", "stud": "m_pin",
-	"band": "m_band", "watch": "m_band", "headband": "m_band", "glasses": "m_glasses", "pin": "m_pin", "clip": "m_glasses",
+## 2026-12-13: 목걸이(사슬·펜던트)와 손목시계는 사용자 제공 효과음, 나머지는 코드로 만든 소리 그대로 (사용자: "니가 만들었던 것도 좋아")
+const ITEM_SOUND := {"chain": "m_necklace", "pendant": "m_necklace", "ring": "m_ring", "hoop": "m_ring", "stud": "m_pin",
+	"band": "m_band", "watch": "m_watch", "headband": "m_band", "glasses": "m_glasses", "pin": "m_pin", "clip": "m_glasses",
 	"lashes": "m_pin", "device": "m_clunk", "phone": "m_clunk"}
 const ITEM_SOUND_ID := {"denture": "m_denture", "collar": "m_chain", "ribkey": "m_chain", "ribcoin": "m_ring",
 	"beardring": "m_ring", "haircuff": "m_ring", "ribphone": "m_clunk", "cane": "m_clunk", "prosthesis": "m_clunk",

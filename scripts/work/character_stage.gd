@@ -9,6 +9,7 @@ signal touched(kind: String, index: int)   # item / change / wrong / weird
 signal scan_finished(judge: Dictionary)
 signal item_popped(at: Vector2)            # 물건이 떨어져 나온 자리 (무대 좌표): 반짝이 연출용
 signal impact(power: float)                # 촬영 사고의 세기 0~1: 화면 흔들림용
+signal quirk_fx(kind: String, at: Vector2)  # 귀여운 버릇에 곁들이는 반짝이·음표 (무대 좌표)
 
 const BG := Color("#d3dee0")
 const LENS_R := 92.0
@@ -113,6 +114,17 @@ var flap_i := 0
 var bits: Array = []            # 로봇(103번)을 누르면 튀어나오는 나사 조각
 var bits_layer: Control
 static var _bit_tex: Array = []
+# 귀여운 버릇 (2026-12-13 사용자): 몇몇 캐릭터만 가끔 하는 몸짓. 판정과 무관하고, 누르거나 확대하면 바로 멈춤
+const QUIRK_SEC := {"hop": 0.96, "tiptoe": 1.3, "sway": 2.0, "bow": 1.25, "doze": 2.5, "jog": 1.5}
+var quirk := ""                 # 이번 방문에 나오는 버릇 ("" = 없음)
+var quirk_t := -1.0             # 재생 중이면 경과 초, 쉬는 중이면 -1
+var quirk_wait := 0.0           # 다음 버릇까지 남은 초 (가만히 서 있을 때만 줄어듦)
+var quirk_beat := -1            # 소리·반짝이를 한 번씩만 내기 위한 박자 번호
+var q_lift := 0.0               # 떠오른 높이 (cm)
+var q_lean := 0.0               # 좌우로 기운 각도 (rad)
+var q_tilt := 0.0               # 앞으로 숙인 각도 (rad)
+var q_squash := 1.0             # 세로로 눌린 정도 (1 = 그대로)
+
 var scan: Node = null
 
 static var _core_cache := {}    # 윤곽선 계산은 캐릭터·옷·방향마다 한 번만
@@ -257,6 +269,9 @@ func clear() -> void:
 	fairy = false
 	robot = false
 	lift = 0.0
+	quirk = ""
+	quirk_t = -1.0
+	_quirk_rest()
 	wing.clear()
 	wing_mat.clear()
 	wing_tex.clear()
@@ -677,6 +692,9 @@ func _draw() -> void:
 	var ppc := _px_per_cm()
 	# 키 재는 눈금 (10cm 마다)
 	var foot := _world_to_screen(Vector2(0, -pivot.position.y))      # 떠 있어도(요정) 눈금·그림자는 바닥에
+	# 눈금과 그림자는 바닥에 붙어 있음: 걸음·점프로 몸이 들썩여도 같이 오르내리지 않음
+	var air: float = max(0.0, rig.position.y)
+	foot.y += rig.position.y * ppc
 	# 눈금 자리: 그림 왼쪽 바깥. 아주 작은 환자(요정)라도 보통 환자 때 자리에서 너무 안쪽으로 들어오지 않게
 	var rx: float = size.x * 0.5 - (center.x * ppc) - (max(img_size.x * k_cm * 0.5, 34.0 if fairy else 0.0) + 10.0) * ppc
 	draw_rect(Rect2(rx - 6, foot.y - 200 * ppc, 12, 200 * ppc), Color("#eef3f4"))
@@ -685,7 +703,7 @@ func _draw() -> void:
 		var wlen := 12.0 if i % 5 == 0 else 6.0
 		draw_rect(Rect2(rx - 6, yy - 1, wlen, 2), Color("#6b7c84"))
 	# 바닥 그림자
-	var w: float = img_size.x * k_cm * ppc * 0.36 * max(0.25, abs(cos(yaw)))
+	var w: float = img_size.x * k_cm * ppc * 0.36 * max(0.25, abs(cos(yaw))) * (1.0 - min(0.3, air * 0.02))      # 뛰어오르면 그림자가 작아짐
 	draw_set_transform(Vector2(foot.x, foot.y - 2.0), 0, Vector2(1, 0.16))
 	draw_circle(Vector2.ZERO, w, Color(0.42, 0.5, 0.53, 0.22 if fairy else 0.35))
 	draw_set_transform(Vector2.ZERO)
@@ -767,6 +785,7 @@ func _gui_input(event: InputEvent) -> void:
 				if touches.size() >= 2:
 					return
 				left_down = true
+				quirk_stop()
 				drag_mode = ""
 				press_pos = mb.position
 			elif left_down:
@@ -1131,12 +1150,17 @@ func _process(delta: float) -> void:
 				var cb := walk_done
 				walk_done = Callable()
 				cb.call()
+	_tick_quirk(delta)
 	if not scan.active:
 		var jit := 0.0
 		if p.get("weird", false) and int(t * 7.0) % 5 == 0:
 			jit = 1.2
 		var span := view_cm * size.x / size.y
-		rig.position = Vector3(walk * span, bob + jit, 0)
+		rig.position = Vector3(walk * span, bob + jit + q_lift, 0)
+		if quirk_t >= 0.0:
+			rig.rotation.z = q_lean
+			rig.rotation.x = q_tilt * (1.0 if facing == "front" else -1.0)      # 등을 보이고 있으면 반대쪽이 '앞'
+			rig.scale = Vector3(2.0 - q_squash, q_squash, 1.0)
 	if fairy:
 		_tick_fairy(delta)
 	# 환복 연출
@@ -1176,6 +1200,156 @@ func _process(delta: float) -> void:
 				if by < 8.0:
 					by = lens_pos.y + LENS_R * 1.42 + 6.0
 				bubble.position.y = minf(by, size.y - bubble.size.y - 8.0)
+
+
+# ------------------------------------------------------------------ 귀여운 버릇
+
+## 이번 방문의 버릇을 정함 ("" = 없음). 들어와서 잠깐 뒤 한 번, 그 뒤로는 가만히 서 있을 때 가끔 다시 나옴.
+func set_quirk(kind: String) -> void:
+	quirk = kind if QUIRK_SEC.has(kind) else ""
+	quirk_t = -1.0
+	quirk_wait = randf_range(DB.QUIRK_FIRST[0], DB.QUIRK_FIRST[1])
+	_quirk_rest()
+
+
+## 하던 버릇을 바로 멈춤 (화면을 누르거나, 확대·돋보기·환복·촬영이 시작될 때)
+func quirk_stop() -> void:
+	if quirk_t < 0.0:
+		return
+	quirk_t = -1.0
+	quirk_wait = randf_range(DB.QUIRK_GAP[0], DB.QUIRK_GAP[1])
+	_quirk_rest()
+
+
+func _quirk_rest() -> void:
+	if rig and scan and not scan.active:
+		rig.position.y -= q_lift      # 이번 프레임에 바로 누른 자리 계산이 맞도록
+	q_lift = 0.0
+	q_lean = 0.0
+	q_tilt = 0.0
+	q_squash = 1.0
+	if rig:
+		rig.rotation.x = 0.0
+		rig.scale = Vector3.ONE
+		if walk_dir == 0.0:
+			rig.rotation.z = 0.0
+
+
+## 버릇을 해도 되는 때: 가만히 서 있고, 플레이어가 들여다보거나 만지는 중이 아닐 때만
+func _quirk_ok() -> bool:
+	return quirk != "" and shown and enabled and not frozen and not scan.active and walk_dir == 0.0 and change_t < 0.0 \
+		and refuse_t < 0.0 and zoom_target <= 1.05 and not lens_on and not left_down and drag_mode == "" and not p.get("weird", false)
+
+
+func _quirk_beat(n: int) -> bool:
+	if n <= quirk_beat:
+		return false
+	quirk_beat = n
+	return true
+
+
+func _tick_quirk(delta: float) -> void:
+	if quirk == "":
+		return
+	if quirk_t < 0.0:
+		if _quirk_ok():
+			quirk_wait -= delta
+			if quirk_wait <= 0.0:
+				quirk_t = 0.0
+				quirk_beat = -1
+		return
+	if not _quirk_ok():
+		quirk_stop()
+		return
+	quirk_t += delta
+	var x := quirk_t
+	var dur: float = QUIRK_SEC[quirk]
+	var head := head_screen()
+	q_lift = 0.0
+	q_lean = 0.0
+	q_tilt = 0.0
+	q_squash = 1.0
+	match quirk:
+		"hop":
+			# 움츠렸다가 크게 한 번, 작게 한 번 깡충. 뛸 때마다 머리 옆에 반짝이
+			if x < 0.10:
+				q_squash = 1.0 - 0.07 * sin(x / 0.10 * PI * 0.5)
+			elif x < 0.46:
+				var k := (x - 0.10) / 0.36
+				q_lift = 11.0 * sin(k * PI)
+				q_squash = 1.0 + 0.04 * (1.0 - k)
+				if _quirk_beat(0):
+					Sfx.play("boing", 1.0, -7.0)
+					quirk_fx.emit("sparkle", head)
+			elif x < 0.54:
+				q_squash = 1.0 - 0.06 * sin((x - 0.46) / 0.08 * PI * 0.5)
+			elif x < 0.84:
+				var k2 := (x - 0.54) / 0.30
+				q_lift = 7.0 * sin(k2 * PI)
+				q_squash = 1.0 + 0.03 * (1.0 - k2)
+				if _quirk_beat(1):
+					Sfx.play("boing", 1.2, -9.0)
+					quirk_fx.emit("sparkle", head)
+			else:
+				q_squash = 1.0 - 0.04 * (1.0 - (x - 0.84) / (dur - 0.84))
+		"tiptoe":
+			# 까치발을 들고 보드판 쪽으로 기웃
+			var up := clampf(x / 0.22, 0.0, 1.0) if x < 1.05 else clampf(1.0 - (x - 1.05) / 0.2, 0.0, 1.0)
+			up = up * up * (3.0 - 2.0 * up)
+			q_lift = 3.2 * up + (0.5 * sin(x * 11.0) * up)
+			q_squash = 1.0 + 0.022 * up
+			q_lean = -0.04 * up
+			if _quirk_beat(0):
+				quirk_fx.emit("peek", head)
+		"sway":
+			# 흥얼거리며 좌우로 두 번 흔들. 음표가 떠오름
+			var env := sin(clampf(x / dur, 0.0, 1.0) * PI)
+			q_lean = sin(x / dur * TAU * 2.0) * 0.055 * env
+			q_lift = absf(sin(x / dur * TAU * 2.0)) * 0.9 * env
+			if x > 0.2 and _quirk_beat(0):
+				Sfx.play("combo", 0.75, -12.0)
+				quirk_fx.emit("note", head)
+			if x > 1.15 and _quirk_beat(1):
+				Sfx.play("combo", 0.94, -12.0)
+				quirk_fx.emit("note", head)
+		"bow":
+			# 꾸벅 인사: 앞으로 숙였다가 잠깐 멈추고 일어남
+			var b := 0.0
+			if x < 0.3:
+				b = sin(x / 0.3 * PI * 0.5)
+			elif x < 0.72:
+				b = 1.0
+			else:
+				b = cos(clampf((x - 0.72) / 0.4, 0.0, 1.0) * PI * 0.5)
+			q_tilt = 0.5 * b
+			q_squash = 1.0 - 0.035 * b
+		"doze":
+			# 꾸벅꾸벅 기울다가 화들짝 깸
+			if x < 1.7:
+				var d := x / 1.7
+				q_lean = 0.085 * d * d + 0.012 * sin(x * 6.5) * d
+				q_squash = 1.0 - 0.02 * d
+				if x > 0.35 and _quirk_beat(0):
+					quirk_fx.emit("zzz", head)
+				if x > 1.05 and _quirk_beat(1):
+					quirk_fx.emit("zzz", head)
+			else:
+				var w := clampf((x - 1.7) / 0.3, 0.0, 1.0)
+				q_lift = 3.5 * sin(w * PI)
+				q_lean = 0.085 * maxf(0.0, 1.0 - (x - 1.7) / 0.07)
+				if _quirk_beat(2):
+					Sfx.play("tick", 0.8, -8.0)
+					quirk_fx.emit("startle", head)
+		"jog":
+			# 제자리 뛰기: 몸이 근질근질한 달리기 애호가
+			var env2 := sin(clampf(x / dur, 0.0, 1.0) * PI)
+			var stride := x * 15.0
+			q_lift = absf(sin(stride)) * 2.8 * env2
+			q_lean = sin(stride) * 0.032 * env2
+			if _quirk_beat(int(stride / PI)):
+				Sfx.play("steps", 1.25 + randf() * 0.15, -13.0)
+	if quirk_t >= dur:
+		quirk_stop()
 
 
 ## 환복 거부: 붉게 세 번 반짝이고 살짝 떨림. 누를 때마다 다시 처음부터.

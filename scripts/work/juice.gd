@@ -46,6 +46,32 @@ func tufts(at: Vector2, n := 12) -> void:
 	queue_redraw()
 
 
+## 귀여운 버릇에 곁들이는 것 (2026-12-13 사용자). at = 근무 화면 좌표의 머리 위치
+## sparkle 머리 양옆 반짝이 / note 떠오르는 음표 / zzz 졸음 / startle 화들짝 / peek 기웃
+func quirk(kind: String, at: Vector2) -> void:
+	match kind:
+		"sparkle":
+			# 머리 양옆에서 십자 별이 반짝였다 사라짐 (트레일러의 꼬마 점프처럼)
+			for side in [-1.0, 1.0]:
+				for i in 2:
+					sparks.append({"p": at + Vector2(side * randf_range(52.0, 92.0), randf_range(-6.0, 70.0)), "v": Vector2(0, -14.0),
+						"t": -0.09 * i, "life": randf_range(0.42, 0.6), "s": float([3, 4][i]), "col": Color.WHITE, "g": 0.0, "twinkle": true})
+		"note":
+			_glyph("♪", at + Vector2(randf_range(44.0, 66.0) * (1.0 if randf() < 0.5 else -1.0), 30.0), UI.TEAL_D, 1.25, 36)
+		"zzz":
+			_glyph("z", at + Vector2(48.0 + randf_range(0.0, 16.0), 24.0), UI.MUTED, 1.25, 30)
+		"startle":
+			_glyph("!", at + Vector2(-6.0, 0.0), UI.INK, 0.7, 40)
+		"peek":
+			_glyph("?", at + Vector2(50.0, 22.0), UI.MUTED, 0.9, 32)
+	queue_redraw()
+
+
+func _glyph(text: String, at: Vector2, col: Color, life := 1.25, font_size := 24) -> void:
+	sparks.append({"p": at, "v": Vector2(randf_range(-8.0, 8.0), -46.0), "t": 0.0, "life": life, "s": float(font_size), "col": col,
+		"g": 0.0, "glyph": text})
+
+
 ## 콤보가 이어짐: 화면 가장자리가 한 번 빛남. 보너스(bonus)면 빛줄기가 화면을 가로지르고 반짝이가 더 튐
 func combo(n: int, bonus: bool) -> void:
 	glint = 1.0
@@ -142,7 +168,21 @@ func _draw() -> void:
 		var sz: float = s["s"]
 		var p: Vector2 = (s["p"] as Vector2).round()
 		var c2 := Color(s["col"], 1.0 - k * k)
-		if s.has("tuft"):
+		if s.has("twinkle"):
+			# 십자 별: 커졌다가 작아짐
+			if k > 0.0:
+				var arm: float = round(1.0 + 3.0 * sin(k * PI)) * sz
+				var cw := Color(1, 1, 1, minf(1.0, sin(k * PI) * 1.8))
+				draw_rect(Rect2(p - Vector2(arm, sz * 0.5), Vector2(arm * 2.0, sz)), cw)
+				draw_rect(Rect2(p - Vector2(sz * 0.5, arm), Vector2(sz, arm * 2.0)), cw)
+		elif s.has("glyph"):
+			# 글자 조각(음표·z·!): 흰 테두리를 두르고 둥실 떠오르며 흐려짐
+			var gp := p + Vector2(sin(float(s["t"]) * 5.0) * 4.0, 0.0).round()
+			var f := UI.bold()
+			for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+				draw_string(f, gp + o, str(s["glyph"]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(sz), Color(1, 1, 1, c2.a))
+			draw_string(f, gp, str(s["glyph"]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(sz), c2)
+		elif s.has("tuft"):
 			# 털 뭉치: 삐죽한 세 가닥
 			draw_rect(Rect2(p - Vector2(sz, sz * 0.5), Vector2(sz * 2.0, sz)), c2)
 			draw_rect(Rect2(p - Vector2(sz * 0.5, sz * 1.5), Vector2(sz * 0.5, sz)), c2)

@@ -166,7 +166,7 @@ func run(j: Dictionary) -> void:
 	st.anchor_on = false
 	Sfx.play("door", 0.8)
 	_at(0.75, func(): Sfx.play("stamp", 0.6, -2.0))
-	_at(0.8, func(): Sfx.play("whine", 0.7, -6.0))
+	_at(0.8, func(): Sfx.play("whine", 0.7, -6.0))      # 촬영 소리는 원래 소리 그대로 (2026-12-13 사용자: 이것만 되돌림)
 	_build_fragments()
 
 
@@ -359,7 +359,8 @@ func _destroy(h: Dictionary) -> void:
 		Sfx.play("thud", 1.0, -2.0)
 	if kind == "whole":
 		_break(Vector2(0, st.height_cm * 0.6), 1.0e6, "blast", 1.0)
-		Sfx.play("boom")
+		Sfx.play("pixel_break")      # 박살 나는 소리 (2026-12-13 사용자 제공). 낮은 울림은 그대로 얹음
+		Sfx.play("boom", 1.0, -7.0)
 		Sfx.play("clink", 0.7)
 		_flash(Vector2(0, st.height_cm * 0.6), 60.0, Color(1, 1, 1))
 		return
@@ -394,11 +395,12 @@ func _destroy(h: Dictionary) -> void:
 		"projectile":
 			_break(c, 12.5 * ks, "magnet", 1.0)
 			Sfx.play("clink", 0.8)
-			Sfx.play("boom", 1.6, -6.0)
+			Sfx.play("pixel_break", 1.12, -3.0)
 			_flash(c, 16.0 * maxf(ks, 0.5), Color(1, 1, 1))
 		"explode":
 			_break(c, 17.0 * ks, "blast", 1.5)
-			Sfx.play("boom")
+			Sfx.play("pixel_break")
+			Sfx.play("boom", 1.0, -7.0)
 			_flash(c, 34.0 * maxf(ks, 0.5), Color(1.0, 0.82, 0.45))
 			_smoke(c, 5)
 		"burn":
