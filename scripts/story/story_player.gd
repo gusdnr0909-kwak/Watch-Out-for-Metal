@@ -12,7 +12,7 @@ var pic: TextureRect          # 사용자 컷 그림 (assets/story/story_<장면
 var pic_tw: Tween
 var title_l: Label
 var sub: Label
-var hint: Label
+var hint: SkipHint            # 오른쪽 아래 넘기기·건너뛰기 표시 (모든 화면 공통 자리)
 var skip_btn: Button
 var cuts: Array = []
 var idx := 0
@@ -56,11 +56,10 @@ func _ready() -> void:
 	sub.custom_minimum_size = Vector2(1120, 0)
 	sub.size = Vector2(1120, 60)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint = UI.label(self, "Space ▶", 14, Color("#6b7c84"), UI.small())
-	hint.position = Vector2(1140, 692)
-	skip_btn = UI.button(self, "건너뛰기", "dark", 15)
-	UI.place(skip_btn, Vector2(1140, 26), Vector2(116, 34))
-	skip_btn.pressed.connect(_finish)
+	hint = SkipHint.add_to(self)
+	hint.show_next(true)
+	skip_btn = hint.skip_btn
+	hint.skip_pressed.connect(_finish)
 
 
 ## raw: [{scene,text}] 또는 [[scene, text]]
@@ -111,7 +110,7 @@ func _next() -> void:
 	var tw := create_tween()
 	tw.tween_property(fade, "modulate:a", 1.0, 0.35)
 	Sfx.play("page", 0.8)
-	hint.text = "Space ▶  %d/%d" % [idx + 1, cuts.size()]
+	hint.show_next(true, "%d/%d" % [idx + 1, cuts.size()])
 
 
 func _finish() -> void:
