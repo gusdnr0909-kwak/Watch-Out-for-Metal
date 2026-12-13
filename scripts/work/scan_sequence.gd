@@ -292,7 +292,7 @@ func _should_trigger(k: float) -> bool:
 	var h: Dictionary = judge["hits"][0]
 	if h["destroy"] == "medical":
 		return k >= 1.0
-	var y: float = st.height_cm * (0.72 if h["destroy"] in ["whole", "robot"] else CharLib.anchor_height(st.cs, str(h["anchor"])))
+	var y: float = st.height_cm * (0.72 if h["destroy"] in ["whole", "robot", "alien"] else CharLib.anchor_height(st.cs, str(h["anchor"])))
 	# 그 부위가 보어 입구에 다다르면 (끝까지 못 미치는 부위는 다 들어간 뒤에)
 	return y + slide >= arc_top - 62.0 or k >= 1.0
 
@@ -329,7 +329,7 @@ func _trigger() -> void:
 	var hits: Array = judge["hits"]
 	_to_fragments()
 	var first: Dictionary = hits[0]
-	if not first["destroy"] in ["whole", "medical", "robot"]:
+	if not first["destroy"] in ["whole", "medical", "robot", "alien"]:
 		# 그 부위가 잘 보이게 다가감
 		var lp := _anchor_local(str(first["anchor"]))
 		if st.facing == "back":
@@ -360,8 +360,8 @@ func _destroy(h: Dictionary) -> void:
 	var kind: String = h["destroy"]
 	shake = 1.0
 	# 손맛: 사고의 세기만큼 화면 전체가 흔들리고(근무 화면이 받음), 큰 폭발은 아주 잠깐 멈췄다 터짐
-	st.impact.emit(float({"whole": 1.0, "robot": 1.0, "explode": 0.9, "projectile": 0.55, "burn": 0.35, "medical": 0.3}.get(kind, 0.5)))
-	if kind in ["whole", "robot", "explode"]:
+	st.impact.emit(float({"whole": 1.0, "robot": 1.0, "alien": 1.0, "explode": 0.9, "projectile": 0.55, "burn": 0.35, "medical": 0.3}.get(kind, 0.5)))
+	if kind in ["whole", "robot", "alien", "explode"]:
 		hitstop = 0.07
 		Sfx.play("thud", 1.0, -2.0)
 	if kind == "whole":
@@ -370,6 +370,25 @@ func _destroy(h: Dictionary) -> void:
 		Sfx.play("boom", 1.0, -7.0)
 		Sfx.play("clink", 0.7)
 		_flash(Vector2(0, st.height_cm * 0.6), 60.0, Color(1, 1, 1))
+		return
+	if kind == "alien":
+		# 112번 (2026-12-13 사용자): 사람 거죽을 쓴 채 찍으면 통째로 터지며 조금 밝은 보랏빛 액체가 뿜어져 나옴
+		var ac := Vector2(0, st.height_cm * 0.55)
+		_break(ac, 1.0e6, "blast", 1.3)
+		Sfx.play("pixel_break")
+		Sfx.play("boom", 0.85, -5.0)
+		Sfx.play("sizzle", 0.6, -6.0)
+		_flash(ac, 85.0, Color(DB.ALIEN_COLORS[0]))
+		_flash(ac, 38.0, Color(1, 1, 1))
+		_goo(ac, 170, 1.0)
+		for i in 4:
+			_at(0.14 + i * 0.15, func():
+				var at := ac + Vector2(randf_range(-22, 22), randf_range(-55, 50))
+				Sfx.play("pixel_break", randf_range(1.25, 1.6), -6.0)
+				Sfx.play("sizzle", randf_range(0.7, 0.9), -9.0)
+				_flash(at, 30.0, Color(DB.ALIEN_COLORS[2]))
+				_goo(at, 70, 0.85)
+				shake = max(shake, 0.55))
 		return
 	if kind == "robot":
 		# 로봇(103번): 통째로 터지며 나사·톱니가 쏟아짐. 패널티는 없음 (work_screen._on_scan_done)
@@ -427,6 +446,52 @@ func _smoke(local: Vector2, n: int) -> void:
 			"col": Color(0.25, 0.25, 0.27), "t": -i * 0.08, "life": randf_range(0.9, 1.5), "vx": randf_range(-6, 6)})
 
 
+## 보랏빛 액체 (112번): 방울이 사방으로 뿜어져 나와 포물선으로 떨어지고, 바닥에 닿으면 납작하게 퍼져 남음
+func _goo(local: Vector2, n: int, power: float) -> void:
+	for i in n:
+		var ang := randf_range(-PI, PI)
+		var sp := randf_range(60.0, 360.0) * power
+		var vel := Vector2(cos(ang) * sp, sin(ang) * sp * 0.75 + randf_range(60.0, 230.0) * power)
+		# 대부분은 잔 방울, 열에 둘은 큰 덩어리
+		var big := randf() < 0.2
+		fx.append({"kind": "goo", "at": local + Vector2(randf_range(-8, 8), randf_range(-14, 14)), "vel": vel * (0.7 if big else 1.0),
+			"r": randf_range(6.5, 10.5) if big else randf_range(2.4, 5.6), "col": Color(DB.ALIEN_COLORS[randi() % DB.ALIEN_COLORS.size()]),
+			"t": -randf_range(0.0, 0.12), "life": randf_range(3.0, 3.8)})
+
+
+func _draw_goo(f: Dictionary, ppc: float) -> void:
+	var tt: float = f["t"]
+	var a: Vector2 = f["at"]
+	var v: Vector2 = f["vel"]
+	var fl: float = floor_y - st.rig.position.y - st.pivot.position.y + 1.0      # 바닥 (판 좌표)
+	# 바닥에 닿는 때: a.y + v.y t - GRAV/2 t² = fl
+	var disc: float = v.y * v.y + 2.0 * GRAV * maxf(0.0, a.y - fl)
+	var t_hit: float = (v.y + sqrt(disc)) / GRAV
+	var fade: float = 1.0 - smoothstep(0.82, 1.0, tt / float(f["life"]))
+	var r: float = float(f["r"]) * ppc
+	if tt < t_hit:
+		var lp := Vector2(a.x + v.x * tt, a.y + v.y * tt - 0.5 * GRAV * tt * tt)
+		if st.facing == "back":
+			lp.x = -lp.x
+		var sp: Vector2 = st._world_to_screen(lp)
+		# 날아가는 방울: 도트 네모 + 꼬리 한 칸
+		draw_rect(Rect2(sp - Vector2(r, r) * 0.5, Vector2(r, r)), Color(f["col"], fade))
+		var back := Vector2(-v.x, v.y - GRAV * tt).normalized() * r * 0.9
+		if st.facing == "back":
+			back.x = -back.x
+		draw_rect(Rect2(sp + back - Vector2(r, r) * 0.3, Vector2(r, r) * 0.6), Color(f["col"], fade * 0.75))
+	else:
+		var lx: float = a.x + v.x * t_hit
+		if st.facing == "back":
+			lx = -lx
+		var sp2: Vector2 = st._world_to_screen(Vector2(lx, fl))
+		var grow: float = clampf((tt - t_hit) / 0.12, 0.0, 1.0)
+		var w: float = r * (1.4 + 2.6 * grow)
+		var hgt: float = maxf(3.0, r * 0.5)
+		draw_rect(Rect2(sp2 - Vector2(w * 0.5, hgt), Vector2(w, hgt)), Color(f["col"], fade))
+		draw_rect(Rect2(sp2 - Vector2(w * 0.3, hgt * 1.5), Vector2(w * 0.6, hgt * 0.5)), Color(f["col"], fade))
+
+
 func _draw() -> void:
 	if not active:
 		return
@@ -434,6 +499,9 @@ func _draw() -> void:
 	for f in fx:
 		var k: float = clamp(f["t"] / f["life"], 0.0, 1.0)
 		if f["t"] < 0.0:
+			continue
+		if f["kind"] == "goo":
+			_draw_goo(f, ppc)
 			continue
 		var lp: Vector2 = f["at"]
 		if st.facing == "back":
@@ -468,7 +536,7 @@ func _build_fragments() -> void:
 	var focus: Array = []
 	for i in min(hits.size(), 4):
 		var h: Dictionary = hits[i]
-		if h["destroy"] in ["whole", "robot"]:
+		if h["destroy"] in ["whole", "robot", "alien"]:
 			whole = true
 		elif h["destroy"] != "medical":
 			focus.append(_anchor_local(str(h["anchor"])))

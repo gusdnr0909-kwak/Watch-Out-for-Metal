@@ -15,6 +15,11 @@ func fetch_top(_n: int, done: Callable) -> void:
 	done.call([])
 
 
+## 이 기기에 남은 기록 지우기 (설정 > 기록 초기화). 온라인 백엔드는 서버 기록을 건드리지 않음
+func clear() -> void:
+	pass
+
+
 func label() -> String:
 	return "없음"
 

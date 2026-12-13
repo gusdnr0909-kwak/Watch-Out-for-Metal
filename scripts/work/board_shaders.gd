@@ -99,6 +99,9 @@ uniform sampler2D tex : filter_nearest, repeat_disable;
 uniform vec3 color = vec3(0.95, 0.96, 0.96);
 uniform bool clip_on = false;
 uniform vec4 clip_arc = vec4(0.0, 0.0, 1.0, 1.0);
+uniform bool lens_cut = false;      // 투명인간(111번): 돋보기 안에서는 하얀 판도 안 보임 (속옷과 물건만 허공에)
+uniform vec2 lens_center = vec2(0.0);
+uniform float lens_radius = 92.0;
 varying vec3 wpos;
 
 void vertex() {
@@ -107,6 +110,9 @@ void vertex() {
 
 void fragment() {
 	if (texture(tex, UV).a < 0.5) {
+		discard;
+	}
+	if (lens_cut && distance(SCREEN_UV * VIEWPORT_SIZE, lens_center) < lens_radius) {
 		discard;
 	}
 	if (clip_on) {
@@ -125,6 +131,9 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform bool clip_on = false;
 uniform vec4 clip_arc = vec4(0.0, 0.0, 1.0, 1.0);
+uniform bool lens_cut = false;
+uniform vec2 lens_center = vec2(0.0);
+uniform float lens_radius = 92.0;
 varying vec3 wpos;
 
 void vertex() {
@@ -137,6 +146,9 @@ void fragment() {
 		if (wpos.y > clip_arc.y + clip_arc.w * sqrt(max(0.0, 1.0 - dx * dx))) {
 			discard;
 		}
+	}
+	if (lens_cut && distance(SCREEN_UV * VIEWPORT_SIZE, lens_center) < lens_radius) {
+		discard;
 	}
 	ALBEDO = COLOR.rgb;
 }

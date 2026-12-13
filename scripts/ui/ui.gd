@@ -183,6 +183,37 @@ static func _style_button(b: Button, bg: Color, border: Color, fc: Color) -> voi
 	b.add_theme_color_override("font_disabled_color", MUTED)
 
 
+## 체크 상자. 기본 테마는 켰을 때 글자가 하얗게 떠서, 상자 그림과 글자 색을 상태마다 같게 맞춤
+static func checkbox(parent: Node, text: String, size := 15) -> CheckBox:
+	var ck := CheckBox.new()
+	ck.text = text
+	ck.focus_mode = Control.FOCUS_NONE
+	ck.add_theme_font_size_override("font_size", size)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		ck.add_theme_color_override(k, INK)
+	var st := box(PAPER, INK, 2, 2)
+	for k in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		ck.add_theme_stylebox_override(k, st)
+	ck.add_theme_icon_override("unchecked", _check_icon(false))
+	ck.add_theme_icon_override("checked", _check_icon(true))
+	ck.add_theme_constant_override("h_separation", 8)
+	if parent:
+		parent.add_child(ck)
+	return ck
+
+
+static func _check_icon(on: bool) -> ImageTexture:
+	var n := 18
+	var im := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	im.fill(INK)
+	im.fill_rect(Rect2i(2, 2, n - 4, n - 4), TEAL if on else Color.WHITE)
+	if on:
+		# 도트 체크 표시 (2px 굵기)
+		for pt in [[4, 9], [5, 10], [6, 11], [7, 12], [8, 11], [9, 10], [10, 9], [11, 8], [12, 7], [13, 6]]:
+			im.fill_rect(Rect2i(pt[0], pt[1] - 2, 2, 3), Color.WHITE)
+	return ImageTexture.create_from_image(im)
+
+
 static func label(parent: Node, text: String, size := 18, color := INK, f: Font = null) -> Label:
 	var l := Label.new()
 	l.text = text

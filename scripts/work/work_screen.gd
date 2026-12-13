@@ -26,6 +26,7 @@ var _combo_shown := 0
 var save_icon: Label
 var desk_glasses: Control     # 안경 치트: 돋보기 아래 책상 위에 놓인 AI 글라스 (desk_glasses.gd)
 var skip_btn: Button
+var zip_say_ms := -100000
 var toasts: VBoxContainer
 var hud_row: HBoxContainer
 var pause_layer: Control
@@ -83,6 +84,7 @@ func _ready() -> void:
 	stage.impact.connect(func(power: float): juice.impact(power))
 	stage.quirk_fx.connect(func(kind: String, at: Vector2): juice.quirk(kind, stage.position + at))
 	stage.scan_finished.connect(_on_scan_done)
+	stage.zipper.connect(_on_zipper)
 	board = preload("res://scripts/work/board.gd").new()
 	board.position = Vector2(STAGE_W, HUD_H)
 	board.size = Vector2(1280 - STAGE_W, 720 - HUD_H)
@@ -180,7 +182,12 @@ func _build_hud() -> void:
 	UI.place(pa, Vector2(1280 - 36, 9), Vector2(30, 32))
 	pa.pressed.connect(func(): _set_paused(true))
 	# 운영자 모드: 하루 스킵 (출근 모드에서만. 지금 하루를 바로 끝내고 급여명세서로)
-	if DB.OPERATOR_MODE and Game.mode != "radio":
+	_operator_tools()
+
+
+## 운영자 모드 도구. 근무 중에 설정 창에서 운영자 모드를 켜도 바로 나오게 따로 둠
+func _operator_tools() -> void:
+	if Game.operator and Game.mode != "radio" and skip_btn == null and hud != null:
 		skip_btn = UI.button(hud, "하루 스킵 ▶▶", "plain", 14)
 		UI.place(skip_btn, Vector2(1280 - 92 - 124, 9), Vector2(116, 32))
 		skip_btn.pressed.connect(_skip_day)
@@ -225,6 +232,8 @@ func _build_pause() -> void:
 		if not pause_layer.visible:
 			paused = false)
 	settings_layer = preload("res://scripts/screens/settings_panel.gd").new()
+	settings_layer.allow_reset = false       # 기록 초기화는 타이틀에서만 (근무 중엔 하던 판이 엉킴)
+	settings_layer.operator_on.connect(_operator_tools)
 	settings_layer.visible = false
 	add_child(settings_layer)
 	settings_layer.font_changed.connect(func(): board.apply_font())
@@ -337,6 +346,8 @@ func _next() -> void:
 
 ## 들어오며 하는 말. 두 번째 방문부터는 단골 대사가 섞임 (2026-12-11 사용자, 비율은 Claude 판단)
 func _enter_line() -> String:
+	if p.get("alien", false):
+		return DB.ALIEN_ENTER_LINES[randi() % DB.ALIEN_ENTER_LINES.size()]      # 112번이 본모습으로 온 날
 	if int(p.get("revisit", 0)) > 0:
 		var today: bool = p.get("revisit_today", false)
 		if randf() < (0.85 if today else 0.45):
@@ -530,6 +541,43 @@ func _on_touched(kind: String, index: int) -> void:
 			save_flash = 1.0
 
 
+## 112번 등의 지퍼 (2026-12-13 사용자). 지퍼 근처를 누른 것은 패널티가 아님.
+func _on_zipper(kind: String) -> void:
+	if paused or not running:
+		return
+	idle_t = 0.0
+	match kind:
+		"touch":
+			Sfx.play("tick", 0.7, -8.0)
+			if Time.get_ticks_msec() - zip_say_ms > 2600:
+				zip_say_ms = Time.get_ticks_msec()
+				stage.say(DB.ZIP_TOUCH_LINES[randi() % DB.ZIP_TOUCH_LINES.size()], 1.8)
+				Sfx.voice(float(p.get("voice", 1.0)) * 1.2, 3)
+		"pull":
+			if Time.get_ticks_msec() - zip_say_ms > 2600:
+				zip_say_ms = Time.get_ticks_msec()
+				stage.say(DB.ZIP_TOUCH_LINES[randi() % DB.ZIP_TOUCH_LINES.size()], 1.6)
+		"open":
+			Sfx.play("change_gown", 0.8)
+			Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 4)
+			juice.jolt(0.3)
+		"revealed":
+			# 외계인으로 바뀜: 이름은 읽을 수 없는 글자로, 한 번 벗긴 기록은 프로필에 남김(다음부터 절반은 본모습으로 옴)
+			p["name"] = DB.ALIEN_NAME
+			p["voice"] = 1.85
+			board.refresh()
+			Game.profile["alien_seen"] = true
+			Game.save_profile()
+			Sfx.play("glitch", 1.3, -6.0)
+			Sfx.play("sparkle", 0.8, -3.0)
+			toast("거죽이 벗겨졌습니다", UI.TEAL_D, 2.2)
+			var who := p
+			get_tree().create_timer(0.7).timeout.connect(func():
+				if who == p and running:
+					stage.say(DB.ALIEN_REVEAL_LINES[randi() % DB.ALIEN_REVEAL_LINES.size()], 2.4)
+					Sfx.voice(1.85, 5))
+
+
 func _set_dim(on: bool) -> void:
 	if dim == null:
 		return
@@ -541,7 +589,7 @@ func _set_dim(on: bool) -> void:
 
 
 func _on_scan() -> void:
-	if busy or paused or not running or p.get("weird", false) or junk_on:
+	if busy or paused or not running or p.get("weird", false) or junk_on or stage.peel_t >= 0.0:
 		return
 	busy = true
 	mag.dock()
@@ -761,6 +809,8 @@ func _on_scan_done(judge: Dictionary) -> void:
 		var what := "신체 파괴"
 		if not judge["hits"].is_empty() and judge["hits"][0]["destroy"] == "whole":
 			what = "일상복 그대로 촬영 · 전신 파괴"
+		elif judge.get("alien", false):
+			what = "정체 모를 보랏빛 폭발"
 		elif judge.get("medical", false):
 			what = "의료 사고"
 			if str(judge["hits"][0]["name"]) == DB.MICROCHIP_WHY:
@@ -782,7 +832,7 @@ func _on_scan_done(judge: Dictionary) -> void:
 
 
 func _on_refer() -> void:
-	if busy or paused or not running:
+	if busy or paused or not running or stage.peel_t >= 0.0:
 		return
 	if Game.stage() < DB.REFER_STAGE:
 		return          # 아직 잠긴 버튼
@@ -906,6 +956,8 @@ func toast(text: String, col: Color, sec := 2.0) -> void:
 func _refresh_hud() -> void:
 	var s: Dictionary = Game.s
 	l_day.text = ("%d일차(%s)" % [int(s["day"]), DB.weekday(int(s["day"]))]) if Game.mode == "career" else ("방사선사 %d일" % int(s["day"]))
+	if Game.nosave:
+		l_day.text += " 비저장"
 	var sec := int(ceil(max(0.0, time_left)))
 	l_time.text = "%d:%02d" % [sec / 60, sec % 60]
 	l_time.add_theme_color_override("font_color", UI.RED if sec <= 30 else UI.INK)

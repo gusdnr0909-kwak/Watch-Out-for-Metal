@@ -14,7 +14,7 @@ const SPECIAL_ROOT := "res://assets/characters_special/"
 
 ## 물건 id -> [character.json 의 다른 한 벌 키, 환자에 남기는 표시]. 그 물건을 치우면 그림 세트가 통째로 바뀜
 const SWAP_ITEMS := {"cane": ["cane_free", "cane_off"], "collar": ["collar_free", "collar_off"]}
-const SWAP_KEYS := ["cane_free", "collar_free"]
+const SWAP_KEYS := ["cane_free", "collar_free", "alien"]
 
 static var _sets := {}        # tag -> Dictionary
 static var _tags: Array = []
@@ -98,6 +98,11 @@ static func pick(rng: RandomNumberGenerator, cast := -1) -> Dictionary:
 ## 이 환자가 지금 보여 줄 그림 세트: 지팡이를 안 들고 왔거나 치웠으면 지팡이 없는 세트
 static func set_for(p: Dictionary) -> Dictionary:
 	var cs := get_set(str(p.get("char", "")))
+	# 112번: 거죽을 벗었거나 처음부터 본모습으로 온 날은 외계인 세트
+	if p.get("alien", false) and cs.has("alien"):
+		var al := get_set(str(cs["alien"]))
+		if not al.is_empty():
+			return al
 	for id in SWAP_ITEMS:
 		var pair: Array = SWAP_ITEMS[id]
 		if p.get(pair[1], false) and cs.has(pair[0]):

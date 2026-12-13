@@ -10,6 +10,7 @@ signal scan_finished(judge: Dictionary)
 signal item_popped(at: Vector2)            # 물건이 떨어져 나온 자리 (무대 좌표): 반짝이 연출용
 signal impact(power: float)                # 촬영 사고의 세기 0~1: 화면 흔들림용
 signal quirk_fx(kind: String, at: Vector2)  # 귀여운 버릇에 곁들이는 반짝이·음표 (무대 좌표)
+signal zipper(kind: String)                # 112번 지퍼: touch(지퍼 근처를 누름) / pull(손잡이를 잡음) / open(끝까지 내려감) / revealed(외계인으로 바뀜)
 
 const BG := Color("#d3dee0")
 const LENS_R := 92.0
@@ -125,6 +126,27 @@ var q_lean := 0.0               # 좌우로 기운 각도 (rad)
 var q_tilt := 0.0               # 앞으로 숙인 각도 (rad)
 var q_squash := 1.0             # 세로로 눌린 정도 (1 = 그대로)
 
+# 112번 사람 거죽을 쓴 외계인 (2026-12-13 사용자): 뒷모습 + 돋보기로 등의 지퍼를 끌어내리면 거죽이 벗겨짐
+const ZIP_AUTO := 0.5           # 이만큼 넘게 내리고 놓으면 저절로 끝까지 내려감
+const ZIP_AUTO_SPEED := 1.9     # 저절로 내려가는 빠르기 (전체 길이 / 초)
+const PEEL_SEC := 1.15          # 거죽 벗는 몸짓 연출 길이
+const PEEL_SWAP := 0.62         # 이때 외계인 그림으로 바뀜
+const SKIN_Z := 0.55            # 벗은 거죽 판: 몸 앞쪽 (정면에서는 몸 위에, 뒤에서는 몸에 가림)
+var zip := {}                   # character.json 의 zipper (그림 px): x, top, bottom, tab [x, y, w, h]
+var zip_on := false             # 지퍼를 내릴 수 있는 상태 (아직 거죽을 쓰고 있음)
+var zip_k := 0.0                # 내린 정도 0~1
+var zip_drag := false
+var zip_grab := 0.0             # 잡은 점과 손잡이 위끝의 차이 (그림 px)
+var zip_auto := false
+var zip_cell := -1              # 마지막으로 그린 칸 (같은 칸이면 다시 안 그림)
+var zip_base: Image             # 지퍼를 손대기 전의 돋보기 속 뒷모습
+var peel_t := -1.0              # 거죽 벗는 연출 경과 초 (-1 = 아님)
+var peel_swapped := false
+var skin_root: Node3D           # 벗은 거죽 (바닥에 남으므로 걸어 나가는 몸과 따로 world 에 붙임)
+var skin_mats: Array = []
+var skin_t := -1.0
+var pending_safe := false       # 환복 전 한 번 누른 자리가 지퍼 근처였음 (잘못된 터치로 안 침)
+
 var scan: Node = null
 
 static var _core_cache := {}    # 윤곽선 계산은 캐릭터·옷·방향마다 한 번만
@@ -227,6 +249,8 @@ func set_patient(patient: Dictionary) -> void:
 		var l: Dictionary = cs["landmarks"][v]
 		org[v] = Vector2(float(l["cx"][0]), float(l["foot_bottom"][1]))
 	# 지팡이 없는 세트는 같은 틀로 잘려 있어서, 자리·크기는 기본 세트 것을 그대로 씀 (바꿔 끼워도 안 움직임)
+	zip = cs.get("zipper", {})
+	zip_on = p.get("zipper", false) and not p.get("peeled", false) and not zip.is_empty()
 	cs = CharLib.set_for(p)
 	var sp := DB.special(str(p.get("char", "")))
 	fairy = sp.get("fairy", false) and cs.get("wings", []).size() >= 2
@@ -268,6 +292,15 @@ func clear() -> void:
 		bits_layer.queue_redraw()
 	fairy = false
 	robot = false
+	zip_on = false
+	zip_k = 0.0
+	zip_drag = false
+	zip_auto = false
+	zip_cell = -1
+	zip_base = null
+	peel_t = -1.0
+	peel_swapped = false
+	_skin_free()
 	lift = 0.0
 	quirk = ""
 	quirk_t = -1.0
@@ -554,6 +587,9 @@ func _compose() -> void:
 		_set_tex(v + "_show", show)
 		hits[v + "_show"] = hs
 		if lens != null:
+			if v == "back" and zip_on:
+				zip_base = lens.duplicate()
+				_zip_draw(lens)
 			_set_tex(v + "_lens", lens)
 			hits[v + "_lens"] = hl
 	mat_front.set_shader_parameter("tex", tex["front_show"])
@@ -720,6 +756,16 @@ func _update_lens() -> void:
 		m.set_shader_parameter("lens_on", on)
 		m.set_shader_parameter("lens_center", lens_pos * s)
 		m.set_shader_parameter("lens_radius", LENS_R * s)
+	# 투명인간(111번): 돋보기 안에서는 판의 하얀 속·옆면도 걷어 냄 → 속옷과 물건만 허공에 떠 보임
+	var cut: bool = on and cs.get("invisible", false)
+	for c in [core_front, core_back]:
+		if c and is_instance_valid(c):
+			for mk in ["core_mat", "wall_mat"]:
+				var cm: ShaderMaterial = c.get_meta(mk, null)
+				if cm:
+					cm.set_shader_parameter("lens_cut", cut)
+					cm.set_shader_parameter("lens_center", lens_pos * s)
+					cm.set_shader_parameter("lens_radius", LENS_R * s)
 
 
 func _in_lens(at: Vector2) -> bool:
@@ -776,7 +822,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if not enabled or not shown or walk_dir != 0.0 or scan.active:
+	if not enabled or not shown or walk_dir != 0.0 or scan.active or peel_t >= 0.0:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -788,10 +834,14 @@ func _gui_input(event: InputEvent) -> void:
 				quirk_stop()
 				drag_mode = ""
 				press_pos = mb.position
+				if _zip_grab_at(mb.position):
+					drag_mode = "zip"
 			elif left_down:
 				left_down = false
 				if drag_mode == "spin":
 					_end_spin()
+				elif drag_mode == "zip":
+					_zip_release()
 				elif drag_mode == "":
 					_click(mb.position)
 				drag_mode = ""
@@ -817,6 +867,8 @@ func _gui_input(event: InputEvent) -> void:
 			yaw_vel = lerp(yaw_vel, dy / max(0.001, get_process_delta_time()), 0.5)
 		elif left_down and drag_mode == "pan":
 			_pan_by(mm.relative)
+		elif left_down and drag_mode == "zip":
+			_zip_move(mm.position)
 
 
 func _pan_by(rel: Vector2) -> void:
@@ -978,6 +1030,11 @@ func _click(at: Vector2) -> void:
 		else:
 			pending_click = 0.0
 			pending_pos = at
+			pending_safe = _zip_zone(px)
+		return
+	if _zip_zone(px):
+		# 112번: 지퍼 근처는 몇 번을 눌러도 패널티 없음 (2026-12-13 사용자)
+		zipper.emit("touch")
 		return
 	if Time.get_ticks_msec() - last_change_ms < 450:
 		return      # 환복 더블클릭의 여운
@@ -1086,7 +1143,10 @@ func _process(delta: float) -> void:
 			if enabled and p.get("weird", false):
 				touched.emit("weird", -1)
 			elif enabled and not p.get("changed", false):
-				touched.emit("wrong", -1)
+				if pending_safe:
+					zipper.emit("touch")
+				else:
+					touched.emit("wrong", -1)
 	# 돌리기: 빠르게 따라붙는 스프링
 	if not (left_down and drag_mode == "spin"):
 		var diff := yaw_target - yaw
@@ -1163,6 +1223,7 @@ func _process(delta: float) -> void:
 			rig.scale = Vector3(2.0 - q_squash, q_squash, 1.0)
 	if fairy:
 		_tick_fairy(delta)
+	_tick_zip(delta)
 	# 환복 연출
 	_tick_change(delta)
 	_tick_refuse(delta)
@@ -1237,7 +1298,7 @@ func _quirk_rest() -> void:
 
 ## 버릇을 해도 되는 때: 가만히 서 있고, 플레이어가 들여다보거나 만지는 중이 아닐 때만
 func _quirk_ok() -> bool:
-	return quirk != "" and shown and enabled and not frozen and not scan.active and walk_dir == 0.0 and change_t < 0.0 \
+	return quirk != "" and shown and enabled and not frozen and not scan.active and walk_dir == 0.0 and change_t < 0.0 and peel_t < 0.0 \
 		and refuse_t < 0.0 and zoom_target <= 1.05 and not lens_on and not left_down and drag_mode == "" and not p.get("weird", false)
 
 
@@ -1396,6 +1457,262 @@ func _tick_change(delta: float) -> void:
 	for m in [mat_front, mat_back]:
 		m.set_shader_parameter("flash", on)
 		m.set_shader_parameter("wipe", wipe)
+
+
+# ------------------------------------------------------------------ 112번: 등의 지퍼, 거죽 벗기
+
+func _zip_travel() -> float:
+	return maxf(1.0, float(zip["bottom"]) - float(zip["tab"][1]) - float(zip["tab"][3]))
+
+
+## 지금 손잡이가 있는 네모 (뒷모습 그림 px)
+func _zip_tab_rect() -> Rect2:
+	var tb: Array = zip["tab"]
+	return Rect2(float(tb[0]), float(tb[1]) + zip_k * _zip_travel(), float(tb[2]), float(tb[3]))
+
+
+## 지퍼 근처인지 (뒷모습 그림 px). 여기를 누른 것은 잘못된 터치로 치지 않음
+func _zip_zone(px: Vector2) -> bool:
+	if not zip_on or facing != "back" or px.x < 0.0:
+		return false
+	var x := float(zip["x"])
+	return absf(px.x - x) <= 58.0 and px.y >= float(zip["tab"][1]) - 46.0 and px.y <= float(zip["bottom"]) + 46.0
+
+
+## 지퍼 손잡이를 잡았는지: 검사복을 입히고, 뒤로 돌리고, 돋보기로 등을 비춘 상태에서만
+func _zip_grab_at(at: Vector2) -> bool:
+	if not zip_on or zip_auto or facing != "back" or not p.get("changed", false) or not _in_lens(at):
+		return false
+	var px := _to_pixel(at)
+	if px.x < 0.0:
+		return false
+	var tol: float = (24.0 if _is_touch() else 13.0) / (_px_per_cm() * k_cm)
+	var r := _zip_tab_rect().grow(tol)
+	if not r.has_point(px):
+		return false
+	zip_drag = true
+	zip_grab = px.y - _zip_tab_rect().position.y
+	pending_click = -1.0
+	zipper.emit("pull")
+	return true
+
+
+func _zip_move(at: Vector2) -> void:
+	if not zip_drag:
+		return
+	var px := _to_pixel(at)
+	if px.x < 0.0:
+		return
+	_zip_set((px.y - zip_grab - float(zip["tab"][1])) / _zip_travel())
+
+
+func _zip_release() -> void:
+	if not zip_drag:
+		return
+	zip_drag = false
+	if zip_on and zip_k >= ZIP_AUTO:
+		zip_auto = true           # 절반 넘게 내렸으면 저절로 끝까지 (2026-12-13 사용자)
+
+
+func _zip_set(k: float) -> void:
+	if not zip_on:
+		return
+	zip_k = clampf(k, 0.0, 1.0)
+	var cell := int(zip_k * _zip_travel() / 5.5)
+	if cell != zip_cell:
+		if zip_cell >= 0:
+			Sfx.play("tick", 1.9 + 0.5 * zip_k + randf() * 0.1, -11.0)      # 드르륵
+		zip_cell = cell
+		_zip_refresh()
+	if zip_k >= 1.0:
+		_zip_done()
+
+
+func _zip_refresh() -> void:
+	if zip_base == null or not tex.has("back_lens"):
+		return
+	var im: Image = zip_base.duplicate()
+	_zip_draw(im)
+	_set_tex("back_lens", im)
+	mat_back.set_shader_parameter("tex_lens", tex["back_lens"])
+
+
+## 내린 만큼 지퍼를 다시 그림: 손잡이를 아래로 옮기고, 그 위로는 이빨이 양쪽으로 벌어지며 속(보랏빛)이 보임.
+## 새 그림 없이 사용자가 준 그림의 손잡이를 옮기고 틈만 칠함.
+func _zip_draw(im: Image) -> void:
+	if zip_k <= 0.0 or zip_base == null:
+		return
+	var tb: Array = zip["tab"]
+	var cx := int(zip["x"])
+	var d := int(round(zip_k * _zip_travel()))
+	var y0 := int(tb[1])
+	var y1 := y0 + int(tb[3]) + d
+	var w := im.get_width()
+	var edge_col := Color("#35262c")
+	var teeth := [Color("#f4f4f5"), Color("#a9aeb4")]
+	var inner := [Color("#b58fdb"), Color("#8f66bd"), Color("#5b3a7c")]      # 가운데 → 가장자리 (속에 비치는 외계인 살빛)
+	for y in range(y0, mini(y1, im.get_height())):
+		# 원래 손잡이·이빨이 있던 줄을 옆의 살색으로 덮음
+		var skin: Color = zip_base.get_pixel(clampi(cx - 26, 0, w - 1), y)
+		for x in range(cx - 19, cx + 20):
+			im.set_pixel(x, y, skin)
+		# 벌어진 틈: 손잡이에서 멀수록(위로 갈수록) 넓게, 도트 칸 단위로
+		var up := float(y1 - int(tb[3]) * 0.55 - y)
+		if up <= 0.0:
+			continue
+		var half := int(floor(clampf(up * 0.2, 0.0, 26.0) / 5.5) * 5.5)
+		var tooth: Color = teeth[int(y / 6) % 2]
+		for x in range(cx - half - 7, cx + half + 8):
+			var ax := absi(x - cx)
+			var col: Color
+			if ax <= half - 1:
+				var k := float(ax) / maxf(1.0, float(half))
+				col = inner[0] if k < 0.4 else (inner[1] if k < 0.75 else inner[2])
+			elif ax <= half + 4:
+				col = tooth
+			else:
+				col = edge_col
+			im.set_pixel(x, y, col)
+	# 손잡이
+	var tr := Rect2i(int(tb[0]), y0, int(tb[2]), int(tb[3]))
+	im.blit_rect(zip_base, tr, Vector2i(tr.position.x, y0 + d))
+
+
+## 지퍼가 끝까지 내려감 → 몸짓 연출 → 외계인으로 바뀌고 거죽은 바닥에
+func _zip_done() -> void:
+	if not zip_on:
+		return
+	zip_on = false
+	zip_drag = false
+	zip_auto = false
+	zip_k = 1.0
+	if drag_mode == "zip":
+		drag_mode = ""
+		left_down = false
+	peel_t = 0.0
+	peel_swapped = false
+	quirk_stop()
+	zipper.emit("open")
+
+
+func _tick_zip(delta: float) -> void:
+	if zip_auto and zip_on:
+		_zip_set(zip_k + delta * ZIP_AUTO_SPEED)
+	if peel_t >= 0.0:
+		peel_t += delta
+		var x := peel_t
+		if x < PEEL_SWAP:
+			# 꿈틀꿈틀: 점점 세게 떨다가 한 번 크게 부풂
+			var g := x / PEEL_SWAP
+			if not scan.active:
+				rig.rotation.z = sin(x * 46.0) * 0.045 * g
+			pivot.scale = Vector3(1.0 + 0.07 * g * absf(sin(x * 21.0)), 1.0 - 0.05 * g * absf(sin(x * 21.0)), 1.0)
+			var fl := clampf((x - PEEL_SWAP + 0.14) / 0.14, 0.0, 1.0)
+			for m in [mat_front, mat_back]:
+				m.set_shader_parameter("flash", fl)
+				m.set_shader_parameter("wipe", -1.0)
+		else:
+			if not peel_swapped:
+				peel_swapped = true
+				_peel_swap()
+			# 섬광 실루엣이 머리끝에서 발끝으로 걷히며 본모습이 드러남 (환복 연출과 같은 문법)
+			var k := clampf((x - PEEL_SWAP) / (PEEL_SEC - PEEL_SWAP - 0.08), 0.0, 1.0)
+			var top_v: float = float(cs["landmarks"]["front"]["top"][1]) / img_size.y
+			var bot_v: float = float(cs["landmarks"]["front"]["foot_bottom"][1]) / img_size.y
+			var pop := sin(clampf((x - PEEL_SWAP) / 0.2, 0.0, 1.0) * PI)
+			pivot.scale = Vector3(1.0 - 0.04 * pop, 1.0 + 0.07 * pop, 1.0)
+			if not scan.active:
+				rig.rotation.z = 0.0
+			for m in [mat_front, mat_back]:
+				m.set_shader_parameter("flash", 1.0 if x < PEEL_SEC else 0.0)
+				m.set_shader_parameter("wipe", lerpf(top_v - 0.06, bot_v + 0.06, k))
+			if x >= PEEL_SEC:
+				peel_t = -1.0
+				pivot.scale = Vector3.ONE
+	if skin_t >= 0.0 and skin_root != null:
+		skin_t += delta
+		skin_root.rotation.y = yaw
+		for i in skin_root.get_child_count():
+			(skin_root.get_child(i) as Node3D).visible = (i == 0) == (facing == "front")
+		# 툭 떨어져 한 번 눌렸다가 자리 잡음
+		var land := clampf(skin_t / 0.22, 0.0, 1.0)
+		skin_root.scale = Vector3(1.0 + 0.1 * sin(land * PI), 1.0 - 0.18 * sin(land * PI), 1.0)
+		var a := 1.0 - clampf((skin_t - DB.ALIEN_FADE_HOLD) / DB.ALIEN_FADE_SEC, 0.0, 1.0)
+		for m in skin_mats:
+			(m as ShaderMaterial).set_shader_parameter("alpha", a)
+		if a <= 0.0:
+			_skin_free()
+
+
+## 거죽을 벗음: 그림 세트를 외계인으로 바꾸고, 거죽에 붙어 있던 물건은 거죽과 함께 벗겨진 것으로 침
+func _peel_swap() -> void:
+	p["alien"] = true
+	p["peeled"] = true
+	for it in p.get("items", []):
+		it["removed"] = true
+	var base := CharLib.get_set(str(p.get("char", "")))
+	var f := CharLib.set_for(p)
+	if not f.is_empty() and f != cs:
+		cs = f
+		var lip := CharLib.landmark(cs, "front", "lip")
+		var mw: float = float(cs["landmarks"]["front"].get("mouth_w", [12.0])[0])
+		mat_front.set_shader_parameter("mouth", Vector4(lip.x / img_size.x, lip.y / img_size.y, mw * 1.7 / img_size.x, mw * 1.1 / img_size.y))
+		_swap_cores()
+		_glow_tex.clear()
+	zip_base = null
+	_compose()
+	_skin_build(base)
+	zipper.emit("revealed")
+
+
+## 벗은 거죽 두 장(앞에서 본 것, 뒤에서 본 것)을 발치에 놓음. 사용법 메모대로 정면은 몸 위에, 뒷면은 몸 아래에 겹침
+func _skin_build(base: Dictionary) -> void:
+	_skin_free()
+	var sk: Dictionary = base.get("skin", {})
+	if not (sk.has("front") and sk.has("back")):
+		return
+	skin_root = Node3D.new()
+	skin_root.position = Vector3(rig.position.x + pivot.position.x, 0.0, 0.0)
+	world.add_child(skin_root)
+	for v in ["front", "back"]:
+		var e: Dictionary = sk[v]
+		var im: Image = CharLib.image(str(base["dir"]) + str(e["file"])).duplicate()
+		im.generate_mipmaps()
+		var m := BoardShaders.material(BoardShaders.SPRITE)
+		m.set_shader_parameter("tex", ImageTexture.create_from_image(im))
+		m.set_shader_parameter("alpha", 1.0)
+		var a := _px_to_local(v, Vector2(float(e["pos"][0]), float(e["pos"][1])))
+		var b := _px_to_local(v, Vector2(float(e["pos"][0]) + float(e["size"][0]), float(e["pos"][1]) + float(e["size"][1])))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var z := THICK * 0.5 + SKIN_Z
+		var pts := [Vector3(a.x, a.y, z), Vector3(b.x, a.y, z), Vector3(b.x, b.y, z), Vector3(a.x, b.y, z)]
+		var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+		add_tri(st, pts[0], pts[1], pts[2], uvs[0], uvs[1], uvs[2], 1.0)
+		add_tri(st, pts[0], pts[2], pts[3], uvs[0], uvs[2], uvs[3], 1.0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = m
+		mi.visible = v == facing
+		skin_root.add_child(mi)
+		skin_mats.append(m)
+	skin_root.rotation.y = yaw
+	skin_t = 0.0
+
+
+func _skin_free() -> void:
+	if skin_root != null and is_instance_valid(skin_root):
+		skin_root.queue_free()
+	skin_root = null
+	skin_mats.clear()
+	skin_t = -1.0
+
+
+## 벗은 거죽이 아직 바닥에 있는지 (점검용)
+func skin_alpha() -> float:
+	if skin_t < 0.0:
+		return 0.0
+	return 1.0 - clampf((skin_t - DB.ALIEN_FADE_HOLD) / DB.ALIEN_FADE_SEC, 0.0, 1.0)
 
 
 # ------------------------------------------------------------------ 겹쳐 그리기: 떼어낸 액세서리, 안경 치트 테두리
@@ -1635,6 +1952,9 @@ func _dashed_rect(r: Rect2, dash: float, off: float) -> void:
 # ------------------------------------------------------------------ 촬영
 
 func start_scan(judge: Dictionary) -> void:
+	_skin_free()          # 바닥에 남은 거죽은 촬영 장면에 따라가지 않음
+	zip_drag = false
+	zip_auto = false
 	lens_on = false
 	_update_lens()
 	pending_click = -1.0
