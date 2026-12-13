@@ -347,6 +347,22 @@ const VENDOR_LINES := {
 const SHY_CHARS := ["61"]
 const SHY_LINE := "부끄럽단 말야~"
 
+## 귀여운 버릇 (2026-12-13 사용자: 트레일러의 꼬마 점프처럼 귀여운 연출을 몇 명에게만, 가끔).
+## 판정·시간·급여와 상관없는 몸짓일 뿐이고, 화면을 누르면 바로 멈춤. 그림을 새로 그리지 않고 움직임만으로 만듦.
+## 누가 무슨 버릇인지는 Claude 가 인물 설정을 보고 고른 제안 (사용자 확인 전).
+##   hop 깡충깡충 / tiptoe 까치발로 기웃 / sway 흥얼흥얼 좌우로 / bow 꾸벅 인사 / doze 꾸벅꾸벅 졸다 화들짝 / jog 제자리 뛰기
+const QUIRKS := {"15": "hop", "33": "hop", "14": "tiptoe", "79": "sway", "21": "sway", "60": "bow", "29": "bow",
+	"65": "doze", "83": "doze", "27": "jog"}
+const QUIRK_KINDS := ["hop", "tiptoe", "sway", "bow", "doze", "jog"]
+const QUIRK_CHANCE := 0.6               # 그 캐릭터가 왔을 때 이번 방문에 버릇이 나올 확률 ("가끔")
+const QUIRK_FIRST := [1.6, 3.2]         # 들어와서 처음 버릇이 나오기까지 (초)
+const QUIRK_GAP := [8.0, 14.0]          # 그 뒤로 다시 나오는 간격 (초)
+
+
+## 이 캐릭터의 버릇 종류 ("" = 없음). char_tag 는 "15_장다온_8" 같은 폴더 이름
+static func quirk_of(char_tag: String) -> String:
+	return str(QUIRKS.get(char_tag.get_slice("_", 0), ""))
+
 
 ## 쓸데없는 전화 (2026-12-12 사용자: "22일~24일 사이에는 쓸데없는 전화가 가끔 와서 꺼야하는 이벤트… 하루에 한번 이상… 애인인 곽소년한테서도 가끔")
 ## 출근 모드 22~24일에만. 근무 중 폰이 울리며 올라오고, 폰을 눌러 끊을 때까지 촬영 버튼이 잠김. 하루 1번은 꼭, 많으면 JUNK_CALL_MAX 번.

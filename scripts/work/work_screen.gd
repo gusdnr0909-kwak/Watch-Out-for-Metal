@@ -42,6 +42,7 @@ var junk_caller := {}
 var junk_t := 0.0
 var junk_beep := 0.0
 var junk_nag := false
+var rush_on := false            # 마감 1분 전 곡으로 바뀌었는지
 var boss_bubble: Label    # 마지막 주: 원장이 지나가며 한마디 (2026-12-11 사용자)
 var boss: TextureRect     # 원장 그림 (2026-12-12 사용자 승인: 보관해 둔 원장 그림 사용). 왼쪽 아래로 들어와 말하고 돌아서 나감
 var boss_tw: Tween
@@ -80,6 +81,7 @@ func _ready() -> void:
 		last_pop = stage.position + at
 		juice.pop(last_pop))
 	stage.impact.connect(func(power: float): juice.impact(power))
+	stage.quirk_fx.connect(func(kind: String, at: Vector2): juice.quirk(kind, stage.position + at))
 	stage.scan_finished.connect(_on_scan_done)
 	board = preload("res://scripts/work/board.gd").new()
 	board.position = Vector2(STAGE_W, HUD_H)
@@ -280,6 +282,7 @@ func begin(fresh: bool) -> void:
 	paused = false
 	pause_layer.visible = false
 	_refresh_hud()
+	rush_on = false
 	Sfx.music(Sfx.work_track(int(Game.s["day"]), Game.mode == "radio"))
 	Sfx.duck(false)
 	_plan_junk_calls()
@@ -304,6 +307,9 @@ func _next() -> void:
 	save_flash = 1.0
 	Sfx.play("save", 1.0, -8.0)
 	stage.set_patient(p)
+	# 귀여운 버릇: 몇몇 캐릭터만, 올 때마다가 아니라 가끔 (2026-12-13 사용자)
+	var qk := DB.quirk_of(str(p.get("char", "")))
+	stage.set_quirk(qk if qk != "" and randf() < DB.QUIRK_CHANCE else "")
 	board.set_patient(p, Game.stage())
 	basket = 0
 	board.set_basket(0)
@@ -432,7 +438,7 @@ func _on_touched(kind: String, index: int) -> void:
 					Sfx.play("buzz", 1.4, -10.0)
 					return
 				stage.change_clothes()
-				Sfx.play("gown")
+				Sfx.play("change_gown")
 				toast("검사복으로 환복", UI.TEAL_D)
 				var who := p
 				get_tree().create_timer(0.6).timeout.connect(func():
@@ -467,6 +473,9 @@ func _on_touched(kind: String, index: int) -> void:
 				"cool":
 					verb = "찬 물수건 조치"
 			Sfx.item_sound(it)       # 물건 모양마다 다른 소리: 사슬은 짤랑, 반지는 띵, 패치는 찌익
+			# 돋보기로 검사복 속에 숨은 금속을 찾아 뺐을 때는 맑은 두 음이 한 번 더 (2026-12-13 사용자 제공 '금속 발견음')
+			if stage.lens_on and str(it.get("layer", "")) != "outer" and str(it.get("action", "remove")) == "remove":
+				Sfx.play("metal_found", 1.0, -2.0)
 			if it["kind"] == "layered":
 				verb = "벗김"
 			toast("%s %s" % [it["name"], verb], UI.MUTED, 1.6)
@@ -555,8 +564,8 @@ func _on_vendor() -> void:
 	busy = true
 	board.set_vendor_result("통화 중…")
 	_phone_up()
-	for i in 3:
-		get_tree().create_timer(0.1 + i * 0.7).timeout.connect(func(): Sfx.play("tick", 1.6, -4.0))
+	for i in 2:
+		get_tree().create_timer(0.1 + i * 1.15).timeout.connect(func(): Sfx.play("phone_bell"))      # 거는 동안 신호음 두 번
 	get_tree().create_timer(DB.VENDOR_CALL_SEC).timeout.connect(_vendor_answer.bind(p))
 
 
@@ -597,6 +606,7 @@ func _junk_ring() -> void:
 	phone_tw.tween_property(phone, "position", _phone_pos(true), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	phone_tw.tween_callback(func(): _phone_say("전화: " + who, UI.RED_D))
 	board.set_scan_enabled(false)
+	Sfx.loop("phone_loop", true)      # 끊을 때까지 벨과 진동 (2026-12-13 사용자 제공 효과음)
 
 
 func _on_phone_input(event: InputEvent) -> void:
@@ -613,11 +623,13 @@ func _junk_hangup() -> void:
 	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	phone_ring = -1.0
 	phone.rotation = 0.0
+	Sfx.loop("phone_loop", false)
 	Sfx.play("click")
 	board.set_scan_enabled(not p.get("weird", false))
 	var after := str(junk_caller.get("after", ""))
 	if after != "":
 		_phone_say(str(junk_caller["who"]) + ": " + after, UI.TEAL_D)
+		Sfx.play("phone_buzz")      # 문자가 온 진동
 		_phone_down(2.8)
 	else:
 		phone_bubble.visible = false
@@ -827,6 +839,7 @@ func _end_day(wait: float = 1.4, note := "근무 종료!") -> void:
 	if Game.s.get("in_patient", false) and not p.is_empty():
 		Game.finish_patient("timeout", p)
 	stage.clear()
+	Sfx.stop_loops()
 	Sfx.play("alarm", 1.2, -4.0)
 	toast(note, UI.INK, 2.0)
 	_boss_leave()
@@ -967,12 +980,15 @@ func _process(delta: float) -> void:
 		phone.rotation = sin(phone_ring * 70.0) * 0.045 if buzz else 0.0
 	if not running:
 		return
+	# 근무 시간이 1분 남으면 배경음이 '마감 1분 전' 으로 바뀜 (2026-12-13 사용자 제공 곡)
+	if not rush_on and time_left <= Sfx.RUSH_SEC:
+		rush_on = true
+		Sfx.music("rush")
+	if junk_on and paused:
+		Sfx.loop("phone_loop", false)
 	if junk_on and not paused:
 		junk_t += delta
-		junk_beep -= delta
-		if junk_beep <= 0.0:
-			junk_beep = 0.7
-			Sfx.play("tick", 1.9, -2.0)
+		Sfx.loop("phone_loop", true)      # 일시 정지 뒤에 다시 울리게
 		if not junk_nag and junk_t > 3.5 and not busy and not p.is_empty() and not p.get("weird", false):
 			junk_nag = true
 			stage.say(str(DB.JUNK_NAG_LINES[randi() % DB.JUNK_NAG_LINES.size()]), 1.8)

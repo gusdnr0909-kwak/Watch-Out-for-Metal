@@ -68,6 +68,7 @@ func setup(stage: Control) -> void:
 
 func reset() -> void:
 	active = false
+	Sfx.loop("mri_scan", false)
 	hitstop = 0.0
 	phase = ""
 	alarm = false
@@ -166,7 +167,7 @@ func run(j: Dictionary) -> void:
 	st.anchor_on = false
 	Sfx.play("door", 0.8)
 	_at(0.75, func(): Sfx.play("stamp", 0.6, -2.0))
-	_at(0.8, func(): Sfx.play("whine", 0.7, -6.0))
+	_at(0.8, func(): Sfx.play("mri_start"))      # 기계가 돌기 시작 (2026-12-13 사용자 제공 효과음)
 	_build_fragments()
 
 
@@ -225,10 +226,11 @@ func _process(delta: float) -> void:
 			elif k2 >= 1.0:
 				_start_scan()
 		"scan":
+			# 촬영 중: 기계 박동 소리가 이어지고(반복 효과음), 박자마다 살짝 떨림
+			Sfx.loop("mri_scan", true)
 			knock_t -= delta
 			if knock_t <= 0:
 				knock_t = 0.36
-				Sfx.play("knock", 1.0, -4.0)
 				shake = max(shake, 0.08)
 	_update_frags(delta)
 	if alarm:
@@ -300,6 +302,7 @@ func _start_scan() -> void:
 		_at(0.5, func(): Sfx.play("glitch"))
 	_at(1.25, func():
 		phase = "done"
+		Sfx.loop("mri_scan", false)
 		Sfx.play("beep"))
 	_at(1.6, _finish)
 
@@ -359,7 +362,8 @@ func _destroy(h: Dictionary) -> void:
 		Sfx.play("thud", 1.0, -2.0)
 	if kind == "whole":
 		_break(Vector2(0, st.height_cm * 0.6), 1.0e6, "blast", 1.0)
-		Sfx.play("boom")
+		Sfx.play("pixel_break")      # 박살 나는 소리 (2026-12-13 사용자 제공). 낮은 울림은 그대로 얹음
+		Sfx.play("boom", 1.0, -7.0)
 		Sfx.play("clink", 0.7)
 		_flash(Vector2(0, st.height_cm * 0.6), 60.0, Color(1, 1, 1))
 		return
@@ -394,11 +398,12 @@ func _destroy(h: Dictionary) -> void:
 		"projectile":
 			_break(c, 12.5 * ks, "magnet", 1.0)
 			Sfx.play("clink", 0.8)
-			Sfx.play("boom", 1.6, -6.0)
+			Sfx.play("pixel_break", 1.12, -3.0)
 			_flash(c, 16.0 * maxf(ks, 0.5), Color(1, 1, 1))
 		"explode":
 			_break(c, 17.0 * ks, "blast", 1.5)
-			Sfx.play("boom")
+			Sfx.play("pixel_break")
+			Sfx.play("boom", 1.0, -7.0)
 			_flash(c, 34.0 * maxf(ks, 0.5), Color(1.0, 0.82, 0.45))
 			_smoke(c, 5)
 		"burn":

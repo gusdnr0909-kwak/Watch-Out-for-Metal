@@ -6,9 +6,12 @@ const WorkScreen := preload("res://scripts/work/work_screen.gd")
 const StoryPlayer := preload("res://scripts/story/story_player.gd")
 const ManualScreen := preload("res://scripts/screens/manual_screen.gd")
 const SettingsPanel := preload("res://scripts/screens/settings_panel.gd")
+const TitleLogo := preload("res://scripts/ui/title_logo.gd")
+const Wipe := preload("res://scripts/ui/wipe.gd")
 
 var cur: Control = null
 var shots_dir := ""
+var wipe: CanvasLayer = null      # 화면 전환 층 (처음 쓸 때 만듦)
 
 
 func _ready() -> void:
@@ -26,12 +29,13 @@ func _ready() -> void:
 	if shots_dir != "":
 		_shots.call_deferred()
 		return
-	_title()
+	_title(true)
 
 
 func _show(c: Control) -> Control:
 	if cur:
 		cur.queue_free()
+	Sfx.stop_loops()
 	Engine.time_scale = 1.0
 	cur = c
 	add_child(c)
@@ -48,21 +52,26 @@ func _screen() -> Control:
 
 # ------------------------------------------------------------------ 타이틀
 
-func _title() -> void:
+## intro = true 면 게임을 켰을 때의 인트로 (2026-12-13 사용자: 트레일러 4~10초 연출을 실제 게임에도):
+## 검은 화면에 오프닝 마지막 문장 → 밝은 화면에서 도트가 모여 로고 → 느낌표 → 빛줄기 → 로고가 올라가고 메뉴가 아래에서 올라옴.
+## 클릭·아무 키로 바로 건너뜀. 게임 도중 타이틀로 돌아올 때는 인트로 없이 바로 메뉴.
+func _title(intro := false) -> void:
 	var c := _screen()
-	Sfx.music("title")
-	var logo := TextureRect.new()
-	logo.texture = UI.wordmark()
-	logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	if not intro:
+		Sfx.music("title")
+	# 로고와 한글 제목은 한 묶음(head)으로 움직임
+	var head := Control.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(head)
+	var logo: Control = TitleLogo.new()
 	UI.place(logo, Vector2(260, 40), Vector2(760, 257))
-	c.add_child(logo)
-	var kr := UI.label(c, "금속을 조심해!", 26, UI.INK, UI.bold())
+	head.add_child(logo)
+	var kr := UI.label(head, "금속을 조심해!", 26, UI.INK, UI.bold())
 	kr.position = Vector2(560, 300)
 	# 히든 칭호: 도감을 전부 채우면 (2026-12-11 사용자)
+	var tl: Label = null
 	if Game.dex_complete():
-		var tl := UI.label(c, "칭호 · " + DB.DEX_TITLE, 14, UI.TEAL_D, UI.bold())
+		tl = UI.label(c, "칭호 · " + DB.DEX_TITLE, 14, UI.TEAL_D, UI.bold())
 		tl.position = Vector2(0, 330)
 		tl.size = Vector2(1280, 18)
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -76,17 +85,17 @@ func _title() -> void:
 			career_txt = "출근 모드  ·  %d일차 이어하기" % int(d.get("day", 1))
 	var b1 := UI.button(v, career_txt, "primary", 22)
 	b1.custom_minimum_size = Vector2(340, 54)
-	b1.pressed.connect(_start_career)
+	b1.pressed.connect(func(): _go(_start_career))      # 모드로 들어갈 때는 도트 톱니 전환
 	# 저장이 있을 때만: 이어하기 바로 아래 작은 버튼 (2026-12-10 사용자: 오른쪽 아래에선 면책 글과 겹침)
 	if Game.has_career():
 		var nb := UI.button(v, "출근 모드 처음부터", "plain", 13)
 		nb.custom_minimum_size = Vector2(340, 28)
 		nb.pressed.connect(func(): _confirm("저장된 출근 기록을 지우고 1일차부터 시작할까요?", func():
 			Game.delete_career()
-			_start_career()))
+			_go(_start_career)))
 	var b2 := UI.button(v, "방사선사 모드", "plain", 22)
 	b2.custom_minimum_size = Vector2(340, 54)
-	b2.pressed.connect(_start_radio)
+	b2.pressed.connect(func(): _go(_start_radio))
 	var b3 := UI.button(v, "랭킹", "plain", 20)
 	b3.custom_minimum_size = Vector2(340, 46)
 	b3.pressed.connect(_ranking)
@@ -106,6 +115,99 @@ func _title() -> void:
 	disc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ver := UI.label(c, "v" + Ranking.VERSION, 12, UI.MUTED, UI.small())
 	ver.position = Vector2(16, 696)
+	if intro:
+		_title_intro(c, head, logo, kr, v, [disc, ver, tl])
+
+
+const INTRO_LINE := "이건 내가 제대로 인정받는 방사선사가 되기까지의 이야기이다."      # 오프닝 마지막 문장 (확정 문장, 트레일러 표기대로)
+const INTRO_HEAD_DROP := 168.0      # 인트로 동안 로고가 화면 가운데쯤에 있도록 내려 두는 높이
+const INTRO_MENU_DROP := 400.0      # 메뉴가 올라오기 전에 숨어 있는 깊이
+
+
+## 타이틀 인트로 재생. 끝나거나 건너뛰면 평소 타이틀과 똑같은 상태가 됨.
+func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Control, fades: Array) -> void:
+	Sfx.music("")
+	Sfx.loop("mri_hum", true, -4.0)      # 검은 화면에 깔리는 낮은 MRI 소리. 로고가 나오며 끊기고 음악이 시작
+	head.position.y = INTRO_HEAD_DROP
+	kr.modulate.a = 0.0
+	menu.position.y += INTRO_MENU_DROP
+	menu.modulate.a = 0.0
+	for f in fades:
+		if f:
+			f.modulate.a = 0.0
+	# 검은 화면 + 한 어절씩 찍히는 자막
+	var black := ColorRect.new()
+	black.color = Color("#0b0f12")
+	UI.full(black)
+	c.add_child(black)
+	var words := INTRO_LINE.split(" ")
+	var line := UI.label(black, "", 24, Color("#f4f7f7"))
+	line.position = Vector2((1280.0 - UI.font().get_string_size(INTRO_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x) * 0.5, 640)
+	# 맨 위에서 클릭을 받아 건너뛰게 하는 투명한 판
+	var catcher := Control.new()
+	UI.full(catcher)
+	catcher.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.add_child(catcher)
+	var menu_y := menu.position.y - INTRO_MENU_DROP
+	var tw := c.create_tween()
+	var done := [false]
+	var end := func():
+		if done[0]:
+			return
+		done[0] = true
+		tw.kill()
+		black.queue_free()
+		catcher.queue_free()
+		Sfx.loop("mri_hum", false)
+		c.remove_meta("skip_intro")
+		logo.finish()
+		head.position.y = 0.0
+		kr.modulate.a = 1.0
+		menu.position.y = menu_y
+		menu.modulate.a = 1.0
+		for f in fades:
+			if f:
+				f.modulate.a = 1.0
+		Sfx.music("title")
+	c.set_meta("skip_intro", end)
+	catcher.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
+			end.call())
+	var shown := [0]
+	var type_words := func(x: float):
+		var n := mini(words.size(), int(x))
+		if n != shown[0]:
+			shown[0] = n
+			line.text = " ".join(words.slice(0, n))
+			Sfx.play("tick", 1.5, -13.0)
+	tw.tween_interval(0.25)
+	tw.tween_method(type_words, 0.0, float(words.size()) + 0.99, 1.35)
+	tw.tween_interval(0.9)
+	# 밝은 화면으로 뚝 바뀌며 도트가 모여 로고가 됨
+	tw.tween_callback(func():
+		black.visible = false
+		Sfx.loop("mri_hum", false)
+		Sfx.music("title")
+		logo.play())
+	tw.tween_interval(1.9)
+	tw.tween_property(kr, "modulate:a", 1.0, 0.18)
+	tw.tween_interval(TitleLogo.T_END - 1.9 - 0.18 + 0.15)
+	# 로고가 위로 올라가고 메뉴가 아래에서 올라옴
+	tw.tween_property(head, "position:y", 0.0, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(menu, "position:y", menu_y, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.08)
+	tw.parallel().tween_property(menu, "modulate:a", 1.0, 0.3).set_delay(0.08)
+	for f in fades:
+		if f:
+			tw.parallel().tween_property(f, "modulate:a", 1.0, 0.4).set_delay(0.45)
+	tw.tween_callback(end)
+
+
+## 도트 톱니 전환을 거쳐 다음 화면으로 (2026-12-13 사용자: 모드를 눌렀을 때 넘어가는 연출을 더 고급스럽게)
+func _go(then: Callable) -> void:
+	if wipe == null:
+		wipe = Wipe.new()
+		add_child(wipe)
+	wipe.run(then)
 
 
 func _open_settings(c: Control) -> void:
@@ -240,6 +342,11 @@ func _weekend_card(off: Array, i: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# 타이틀 인트로: 아무 키로 건너뜀
+	if cur and cur.has_meta("skip_intro") and event is InputEventKey and event.pressed and not event.echo:
+		get_viewport().set_input_as_handled()
+		(cur.get_meta("skip_intro") as Callable).call()
+		return
 	# 주말 자막: Space·Enter 로 넘김
 	if cur and cur.has_meta("advance") and event is InputEventKey and event.pressed and not event.echo \
 			and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
@@ -403,7 +510,7 @@ func _payslip(quiet := false) -> void:
 			hh.visible = false
 			UI.label(list, "없음. 깔끔한 하루였습니다.", 16, UI.TEAL_D)
 	if not quiet:
-		Sfx.play("stamp")
+		Sfx.play("pay_stamp")      # 급여명세서 도장 (2026-12-13 사용자 제공 효과음)
 	var ending := Game.after_day_end() if Game.mode == "career" else ""
 	# 원장 뇌물: 다음 출근 전, 돈을 내고 징계 1회 삭제. 하루 횟수는 DB.BRIBE_PER_DAY (2026-12-10 사용자)
 	if Game.mode == "career" and ending == "":
@@ -1490,11 +1597,67 @@ func _selftest() -> void:
 		ok = false
 	ok = _selftest_polish() and ok
 	ok = _selftest_juice() and ok
+	ok = _selftest_trailer() and ok
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 트레일러 연출 점검 (2026-12-13): 타이틀 로고 조각, 화면 전환, 귀여운 버릇 표, 새 소리
+func _selftest_trailer() -> bool:
+	var ok := true
+	# 로고: 조각으로 나뉘고, 느낌표 칸이 따로 잡혀야 함
+	var logo: Control = TitleLogo.new()
+	logo._build_cells()
+	var bang_cells := 0
+	for c in logo.cells:
+		if (c["bang"] as Rect2).has_area():
+			bang_cells += 1
+	if logo.cells.size() < 1500 or bang_cells < 20 or logo.ink.get_luminance() > 0.2:
+		print("로고 조각 오류 ", logo.cells.size(), " ", bang_cells)
+		ok = false
+	logo.sound = false
+	logo.playing = true
+	logo._process(TitleLogo.T_END + 0.1)
+	if logo.playing:
+		print("로고 연출이 끝나지 않음")
+		ok = false
+	logo.free()
+	# 화면 전환: 다 덮였을 때 한 번만 화면을 바꾸고, 끝나면 다시 눌림. 전환 중에 또 부르면 무시
+	var wp: CanvasLayer = Wipe.new()
+	add_child(wp)
+	var calls := [0, 0]
+	wp.run(func(): calls[0] += 1)
+	wp.run(func(): calls[1] += 1)
+	var stops: bool = wp.rect.mouse_filter == Control.MOUSE_FILTER_STOP
+	for i in 60:
+		wp._process(1.0 / 30.0)
+	if calls != [1, 0] or wp.busy or wp.rect.visible or not stops or wp.rect.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		print("화면 전환 오류 ", calls, " ", wp.busy)
+		ok = false
+	wp.free()
+	# 귀여운 버릇: 실제로 있는 일반 캐릭터에게만, 아는 몸짓만
+	var st: Control = preload("res://scripts/work/character_stage.gd").new()
+	for id in DB.QUIRKS:
+		var tag := CharLib.tag_of(str(id))
+		if tag == "" or DB.is_special(tag) or str(id) == "100" or not (DB.QUIRKS[id] in DB.QUIRK_KINDS) or DB.quirk_of(tag) != DB.QUIRKS[id]:
+			print("버릇 표 오류 ", id)
+			ok = false
+	for kind in DB.QUIRK_KINDS:
+		if not st.QUIRK_SEC.has(kind) or not (kind in DB.QUIRKS.values()):
+			print("버릇 몸짓 오류 ", kind)
+			ok = false
+	if DB.quirk_of(CharLib.tag_of("01")) != "" or DB.QUIRKS.size() > 12 or DB.QUIRK_CHANCE <= 0.0 or DB.QUIRK_CHANCE >= 1.0:
+		ok = false
+	st.free()
+	for n in ["logo_pop", "logo_shine", "logo_roll", "wipe_in", "wipe_out", "boing"]:
+		if not Sfx.streams.has(n):
+			print("소리 없음 ", n)
+			ok = false
+	print("trailer fx ", ok)
+	return ok
 
 
 ## 손맛·보기 편하게 점검 (2026-12-13): 물건마다 떼는 소리가 있는지, 색약 모드 색, 글씨 배율, 흔들림 끄기
@@ -1507,7 +1670,7 @@ func _selftest_juice() -> bool:
 		if not Sfx.streams.has(n):
 			print("떼는 소리 없음 ", it["id"], " ", n)
 			ok = false
-	if Sfx.item_sound_name({"id": "denture", "hidden": true}) != "m_denture" or Sfx.item_sound_name({"id": "necklace"}) != "m_chain" \
+	if Sfx.item_sound_name({"id": "denture", "hidden": true}) != "m_denture" or Sfx.item_sound_name({"id": "necklace"}) != "m_necklace" or Sfx.item_sound_name({"id": "watch"}) != "m_watch" \
 			or Sfx.item_sound_name({"id": "ring"}) != "m_ring" or Sfx.item_sound_name({"id": "nicotine", "action": "peel"}) != "peel" or kinds.size() < 6:
 		print("떼는 소리 종류 ", kinds.keys())
 		ok = false
@@ -1698,7 +1861,7 @@ func _selftest_polish() -> bool:
 	var tr := []
 	for d in [1, 10, 11, 19, 22, 25, 26, 31]:
 		tr.append(Sfx.work_track(d))
-	if tr != ["work1", "work1", "work2", "work2", "work3", "work3", "final", "final"] or Sfx.work_track(11, true) != "work2" or Sfx.work_track(31, true) != "work1":
+	if tr != ["first", "first", "charts", "charts", "charts", "charts", "rush", "rush"] or Sfx.work_track(1, true) != "charts" or Sfx.work_track(2, true) != "first":
 		print("배경음 순서 오류 ", tr)
 		ok = false
 	for k in Sfx.BGM:
@@ -1706,6 +1869,19 @@ func _selftest_polish() -> bool:
 		if not (st is AudioStream) or (st as AudioStream).get_length() < 20.0 or not Sfx.BGM_GAIN.has(k):
 			print("배경음 파일 오류 ", k)
 			ok = false
+	# 사용자 제공 효과음 (2026-12-13): 파일이 다 읽혔는지, 반복용은 반복으로 설정됐는지
+	for k in Sfx.FILE_SFX:
+		var fs = Sfx.streams.get(k)
+		if not (fs is AudioStreamWAV) or (fs as AudioStreamWAV).get_length() < 0.2 or not Sfx.file_gain.has(k) \
+				or ((fs as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD) != (k in Sfx.LOOP_SFX):
+			print("효과음 파일 오류 ", k)
+			ok = false
+	Sfx.loop("phone_loop", true)
+	var looping: bool = Sfx.loops.has("phone_loop")
+	Sfx.stop_loops()
+	if not looping or not Sfx.loops.is_empty() or Sfx.BGM_ALIAS.get("title") != "first" or not Sfx.streams.has("logo_roll"):
+		print("반복 효과음·타이틀 곡 오류")
+		ok = false
 	if DB.workdays_until(26) != DB.FINAL_WEEK_D:
 		print("마지막 주 시작일 오류 ", DB.workdays_until(26))
 		ok = false
@@ -1776,6 +1952,10 @@ func _shots() -> void:
 		return
 	if OS.get_environment("SHOT_ONLY") == "junk":
 		await _shots_junk()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "intro":
+		await _shots_intro()
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "fit":
@@ -2756,6 +2936,89 @@ func _shots_junk() -> void:
 	var other: Dictionary = PatientGen.make(5062, 31, 8, false, CharLib.tag_of("08"))
 	print("INPUT shy change: ", sp.get("shy", false) and held and sp.get("changed", false) and not other.get("shy", false))
 	await _snap("37d_shy_changed")
+	w.running = false
+	Sfx.music("")
+	Game.mode = keep_mode
+	Game.s = keep_s
+
+
+## 타이틀 인트로 · 화면 전환 · 귀여운 버릇 (2026-12-13 사용자: 트레일러 연출을 게임에)
+func _shots_intro() -> void:
+	_title(true)
+	var intro_on: bool = cur.has_meta("skip_intro")
+	for step in [[1.2, "42a_intro_line"], [1.75, "42b_intro_gather1"], [0.35, "42c_intro_gather2"], [0.35, "42d_intro_gather3"],
+			[0.55, "42e_intro_bang"], [0.6, "42f_intro_shine"], [0.3, "42g_intro_star"], [0.55, "42h_intro_rise"], [1.2, "42i_intro_done"]]:
+		await _wait(step[0])
+		await _snap(step[1])
+	var settled: bool = not cur.has_meta("skip_intro")
+	# 건너뛰기: 다시 틀고 아무 키
+	_title(true)
+	await _wait(0.6)
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_SPACE
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _wait(0.2)
+	var skipped: bool = not cur.has_meta("skip_intro")
+	await _snap("42j_intro_skipped")
+	print("INPUT title intro: ", intro_on and settled and skipped, "  (on=", intro_on, " settled=", settled, " skipped=", skipped, ")")
+	# 화면 전환: 덮는 중 → 다 덮임(이때 화면이 바뀜) → 걷히는 중
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	var swapped := [false]
+	var before := cur
+	_go(func():
+		swapped[0] = true
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		_work(true))
+	_go(func(): swapped[0] = false)      # 전환 중에 또 눌러도 무시돼야 함
+	await _wait(0.2)
+	await _snap("43a_wipe_cover")
+	await _wait(0.12)
+	await _snap("43b_wipe_cover2")
+	await _wait(0.3)
+	await _snap("43c_wipe_open")
+	await _wait(0.14)
+	await _snap("43d_wipe_open2")
+	await _wait(0.6)
+	var w: Control = cur
+	print("INPUT wipe: ", swapped[0] and cur != before and not wipe.busy and not wipe.rect.visible)
+	# 귀여운 버릇: 버릇마다 한 명씩
+	var all_ok := true
+	for row in [["15", "hop", [0.3, 0.42]], ["14", "tiptoe", [0.6]], ["79", "sway", [0.55, 0.55]], ["60", "bow", [0.5]], ["65", "doze", [1.5, 0.35]], ["27", "jog", [0.45]]]:
+		var qp: Dictionary = PatientGen.make(7000 + int(row[0]), 31, 8, false, CharLib.tag_of(row[0]))
+		w.p = qp
+		w.busy = false
+		w.stage.set_patient(qp)
+		w.board.set_patient(qp, 8)
+		w.stage.walk = 0.0
+		w.stage.walk_dir = 0.0
+		await _wait(0.3)
+		var kind := DB.quirk_of(str(qp["char"]))
+		w.stage.set_quirk(kind)
+		w.stage.quirk_wait = 0.0
+		var moved := false
+		var i := 0
+		for dt in row[2]:
+			await _wait(dt)
+			moved = moved or (w.stage.quirk_t >= 0.0 and (w.stage.q_lift != 0.0 or w.stage.q_lean != 0.0 or w.stage.q_tilt != 0.0))
+			await _snap("44_quirk_%s_%s_%d" % [row[1], row[0], i])
+			i += 1
+		await _wait(float(w.stage.QUIRK_SEC[row[1]]) + 0.5)
+		var ended: bool = w.stage.quirk_t < 0.0 and w.stage.quirk_wait > float(DB.QUIRK_GAP[0]) * 0.5      # 끝났고, 다음 차례는 한참 뒤
+		moved = moved and ended
+		# 하는 도중에 누르면 바로 멈추고 제자리로
+		w.stage.quirk_wait = 0.0
+		await _wait(0.25)
+		moved = moved and w.stage.quirk_t >= 0.0
+		await _tap(w.stage.position + Vector2(8, 8))      # 그림 밖 빈 구석 (잘못된 터치로 세지 않는 자리)
+		await _wait(0.1)
+		var rested: bool = w.stage.quirk_t < 0.0 and w.stage.rig.rotation.x == 0.0 and w.stage.rig.scale == Vector3.ONE
+		if kind != row[1] or not moved or not rested:
+			print("버릇 오류 ", row[0], " ", kind, " moved=", moved, " rested=", rested)
+			all_ok = false
+	print("INPUT quirks: ", all_ok)
 	w.running = false
 	Sfx.music("")
 	Game.mode = keep_mode
