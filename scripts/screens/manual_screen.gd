@@ -5,6 +5,7 @@ signal closed
 
 var list: VBoxContainer
 var title: Label
+var scroll: ScrollContainer
 
 
 func _init() -> void:
@@ -23,6 +24,7 @@ func _init() -> void:
 	sc.size = Vector2(944, 470)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(sc)
+	scroll = sc
 	list = UI.vbox(sc, 10)
 	list.custom_minimum_size = Vector2(920, 0)
 	var ok := UI.button(box, "확인", "primary", 22)
@@ -33,9 +35,14 @@ func _init() -> void:
 func open(stage: int, new_stage := -1) -> void:
 	for c in list.get_children():
 		c.queue_free()
-	for page in DB.MANUAL:
-		if int(page["stage"]) > stage:
-			continue
+	# 새로 배운 것이 맨 위 (2026-12-13 사용자): 가장 최근에 열린 단계부터, 같은 단계 안에서는 원래 순서대로
+	var pages := []
+	for st in range(stage, -1, -1):
+		for pg in DB.MANUAL:
+			if int(pg["stage"]) == st:
+				pages.append(pg)
+	scroll.set_deferred("scroll_vertical", 0)
+	for page in pages:
 		var card := UI.panel(null, Rect2(), Color.WHITE, UI.INK, 2)
 		card.custom_minimum_size = Vector2(910, 96)
 		list.add_child(card)

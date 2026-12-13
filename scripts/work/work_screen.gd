@@ -257,7 +257,10 @@ func _open_settings() -> void:
 
 
 func _open_manual() -> void:
-	manual_layer.open(Game.stage())
+	# 오늘 새로 열린 쪽이 있으면(강화일) 근무 중에 펼쳐도 NEW 표시
+	var day := int(Game.s["day"])
+	var fresh_stage := Game.stage() if Game.mode == "career" and day in DB.STAGE_DAYS else -1
+	manual_layer.open(Game.stage(), fresh_stage)
 	manual_layer.visible = true
 	paused = true
 

@@ -68,6 +68,7 @@ func setup(stage: Control) -> void:
 
 func reset() -> void:
 	active = false
+	Sfx.loop("mri_scan", false)
 	hitstop = 0.0
 	phase = ""
 	alarm = false
@@ -166,7 +167,11 @@ func run(j: Dictionary) -> void:
 	st.anchor_on = false
 	Sfx.play("door", 0.8)
 	_at(0.75, func(): Sfx.play("stamp", 0.6, -2.0))
-	_at(0.8, func(): Sfx.play("whine", 0.7, -6.0))      # 촬영 소리는 원래 소리 그대로 (2026-12-13 사용자: 이것만 되돌림)
+	# 촬영 소리 (2026-12-13 사용자): 평소에는 원래 소리 그대로, 금속을 놓쳐 사고가 날 촬영에서만 새 MRI 음원
+	if (j.get("hits", []) as Array).is_empty():
+		_at(0.8, func(): Sfx.play("whine", 0.7, -6.0))
+	else:
+		_at(0.8, func(): Sfx.play("mri_start"))
 	_build_fragments()
 
 
@@ -308,6 +313,7 @@ func _finish() -> void:
 	if not active:
 		return
 	alarm = false
+	Sfx.loop("mri_scan", false)
 	Engine.time_scale = 1.0
 	phase = "end"
 	finished.emit(judge)
@@ -319,6 +325,7 @@ func _trigger() -> void:
 	triggered = true
 	phase = "stopped"
 	ph_t = 0.0
+	Sfx.loop("mri_scan", true)      # 사고가 나는 동안 기계 박동이 이어짐 (끝나면 _finish 가 끔)
 	var hits: Array = judge["hits"]
 	_to_fragments()
 	var first: Dictionary = hits[0]

@@ -1258,8 +1258,8 @@ func _selftest() -> void:
 			for k in lap:
 				if not DB.is_special(str(k)):
 					regular += 1
-			if regular != 99:
-				print("방사선사 덱 %d바퀴째 일반 캐릭터 %d/99" % [laps + 1, regular])
+			if regular != 99 - DB.BLOCKED_CAST.size():
+				print("방사선사 덱 %d바퀴째 일반 캐릭터 %d/%d" % [laps + 1, regular, 99 - DB.BLOCKED_CAST.size()])
 				radio_ok = false
 			lap = {}
 			laps += 1
@@ -1294,6 +1294,15 @@ func _selftest() -> void:
 			cast_ok = false
 	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 99 + DB.SPECIAL_CAST.size():
 		cast_ok = false
+	# 잠깐 막아 둔 캐릭터(DB.BLOCKED_CAST, 2026-12-13 사용자 "95번 잠깐 등장 막아줘"): 어느 인원에도 없고, 그림은 그대로 읽힘
+	for bid in DB.BLOCKED_CAST:
+		if CharLib.tag_of(str(bid)) != "":
+			print("막아 둔 캐릭터가 목록에 있음 ", bid)
+			cast_ok = false
+		for tg in CharLib.cast_pool(DB.CAST_ORDER.size()):
+			if DB.is_blocked(str(tg)):
+				print("막아 둔 캐릭터가 등장 인원에 있음 ", tg)
+				cast_ok = false
 	var order_set := {}
 	for cid in DB.CAST_ORDER:
 		order_set[cid] = true
@@ -1693,6 +1702,25 @@ func _selftest_trailer() -> bool:
 		if not Sfx.streams.has(n):
 			print("소리 없음 ", n)
 			ok = false
+	# 사고 촬영 전용 MRI 음원 (2026-12-13 사용자: 터질 때만 새 음원, 평소엔 원래 소리)
+	if not Sfx.streams.has("mri_start") or not Sfx.streams.has("mri_scan") or not ("mri_scan" in Sfx.LOOP_SFX):
+		print("사고 촬영 소리 없음")
+		ok = false
+	# 매뉴얼: 새로 배운 것이 맨 위 (2026-12-13 사용자). 최근 단계부터, 같은 단계 안은 원래 순서
+	var man: Control = ManualScreen.new()
+	man.open(4, 4)
+	var heads := []
+	for card in man.list.get_children():
+		heads.append(str((card.get_child(0) as Label).text))
+	var want := []
+	for stg in range(4, -1, -1):
+		for pg in DB.MANUAL:
+			if int(pg["stage"]) == stg:
+				want.append(str(pg["title"]))
+	if heads != want or heads.is_empty() or heads[0] != "전기 이식기기" or heads[-1] != "돋보기":
+		print("매뉴얼 순서 오류 ", heads)
+		ok = false
+	man.free()
 	print("trailer fx ", ok)
 	return ok
 
@@ -1887,7 +1915,7 @@ func _selftest_polish() -> bool:
 	for it in DB.dex_items():
 		Game.dex_item(str(it[0]))
 	var c1: Array = Game.dex_counts()
-	if c0[0] != 0 or c0[2] != 0 or c0[1] != 99 or half or not Game.dex_complete() or c1[0] != 99 or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
+	if c0[0] != 0 or c0[2] != 0 or c0[1] != 99 - DB.BLOCKED_CAST.size() or half or not Game.dex_complete() or c1[0] != c1[1] or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
 		print("도감 오류 ", c0, " ", c1, " ", half)
 		ok = false
 	print("도감: 환자 %d명 + 특수 %d명, 금속 %d종" % [c1[1], c1[5], c1[3]])
@@ -3894,6 +3922,7 @@ func _shots_juice() -> void:
 	st.start_scan(PatientGen.judge_scan(p2))
 	var moved := 0.0
 	var guard := 0
+	var crash_loop := false      # 사고가 나는 동안에만 새 MRI 박동 소리가 켜져 있어야 함
 	while st.scan.active and guard < 400:
 		guard += 1
 		await get_tree().process_frame
@@ -3901,10 +3930,12 @@ func _shots_juice() -> void:
 			moved = w.position.length()
 			if moved > 3.0 and guard < 399:
 				guard = 399
+				crash_loop = Sfx.loops.has("mri_scan")
 				await _snap("40e_explosion_shake")
 	await _wait(1.2)
 	var settled: bool = w.position == Vector2.ZERO
 	st.clear()
+	var loop_off: bool = not Sfx.loops.has("mri_scan")
 	w._set_dim(false)
 	Game.profile["shake"] = false
 	w.juice.impact(1.0)
@@ -3915,6 +3946,7 @@ func _shots_juice() -> void:
 	var still: bool = w.position == Vector2.ZERO and w.juice.flash == 0.0
 	Game.profile["shake"] = true
 	print("INPUT screen shake: ", moved > 3.0 and settled and still, "  (moved=", moved, " settled=", settled, " still=", still, ")")
+	print("INPUT crash scan sound: ", crash_loop and loop_off, "  (on=", crash_loop, " off after=", loop_off, ")")
 	# 4) 설정 > 보기 편하게, 색약 모드, 아주 큰 글씨
 	var p3 := _shot_patient(4244, 9, ids, "knee", tag)
 	w.p = p3
@@ -3963,6 +3995,11 @@ func _shots_juice() -> void:
 	await _wait(0.3)
 	await _snap("41f_manual_huge")
 	print("INPUT accessibility: ", cb_ok and UI.fs(20) == 28)
+	# 새로 배운 쪽이 맨 위 + NEW (11일차 아침 = 전기 이식기기가 열린 날)
+	Game.profile["font_size"] = 1
+	w.manual_layer.open(4, 4)
+	await _wait(0.3)
+	await _snap("41g_manual_new_on_top")
 	for k in keep:
 		if keep[k] == null:
 			Game.profile.erase(k)
