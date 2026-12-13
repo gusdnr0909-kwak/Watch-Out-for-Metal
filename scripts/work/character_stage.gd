@@ -692,6 +692,9 @@ func _draw() -> void:
 	var ppc := _px_per_cm()
 	# 키 재는 눈금 (10cm 마다)
 	var foot := _world_to_screen(Vector2(0, -pivot.position.y))      # 떠 있어도(요정) 눈금·그림자는 바닥에
+	# 눈금과 그림자는 바닥에 붙어 있음: 걸음·점프로 몸이 들썩여도 같이 오르내리지 않음
+	var air: float = max(0.0, rig.position.y)
+	foot.y += rig.position.y * ppc
 	# 눈금 자리: 그림 왼쪽 바깥. 아주 작은 환자(요정)라도 보통 환자 때 자리에서 너무 안쪽으로 들어오지 않게
 	var rx: float = size.x * 0.5 - (center.x * ppc) - (max(img_size.x * k_cm * 0.5, 34.0 if fairy else 0.0) + 10.0) * ppc
 	draw_rect(Rect2(rx - 6, foot.y - 200 * ppc, 12, 200 * ppc), Color("#eef3f4"))
@@ -700,7 +703,7 @@ func _draw() -> void:
 		var wlen := 12.0 if i % 5 == 0 else 6.0
 		draw_rect(Rect2(rx - 6, yy - 1, wlen, 2), Color("#6b7c84"))
 	# 바닥 그림자
-	var w: float = img_size.x * k_cm * ppc * 0.36 * max(0.25, abs(cos(yaw)))
+	var w: float = img_size.x * k_cm * ppc * 0.36 * max(0.25, abs(cos(yaw))) * (1.0 - min(0.3, air * 0.02))      # 뛰어오르면 그림자가 작아짐
 	draw_set_transform(Vector2(foot.x, foot.y - 2.0), 0, Vector2(1, 0.16))
 	draw_circle(Vector2.ZERO, w, Color(0.42, 0.5, 0.53, 0.22 if fairy else 0.35))
 	draw_set_transform(Vector2.ZERO)
