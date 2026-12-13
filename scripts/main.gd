@@ -351,7 +351,8 @@ func _payslip(quiet := false) -> void:
 		rows.append(["보수교육비", "-" + Game.won(fee)])
 	rows.append_array([
 		["오늘 합계", Game.won(int(s["day_income"]) + bonus - int(s["day_deduct"]) - rent - fee)],
-		["누적 소득", Game.won(int(s["total"]))],
+		# 수습 기간(처음 3근무일)에 마이너스면 해고 대신 봐준다는 것을 알려 줌
+		["누적 소득 (수습 기간이라 봐줌)" if Game.mode == "career" and int(s["total"]) < 0 and DB.trainee(int(s["day"])) else "누적 소득", Game.won(int(s["total"]))],
 		["패널티", "%d회" % int(s["penalties"])],
 		["징계", ("%d / 10" % int(s["discipline"])) if Game.mode == "career" else ("%d / 1" % int(s["discipline"]))],
 	])
@@ -1477,6 +1478,39 @@ func _selftest_juice() -> bool:
 	if by < 0.6:
 		print("색약 모드 색 차이 부족 ", by)
 		ok = false
+	# 엔딩 기준 (2026-12-13 사용자): 700·500·300만, 패널티 상한 15회, 수습 3근무일은 마이너스여도 해고 없음
+	var keep_mode := Game.mode
+	var keep_s := Game.s
+	Game.mode = "radio"            # 저장 파일을 건드리지 않게 만든 뒤 출근 모드 값으로
+	Game.s = Game._blank()
+	var ends := []
+	for row in [[7000000, 0], [7000000, 1], [6999999, 15], [5000000, 16], [3000000, 15], [2999999, 0]]:
+		Game.s["total"] = row[0]
+		Game.s["penalties"] = row[1]
+		ends.append(Game._salary_ending())
+	if ends != ["home", "luxury", "promo", "mom", "decent", "fired"]:
+		print("엔딩 기준 ", ends)
+		ok = false
+	var grace := []
+	for day in [1, 2, 3, 4, 8]:
+		Game.s = Game._blank()
+		Game.mode = "career"
+		Game.s["day"] = day
+		Game.s["total"] = -5000
+		var keep_path := FileAccess.file_exists(Game.CAREER_PATH)
+		var keep_txt := FileAccess.get_file_as_string(Game.CAREER_PATH) if keep_path else ""
+		grace.append(Game.on_clock_in())
+		if keep_path:
+			var f := FileAccess.open(Game.CAREER_PATH, FileAccess.WRITE)
+			f.store_string(keep_txt)
+			f.close()
+		else:
+			Game.delete_career()
+	if grace != ["", "", "", "early", "early"]:
+		print("수습 기간 ", grace)
+		ok = false
+	Game.mode = keep_mode
+	Game.s = keep_s
 	# 글씨 크기 4단계, 화면 흔들림 끄기
 	var sizes := []
 	for lv in 4:

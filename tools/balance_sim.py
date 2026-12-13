@@ -3,7 +3,7 @@
 
 쓰는 법:
   1) godot --headless -s tools/balance_stats.gd -- stats.json 600    (지금 코드로 환자 표본 뽑기)
-  2) python3 tools/balance_sim.py stats.json                          (지금 값 + 조정안 비교표)
+  2) python3 tools/balance_sim.py stats.json [--more]                 (지금 값. --more 는 이전 값·조정안 비교표까지)
 
 환자 구성(물건 수·돋보기 물건·틀니·이관·장비회사 확인)은 게임 코드가 만든 표본 그대로 씁니다.
 수당·임대료·라운드 시간·콤보·접수 마감·뇌물·엔딩 조건도 게임 값(stats.json 의 meta)을 읽습니다.
@@ -48,11 +48,11 @@ class Rules:
         self.cap_mult = meta["cap_mult"]
         self.cast = meta["cast"]
         self.call_sec = meta["vendor_call_sec"] + 1.0
-        # 아래는 조정안용 손잡이 (게임에는 아직 없음)
+        self.pen_cap = meta.get("pen_cap", 10)    # 승진·번듯한 직장인의 패널티 상한
+        self.grace = meta.get("trainee", 0)       # 수습 기간: 처음 며칠(근무일)은 그날 끝에 마이너스여도 조기 해고하지 않음
+        # 아래는 조정안용 손잡이 (게임에는 없음)
         self.jail_at = 10          # 징계 몇 번에 감옥인지
-        self.pen_cap = 10          # 승진·번듯한 직장인의 패널티 상한
         self.heal = False          # 징계 없이 하루를 마치면 징계 1회 지움
-        self.grace = 0             # 처음 며칠(근무일)은 잔고가 마이너스여도 조기 해고하지 않음
         self.trainee = 0           # 처음 며칠(근무일)은 차감이 절반
         self.bribe_keep = 5        # 뇌물 정책: 징계를 이 수 이하로 유지 (살 수 있을 때)
         self.combo = True
@@ -158,7 +158,7 @@ def career(t, rng, R, data):
         nxt = R.days[idx + 1]
         while disc > R.bribe_keep and tot >= R.B + R.rent(nxt):
             tot -= R.B; disc -= 1; bribes += 1
-        if tot < 0 and idx + 1 >= R.grace:
+        if tot < 0 and idx + 1 > R.grace:
             return dict(end="early", tot=tot, day=d, pen=pen, bribes=bribes, n=n_all)
     if tot < 0:
         e = "volunteer"
@@ -260,19 +260,18 @@ def main():
     path = sys.argv[1] if len(sys.argv) > 1 else "stats.json"
     j = json.load(open(path, encoding="utf-8"))
     data, meta = j["career"], j["meta"]
-    table(Rules(meta), data, "지금 값 (엔딩 %d/%d/%d만, 임대료 %s, 뇌물 %d만, 감옥 징계 10회)" % (
-        meta["end"][0] / 1e4, meta["end"][1] / 1e4, meta["end"][2] / 1e4, "→".join(str(r // 10000) + "만" for r in meta["rent"]), meta["bribe"] / 1e4))
-    table(Rules(meta, combo=False), data, "참고: 콤보 보너스가 없다면")
-    print()
-    print("---- 조정안 ----")
-    table(Rules(meta, grace=3), data, "A. 수습 기간: 처음 3근무일은 마이너스여도 조기 해고 없음")
-    table(Rules(meta, trainee=3, grace=3), data, "B. 수습 기간 + 처음 3근무일 차감 절반")
-    table(Rules(meta, heal=True), data, "C. 무사고 하루 = 징계 1회 지움")
-    table(Rules(meta, jail_at=15), data, "D. 감옥 기준 징계 15회")
-    table(Rules(meta, B=50000), data, "E. 원장 뇌물 5만 원")
-    table(Rules(meta, trainee=3, grace=3, heal=True), data, "B+C")
-    table(Rules(meta, trainee=3, grace=3, heal=True, H=6.5e6, PR=4.8e6, D=2.8e6), data, "B+C + 엔딩 650/480/280만")
-    table(Rules(meta, trainee=3, grace=3, heal=True, H=7e6, PR=5e6, D=3e6), data, "B+C + 엔딩 700/500/300만")
+    table(Rules(meta), data, "지금 값 (엔딩 %d/%d/%d만, 패널티 상한 %d회, 수습 %d근무일, 임대료 %s, 뇌물 %d만, 감옥 징계 10회)" % (
+        meta["end"][0] / 1e4, meta["end"][1] / 1e4, meta["end"][2] / 1e4, meta.get("pen_cap", 10), meta.get("trainee", 0),
+        "→".join(str(r // 10000) + "만" for r in meta["rent"]), meta["bribe"] / 1e4))
+    if "--more" in sys.argv:
+        print()
+        print("---- 비교·조정안 ----")
+        table(Rules(meta, H=6e6, PR=4.5e6, D=2.5e6, pen_cap=10, grace=0), data, "2026-12-13 이전 값 (600/450/250만, 상한 10회, 수습 없음)")
+        table(Rules(meta, combo=False), data, "콤보 보너스가 없다면")
+        table(Rules(meta, heal=True), data, "무사고 하루 = 징계 1회 지움")
+        table(Rules(meta, jail_at=15), data, "감옥 기준 징계 15회")
+        table(Rules(meta, B=50000), data, "원장 뇌물 5만 원")
+        table(Rules(meta, trainee=3), data, "수습 기간 차감 절반")
     print()
     print("---- 방사선사 모드 (랭킹 = 총소득) ----")
     for name, t in TYPES.items():

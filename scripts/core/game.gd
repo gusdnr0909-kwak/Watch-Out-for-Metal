@@ -540,7 +540,8 @@ func on_clock_in() -> String:
 	if mode == "radio":
 		s["day"] = int(s["day"]) + 1
 		return ""
-	if int(s["total"]) < 0:
+	# 수습 기간(처음 3근무일)에는 마이너스여도 조기 해고하지 않음 (2026-12-13 사용자)
+	if int(s["total"]) < 0 and not DB.trainee(int(s["day"])):
 		return _final("early")
 	s["day"] = int(s["day"]) + 1
 	# 주말은 플레이 없이 지나감 (2026-12-11 사용자). 지나간 주말은 화면에 한 줄씩 보여 주고 지움
@@ -578,9 +579,9 @@ func _salary_ending() -> String:
 		return "home"
 	if t >= DB.END_HOME:
 		return "luxury"
-	if t >= DB.END_PROMO and pen <= 10:
+	if t >= DB.END_PROMO and pen <= DB.END_PEN_CAP:
 		return "promo"
-	if t >= DB.END_DECENT and pen <= 10:
+	if t >= DB.END_DECENT and pen <= DB.END_PEN_CAP:
 		return "decent"
 	if t >= DB.END_DECENT:
 		return "mom"
