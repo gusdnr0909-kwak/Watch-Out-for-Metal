@@ -32,6 +32,7 @@ var hud_row: HBoxContainer
 var pause_layer: Control
 var manual_layer: Control
 var mag: Control   # 돋보기 도구 (트레이에서 끌어 씀)
+var xmon: Control  # 엑스레이 열람 모니터 (2026-12-14 사용자, xray_monitor.gd): 안경 아래 책상 위. 누르면 켜지며 크게 올라옴
 var phone: TextureRect     # 장비회사 콜: 사용자가 준 스마트폰(통화 중) 그림이 아래에서 올라옴
 var phone_ring := -1.0     # 신호가 가는 동안(초). 이 동안 폰이 진동
 var phone_tw: Tween
@@ -116,6 +117,17 @@ func _ready() -> void:
 	phone_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	phone_bubble.visible = false
 	add_child(phone_bubble)
+	# 엑스레이 열람 모니터: 가운데 칸, 안경 자리 아래. 폰·말풍선보다 위에 그려짐
+	xmon = preload("res://scripts/work/xray_monitor.gd").new()
+	var xsz: Vector2 = Vector2(xmon.OFF.get_size())
+	xmon.dock_pos = Vector2(mag.tray_rect.get_center().x - xsz.x * xmon.DOCK_SCALE * 0.5, desk_glasses.position.y + desk_glasses.size.y + 12.0).round()
+	# 켜면 캐릭터와 보드판 사이로: 차트 글씨는 가리지 않게 보드판 왼쪽 끝에 맞추고, 돋보기 자리 아래로 (켠 채로도 돋보기를 집을 수 있게)
+	xmon.open_pos = Vector2(board.position.x + board.CLIPBOARD.position.x - 8.0 - xsz.x, mag.tray_rect.end.y + 6.0)
+	add_child(xmon)
+	# 책상 위에 있을 땐 폰·말풍선 아래, 켜서 올라오면 그 위로 (보이는 순서와 눌리는 순서를 같게)
+	move_child(xmon, phone.get_index())
+	xmon.opened.connect(func(): move_child(xmon, boss.get_index()))
+	xmon.docked.connect(func(): move_child(xmon, phone.get_index()))
 	boss = TextureRect.new()
 	boss.texture = BOSS_FRONT
 	boss.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -290,6 +302,9 @@ func begin(fresh: bool) -> void:
 	stage.glasses = false
 	board.set_glasses(false)
 	mag.dock()
+	xmon.set_locked(Game.stage() < DB.XRAY_STAGE)
+	xmon.glasses = false
+	xmon.set_patient({})
 	running = true
 	paused = false
 	pause_layer.visible = false
@@ -319,6 +334,7 @@ func _next() -> void:
 	save_flash = 1.0
 	Sfx.play("save", 1.0, -8.0)
 	stage.set_patient(p)
+	xmon.set_patient(p)
 	# 귀여운 버릇: 몇몇 캐릭터만, 올 때마다가 아니라 가끔 (2026-12-13 사용자)
 	var qk := DB.quirk_of(str(p.get("char", "")))
 	stage.set_quirk(qk if qk != "" and randf() < DB.QUIRK_CHANCE else "")
@@ -911,6 +927,7 @@ func _toggle_glasses() -> void:
 	else:
 		Sfx.play("click")
 	desk_glasses.set_worn(glasses_on)
+	xmon.glasses = glasses_on
 	stage.glasses = glasses_on
 	stage.overlay.queue_redraw()
 	board.set_glasses(glasses_on)
@@ -1036,6 +1053,7 @@ func _process(delta: float) -> void:
 		var buzz := phone_ring > 0.1 and ph < 0.35
 		phone.rotation = sin(phone_ring * 70.0) * 0.045 if buzz else 0.0
 	if not running:
+		xmon.usable = false
 		return
 	# 근무 시간이 1분 남으면 배경음이 '마감 1분 전' 으로 바뀜 (2026-12-13 사용자 제공 곡)
 	if not rush_on and time_left <= Sfx.RUSH_SEC:
@@ -1054,6 +1072,8 @@ func _process(delta: float) -> void:
 		junk_times.pop_front()
 		_junk_ring()
 	stage.enabled = not paused and not busy
+	# 엑스레이 모니터: 환자가 있는 동안 언제든 (걸어 들어오는 중·통화 중에도). 촬영이 시작되면 꺼짐
+	xmon.usable = not paused and not stage.scan.active and not p.is_empty() and bool(Game.s.get("in_patient", false))
 	if not paused and not busy and not stage.scan.active and not p.is_empty() and not p.get("weird", false):
 		idle_t += delta
 		if idle_t > IDLE_SEC:

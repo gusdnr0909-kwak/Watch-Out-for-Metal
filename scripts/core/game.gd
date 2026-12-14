@@ -548,7 +548,8 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 		entry["touch"] = true
 	entry["delta"] = delta
 	if kind == "unneeded":
-		entry["missed"] = ["불필요 이관"]
+		# 파편 이력만 보고 돌려보냈는데 사진은 깨끗했던 환자 (2026-12-14 엑스레이 열람 모니터)
+		entry["missed"] = ["불필요 이관 (엑스레이 깨끗)" if p.get("xray_clear", false) else "불필요 이관"]
 	if kind != "weird":
 		s["log"].append(entry)
 	s["in_patient"] = false
