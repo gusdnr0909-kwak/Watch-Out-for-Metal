@@ -1066,6 +1066,7 @@ func _selftest() -> void:
 			if j["ok"] or j["hits"][0]["destroy"] != want_kind:
 				print("일상복 촬영 판정 오류 ", p["name"])
 				ok = false
+			PatientGen.reveal(p)        # 114번: 변신이 풀린 것으로 치고 나머지 판정을 봄 (변신한 채로는 일상복 촬영과 같음)
 			p["changed"] = true
 			for it in p["items"]:
 				it["removed"] = true
@@ -1593,7 +1594,7 @@ func _selftest() -> void:
 	# 차트 직업은 전용 대사 속 인물 설정과 같거나, 금속·미끼 직업(그 방문엔 전용 대사를 쉼)
 	for i in 600:
 		var jp := PatientGen.make(72000 + i, 31, 8)
-		var want := DB.char_job(str(jp["char"]))
+		var want := DB.char_job(DB.look_tag(jp))       # 114번이 변신해 있으면 흉내 낸 환자의 직업
 		if want != "" and not jp.get("job_gimmick", false) and str(jp["job"]) != want:
 			print("차트 직업이 인물 설정과 다름 ", jp["name"], " ", jp["job"], " / ", want)
 			lines_ok = false
@@ -1770,12 +1771,83 @@ func _selftest() -> void:
 	var s4 := _selftest_special4()
 	print("111 투명인간 · 112 외계인 · 운영자 모드 · 기록 초기화 ", s4)
 	ok = s4 and ok
+	var s5 := _selftest_fox()
+	print("114 변신 여우 ", s5)
+	ok = s5 and ok
 	ok = _selftest_xray() and ok
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 114번 구미호 (2026-12-14 사용자): 일반 환자(1~99번)로 변신해서 오고, 누르면 본모습. 그 뒤는 여느 환자와 같음
+func _selftest_fox() -> bool:
+	var ok := true
+	var t114 := CharLib.tag_of("114")
+	var c114 := CharLib.get_set(t114)
+	if c114.is_empty() or (c114.get("accessories", []) as Array).size() < 60 or not DB.special(t114).get("shift", false):
+		print("114번 세트 오류")
+		return false
+	var looks := {}
+	for i in 300:
+		var p := PatientGen.make(114000 + i * 7, 31, 8, false, t114)
+		var d := str(p.get("disguise", ""))
+		if not DB.disguised(p) or d == "" or DB.is_special(d) or DB.is_blocked(d) or CharLib.get_set(d).is_empty():
+			print("114번: 변신 대상이 이상함 ", d)
+			ok = false
+			continue
+		looks[d] = true
+		var ds := CharLib.get_set(d)
+		# 변신해 있는 동안: 차트 인적 사항·말투는 흉내 낸 환자, 촬영하면 일상복 그대로 촬영한 것과 같음
+		var hr: Array = ds.get("height_range", [0, 999])
+		if str(p["name"]) != str(ds["name"]) or int(p["age"]) != int(ds["age"]) or str(p["sex"]) != str(ds["sex"]) or DB.sex_label(p) == "암컷" \
+				or int(p["height"]) < int(hr[0]) or int(p["height"]) > int(hr[1]) or DB.look_tag(p) != d or str(p["char"]) != t114:
+			print("114번: 변신 중 차트가 흉내 낸 환자 것이 아님 ", p["name"], " ", d)
+			ok = false
+		var j := PatientGen.judge_scan(p)
+		if j["ok"] or j["hits"].size() != 1 or str(j["hits"][0]["destroy"]) != "whole":
+			print("114번: 변신한 채 촬영 판정 오류")
+			ok = false
+		var hint := false
+		for h in p["history"]:
+			if str(h) in DB.FOX_HINTS:
+				hint = true
+		if not hint:
+			print("114번: 차트 단서 없음")
+			ok = false
+		# 변신이 풀리면: 본인 차트, 그 뒤는 여느 환자와 같음
+		PatientGen.reveal(p)
+		var hr2: Array = c114.get("height_range", [0, 999])
+		if DB.disguised(p) or str(p["name"]) != str(c114["name"]) or int(p["age"]) != 34 or str(p["sex"]) != "F" or DB.sex_label(p) != "암컷" \
+				or (str(p["job"]) != DB.char_job(t114) and not p.get("job_gimmick", false)) or int(p["height"]) < int(hr2[0]) or int(p["height"]) > int(hr2[1]) or p.has("self") or DB.look_tag(p) != t114:
+			print("114번: 변신이 풀린 뒤 차트가 본인 것이 아님 ", p["name"], " ", p["job"])
+			ok = false
+		p["changed"] = true
+		for it in p["items"]:
+			if not CharLib.has_acc(c114, str(it["id"]), str(it["anchor"])) and not it.get("hidden", false):
+				print("114번: 그림에 없는 물건 ", it["id"], " ", it["anchor"])
+				ok = false
+			it["removed"] = true
+		if PatientGen.judge_scan(p)["ok"] == p["refer"]:
+			print("114번: 변신이 풀린 뒤 판정이 여느 환자와 다름")
+			ok = false
+	if looks.size() < 60:
+		print("114번: 변신 대상이 한쪽으로 쏠림 ", looks.size())
+		ok = false
+	# 출근 모드에는 안 나오고(특수 캐릭터), 변신 대상도 그 모드에 나올 수 있는 환자 안에서만
+	var p15 := PatientGen.make(114999, 1, 0, false, t114, 15)
+	if not CharLib.cast_pool(15).has(str(p15.get("disguise", ""))):
+		print("114번: 등장 인원 밖의 환자로 변신 ", p15.get("disguise", ""))
+		ok = false
+	for l in DB.FOX_REVEAL_LINES + DB.FOX_SLIP_LINES:
+		if str(l).length() > 34:
+			print("114번: 대사가 김 ", l)
+			ok = false
+	if not Sfx.streams.has("poof") or DB.char_lines(t114, "wrong").size() != 3:
+		ok = false
+	return ok
 
 
 ## 트레일러 연출 점검 (2026-12-13): 타이틀 로고 조각, 화면 전환, 귀여운 버릇 표, 새 소리
@@ -2434,6 +2506,16 @@ func _shots() -> void:
 		print("INPUT operator mode: ", await _shots_operator())
 		get_tree().quit()
 		return
+	if OS.get_environment("SHOT_ONLY") == "special5":      # 114 변신 여우
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var s5w: Control = WorkScreen.new()
+		_show(s5w)
+		s5w.begin(true)
+		await _wait(1.0)
+		print("INPUT special character 114: ", await _shots_fox(s5w))
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") in ["special", "special2", "special3"]:      # special2 = 106~108 만, special3 = 109·110 만
 		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
 		Game.s = Game._blank()
@@ -2448,6 +2530,7 @@ func _shots() -> void:
 		print("INPUT special characters 109-110: ", await _shots_special3(sw))
 		if OS.get_environment("SHOT_ONLY") == "special":
 			print("INPUT special characters 111-112: ", await _shots_special4(sw))
+			print("INPUT special character 114: ", await _shots_fox(sw))
 		# 도감 마지막 쪽: 특수 캐릭터 칸
 		var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
 		var dc2: Dictionary = keep_dc.duplicate()
@@ -4744,6 +4827,115 @@ func _scan_shots(w: Control, name: String, times: Array) -> void:
 	w.stage.clear()
 
 
+## 114번 변신 여우 (SHOT_ONLY=special5): 다른 환자 모습 → 누르면 연기 → 본모습 → 환복·물건·돋보기는 여느 환자처럼
+func _shots_fox(w: Control) -> bool:
+	var ok := true
+	var st: Control = w.stage
+	var keep_pf: Dictionary = Game.profile.duplicate(true)
+	w.running = true
+	w.mag.dock()
+	st._zoom_to(1.0, st.size * 0.5)
+	var t114 := CharLib.tag_of("114")
+	var p := {}
+	# 보기 좋게 어르신(80번)으로 변신한 날을 찾음
+	for i in 4000:
+		p = _shot_patient(61140 + i, 31, [["glasses_round", "face"], ["necklace", "neck"], ["watch", "wrist_r"], ["anklet", "ankle_l"],
+			["navelpierce", "belly"]], "knee", t114)
+		if str(p.get("disguise", "")).begins_with("80_"):
+			break
+	var fake := str(p.get("disguise", ""))
+	var fake_name := str(p["name"])
+	Game.profile["dex_chars"] = {}
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, 8)
+	await _wait(0.5)
+	st.say(w._enter_line(), 2.0)
+	await _wait(0.3)
+	await _snap("49a_fox_disguised")
+	if not st.disguised or st.cs.get("tag", "") != fake or not st.hits.get("front_show", []).is_empty():
+		print("114번: 변신한 모습이 아님 ", st.cs.get("tag", ""))
+		ok = false
+	var pen: int = int(Game.s["penalties"])
+	var total: int = int(Game.s["total"])
+	var chest: Vector2 = st.position + st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest"))
+	# 환복하듯 두 번 누름: 첫 번째에 연기가 터지고, 두 번째는 삼켜짐 (잘못된 터치·환복 둘 다 아님)
+	await _tap(chest)
+	await _wait(0.06)
+	await _snap("49b_fox_poof")
+	await _tap(chest)
+	await _wait(0.12)
+	await _snap("49c_fox_poof_swap")
+	await _wait(0.5)
+	await _snap("49d_fox_smoke_clearing")
+	await _wait(0.6)
+	await _snap("49e_fox_revealed")
+	if st.disguised or DB.disguised(p) or st.cs.get("tag", "") != t114 or str(p["name"]) == fake_name or p.get("changed", false) \
+			or int(Game.s["penalties"]) != pen or int(Game.s["total"]) != total or int(p.get("touches", 0)) != 0 or w.p != p:
+		print("114번: 누른 뒤 본모습·패널티 상태가 이상함 ", st.cs.get("tag", ""), " ", Game.s["penalties"], " ", p.get("touches", 0))
+		ok = false
+	if int((Game.profile.get("dex_chars", {}) as Dictionary).get(t114, 0)) != 1 or (Game.profile["dex_chars"] as Dictionary).has(fake):
+		print("114번: 도감 등록 오류 ", Game.profile.get("dex_chars", {}))
+		ok = false
+	if st.hits.get("front_show", []).is_empty():
+		print("114번: 본모습에 물건이 안 보임")
+		ok = false
+	await _wait(1.6)
+	# 그 뒤는 여느 환자: 한 번만 누르면 잘못된 터치, 두 번 누르면 환복, 물건은 눌러서 뗌
+	w._on_touched("change", -1)
+	await _wait(2.4)
+	await _snap("49f_fox_gown")
+	if not p.get("changed", false):
+		ok = false
+	if not await _show_pick(w, "glasses_round", "face", "front", 2.4, "49g_fox_face"):
+		print("114번: 안경이 안 떼짐")
+		ok = false
+	await _wait(0.9)
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.7)
+	st.rotate_step(1)
+	await _wait(0.9)
+	await _snap("49h_fox_back_gown")
+	st.rotate_step(1)
+	await _wait(0.9)
+	# 변신한 채 이관 버튼·촬영 버튼: 연기가 터지는 동안은 잠기고, 변신한 채 촬영하면 일상복 그대로 촬영한 것과 같음(전신 파괴)
+	var p2 := _shot_patient(61149, 31, [["watch", "wrist_r"]], "knee", t114)
+	w.p = p2
+	w.busy = false
+	st.set_patient(p2)
+	w.board.set_patient(p2, 8)
+	await _wait(0.4)
+	var chest2: Vector2 = st.position + st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest"))
+	await _tap(chest2)
+	await _wait(0.05)
+	w._on_scan()
+	w._on_refer()
+	if st.scan.active or w.busy or w.p != p2:
+		print("114번: 연기가 터지는 동안 촬영·이관이 눌림")
+		ok = false
+	await _wait(1.2)
+	var p3 := _shot_patient(61150, 31, [["watch", "wrist_r"]], "knee", t114)
+	w.p = p3
+	w.busy = false
+	st.set_patient(p3)
+	w.board.set_patient(p3, 8)
+	await _wait(0.4)
+	var pen3: int = int(Game.s["penalties"])
+	w._on_scan()
+	var guard := 0
+	while int(Game.s["penalties"]) <= pen3 and guard < 400:
+		await _wait(0.05)
+		guard += 1
+		if guard == 36:
+			await _snap("49i_fox_scan_disguised")
+	if int(Game.s["penalties"]) <= pen3 or guard >= 400:
+		print("114번: 변신한 채 촬영했는데 사고가 아님 ", Game.s["penalties"], " ", guard)
+		ok = false
+	Game.profile = keep_pf
+	return ok
+
+
 func _tap(at: Vector2) -> void:
 	get_viewport().warp_mouse(at)
 	for down in [true, false]:
@@ -5124,6 +5316,7 @@ func _selftest_xray() -> bool:
 					print("엑스레이: 깨끗한 사진 환자 오류 ", q["history"])
 					ok = false
 				if q["reasons"].is_empty():
+					PatientGen.reveal(q)
 					q["changed"] = true
 					for it in q["items"]:
 						it["removed"] = true

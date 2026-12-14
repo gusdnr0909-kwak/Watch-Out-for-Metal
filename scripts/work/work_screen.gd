@@ -90,6 +90,7 @@ func _ready() -> void:
 	stage.quirk_fx.connect(func(kind: String, at: Vector2): juice.quirk(kind, stage.position + at))
 	stage.scan_finished.connect(_on_scan_done)
 	stage.zipper.connect(_on_zipper)
+	stage.disguise.connect(_on_disguise)
 	board = preload("res://scripts/work/board.gd").new()
 	board.position = Vector2(STAGE_W, HUD_H)
 	board.size = Vector2(1280 - STAGE_W, 720 - HUD_H)
@@ -379,6 +380,11 @@ func _next() -> void:
 
 ## 들어오며 하는 말. 두 번째 방문부터는 단골 대사가 섞임 (2026-12-11 사용자, 비율은 Claude 판단)
 func _enter_line() -> String:
+	if DB.disguised(p):
+		# 114번이 변신해서 온 날: 흉내 낸 환자의 말투. 가끔 본래 말버릇이 샘
+		if randf() < DB.FOX_SLIP_CHANCE:
+			return DB.FOX_SLIP_LINES[randi() % DB.FOX_SLIP_LINES.size()]
+		return DB.line_for("enter", p)
 	if p.get("alien", false):
 		return DB.ALIEN_ENTER_LINES[randi() % DB.ALIEN_ENTER_LINES.size()]      # 112번이 본모습으로 온 날
 	if int(p.get("revisit", 0)) > 0:
@@ -574,6 +580,29 @@ func _on_touched(kind: String, index: int) -> void:
 			save_flash = 1.0
 
 
+## 114번 변신 (2026-12-14 사용자): 변신한 몸을 누르면 연기가 펑 터지고, 일상복 차림의 본모습이 "사실 나였어, 자기" 하며 나옴. 패널티 없음.
+func _on_disguise(kind: String) -> void:
+	if not running:
+		return
+	idle_t = 0.0
+	match kind:
+		"poof":
+			Sfx.play("poof", 1.0, -1.0)
+			Sfx.play("boing", 0.7, -6.0)
+			juice.jolt(0.24)
+		"revealed":
+			# 차트의 인적 사항이 본인 것으로 바뀌었으니 보드판을 다시 그리고, 이제야 도감에 올림
+			board.refresh()
+			Game.dex_char(str(p.get("char", "")))
+			Sfx.play("sparkle", 1.15, -4.0)
+			toast("변신이 풀렸습니다", UI.TEAL_D, 2.2)
+			var who := p
+			get_tree().create_timer(0.38).timeout.connect(func():
+				if who == p and running:
+					stage.say(DB.FOX_REVEAL_LINES[randi() % DB.FOX_REVEAL_LINES.size()], 2.6)
+					Sfx.voice(float(p.get("voice", 1.0)), 5))
+
+
 ## 112번 등의 지퍼 (2026-12-13 사용자). 지퍼 근처를 누른 것은 패널티가 아님.
 func _on_zipper(kind: String) -> void:
 	if paused or not running:
@@ -622,7 +651,7 @@ func _set_dim(on: bool) -> void:
 
 
 func _on_scan() -> void:
-	if busy or paused or not running or p.get("weird", false) or junk_on or stage.peel_t >= 0.0:
+	if busy or paused or not running or p.get("weird", false) or junk_on or stage.peel_t >= 0.0 or stage.poof_t >= 0.0:
 		return
 	busy = true
 	mag.dock()
@@ -948,7 +977,7 @@ func _on_scan_done(judge: Dictionary) -> void:
 
 
 func _on_refer() -> void:
-	if busy or paused or not running or stage.peel_t >= 0.0:
+	if busy or paused or not running or stage.peel_t >= 0.0 or stage.poof_t >= 0.0:
 		return
 	if Game.stage() < DB.REFER_STAGE:
 		return          # 아직 잠긴 버튼
