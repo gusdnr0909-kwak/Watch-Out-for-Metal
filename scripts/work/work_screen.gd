@@ -32,7 +32,7 @@ var hud_row: HBoxContainer
 var pause_layer: Control
 var manual_layer: Control
 var mag: Control   # 돋보기 도구 (트레이에서 끌어 씀)
-var xmon: Control  # 엑스레이 열람 모니터 (2026-12-14 사용자, xray_monitor.gd): 안경 아래 책상 위. 누르면 켜지며 크게 올라옴
+var xmon: Control  # 엑스레이 열람 모니터 (2026-12-14 사용자, xray_monitor.gd): 돋보기 바로 아래 책상 위. 누르면 켜지며 크게 올라옴
 var phone: TextureRect     # 장비회사 콜: 사용자가 준 스마트폰(통화 중) 그림이 아래에서 올라옴
 var phone_ring := -1.0     # 신호가 가는 동안(초). 이 동안 폰이 진동
 var phone_tw: Tween
@@ -98,7 +98,9 @@ func _ready() -> void:
 	# 안경 (멍청이 월드 엔딩 뒤 해금, 확정): 안경집 없이 돋보기 바로 아래 책상 위 제자리에 놓임 (2026-12-10 사용자)
 	desk_glasses = preload("res://scripts/work/desk_glasses.gd").new()
 	add_child(desk_glasses)
-	desk_glasses.position = (Vector2(mag.tray_rect.get_center().x - desk_glasses.size.x * 0.5, mag.tray_rect.end.y + 14)).round()
+	# 2026-12-14 사용자: 엑스레이 모니터와 자리를 바꿈 → 돋보기 아래가 모니터, 그 아래가 안경
+	var xdock: Vector2 = Vector2(preload("res://scripts/work/xray_monitor.gd").OFF.get_size()) * preload("res://scripts/work/xray_monitor.gd").DOCK_SCALE
+	desk_glasses.position = (Vector2(mag.tray_rect.get_center().x - desk_glasses.size.x * 0.5, mag.tray_rect.end.y + 14.0 + xdock.y + 12.0)).round()
 	desk_glasses.visible = false
 	desk_glasses.toggled.connect(func(on: bool):
 		if on != glasses_on:
@@ -117,10 +119,10 @@ func _ready() -> void:
 	phone_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	phone_bubble.visible = false
 	add_child(phone_bubble)
-	# 엑스레이 열람 모니터: 가운데 칸, 안경 자리 아래. 폰·말풍선보다 위에 그려짐
+	# 엑스레이 열람 모니터: 가운데 칸, 돋보기 바로 아래 (안경은 그 아래)
 	xmon = preload("res://scripts/work/xray_monitor.gd").new()
 	var xsz: Vector2 = Vector2(xmon.OFF.get_size())
-	xmon.dock_pos = Vector2(mag.tray_rect.get_center().x - xsz.x * xmon.DOCK_SCALE * 0.5, desk_glasses.position.y + desk_glasses.size.y + 12.0).round()
+	xmon.dock_pos = Vector2(mag.tray_rect.get_center().x - xsz.x * xmon.DOCK_SCALE * 0.5, mag.tray_rect.end.y + 14.0).round()
 	# 켜면 캐릭터와 보드판 사이로: 차트 글씨는 가리지 않게 보드판 왼쪽 끝에 맞추고, 돋보기 자리 아래로 (켠 채로도 돋보기를 집을 수 있게)
 	xmon.open_pos = Vector2(board.position.x + board.CLIPBOARD.position.x - 8.0 - xsz.x, mag.tray_rect.end.y + 6.0)
 	add_child(xmon)

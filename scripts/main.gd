@@ -5131,6 +5131,14 @@ func _shots_xray() -> void:
 	await _snap("50j_xray_glasses_open")
 	w.xmon.close()
 	w.xmon.glasses = false
+	# 안경이 책상에 놓여 있을 때 자리: 돋보기 → 모니터 → 안경 (2026-12-14 사용자: 모니터와 안경 자리 바꿈)
+	w.desk_glasses.visible = true
+	await _wait(0.3)
+	await _snap("50o_xray_above_glasses")
+	var order_ok: bool = w.xmon.position.y + w.xmon.size.y <= w.desk_glasses.position.y + 4.0 and w.desk_glasses.position.y + w.desk_glasses.size.y <= 466.0
+	print("INPUT monitor above glasses: ", order_ok)
+	ok = ok and order_ok
+	w.desk_glasses.visible = false
 	# 6) 이상한 캐릭터: 사진이 잡히지 않음
 	var qw := PatientGen.make(1000, 12, 5, true)
 	load_p.call(qw, 5)
