@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b4j3wad8657br"
-path="res://.godot/imported/choker_neck_back.png-40da688b8f76b5cf0ce3d07431e4fe92.ctex"
+uid="uid://buk7s27vbljgj"
+path="res://.godot/imported/earring_ear_l_back.png-be0d58cd4d0c36c5efb915f4916197df.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/31_마크앤더슨_53/acc/choker_neck_back.png"
-dest_files=["res://.godot/imported/choker_neck_back.png-40da688b8f76b5cf0ce3d07431e4fe92.ctex"]
+source_file="res://assets/characters/112_나인간_43/acc/earring_ear_l_back.png"
+dest_files=["res://.godot/imported/earring_ear_l_back.png-be0d58cd4d0c36c5efb915f4916197df.ctex"]
 
 [params]
 

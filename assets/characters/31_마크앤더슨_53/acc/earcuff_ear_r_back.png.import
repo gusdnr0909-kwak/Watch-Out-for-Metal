@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bgfejktwwieaw"
-path="res://.godot/imported/necklace_neck_back_street.png-6051549470ef2015cb926fdf41ec3dc1.ctex"
+uid="uid://cmyo12sobgstc"
+path="res://.godot/imported/earcuff_ear_r_back.png-227b36b548d5818b05cb42c8f8a68504.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/31_마크앤더슨_53/acc/necklace_neck_back_street.png"
-dest_files=["res://.godot/imported/necklace_neck_back_street.png-6051549470ef2015cb926fdf41ec3dc1.ctex"]
+source_file="res://assets/characters/31_마크앤더슨_53/acc/earcuff_ear_r_back.png"
+dest_files=["res://.godot/imported/earcuff_ear_r_back.png-227b36b548d5818b05cb42c8f8a68504.ctex"]
 
 [params]
 
