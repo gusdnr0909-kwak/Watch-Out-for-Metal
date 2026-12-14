@@ -1,5 +1,6 @@
 extends Control
 ## 가이드 매뉴얼. 출근일에 따라 해금된 쪽만 보입니다. 새로 열린 쪽에는 NEW 표시.
+## 쪽마다 쉬운 말 한 줄 요약이 먼저 보이고, [자세히]를 누르면 어디·어떻게·놓치면이 펼쳐집니다 (새로 열린 쪽은 펼친 채로).
 
 signal closed
 
@@ -43,27 +44,57 @@ func open(stage: int, new_stage := -1) -> void:
 				pages.append(pg)
 	scroll.set_deferred("scroll_vertical", 0)
 	for page in pages:
+		var fresh: bool = int(page["stage"]) == new_stage
 		var card := UI.panel(null, Rect2(), Color.WHITE, UI.INK, 2)
-		card.custom_minimum_size = Vector2(910, 96)
 		list.add_child(card)
 		var head := UI.label(card, page["title"], 20, UI.INK, UI.bold())
 		head.position = Vector2(16, 10)
-		if int(page["stage"]) == new_stage:
+		if fresh:
 			var nl := UI.label(card, "NEW", 14, UI.PAPER, UI.bold())
 			nl.add_theme_stylebox_override("normal", UI.box(UI.TEAL_D, UI.INK, 2))
-			nl.position = Vector2(830, 10)
+			nl.position = Vector2(740, 10)
+		# 쉬운 말 한 줄 요약이 먼저 (2026-12-14 사용자: 설명이 너무 복잡하고 어렵다). 어디·어떻게·놓치면은 [자세히]로 펼침
+		var fs := UI.fs(15)
+		var sfs := UI.fs(17)
+		var sum := UI.label(card, _fill(str(page.get("sum", ""))), sfs, UI.TEAL_D, UI.bold())
+		sum.position = Vector2(18, 40)
+		sum.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sum.custom_minimum_size = Vector2(874, 0)
+		sum.size = Vector2(874, 0)
+		# 줄 수는 어림하지 않고 라벨이 실제로 접힌 높이를 씀 (낱말 단위로 접혀서 글자 폭 어림보다 한 줄 더 나오는 일이 있음)
+		var top := 40.0 + maxf(sum.get_minimum_size().y, sfs + 5.0) + 6.0
+		var detail := Control.new()
+		detail.position = Vector2(0, top)
+		detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(detail)
 		var rows := [["어디", page["where"]], ["어떻게", page["how"]], ["놓치면", page["miss"]]]
 		# 글씨 크기 설정 반영: 긴 줄은 카드 안에서 줄바꿈하고 카드 높이를 그만큼 늘림
-		var fs := UI.fs(15)
-		var y := 38.0
+		var y := 0.0
 		for i in rows.size():
-			var k := UI.label(card, rows[i][0], fs, UI.MUTED, UI.small())
+			var txt := _fill(str(rows[i][1]))
+			var k := UI.label(detail, rows[i][0], fs, UI.MUTED, UI.small())
 			k.position = Vector2(18, y + 2)
-			var v := UI.label(card, rows[i][1], fs, UI.INK)
+			var v := UI.label(detail, txt, fs, UI.INK)
 			v.position = Vector2(18 + fs * 4.8, y)
 			v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			v.custom_minimum_size = Vector2(880.0 - fs * 4.8, 0)
 			v.size = Vector2(880.0 - fs * 4.8, 0)
-			var lines := maxi(1, int(ceil(UI.font().get_string_size(str(rows[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / (870.0 - fs * 4.8))))
-			y += lines * (fs + 3.0)
-		card.custom_minimum_size = Vector2(910, maxf(100.0, y + 12.0))
+			y += maxf(v.get_minimum_size().y, fs + 3.0)
+		var open_h := top + y + 12.0
+		var shut_h := top + 4.0
+		var more := UI.button(card, "", "plain", 14)
+		more.focus_mode = Control.FOCUS_NONE
+		UI.place(more, Vector2(800, 8), Vector2(96, 28))
+		var set_open := func(on: bool):
+			detail.visible = on
+			more.text = "접기 ▴" if on else "자세히 ▾"
+			card.custom_minimum_size = Vector2(910, open_h if on else shut_h)
+		more.pressed.connect(func():
+			set_open.call(not detail.visible)
+			Sfx.play("page"))
+		set_open.call(fresh)
+
+
+## 금액 자리를 지금 값으로 채움
+func _fill(text: String) -> String:
+	return text.replace("{rent1}", Game.won(DB.rent(1))).replace("{rentN}", Game.won(DB.rent(DB.LAST_DAY))).replace("{bribe}", Game.won(DB.BRIBE_COST))

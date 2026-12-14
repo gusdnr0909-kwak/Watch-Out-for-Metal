@@ -24,7 +24,9 @@ var tray_rect := Rect2()   # 도구 트레이 자리 (보드 좌표)
 var t := 0.0
 var flow := UI.FlowEffect.new()
 var tab_buttons := {}
+var tab_order: Array = []       # 지금 환자의 서류 탭 순서 (Tab / Shift+Tab 으로 넘김)
 var stamp: Label
+var today_l: Label              # 보드판 오른쪽 위 쪽지: 오늘 날짜와 장비 세기 (단계 DB.TESLA_STAGE 부터)
 
 
 const FONT_SIZES := [16, 18, 22, 24]      # 설정의 글씨 크기 4단계: 작게 / 보통 / 크게 / 아주 크게
@@ -69,6 +71,17 @@ func _ready() -> void:
 	text.add_theme_color_override("default_color", UI.INK)
 	text.install_effect(flow)
 	sheet.add_child(text)
+	# 오늘 날짜·장비 세기 쪽지: 보드판 오른쪽 위 모서리에 붙은 두 줄 쪽지 (카드 조건·시술 날짜와 견줄 때 봄). 탭 줄을 가리지 않게 그 위에
+	today_l = UI.label(self, "", 15, UI.INK, UI.bold())
+	today_l.add_theme_constant_override("line_spacing", 1)
+	var tsb := UI.box(Color("#fff6c9"), Color("#b9a44e"), 1, 2)
+	tsb.content_margin_left = 8
+	tsb.content_margin_right = 8
+	tsb.content_margin_top = 3
+	tsb.content_margin_bottom = 3
+	today_l.add_theme_stylebox_override("normal", tsb)
+	today_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	today_l.visible = false
 	stamp = UI.label(sheet, "", 30, Color(0.85, 0.27, 0.23, 0.0), UI.bold())
 	stamp.position = Vector2(SHEET.size.x - 222.0, 360)
 	stamp.rotation = -0.2
@@ -86,6 +99,17 @@ func _ready() -> void:
 	vendor_btn = UI.button(self, VENDOR_TEXT, "dark", 22)
 	vendor_btn.pressed.connect(func(): vendor_pressed.emit())
 	_layout_buttons()
+	# 키보드 단축키 표시 (2026-12-14 사용자: 촬영·이관·장비콜을 키보드로): 버튼 왼쪽 위 모서리에 작은 키 모양
+	for i in 3:
+		var b: Button = [scan_btn, refer_btn, vendor_btn][i]
+		b.focus_mode = Control.FOCUS_NONE       # Tab 은 서류 넘기기에 씀. 스페이스·엔터로 버튼이 눌리지도 않게
+		var key := UI.label(b, str(HOTKEYS[i]), 12, UI.INK, UI.bold())
+		var ksb := UI.box(Color(1, 1, 1, 0.88), Color(0.1, 0.14, 0.16, 0.55), 1, 2)
+		ksb.content_margin_left = 5
+		ksb.content_margin_right = 5
+		key.add_theme_stylebox_override("normal", ksb)
+		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		key.position = Vector2(-5, -9)          # 버튼 왼쪽 위 모서리에 걸쳐서: 긴 버튼 글자("진료과로 이관")와 안 겹치게
 	# 안경: 빛나는 버튼 둘레를 도는 빛줄기 (버튼 위에 그림)
 	btn_fx = Control.new()
 	btn_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -99,6 +123,8 @@ func _ready() -> void:
 
 ## 옵션에서 고른 글씨 크기를 차트에 적용
 const VENDOR_TEXT := "장비회사 콜"
+## 버튼 순서대로의 단축키 글자 (work_screen 이 숫자 키 1·2·3 을 받음)
+const HOTKEYS := ["1", "2", "3"]
 
 
 ## 버튼 세 개(촬영·이관·장비회사 콜)는 처음부터 보드판 아래에 나란히 (2026-12-10 사용자: 처음부터 세 개)
@@ -236,6 +262,8 @@ func set_patient(patient: Dictionary, st: int) -> void:
 	for c in tabs_box.get_children():
 		c.queue_free()
 	tab_buttons.clear()
+	tab_order.clear()
+	_show_today()
 	_tab_button("chart", "검사 요청서")
 	if stage >= 2:
 		_tab_button("quest", "문진표")
@@ -249,11 +277,35 @@ func set_patient(patient: Dictionary, st: int) -> void:
 func _tab_button(id: String, label: String) -> void:
 	var b := UI.button(tabs_box, label, "plain", 16)
 	b.custom_minimum_size = Vector2(0, 33)
+	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func():
 		tab = id
 		Sfx.play("page")
 		refresh())
 	tab_buttons[id] = b
+	tab_order.append(id)
+
+
+## 서류 넘기기 (Tab = 다음 장, Shift+Tab = 앞 장. 끝에서 처음으로 돎)
+func cycle_tab(dir: int) -> void:
+	if tab_order.size() < 2:
+		return
+	var i := tab_order.find(tab)
+	tab = str(tab_order[posmod(i + dir, tab_order.size())])
+	Sfx.play("page")
+	refresh()
+
+
+## 오늘 날짜와 장비 세기 쪽지. 카드 조건(몇 T 까지)·시술 후 대기 기간이 열리는 단계부터 보임
+func _show_today() -> void:
+	today_l.visible = stage >= DB.TESLA_STAGE and not p.is_empty() and not p.get("weird", false)
+	if not today_l.visible:
+		return
+	var t := float(p.get("tesla", 3.0))
+	today_l.text = "오늘 %s\n장비 %s" % [str(p.get("today", "")), "3T" if t >= 2.9 else "1.5T"]
+	today_l.size = Vector2.ZERO
+	today_l.reset_size()
+	today_l.position = Vector2(CLIPBOARD.end.x - 10.0 - today_l.size.x, 4.0)
 
 
 ## 뺀 물건 개수. 화면에 숫자로 띄우지 않음 (2026-12-06 사용자: 의미 불명 표시 정리)
@@ -397,11 +449,14 @@ func _cards() -> String:
 			_row("기기", c["device"]).strip_edges(),
 			_row("모델", c["model"] if c["model"] != "" else "-").strip_edges(),
 			_row("MR 등급", c["label"]).strip_edges(),
-			_row("발급", c["issued"]).strip_edges(),
-			_row("사진", "(고양이)" if c.get("photo", "") == "cat" else "(본인)").strip_edges(),
 		]
+		# 단계 DB.TESLA_STAGE 부터: 조건부(MR Conditional) 카드에 장비 세기 조건, 일부 이식물은 시술 후 대기 기간
+		if c.has("field"):
+			lines.append(_row("조건", "%s 장비까지" % c["field"] + (("  ·  시술 %d주 뒤부터" % int(c["wait"])) if c.has("wait") else "")).strip_edges())
+		lines.append(_row("발급", c["issued"]).strip_edges())
+		lines.append(_row("사진", "(고양이)" if c.get("photo", "") == "cat" else "(본인)").strip_edges())
 		var block := "\n".join(lines)
-		var important: bool = bad or c["label"] in ["MR Unsafe", "확인 불가"]
+		var important: bool = bad or c["label"] in ["MR Unsafe", "확인 불가"] or c.get("cond_fail", false)
 		for r in p.get("reasons", []):
 			if str(r["why"]).begins_with("전기") and str(r["text"]).find(c["device"]) >= 0:
 				important = true

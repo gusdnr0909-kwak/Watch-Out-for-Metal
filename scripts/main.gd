@@ -26,6 +26,13 @@ func _ready() -> void:
 		elif a == "--selftest":
 			_selftest.call_deferred()
 			return
+		elif a.begins_with("--tool="):
+			# 개발 도구 스크립트 실행 (Game 같은 autoload 가 필요한 것): godot --headless -- --tool=res://tools/x.gd [인자…]
+			# 스크립트는 extends RefCounted 에 func run(args: Array) 하나. 끝나면 게임을 닫음
+			var tool_args: Array = Array(OS.get_cmdline_user_args()).filter(func(x): return not str(x).begins_with("--tool="))
+			(load(a.substr(7)).new()).run(tool_args)
+			get_tree().quit()
+			return
 	if shots_dir != "":
 		_shots.call_deferred()
 		return
@@ -314,12 +321,73 @@ func _start_career() -> void:
 		return
 	Game.new_career()
 	if Game.has_seen("__opening") or bool(Game.profile.get("opening_seen", false)):
-		_story(DB.OPENING, "", true, func(): _begin_day())
+		_story(DB.OPENING, "", true, func(): _maybe_tutorial())
 	else:
 		_story(DB.OPENING, "", false, func():
 			Game.profile["opening_seen"] = true
 			Game.save_profile()
-			_begin_day())
+			_maybe_tutorial())
+
+
+## 출근 모드를 처음 시작할 때 한 번만: 1분짜리 간이 튜토리얼을 해 볼지 물어봄 (2026-12-14 사용자).
+## 수락하면 1일차 수준 환자로 1분 연습(돈·기록은 남지 않음) 뒤 1일차 브리핑으로, 거절하면 바로 브리핑으로.
+func _maybe_tutorial() -> void:
+	if bool(Game.profile.get("tutorial_asked", false)) or Game.nosave:
+		_begin_day()
+		return
+	Game.profile["tutorial_asked"] = true
+	Game.save_profile()
+	var c := _screen()
+	Sfx.music("title")
+	var box := UI.panel(c, Rect2(310, 170, 660, 380))
+	var t := UI.label(box, "첫 출근 전에 연습해 볼까요?", 30, UI.INK, UI.bold())
+	t.position = Vector2(40, 34)
+	var l := UI.label(box, "1분짜리 간이 튜토리얼입니다.\n1일차 수준의 환자로 환복 → 금속 빼기 → 촬영을 직접 해 봅니다.\n연습이라 돈도 패널티도 기록에 남지 않습니다.", 19)
+	l.position = Vector2(42, 100)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(580, 0)
+	l.size = Vector2(580, 130)
+	var yes := UI.button(box, "튜토리얼 하기 (1분)", "primary", 21)
+	UI.place(yes, Vector2(60, 280), Vector2(280, 58))
+	yes.name = "TutorialYes"
+	yes.pressed.connect(_tutorial)
+	var no := UI.button(box, "바로 출근", "plain", 21)
+	UI.place(no, Vector2(370, 280), Vector2(230, 58))
+	no.name = "TutorialNo"
+	no.pressed.connect(func(): _begin_day())
+
+
+## 간이 튜토리얼: 격리된 판(Game.begin_tutorial)에서 근무 화면을 1분. 끝나면 원래 판으로 되돌리고 1일차 브리핑으로
+func _tutorial() -> void:
+	Game.begin_tutorial()
+	var w: Control = WorkScreen.new()
+	_show(w)
+	var done := func():
+		Game.end_tutorial()
+		_tutorial_done()
+	w.day_over.connect(done)
+	w.stopped.connect(func(_kind): done.call())
+	w.quit_to_title.connect(func():
+		Game.end_tutorial()
+		_title())
+	w.begin_tutorial()
+
+
+func _tutorial_done() -> void:
+	var c := _screen()
+	Sfx.music("title")
+	var box := UI.panel(c, Rect2(340, 210, 600, 300))
+	var t := UI.label(box, "연습 끝!", 30, UI.INK, UI.bold())
+	t.position = Vector2(40, 34)
+	var l := UI.label(box, "순서만 기억하세요.\n① 환복 먼저  ② 금속 빼기  ③ 촬영\n이제 진짜 첫 출근입니다. 여기서부터는 월급이 걸려 있어요.", 19)
+	l.position = Vector2(42, 96)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(520, 0)
+	l.size = Vector2(520, 110)
+	var ok := UI.button(box, "출근하기", "primary", 21)
+	UI.place(ok, Vector2(380, 222), Vector2(180, 54))
+	ok.name = "TutorialDone"
+	ok.pressed.connect(func(): _begin_day())
 
 
 ## 저장하지 않는 출근 모드 (운영자용): 1일차부터, 저장 파일·도감·엔딩 기록은 그대로 둠. 오프닝은 건너뜀
@@ -369,6 +437,7 @@ func _weekend_card(off: Array, i: int) -> void:
 	top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var pool: Array = DB.WEEKEND_LINES.get(wd, DB.WEEKEND_LINES["토"]).duplicate()
 	if wd == "일":
+		pool += DB.WEEKEND_LINES["토"]       # 이제 쉬는 날은 일요일뿐이라 쉬는 날 자막을 모두 씀 (2026-12-14 주 6일 근무)
 		if int(Game.s.get("discipline", 0)) >= 5:
 			pool += DB.WEEKEND_LINES["worry"]
 		if int(Game.s.get("total", 0)) < DB.rent(day + 1) * 2:
@@ -524,14 +593,15 @@ func _payslip(quiet := false) -> void:
 	rows.append_array([
 		["오늘 합계", Game.won(int(s["day_income"]) + bonus - int(s["day_deduct"]) - rent - fee)],
 		# 수습 기간(처음 3근무일)에 마이너스면 해고 대신 봐준다는 것을 알려 줌
-		["누적 소득 (수습 기간이라 봐줌)" if Game.mode == "career" and int(s["total"]) < 0 and DB.trainee(int(s["day"])) else "누적 소득", Game.won(int(s["total"]))],
+		# (2026-12-14 테스터: 긴 이름이 금액과 겹침 → 설명은 금액 뒤 작은 글씨로)
+		["누적 소득", Game.won(int(s["total"])), "수습 기간이라 봐줌" if Game.mode == "career" and int(s["total"]) < 0 and DB.trainee(int(s["day"])) else ""],
 		["패널티", "%d회" % int(s["penalties"])],
 		["징계", ("%d / 10" % int(s["discipline"])) if Game.mode == "career" else ("%d / 1" % int(s["discipline"]))],
 	])
 	if Game.mode == "career" and int(s["day"]) < Game.LAST_DAY:
 		# 다음 근무일 임대료. 주말을 건너면 "월요일 임대료" (주말엔 안 빠짐)
 		var nd := DB.workday_on_or_after(int(s["day"]) + 1)
-		rows.append(["내일 임대료" if nd == int(s["day"]) + 1 else "%s요일 임대료 (주말 없음)" % DB.weekday(nd), "-" + Game.won(DB.rent(nd))])
+		rows.append(["내일 임대료" if nd == int(s["day"]) + 1 else "%s요일 임대료" % DB.weekday(nd), "-" + Game.won(DB.rent(nd)), "" if nd == int(s["day"]) + 1 else "쉬는 일요일은 없음"])
 	if Game.mode == "radio":
 		rows.append(["불필요 이관", "%d / 3" % int(s["unneeded"])])
 		if not bool(s.get("broke", false)):
@@ -539,11 +609,19 @@ func _payslip(quiet := false) -> void:
 			rows.append(["다음 보수교육비", "%d일차  -%s" % [next_fee, Game.won(DB.EDU_FEE)]])
 	var y := 108
 	var step := 32 if rows.size() <= 8 else 28
+	# 금액 칸은 가장 긴 이름 뒤에서 시작 (이름이 길어도 금액과 겹치지 않게)
+	var rfs := 19 if step == 32 else 18
+	var vx := 300.0
 	for r in rows:
-		var k := UI.label(box, r[0], 19 if step == 32 else 18, UI.MUTED)
+		vx = maxf(vx, 48.0 + UI.font().get_string_size(str(r[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 24.0)
+	for r in rows:
+		var k := UI.label(box, r[0], rfs, UI.MUTED)
 		k.position = Vector2(48, y)
-		var v := UI.label(box, r[1], 19 if step == 32 else 18, UI.INK, UI.bold())
-		v.position = Vector2(300, y)
+		var v := UI.label(box, r[1], rfs, UI.INK, UI.bold())
+		v.position = Vector2(vx, y)
+		if r.size() > 2 and str(r[2]) != "":
+			var note := UI.label(box, str(r[2]), 14, UI.TEAL_D, UI.small())
+			note.position = Vector2(vx + UI.bold().get_string_size(str(r[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 14.0, y + 4)
 		y += step
 	if Game.mode == "career":
 		# 출근 모드만 놓친 리스크 표시 (확정)
@@ -554,7 +632,7 @@ func _payslip(quiet := false) -> void:
 		hh.position = Vector2(170, y + 15)
 		var sc := ScrollContainer.new()
 		sc.position = Vector2(48, y + 40)
-		sc.size = Vector2(590, 578 - (y + 40))
+		sc.size = Vector2(590, 556 - (y + 40))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		box.add_child(sc)
 		var list := UI.vbox(sc, 2)
@@ -579,9 +657,22 @@ func _payslip(quiet := false) -> void:
 	var ending := Game.after_day_end() if Game.mode == "career" else ""
 	# 원장 뇌물: 다음 출근 전, 돈을 내고 징계 1회 삭제. 하루 횟수는 DB.BRIBE_PER_DAY (2026-12-10 사용자)
 	if Game.mode == "career" and ending == "":
+		# 2026-12-14 테스터: "원장 뇌물" 버튼만으로는 무엇인지 모르겠음 → 버튼에는 하는 일(징계 1회 지우기)을,
+		# 그 위에는 한 줄 설명과 지금 못 누르는 이유를 적음
 		var used: bool = Game.bribe_limit_hit()
-		var bribe := UI.button(box, "뇌물 완료" if used else "원장 뇌물  -%s" % Game.won(DB.BRIBE_COST), "danger", 18)
-		UI.place(bribe, Vector2(200, 594), Vector2(240, 44))
+		var disc := int(s["discipline"])
+		var why := "원장 뇌물: %s을 내면 징계 1회가 지워집니다 (지금 징계 %d/10, 10회면 감옥)" % [Game.won(DB.BRIBE_COST), disc]
+		if disc <= 0:
+			why = "원장 뇌물: 돈을 내고 징계를 지우는 버튼. 지금은 지울 징계가 없습니다"
+		elif int(s["total"]) < DB.BRIBE_COST:
+			why = "원장 뇌물: %s을 내면 징계 1회 삭제. 지금은 누적 소득이 모자랍니다 (징계 %d/10)" % [Game.won(DB.BRIBE_COST), disc]
+		var bl := UI.label(box, why, 13, UI.MUTED, UI.small())
+		bl.name = "BribeNote"
+		bl.position = Vector2(40, 566)          # 창 왼쪽 여백에 맞춰 한 줄 (버튼 위에서 시작하면 창 밖으로 나감)
+		var bribe := UI.button(box, "뇌물 완료" if used else "징계 1회 지우기  -%s" % Game.won(DB.BRIBE_COST), "danger", 17)
+		bribe.name = "BribeButton"
+		UI.place(bribe, Vector2(182, 594), Vector2(276, 44))
+		bribe.tooltip_text = "원장에게 %s을 건네고 징계 1회를 지웁니다. 돈만 있으면 몇 번이든 누를 수 있습니다." % Game.won(DB.BRIBE_COST)
 		bribe.disabled = not Game.can_bribe()
 		bribe.pressed.connect(func():
 			if Game.bribe():
@@ -899,7 +990,8 @@ func _ending(id: String) -> void:
 	var e: Dictionary = DB.ENDINGS[id]
 	var seen := Game.has_seen(id)
 	var glasses := id in ["early2", "glasses_on"]
-	_story(e["cuts"], "엔딩 · " + e["title"], seen, func():
+	# 해고 엔딩은 왜 해고됐는지 이번 판의 숫자로 알려 줌 (2026-12-14 테스터)
+	_story(DB.ending_cuts(id, int(Game.s.get("total", 0)), true), "엔딩 · " + e["title"], seen, func():
 		Game.mark_seen(id)
 		if Game.mode == "career":
 			Game.delete_career()
@@ -992,7 +1084,7 @@ func _album() -> void:
 		b.custom_minimum_size = Vector2(720, 40)
 		b.disabled = not seen
 		var eid: String = id
-		b.pressed.connect(func(): _story(DB.ENDINGS[eid]["cuts"], "엔딩 · " + DB.ENDINGS[eid]["title"], true, _album, eid == "early2"))
+		b.pressed.connect(func(): _story(DB.ending_cuts(eid), "엔딩 · " + DB.ENDINGS[eid]["title"], true, _album, eid == "early2"))
 	var back := UI.button(box, "돌아가기", "plain", 18)
 	UI.place(back, Vector2(620, 580), Vector2(140, 44))
 	back.pressed.connect(_title)
@@ -1085,7 +1177,7 @@ func _selftest() -> void:
 	# 장비회사 콜: 대상 환자는 직원 답이 OK 면 촬영이 정답, 아니면 이관이 정답
 	var n_vendor := 0
 	for i in 600:
-		var vp := PatientGen.make(9000 + i, 31, 8)
+		var vp := PatientGen.make(9000 + i, DB.LAST_DAY, DB.MAX_STAGE)
 		var v: Dictionary = vp["vendor"]
 		if not v["need"]:
 			continue
@@ -1102,21 +1194,21 @@ func _selftest() -> void:
 		print("장비회사 콜 대상이 너무 적음 ", n_vendor)
 		ok = false
 	for i in 200:
-		if PatientGen.make(9000 + i, 7, 3)["vendor"]["need"]:
-			print("11일차 전에 장비회사 콜 대상이 나옴")
+		if PatientGen.make(9000 + i, 4, 3)["vendor"]["need"]:
+			print("5일차 전에 장비회사 콜 대상이 나옴")
 			ok = false
-	# 이관 버튼이 잠겨 있는 동안(7일차 전)에는 이관이 정답인 환자가 없어야 함
-	for d in [1, 3, 5]:
+	# 이관 버튼이 잠겨 있는 동안(4일차 전)에는 이관이 정답인 환자가 없어야 함
+	for d in [1, 2, 3]:
 		for i in 300:
 			if PatientGen.make(31000 + i, d, DB.stage_of(d), false, "", DB.cast_size(d))["refer"]:
 				print("%d일차에 이관이 정답인 환자가 나옴" % d)
 				ok = false
 				break
-	# 버튼은 처음부터 세 개. 이관은 7일차, 장비회사 콜은 11일차 전까지 어둡게 잠김 (2026-12-10 사용자)
+	# 버튼은 처음부터 세 개. 이관은 4일차, 장비회사 콜은 5일차 전까지 어둡게 잠김 (2026-12-10 사용자, 날짜는 2026-12-15 개편)
 	var lock_board: Control = preload("res://scripts/work/board.gd").new()
 	lock_board.size = Vector2(780, 660)
 	add_child(lock_board)
-	for row in [[1, true, true], [5, true, true], [8, true, true], [9, false, true], [10, false, true], [11, false, false], [31, false, false]]:
+	for row in [[1, true, true], [2, true, true], [3, true, true], [4, false, true], [5, false, false], [8, false, false], [20, false, false]]:
 		lock_board.set_patient(PatientGen.make(31500, int(row[0]), DB.stage_of(int(row[0]))), DB.stage_of(int(row[0])))
 		if not lock_board.vendor_btn.visible or lock_board.scan_btn.disabled \
 				or lock_board.refer_btn.disabled != row[1] or lock_board.vendor_btn.disabled != row[2] \
@@ -1128,11 +1220,11 @@ func _selftest() -> void:
 	var n_clean := 0
 	var n_all := 0
 	var n_denture := {}
-	for d in [1, 7, 11, 31]:
+	for d in [1, 2, 5, 20]:
 		for i in 2500:
 			var cp := PatientGen.make(40000 + d * 5000 + i, d, DB.stage_of(d))
 			n_all += 1
-			# 틀니는 3일차부터 (2026-12-10 사용자)
+			# 틀니는 숨은 금속 단계(2일차)부터
 			for it in cp["items"]:
 				if it["id"] == "denture":
 					n_denture[d] = int(n_denture.get(d, 0)) + 1
@@ -1146,8 +1238,8 @@ func _selftest() -> void:
 				ok = false
 	var clean_rate := float(n_clean) / n_all
 	print("틀니 수 (일차별) ", n_denture)
-	if n_denture.has(1) or int(n_denture.get(7, 0)) == 0:
-		print("틀니가 3일차 전에 나오거나 아예 안 나옴")
+	if n_denture.has(1) or int(n_denture.get(2, 0)) == 0:
+		print("틀니가 2일차 전에 나오거나 아예 안 나옴")
 		ok = false
 	print("깨끗한 환자 비율 %.3f" % clean_rate)
 	if clean_rate < 0.012 or clean_rate > 0.028:
@@ -1155,7 +1247,7 @@ func _selftest() -> void:
 	# 헤어집게·자석 속눈썹·진주 헤어핀·초커: 여성에게 자주, 남성에게 드물게 (2026-12-10 사용자)
 	var by_sex := {"F": [0, 0], "M": [0, 0]}
 	for i in 3000:
-		var gp := PatientGen.make(20000 + i, 31, 8)
+		var gp := PatientGen.make(20000 + i, DB.LAST_DAY, DB.MAX_STAGE)
 		if int(gp["age"]) < 15:
 			continue
 		by_sex[gp["sex"]][1] += 1
@@ -1196,12 +1288,12 @@ func _selftest() -> void:
 	if not b_ok or b_twice or b_poor or b_clean:
 		print("원장 뇌물 조건 ", b_ok, b_twice, b_poor, b_clean)
 		ok = false
-	# 숙소 임대료 (출근 모드): 1일차·10일차·30일차 기준점, 31일차는 30일차와 같음, 계속 오르거나 같음
-	var rents := [DB.rent(1), DB.rent(10), DB.rent(30), DB.rent(31)]
-	if rents != [DB.RENT_1, DB.RENT_10, DB.RENT_30, DB.RENT_30]:
+	# 숙소 임대료 (출근 모드): 근무일 D1·D7·D18 기준점, 쉬는 일요일 다음 날로 건너가도 계속 오르거나 같음
+	var rents := [DB.rent(1), DB.rent(DB.day_of_workday(DB.RENT_MID_D)), DB.rent(DB.LAST_DAY), DB.rent(DB.LAST_DAY + 5)]
+	if rents != [DB.RENT_FIRST, DB.RENT_MID, DB.RENT_LAST, DB.RENT_LAST]:
 		print("숙소 임대료 기준점이 다름 ", rents)
 		ok = false
-	for d in range(1, 31):
+	for d in range(1, DB.LAST_DAY):
 		if DB.rent(d + 1) < DB.rent(d):
 			print("숙소 임대료가 줄어듦 ", d)
 			ok = false
@@ -1214,13 +1306,16 @@ func _selftest() -> void:
 	if int(Game.s["total"]) != 200000 - DB.rent(4) or int(Game.s["day_rent"]) != DB.rent(4):
 		print("숙소 임대료 차감 오류 ", Game.s["total"])
 		ok = false
-	# 주말 (2026-12-11 사용자): 1일차 월요일, 토·일은 건너뜀, 근무 23일, 31일차(수) 마지막
-	var cal_ok := DB.workdays_until(31) == 23 and DB.weekday(1) == "월" and DB.weekday(31) == "수" and not DB.is_weekend(31)
+	# 주 6일 (2026-12-15 사용자): 1일차 월요일, 일요일만 건너뜀, 근무 18일, 20일차(토) 마지막
+	var cal_ok := DB.LAST_DAY == 20 and DB.workdays_until(DB.LAST_DAY) == 18 and DB.weekday(1) == "월" and DB.weekday(DB.LAST_DAY) == "토" and not DB.is_weekend(DB.LAST_DAY) \
+			and DB.is_weekend(7) and DB.is_weekend(14) and not DB.is_weekend(6) and DB.day_of_workday(18) == DB.LAST_DAY
+	for wi in DB.STAGE_WORKDAYS.size():
+		cal_ok = cal_ok and DB.day_of_workday(int(DB.STAGE_WORKDAYS[wi])) == int(DB.STAGE_DAYS[wi])
 	for sd in DB.STAGE_DAYS:
 		cal_ok = cal_ok and not DB.is_weekend(sd)
 	for bd in DB.BRIEFINGS:
 		cal_ok = cal_ok and not DB.is_weekend(int(bd))
-	for row in [[5, 8, [6, 7]], [26, 29, [27, 28]], [8, 9, []], [12, 15, [13, 14]]]:
+	for row in [[6, 8, [7]], [13, 15, [14]], [8, 9, []], [5, 6, []]]:
 		Game.s = Game._blank()
 		Game.s["day"] = row[0]
 		Game.s["total"] = 100
@@ -1230,7 +1325,7 @@ func _selftest() -> void:
 			cal_ok = false
 	for t in 40:
 		Game._pick_weird_plan()
-		cal_ok = cal_ok and int(Game.s["weird_day"]) in [10, 11, 12]
+		cal_ok = cal_ok and int(Game.s["weird_day"]) in DB.WEIRD_DAYS and not DB.is_weekend(int(Game.s["weird_day"]))
 	print("calendar ", cal_ok)
 	ok = ok and cal_ok
 	# 운영자 모드 하루 스킵: 그날 임대료 없음
@@ -1252,7 +1347,7 @@ func _selftest() -> void:
 	var new_late := 0
 	var late_n := 0
 	var seq := []
-	for d in range(1, 32):
+	for d in range(1, DB.LAST_DAY + 1):
 		if DB.is_weekend(d):
 			continue
 		Game.s["day"] = d
@@ -1265,7 +1360,7 @@ func _selftest() -> void:
 				repeat += 1
 			if seq.slice(maxi(0, seq.size() - 3)).has(tg):
 				near += 1
-			if d >= 25:
+			if d >= 17:
 				late_n += 1
 				if not before.has(tg):
 					new_late += 1
@@ -1279,8 +1374,8 @@ func _selftest() -> void:
 	print("캐릭터 뽑기: 연속 %d번, 3명 안에 다시 %d번, 하루 3번 이상 %d, 만난 얼굴 %d/85, 마지막 주 새 얼굴 %d/%d" % [repeat, near, over, met, new_late, late_n])
 	if repeat > 0 or near > 0 or over > 0 or met < 78:
 		ok = false
-	# 가중치: 처음 보는 얼굴 1, 본 얼굴은 D1 1.0 → D23 0.25 (+ 나온 횟수만큼 더 낮게)
-	if absf(DB.old_face_weight(1, 1) - 1.0 / 1.3) > 0.001 or absf(DB.old_face_weight(31, 1) - 0.25 / 1.3) > 0.001 or DB.old_face_weight(31, 0) != 1.0:
+	# 가중치: 처음 보는 얼굴 1, 본 얼굴은 D1 1.0 → D18 0.25 (+ 나온 횟수만큼 더 낮게)
+	if absf(DB.old_face_weight(1, 1) - 1.0 / 1.3) > 0.001 or absf(DB.old_face_weight(DB.LAST_DAY, 1) - 0.25 / 1.3) > 0.001 or DB.old_face_weight(DB.LAST_DAY, 0) != 1.0:
 		print("본 얼굴 가중치 오류")
 		ok = false
 	# 방사선사 모드 등장 (2026-12-11 사용자): 99명이 한 번씩 다 나와야 다음 바퀴, 바퀴가 바뀔 때도 연속 없음.
@@ -1345,9 +1440,9 @@ func _selftest() -> void:
 	if seen_chars.size() != CharLib.tags().size():
 		print("한 번도 안 나온 캐릭터가 있음 ", seen_chars.size(), "/", CharLib.tags().size())
 		ok = false
-	# 등장 캐릭터 수 (2026-12-11 사용자): 근무일마다 D1 15 → D19 85명, 방사선사 모드 전부
+	# 등장 캐릭터 수 (2026-12-15 사용자): 근무일마다 D1 15 → D17 85명, 방사선사 모드 전부
 	var cast_ok := true
-	for row in [[1, 15], [2, 18], [5, 27], [6, 27], [8, 31], [12, 47], [15, 52], [19, 72], [22, 76], [25, 85], [31, 85]]:
+	for row in [[1, 15], [2, 19], [5, 33], [6, 37], [8, 41], [12, 59], [13, 63], [15, 68], [19, 85], [20, 85]]:
 		if DB.cast_size(int(row[0])) != int(row[1]):
 			cast_ok = false
 	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 99 + DB.SPECIAL_CAST.size():
@@ -1367,14 +1462,14 @@ func _selftest() -> void:
 	if order_set.size() != DB.CAST_ORDER.size():
 		print("등장 순서표에 같은 번호가 두 번")
 		cast_ok = false
-	for row in [[1, false], [8, false], [15, false], [22, false], [29, false], [3, true]]:
+	for row in [[1, false], [5, false], [10, false], [15, false], [20, false], [3, true]]:
 		var n := DB.cast_size(int(row[0]), bool(row[1]))
 		var allowed := {}
 		for t in CharLib.cast_pool(n):
 			allowed[t] = true
 		var seen := {}
 		for i in n * 40:
-			var cp := PatientGen.make(80000 + int(row[0]) * 1000 + i, int(row[0]), 8 if row[1] else DB.stage_of(int(row[0])), false, "", n)
+			var cp := PatientGen.make(80000 + int(row[0]) * 1000 + i, int(row[0]), DB.MAX_STAGE if row[1] else DB.stage_of(int(row[0])), false, "", n)
 			seen[str(cp["char"])] = true
 			if not allowed.has(str(cp["char"])):
 				print("그날 나오면 안 되는 캐릭터 ", row, " ", cp["char"])
@@ -1593,7 +1688,7 @@ func _selftest() -> void:
 		lines_ok = false
 	# 차트 직업은 전용 대사 속 인물 설정과 같거나, 금속·미끼 직업(그 방문엔 전용 대사를 쉼)
 	for i in 600:
-		var jp := PatientGen.make(72000 + i, 31, 8)
+		var jp := PatientGen.make(72000 + i, DB.LAST_DAY, DB.MAX_STAGE)
 		var want := DB.char_job(DB.look_tag(jp))       # 114번이 변신해 있으면 흉내 낸 환자의 직업
 		if want != "" and not jp.get("job_gimmick", false) and str(jp["job"]) != want:
 			print("차트 직업이 인물 설정과 다름 ", jp["name"], " ", jp["job"], " / ", want)
@@ -1604,10 +1699,10 @@ func _selftest() -> void:
 			lines_ok = false
 			break
 	print("char lines ", own_n, " own share ", own_hit, "/400")
-	# 22일부터 끝까지·방사선사 모드 (2026-12-12): 물건은 많아야 5개. 쓸데없는 전화는 22~24일만 하루 1~3번
+	# 방사선사 모드까지 (2026-12-12): 물건은 많아야 5개. 쓸데없는 전화는 근무 12~14일차(13~16일)만 하루 1~3번
 	var max7 := 0
 	for i in 400:
-		var ip := PatientGen.make(71000 + i, 22 if i % 2 == 0 else 31, DB.stage_of(22) if i % 2 == 0 else 8)
+		var ip := PatientGen.make(71000 + i, 13 if i % 2 == 0 else DB.LAST_DAY, DB.stage_of(13) if i % 2 == 0 else DB.MAX_STAGE)
 		if DB.is_special(str(ip["char"])):
 			continue        # 특수 캐릭터(샴쌍둥이·수염 링)는 물건 수 규칙이 따로
 		var shown_items := 0
@@ -1615,15 +1710,15 @@ func _selftest() -> void:
 			if it.get("kind", "") == "item":
 				shown_items += 1
 		max7 = max(max7, shown_items)
-	if DB.stage_of(22) != 7 or DB.stage_of(24) != 7 or max7 > 5:
-		print("22~24일 물건 개수가 5개를 넘음 ", max7)
+	if DB.stage_of(13) != DB.FAKE_STAGE or DB.stage_of(15) != DB.TESLA_STAGE or max7 > 5:
+		print("물건 개수가 5개를 넘음 ", max7)
 		lines_ok = false
 	var junk_keep_mode: String = Game.mode
 	var junk_keep_s: Dictionary = Game.s
 	var jw: Control = WorkScreen.new()
 	add_child(jw)
 	var junk_ok := true
-	for row in [["career", 21, 0, 0], ["career", 22, 1, 3], ["career", 23, 1, 3], ["career", 24, 1, 3], ["career", 25, 0, 0], ["radio", 23, 0, 0]]:
+	for row in [["career", 12, 0, 0], ["career", 13, 1, 3], ["career", 15, 1, 3], ["career", 16, 1, 3], ["career", 17, 0, 0], ["radio", 15, 0, 0]]:
 		Game.mode = str(row[0])
 		Game.s = Game._blank()
 		Game.s["day"] = int(row[1])
@@ -1648,12 +1743,12 @@ func _selftest() -> void:
 		junk_ok = false
 	print("junk calls ", junk_ok, " lover ", lover_n, "/600 max items d22 ", max7)
 	lines_ok = lines_ok and junk_ok
-	# 보드판 포스트잇: 출근 모드 15~18일에만 하루 1~3장, 쪽지 문장은 쪽지 폭 안에
+	# 보드판 포스트잇: 출근 모드 근무 9~11일차(10~12일)에만 하루 1~3장, 쪽지 문장은 쪽지 폭 안에
 	var nw: Control = WorkScreen.new()
 	add_child(nw)
 	var note_ok := true
 	var note_start := 0
-	for row in [["career", 14, 0, 0], ["career", 15, 1, 3], ["career", 16, 1, 3], ["career", 18, 1, 3], ["career", 19, 0, 0], ["radio", 16, 0, 0]]:
+	for row in [["career", 9, 0, 0], ["career", 10, 1, 3], ["career", 11, 1, 3], ["career", 12, 1, 3], ["career", 13, 0, 0], ["radio", 11, 0, 0]]:
 		Game.mode = str(row[0])
 		Game.s = Game._blank()
 		Game.s["day"] = int(row[1])
@@ -1760,7 +1855,7 @@ func _selftest() -> void:
 	ok = ok and v_ok
 	ok = ok and lines_ok
 	var secs := []
-	for d in [1, 5, 8, 12, 15, 31]:
+	for d in [1, 4, 5, 10, 11, 20]:
 		secs.append(int(DB.round_seconds(d)))
 	if secs != [180, 180, 240, 240, 300, 300]:
 		print("라운드 시간 ", secs)
@@ -1775,6 +1870,7 @@ func _selftest() -> void:
 	print("114 변신 여우 ", s5)
 	ok = s5 and ok
 	ok = _selftest_xray() and ok
+	ok = _selftest_schedule() and ok
 	var s115 := _selftest_poly()
 	print("115 집주인 (로우 폴리 3D): 모델 · A/D · 커서 · 옆모습에 못 세움 ", s115)
 	ok = s115 and ok
@@ -1783,6 +1879,239 @@ func _selftest() -> void:
 			ok = false
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 근무 18일 개편 점검 (2026-12-15 사용자): 새 기믹(장비 세기·시술 후 대기·과잉 거절 함정), 종합 시험 구성,
+## 불필요 이관 배수, 튜토리얼이 저장·기록을 안 건드리는지, 서류 넘기기, 엔딩 자막의 금액 자리
+func _selftest_schedule() -> bool:
+	var ok := true
+	var keep_t: float = PatientGen.machine_t
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	var day_t := DB.day_of_workday(13)
+	var day_x := DB.day_of_workday(15)
+	if DB.stage_of(day_t) != DB.TESLA_STAGE or DB.stage_of(day_x) != DB.EXAM_STAGE or DB.stage_of(DB.day_of_workday(17)) != DB.BOSS_STAGE \
+			or DB.stage_of(DB.LAST_DAY) != DB.MAX_STAGE or DB.stage_of(DB.day_of_workday(4)) != DB.REFER_STAGE \
+			or DB.stage_of(DB.day_of_workday(5)) != DB.VENDOR_STAGE or DB.stage_of(DB.day_of_workday(7)) != DB.XRAY_STAGE:
+		print("개편: 단계가 열리는 날이 다름")
+		ok = false
+	if DB.pay_per_patient(DB.LAST_DAY) != 19800 or DB.pay_per_patient(1) != DB.PAY_START:
+		print("개편: 환자당 수당 오류 ", DB.pay_per_patient(1), " ", DB.pay_per_patient(DB.LAST_DAY))
+		ok = false
+	var date_re := RegEx.new()
+	date_re.compile("(\\d{4}-\\d{2}-\\d{2})")
+	var today_unix := Time.get_unix_time_from_datetime_string(DB.date_of(day_t))
+	var n_tesla := 0
+	var n_recent := 0
+	var n_old := 0
+	var n_low_ok := 0
+	for mt in [3.0, 1.5]:
+		PatientGen.machine_t = mt
+		for i in 3000:
+			var q := PatientGen.make(520000 + i * 37, day_t, DB.TESLA_STAGE)
+			if q.get("weird", false) or q.get("robot", false):
+				continue
+			var why_t := false
+			var why_r := false
+			for r in q["reasons"]:
+				if str(r["why"]) == DB.TESLA_WHY:
+					why_t = true
+				if str(r["why"]) == DB.RECENT_WHY:
+					why_r = true
+			var low := false
+			for c in q["cards"]:
+				if str(c.get("field", "")) == "1.5T":
+					low = true
+				if c.has("field") and str(c["label"]) != "MR Conditional":
+					print("개편: 조건 카드가 아닌데 장비 세기가 적힘 ", c)
+					ok = false
+			var fresh := false
+			var old := false
+			for h in q["history"]:
+				var m := date_re.search(str(h))
+				if m == null:
+					continue
+				var ago := int(round((today_unix - Time.get_unix_time_from_datetime_string(m.get_string(1))) / 86400.0))
+				if ago < DB.WAIT_DAYS:
+					fresh = true
+				else:
+					old = true
+			if float(q["tesla"]) != mt or str(q["today"]) != DB.date_of(day_t):
+				ok = false
+			# 3T 인 날: "1.5T 까지" 카드 = 이관. 1.5T 인 날: 그런 카드가 있어도 그것 때문에 이관하지는 않음
+			if mt >= 2.9:
+				if why_t != low or (why_t and not q["refer"]):
+					print("개편: 장비 세기 정답 오류 ", q["seed"], " ", why_t, " ", low)
+					ok = false
+				if why_t:
+					n_tesla += 1
+			else:
+				if why_t:
+					print("개편: 1.5T 장비인 날에 세기 때문에 이관 ", q["seed"])
+					ok = false
+				if low and q["reasons"].is_empty():
+					n_low_ok += 1
+			# 시술 날짜가 6주 안쪽 = 이관, 지났으면 그것 때문에 이관하지 않음
+			if why_r != fresh or (why_r and not q["refer"]):
+				print("개편: 시술 후 대기 정답 오류 ", q["seed"], " ", q["history"], " ", why_r)
+				ok = false
+			if why_r:
+				n_recent += 1
+			if old and q["reasons"].is_empty() and not DB.is_special(str(q["char"])):        # 특수 캐릭터는 저마다 다른 숙제가 있음
+				n_old += 1
+				PatientGen.reveal(q)
+				q["changed"] = true
+				for it in q["items"]:
+					it["removed"] = true
+				if q["refer"] or (not q["vendor"].get("need", false) and not PatientGen.judge_scan(q)["ok"]):
+					print("개편: 대기 기간이 지난 환자를 못 찍음 ", q["seed"])
+					ok = false
+		# 그 전 단계에는 날짜·장비 세기가 안 나옴
+		for i in 400:
+			var b := PatientGen.make(530000 + i * 41, DB.day_of_workday(11), DB.FAKE_STAGE)
+			for c in b["cards"]:
+				if c.has("field") or c.has("wait"):
+					ok = false
+			for h in b["history"]:
+				if date_re.search(str(h)) != null:
+					ok = false
+	if n_tesla < 60 or n_recent < 60 or n_old < 30 or n_low_ok < 30:
+		print("개편: 새 기믹 환자가 너무 적음 ", [n_tesla, n_recent, n_old, n_low_ok])
+		ok = false
+	# 종합 시험: 촬영이 정답인 환자가 절반 이상, 그 가운데 "겁나 보이는" 서류(카드·조영 조건)가 있는 환자가 많아야 함
+	var ex_n := 0
+	var ex_scan := 0
+	var ex_scary := 0
+	var kinds := {}
+	for mt in [3.0, 1.5]:
+		PatientGen.machine_t = mt
+		for i in 2500:
+			var q := PatientGen.make(540000 + i * 43, day_x, DB.EXAM_STAGE)
+			if q.get("weird", false) or q.get("robot", false):
+				continue
+			ex_n += 1
+			for r in q["reasons"]:
+				kinds[str(r["why"])] = int(kinds.get(str(r["why"]), 0)) + 1
+			if not q["refer"]:
+				ex_scan += 1
+				if not q["cards"].is_empty() or q.get("xray_clear", false) or q.get("contrast", false):
+					ex_scary += 1
+	var scan_rate := float(ex_scan) / maxf(1.0, ex_n)
+	var scary_rate := float(ex_scary) / maxf(1.0, ex_scan)
+	print("종합 시험: 촬영이 정답 %.0f%%, 그 가운데 겁나 보이는 환자 %.0f%%, 이관 이유 %d가지" % [scan_rate * 100.0, scary_rate * 100.0, kinds.size()])
+	if scan_rate < 0.5 or scan_rate > 0.75 or scary_rate < 0.5 or kinds.size() < 8 or not kinds.has(DB.TESLA_WHY) or not kinds.has(DB.RECENT_WHY):
+		ok = false
+	PatientGen.machine_t = keep_t
+	# 불필요 이관: 종합 시험부터 2배, 그 전과 방사선사 모드는 1.2배. 장비 세기는 단계가 열린 날부터 날마다 정해짐
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = DB.day_of_workday(14)
+	var m_before := Game.unneeded_mult()
+	Game.s["day"] = day_x
+	var m_exam := Game.unneeded_mult()
+	Game.mode = "radio"
+	var m_radio := Game.unneeded_mult()
+	if not is_equal_approx(m_before, 1.2) or not is_equal_approx(m_exam, DB.EXAM_UNNEEDED_MULT) or not is_equal_approx(m_radio, 1.2) or DB.EXAM_UNNEEDED_MULT <= 1.2:
+		print("개편: 불필요 이관 배수 오류 ", [m_before, m_exam, m_radio])
+		ok = false
+	# 튜토리얼: 하던 판·기록을 떠 뒀다가 그대로 되돌림. 저장 파일도 안 건드림
+	Game.mode = "radio"
+	Game.s = Game._blank()
+	Game.s["day"] = 7
+	Game.s["total"] = 4321
+	var pf_keep: Dictionary = Game.profile
+	Game.profile = pf_keep.duplicate(true)
+	Game.profile["dex_items"] = {}
+	var had_file := FileAccess.file_exists(Game.CAREER_PATH)
+	var file_txt := FileAccess.get_file_as_string(Game.CAREER_PATH) if had_file else ""
+	Game.begin_tutorial()
+	Game.start_day()
+	var tp := Game.next_patient()
+	Game.finish_patient("ok", tp)
+	Game.dex_item("ring")
+	Game.save_career()
+	var in_tut: bool = Game.tutorial and Game.mode == "career" and int(Game.s["day"]) == 1 and Game.stage() == 0 and int(Game.s["total"]) > 0
+	Game.end_tutorial()
+	var file_same: bool = FileAccess.file_exists(Game.CAREER_PATH) == had_file and (not had_file or FileAccess.get_file_as_string(Game.CAREER_PATH) == file_txt)
+	if not in_tut or Game.tutorial or Game.mode != "radio" or int(Game.s["day"]) != 7 or int(Game.s["total"]) != 4321 \
+			or not (Game.profile["dex_items"] as Dictionary).is_empty() or not file_same:
+		print("개편: 튜토리얼이 판·기록을 건드림 ", in_tut, " ", Game.mode, " ", Game.s["day"], " ", file_same)
+		ok = false
+	Game.profile = pf_keep
+	# 옛 일정(31일)의 저장은 이어 하지 않고 1일차부터
+	if DB.SCHEDULE_VER < 2 or int(Game._blank()["sched"]) != DB.SCHEDULE_VER:
+		ok = false
+	# 서류 넘기기: Tab 은 다음 장, Shift+Tab 은 앞 장, 한 바퀴 돌면 제자리
+	PatientGen.machine_t = 3.0
+	var tb: Control = preload("res://scripts/work/board.gd").new()
+	tb.size = Vector2(780, 660)
+	add_child(tb)
+	var with_card := {}
+	for i in 400:
+		var q := PatientGen.make(550000 + i, day_t, DB.TESLA_STAGE)
+		if not q["cards"].is_empty() and not q.get("weird", false):
+			with_card = q
+			break
+	tb.set_patient(with_card, DB.TESLA_STAGE)
+	var order: Array = tb.tab_order.duplicate()
+	var first := str(tb.tab)
+	var walked := []
+	for i in order.size():
+		tb.cycle_tab(1)
+		walked.append(str(tb.tab))
+	tb.cycle_tab(-1)
+	var back := str(tb.tab)
+	if order.size() < 2 or walked[-1] != first or walked.size() != order.size() or back != str(order[posmod(order.find(first) - 1, order.size())]) \
+			or not tb.today_l.visible or not ("장비 3T" in tb.today_l.text):
+		print("개편: 서류 넘기기·오늘 쪽지 오류 ", order, " ", walked, " ", back, " ", tb.today_l.text)
+		ok = false
+	tb.set_patient(PatientGen.make(550001, 1, 0), 0)
+	if tb.today_l.visible:
+		print("개편: 1일차에 장비 세기 쪽지가 보임")
+		ok = false
+	tb.queue_free()
+	PatientGen.machine_t = keep_t
+	# 엔딩 자막: 금액 자리가 남지 않고, 해고·조기 해고는 왜 잘렸는지(돈)가 자막에 있음
+	for id in DB.ENDINGS:
+		for known in [false, true]:
+			for c in DB.ending_cuts(str(id), -123456, known):
+				if "{" in str(c[1]) or "}" in str(c[1]):
+					print("개편: 엔딩 자막에 빈 자리 ", id, " ", c[1])
+					ok = false
+	var fired_txt := ""
+	for c in DB.ending_cuts("fired", 2345678, true):
+		fired_txt += str(c[1])
+	var early_txt := ""
+	for c in DB.ending_cuts("early", -40200, true):
+		early_txt += str(c[1])
+	if not ("2,345,678원" in fired_txt) or not ("-40,200원" in early_txt):
+		print("개편: 해고 엔딩에 금액 설명이 없음 ", fired_txt, " / ", early_txt)
+		ok = false
+	# 브리핑: 단계가 열리는 날과 마지막 날에 있고, 첫날 브리핑은 환복부터 말함. 매뉴얼은 모든 단계에 쉬운 한 줄 요약
+	for sd in DB.STAGE_DAYS:
+		if not DB.BRIEFINGS.has(int(sd)):
+			print("개편: 브리핑 없는 강화일 ", sd)
+			ok = false
+	for bd in DB.BRIEFINGS:
+		if not (int(bd) in DB.STAGE_DAYS) and int(bd) != DB.LAST_DAY:
+			print("개편: 강화일이 아닌 날의 브리핑 ", bd)
+			ok = false
+	if not ("환복" in str(DB.BRIEFINGS[1]["line"]) or "환복" in str(DB.BRIEFINGS[1]["points"][0])):
+		print("개편: 첫날 브리핑이 환복부터 말하지 않음")
+		ok = false
+	var staged := {}
+	for pg in DB.MANUAL:
+		staged[int(pg["stage"])] = true
+		if str(pg.get("sum", "")) == "" or str(pg["sum"]).length() > 70:
+			print("개편: 매뉴얼 한 줄 요약이 없거나 너무 김 ", pg["title"])
+			ok = false
+	if staged.size() != DB.MAX_STAGE + 1:
+		print("개편: 매뉴얼에 빠진 단계가 있음 ", staged.keys())
+		ok = false
+	Game.mode = keep_mode
+	Game.s = keep_s
+	print("근무 18일 개편 ", ok)
+	return ok
 
 
 ## 114번 일미호 (2026-12-14 사용자): 일반 환자(1~99번)로 변신해서 오고, 누르면 본모습. 그 뒤는 여느 환자와 같음
@@ -2158,7 +2487,7 @@ func _selftest_trailer() -> bool:
 		for pg in DB.MANUAL:
 			if int(pg["stage"]) == stg:
 				want.append(str(pg["title"]))
-	if heads != want or heads.is_empty() or heads[0] != "전기 이식기기" or heads[-1] != "돋보기":
+	if heads != want or heads.is_empty() or heads[0] != "전기 이식기기" or heads[-1] != "원장 뇌물":
 		print("매뉴얼 순서 오류 ", heads)
 		ok = false
 	man.free()
@@ -2197,14 +2526,14 @@ func _selftest_juice() -> bool:
 	if by < 0.6:
 		print("색약 모드 색 차이 부족 ", by)
 		ok = false
-	# 엔딩 기준 (2026-12-13 사용자): 700·500·300만, 패널티 상한 15회, 수습 3근무일은 마이너스여도 해고 없음
+	# 엔딩 기준 (2026-12-13 사용자, 금액은 2026-12-15 개편으로 420·300·180만): 패널티 상한 15회, 수습 3근무일은 마이너스여도 해고 없음
 	var keep_mode := Game.mode
 	var keep_s := Game.s
 	Game.mode = "radio"            # 저장 파일을 건드리지 않게 만든 뒤 출근 모드 값으로
 	Game.s = Game._blank()
 	var ends := []
 	# 2026-12-13 밤 사용자: 내 집 마련은 패널티 0회 + 500만 원, 나머지는 그대로
-	for row in [[7000000, 0], [5000000, 0], [4999999, 0], [7000000, 1], [6999999, 15], [5000000, 16], [3000000, 15], [2999999, 0]]:
+	for row in [[DB.END_LUXURY, 0], [DB.END_HOME, 0], [DB.END_HOME - 1, 0], [DB.END_LUXURY, 1], [DB.END_LUXURY - 1, 15], [DB.END_PROMO, 16], [DB.END_DECENT, 15], [DB.END_DECENT - 1, 0]]:
 		Game.s["total"] = row[0]
 		Game.s["penalties"] = row[1]
 		ends.append(Game._salary_ending())
@@ -2294,14 +2623,14 @@ func _selftest_polish() -> bool:
 	if int(after["combo"]) != 1 or int(Game.s["combo"]) != 0 or int(Game.s["day_combo_n"]) != 6:
 		print("콤보 끊김 오류 ", after, " ", Game.s["combo"])
 		ok = false
-	# 주말 요약: 금요일 [출근] 때 이번 주 환자 수·실수 횟수를 넘겨주고 0으로
-	Game.s["day"] = 5
+	# 주말 요약: 토요일 [출근] 때 이번 주 환자 수·실수 횟수를 넘겨주고 0으로
+	Game.s["day"] = 6
 	Game.s["total"] = 100000
 	var wn := int(Game.s["week_n"])
 	var wm := int(Game.s["week_miss"])
 	Game.on_clock_in()
 	var ws: Dictionary = Game.s["week_sum"]
-	if wn != 19 or wm != 2 or int(ws.get("n", -1)) != 19 or int(ws.get("miss", -1)) != 2 or int(Game.s["week_n"]) != 0 or Game.s["weekend"] != [6, 7]:
+	if wn != 19 or wm != 2 or int(ws.get("n", -1)) != 19 or int(ws.get("miss", -1)) != 2 or int(Game.s["week_n"]) != 0 or Game.s["weekend"] != [7]:
 		print("주말 요약 오류 ", wn, " ", wm, " ", ws, " ", Game.s["weekend"])
 		ok = false
 	# 접수 마감: 그날 등장 인원의 2배. 단골: 두 번째 방문부터 revisit, 같은 날이면 revisit_today
@@ -2339,7 +2668,7 @@ func _selftest_polish() -> bool:
 	# 오답 노트: 급여명세서에 나올 수 있는 모든 이름에 설명이 있어야 함
 	var names := {"잘못된 터치": true, "환자 퇴장": true, "불필요 이관": true, "장비회사 확인 누락": true}
 	for i in 3000:
-		var np := PatientGen.make(90000 + i, 31, 8)
+		var np := PatientGen.make(90000 + i, DB.LAST_DAY, DB.MAX_STAGE)
 		for nm in PatientGen.missed_names(np):
 			names[str(nm)] = true
 	for it in DB.dex_items():
@@ -2371,9 +2700,9 @@ func _selftest_polish() -> bool:
 	Game.profile["dex_chars"] = keep_dc
 	Game.profile["dex_items"] = keep_di
 	Game.save_profile()
-	# 배경음: 10일마다 바뀌고 근무일 D20(26일차)부터 마지막 주 곡. 파일이 실제로 읽혀야 함
+	# 배경음: 근무일 D10(11일차)에 바뀌고 원장 등장(근무일 D17 = 19일차)부터 마지막 곡. 파일이 실제로 읽혀야 함
 	var tr := []
-	for d in [1, 10, 11, 19, 22, 25, 26, 31]:
+	for d in [1, 10, 11, 13, 15, 18, 19, 20]:
 		tr.append(Sfx.work_track(d))
 	if tr != ["first", "first", "charts", "charts", "charts", "charts", "rush", "rush"] or Sfx.work_track(1, true) != "charts" or Sfx.work_track(2, true) != "first":
 		print("배경음 순서 오류 ", tr)
@@ -2396,8 +2725,8 @@ func _selftest_polish() -> bool:
 	if not looping or not Sfx.loops.is_empty() or Sfx.BGM_ALIAS.get("title") != "first" or not Sfx.streams.has("logo_roll"):
 		print("반복 효과음·타이틀 곡 오류")
 		ok = false
-	if DB.workdays_until(26) != DB.FINAL_WEEK_D:
-		print("마지막 주 시작일 오류 ", DB.workdays_until(26))
+	if DB.workdays_until(19) != DB.FINAL_WEEK_D or DB.stage_of(19) != DB.BOSS_STAGE:
+		print("원장 등장일 오류 ", DB.workdays_until(19))
 		ok = false
 	print("polish ", ok)
 	Game.mode = keep_mode
@@ -2456,6 +2785,10 @@ func _shot_patient(seed_value: int, day: int, ids: Array, exam := "", char_tag :
 
 func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(shots_dir)
+	if OS.get_environment("SHOT_ONLY") == "sched":      # 근무 18일 개편
+		await _shots_sched()
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") == "polish":
 		await _shots_polish()
 		get_tree().quit()
@@ -5708,7 +6041,7 @@ func _selftest_xray() -> bool:
 	for n in ["xray_on", "xray_off"]:
 		if not Sfx.streams.has(n):
 			ok = false
-	if DB.why_for("불필요 이관 (엑스레이 깨끗)") == "" or not ("모니터" in str(DB.BRIEFINGS[15]["points"][0])):
+	if DB.why_for("불필요 이관 (엑스레이 깨끗)") == "" or not ("모니터" in str(DB.BRIEFINGS[DB.STAGE_DAYS[DB.XRAY_STAGE]]["points"][0])):
 		print("엑스레이: 오답 노트·브리핑 문구 없음")
 		ok = false
 	var manual_ok := false
@@ -5725,7 +6058,9 @@ func _selftest_xray() -> bool:
 	var hidden := 0
 	var metal_plain := 0
 	var before := 0
-	for day in [11, 15, 22, 31]:
+	var exam_n := 0
+	var exam_clear := 0
+	for day in [5, 8, 12, 15, 20]:
 		var st := DB.stage_of(day)
 		for i in 1500:
 			var q := PatientGen.make(day * 77003 + i * 131, day, st)
@@ -5756,9 +6091,16 @@ func _selftest_xray() -> bool:
 				if frag or q.get("xray_clear", false) or q.get("xray_hidden", false):
 					before += 1
 				continue
-			n += 1
+			# 종합 시험부터는 "이력만 있고 깨끗한" 환자가 일부러 많아서 비율을 따로 셈
+			if st >= DB.EXAM_STAGE:
+				exam_n += 1
+			else:
+				n += 1
 			if q.get("xray_clear", false):
-				clear += 1
+				if st >= DB.EXAM_STAGE:
+					exam_clear += 1
+				else:
+					clear += 1
 				# 사진이 깨끗하면 파편 때문에 이관하지 않음: 다른 이유가 없으면 환복하고 물건만 빼면 촬영 성공
 				var foreign_line := false
 				for imp in DB.IMPLANTS:
@@ -5793,10 +6135,13 @@ func _selftest_xray() -> bool:
 	var hid_rate := float(hidden) / maxf(1.0, hidden + metal_plain)
 	if real < 40 or clear < 0.025 * n or clear > 0.09 * n or hid_rate < 0.12 or hid_rate > 0.4:
 		ok = false
+	if exam_n == 0 or float(exam_clear) / exam_n <= float(clear) / maxf(1.0, n):
+		print("엑스레이: 종합 시험에 깨끗한 사진 함정이 늘지 않음 ", exam_clear, "/", exam_n)
+		ok = false
 	print("엑스레이: 환자 %d명 가운데 파편 이관 %d, 이력만 있고 깨끗 %d (%.1f%%), 금속 직업 %d명 중 숨은 눈 파편 %d (%.0f%%)" % [
 		n, real, clear, 100.0 * clear / maxf(1.0, n), hidden + metal_plain, hidden, 100.0 * hid_rate])
 	# 모니터: 잠긴 날엔 안 켜지고, 열린 날엔 켜졌다 꺼짐. 환자가 바뀌면 꺼짐
-	var some := _xray_find(15, 5, func(q): return not q["xray"]["dots"].is_empty())
+	var some := _xray_find(8, 5, func(q): return not q["xray"]["dots"].is_empty())
 	monitor.set_patient(some)
 	monitor.usable = true
 	monitor.set_locked(true)
@@ -5816,13 +6161,13 @@ func _selftest_xray() -> bool:
 	# 확인 대상(파편 이력·금속 직업)에만 xray_need 가 붙고, 그 전 단계에는 없음
 	var need_ok := true
 	for i in 600:
-		var q := PatientGen.make(990001 + i * 53, 22, DB.stage_of(22))
+		var q := PatientGen.make(990001 + i * 53, 12, DB.stage_of(12))
 		if q.get("weird", false) or q.get("robot", false):
 			continue
 		var cue: bool = str(q.get("foreign_id", "")) != "" or q.get("job_metal", false)
 		if bool(q.get("xray_need", false)) != cue or (not q["xray"]["dots"].is_empty() and not q.get("xray_need", false)):
 			need_ok = false
-		if PatientGen.make(990001 + i * 53, 11, DB.stage_of(11)).get("xray_need", false):
+		if PatientGen.make(990001 + i * 53, 5, DB.stage_of(5)).get("xray_need", false):
 			need_ok = false
 	# 확인 누락 패널티 (DB.XRAY_SKIP_PENALTY): 켜면 안 보고 촬영·이관한 확인 대상이 걸리고, 보면 풀림. 끄면 안 걸림
 	var keep_skip: bool = DB.XRAY_SKIP_PENALTY
@@ -5861,6 +6206,182 @@ func _selftest_xray() -> bool:
 	return ok
 
 
+## 근무 18일 개편 화면 (SHOT_ONLY=sched): 튜토리얼 · 단축키 · 촬영 중 시계 · 장비 세기 쪽지와 카드 조건 · 급여명세서 · 매뉴얼 · 브리핑 · 해고 자막 · 키 안내
+func _shots_sched() -> void:
+	var keep_pf: Dictionary = Game.profile.duplicate(true)
+	Game.profile["cb"] = false
+	Game.profile["font_size"] = 1
+	UI.apply_palette(false)
+	var press := func(code: int, shift := false):
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.pressed = true
+		ev.shift_pressed = shift
+		Input.parse_input_event(ev)
+	# 1) 출근 모드를 처음 시작하면 튜토리얼을 물어봄 → 수락 → 안내 띠가 순서를 알려 줌
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["total"] = 777
+	Game.profile["tutorial_asked"] = false
+	_maybe_tutorial()
+	await _wait(0.4)
+	await _snap("60a_tutorial_ask")
+	(cur.find_child("TutorialYes", true, false) as Button).pressed.emit()
+	await _wait(2.8)
+	await _snap("60b_tutorial_coach")
+	var w: Control = cur
+	var in_tut: bool = Game.tutorial and w.tutorial and w.time_left <= 60.0 and w.coach.visible
+	# 잠긴 버튼(이관·콜)은 키로도 안 눌림. 1 = 촬영: 촬영 중에도 근무 시계가 흐름
+	press.call(KEY_2)
+	press.call(KEY_3)
+	await _wait(0.3)
+	var locked_ok: bool = not w.stage.scan.active and not w.busy
+	var t0: float = w.time_left
+	press.call(KEY_1)
+	await _wait(1.6)
+	var scanning: bool = w.stage.scan.active
+	var t1: float = w.time_left
+	await _snap("60c_scan_clock")
+	print("INPUT hotkeys + scan clock: ", in_tut and locked_ok and scanning and t0 - t1 > 1.0, "  (tutorial=", in_tut, " locked=", locked_ok, " scan=", scanning, " clock ", snappedf(t0 - t1, 0.01), "s)")
+	for i in 40:
+		if not w.stage.scan.active:
+			break
+		await _wait(0.5)
+	await _wait(1.5)
+	await _snap("60d_tutorial_after_scan")
+	w.time_left = 0.4
+	await _wait(4.5)
+	await _snap("60e_tutorial_done")
+	print("INPUT tutorial restores game: ", not Game.tutorial and int(Game.s.get("total", 0)) == 777 and cur.find_child("TutorialDone", true, false) != null)
+	# 2) 장비 세기·시술 후 대기 (근무 13일차~): 보드판의 오늘 쪽지, 카드의 조건 줄, Tab 으로 서류 넘기기
+	Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+	Game.s = Game._blank()
+	var keep_t: float = PatientGen.machine_t
+	PatientGen.machine_t = 3.0
+	var w2: Control = WorkScreen.new()
+	_show(w2)
+	w2.begin(true)
+	w2.stage.scan_finished.disconnect(w2._on_scan_done)
+	var day_t := DB.day_of_workday(13)
+	var find := func(why: String) -> Dictionary:
+		for i in 4000:
+			var q := PatientGen.make(560000 + i * 31, day_t, DB.TESLA_STAGE)
+			if q.get("weird", false) or DB.is_special(str(q["char"])) or q["cards"].size() != 1:
+				continue
+			for r in q["reasons"]:
+				if str(r["why"]) == why and q["reasons"].size() == 1:
+					return q
+		return {}
+	var load_p := func(q: Dictionary):
+		w2.p = q
+		w2.stage.set_patient(q)
+		w2.xmon.set_patient(q)
+		w2.xmon.set_locked(false)
+		w2.board.set_patient(q, DB.TESLA_STAGE)
+		Game.s["in_patient"] = true
+		w2.busy = false
+	await _wait(1.6)
+	var qt: Dictionary = find.call(DB.TESLA_WHY)
+	load_p.call(qt)
+	await _wait(0.5)
+	await _snap("61a_tesla_chart")
+	var tab0 := str(w2.board.tab)
+	press.call(KEY_TAB)
+	await _wait(0.3)
+	var tab1 := str(w2.board.tab)
+	await _snap("61b_tesla_next_tab")
+	var hops := 0
+	while str(w2.board.tab) != "card" and hops < 6:
+		press.call(KEY_TAB)
+		await _wait(0.25)
+		hops += 1
+	await _snap("61c_tesla_card")
+	var on_card := str(w2.board.tab)
+	press.call(KEY_TAB, true)
+	await _wait(0.3)
+	var tab_back := str(w2.board.tab)
+	print("INPUT tab pages: ", tab1 != tab0 and tab_back != on_card and w2.board.today_l.visible, "  (", tab0, " → ", tab1, " … ", on_card, " ⇤ ", tab_back, ")")
+	var qr: Dictionary = find.call(DB.RECENT_WHY)
+	load_p.call(qr)
+	await _wait(0.5)
+	await _snap("61d_recent_chart")
+	hops = 0
+	while str(w2.board.tab) != "card" and hops < 6:
+		press.call(KEY_TAB)
+		await _wait(0.25)
+		hops += 1
+	await _snap("61e_recent_card")
+	PatientGen.machine_t = keep_t
+	# 3) 급여명세서: 누적 소득 줄이 안 겹침, 뇌물 버튼이 뭔지 설명이 붙음
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 2
+	Game.s["total"] = -12000
+	Game.s["discipline"] = 2
+	Game.end_day()
+	_payslip(true)
+	await _wait(0.5)
+	await _snap("62a_payslip_trainee_minus")
+	Game.s = Game._blank()
+	Game.s["day"] = 9
+	Game.s["total"] = 12345678
+	Game.s["discipline"] = 3
+	Game.end_day()
+	_payslip(true)
+	await _wait(0.5)
+	await _snap("62b_payslip_bribe")
+	var bb: Button = cur.find_child("BribeButton", true, false)
+	var bn: Label = cur.find_child("BribeNote", true, false)
+	print("INPUT payslip bribe: ", bb != null and bn != null and not bb.disabled and not bb.get_global_rect().intersects(bn.get_global_rect()) \
+		and (bn.get_parent() as Control).get_global_rect().grow(-20.0).encloses(bn.get_global_rect()))
+	Game.s["day"] = 6
+	Game.on_clock_in()
+	_weekend_then_begin()
+	await _wait(1.0)
+	await _snap("62c_sunday")
+	# 4) 매뉴얼: 한 줄 요약 먼저, [자세히]로 펼침
+	var c := _screen()
+	var m := ManualScreen.new()
+	c.add_child(m)
+	m.open(0, 0)
+	await _wait(0.4)
+	await _snap("63a_manual_day1")
+	m.open(DB.TESLA_STAGE, DB.TESLA_STAGE)
+	await _wait(0.4)
+	await _snap("63b_manual_tesla")
+	m.open(DB.MAX_STAGE, -1)
+	await _wait(0.4)
+	await _snap("63c_manual_folded")
+	# 5) 브리핑 (첫날·새 기믹 날)
+	Game.mode = "radio"
+	for d in [1, DB.day_of_workday(13), DB.day_of_workday(15)]:
+		_briefing(d)
+		await _wait(0.6)
+		await _snap("64_briefing_day%02d" % d)
+	# 6) 해고·조기 해고 자막: 왜 잘렸는지 금액이 나옴
+	Game.s = Game._blank()
+	Game.s["total"] = 1234500
+	_ending("fired")
+	await _wait(7.0)
+	await _snap("65a_ending_fired")
+	Game.s["total"] = -40200
+	_ending("early")
+	await _wait(7.0)
+	await _snap("65b_ending_early")
+	# 7) 설정 창 키 안내
+	_title()
+	await _wait(0.5)
+	_open_settings(cur)
+	await _wait(0.3)
+	var sp: Control = cur.get_child(cur.get_child_count() - 1)
+	sp._show_tab(2)
+	await _wait(0.3)
+	await _snap("66_settings_keys")
+	Game.profile = keep_pf
+	Game.save_profile()
+	UI.apply_palette(bool(keep_pf.get("cb", false)))
+
+
 ## 엑스레이 열람 모니터 화면 (SHOT_ONLY=xray)
 func _shots_xray() -> void:
 	var keep_pf: Dictionary = Game.profile.duplicate(true)
@@ -5897,7 +6418,7 @@ func _shots_xray() -> void:
 	var first := true
 	for pair in shots:
 		var fid := str(pair[0])
-		var q := _xray_find(15, 5, func(c): return str(c.get("foreign_id", "")) == fid and not c["xray"]["dots"].is_empty() and not c.get("xray_hidden", false))
+		var q := _xray_find(8, 5, func(c): return str(c.get("foreign_id", "")) == fid and not c["xray"]["dots"].is_empty() and not c.get("xray_hidden", false))
 		if q.is_empty():
 			print("xray shots: 환자 못 찾음 ", fid)
 			ok = false
@@ -5919,7 +6440,7 @@ func _shots_xray() -> void:
 		ok = ok and not w.xmon.on and w.xmon.k <= 0.0
 	print("INPUT xray monitor toggles by click: ", ok and locked_ok)
 	# 3) 이력은 있는데 사진이 깨끗한 환자: 촬영이 정답
-	var qc := _xray_find(15, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty())
+	var qc := _xray_find(8, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty())
 	load_p.call(qc, 5)
 	await _wait(0.3)
 	mc = w.xmon.get_global_rect().get_center()
@@ -5932,7 +6453,7 @@ func _shots_xray() -> void:
 	var away_ok: bool = not w.xmon.on
 	print("INPUT xray monitor closes on outside click: ", away_ok)
 	# 4) 금속 직업인데 이력엔 없고 사진에만 눈 파편. 사진을 본 채로 [진료과로 이관]을 누르면 꺼지면서 바로 이관
-	var qh := _xray_find(15, 5, func(c): return c.get("xray_hidden", false))
+	var qh := _xray_find(8, 5, func(c): return c.get("xray_hidden", false))
 	load_p.call(qh, 5)
 	await _wait(0.3)
 	mc = w.xmon.get_global_rect().get_center()
@@ -5947,7 +6468,7 @@ func _shots_xray() -> void:
 	print("INPUT refer while monitor open: ", refer_ok)
 	await _wait(1.6)
 	# 확인 누락 패널티: 사진을 안 본 채 이관하면 정답이어도 패널티, 깨끗한 사진 환자를 안 보고 촬영해도 패널티
-	var qs := _xray_find(15, 5, func(c): return not c["xray"]["dots"].is_empty() and c["refer"] and not c.get("xray_hidden", false), 5)
+	var qs := _xray_find(8, 5, func(c): return not c["xray"]["dots"].is_empty() and c["refer"] and not c.get("xray_hidden", false), 5)
 	load_p.call(qs, 5)
 	await _wait(0.3)
 	var pen0 := int(Game.s["penalties"])
@@ -5957,7 +6478,7 @@ func _shots_xray() -> void:
 	var skip_refer: bool = str(Game.s["log"][-1]["kind"]) == "skip_check" and str(Game.s["log"][-1]["missed"][0]) == DB.XRAY_SKIP_NOTE and int(Game.s["penalties"]) == pen0 + 1
 	await _snap("50p_xray_skip_refer_toast")
 	await _wait(1.6)
-	var qn := _xray_find(15, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty(), 7)
+	var qn := _xray_find(8, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty(), 7)
 	load_p.call(qn, 5)
 	qn["changed"] = true
 	for it in qn["items"]:
@@ -5967,7 +6488,7 @@ func _shots_xray() -> void:
 	var skip_scan: bool = str(Game.s["log"][-1]["kind"]) == "skip_check" and str(Game.s["log"][-1]["missed"][0]) == DB.XRAY_SKIP_NOTE
 	await _wait(1.6)
 	# 같은 환자를 사진을 보고 나서 촬영하면 정상 수당
-	var qn2 := _xray_find(15, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty(), 9)
+	var qn2 := _xray_find(8, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty(), 9)
 	load_p.call(qn2, 5)
 	await _wait(0.3)
 	mc = w.xmon.get_global_rect().get_center()
@@ -5985,7 +6506,7 @@ func _shots_xray() -> void:
 	ok = ok and skip_refer and skip_scan and seen_scan
 	await _wait(1.6)
 	# 5) 안경: 파편이 찍힌 환자면 꺼진 모니터가 빛나고, 켜면 점에 청록 테두리
-	var qg := _xray_find(15, 5, func(c): return str(c.get("foreign_id", "")) == "buckshot" and not c["xray"]["dots"].is_empty(), 3)
+	var qg := _xray_find(8, 5, func(c): return str(c.get("foreign_id", "")) == "buckshot" and not c["xray"]["dots"].is_empty(), 3)
 	load_p.call(qg, 5)
 	w.xmon.glasses = true
 	await _wait(0.5)
@@ -6025,7 +6546,7 @@ func _shots_xray() -> void:
 	w.manual_layer.visible = true
 	await _wait(0.4)
 	await _snap("50m_manual_stage5")
-	_briefing(15)
+	_briefing(int(DB.STAGE_DAYS[DB.XRAY_STAGE]))
 	await _wait(0.5)
 	await _snap("50n_briefing_day15")
 	Game.profile = keep_pf

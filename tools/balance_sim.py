@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""출근 모드 돈·엔딩 밸런스 시뮬레이션 (2026-12-13 판).
+"""출근 모드 돈·엔딩 밸런스 시뮬레이션 (2026-12-15 판: 주 6일·근무 18일, 촬영 중에도 시계가 흐름).
 
 쓰는 법:
-  1) godot --headless -s tools/balance_stats.gd -- stats.json 600    (지금 코드로 환자 표본 뽑기)
-  2) python3 tools/balance_sim.py stats.json [--more]                 (지금 값. --more 는 이전 값·조정안 비교표까지)
+  1) godot --headless -- --tool=res://tools/balance_stats.gd stats.json 600    (지금 코드로 환자 표본 뽑기)
+  2) python3 tools/balance_sim.py stats.json [--more]                 (지금 값. --more 는 조정안 비교표까지)
 
 환자 구성(물건 수·돋보기 물건·틀니·이관·장비회사 확인)은 게임 코드가 만든 표본 그대로 씁니다.
 수당·임대료·라운드 시간·콤보·접수 마감·뇌물·엔딩 조건도 게임 값(stats.json 의 meta)을 읽습니다.
@@ -21,7 +21,8 @@ BASE_TIME = dict(R=7.0, D=1.0, C=1.5, I=2.2, U=4.0, H=3.0)  # 차트 읽기, 결
 BASE_ERR = dict(mv=0.01, mu=0.05, md=0.15, tc=0.04, mr=0.08, un=0.02, sv=0.08)
 # mv 겉 물건 놓침, mu 돋보기 물건 놓침, md 틀니 놓침, tc 잘못 만짐, mr 이관 사유 놓침, un 불필요 이관, sv 장비회사 확인 건너뜀
 WALK = 2.2          # 환자가 걸어 들어오고 나가는 시간
-JUNK_SEC = 4.0      # 쓸데없는 전화 한 통에 뺏기는 시간 (22~24일)
+JUNK_SEC = 4.0      # 쓸데없는 전화 한 통에 뺏기는 시간
+SCAN_SEC = 5.0      # 촬영 연출 한 번 (2026-12-14 부터 근무 시계가 같이 흐름. 베드가 들어가는 깊이에 따라 3.5~6.5초, 평균값 가정)
 
 
 def ty(speed, err):
@@ -53,6 +54,7 @@ class Rules:
         self.cap_mult = meta["cap_mult"]
         self.cast = meta["cast"]
         self.call_sec = meta["vendor_call_sec"] + 1.0
+        self.scan_sec = SCAN_SEC
         self.pen_cap = meta.get("pen_cap", 10)    # 승진·번듯한 직장인의 패널티 상한
         self.grace = meta.get("trainee", 0)       # 수습 기간: 처음 며칠(근무일)은 그날 끝에 마이너스여도 조기 해고하지 않음
         # 아래는 조정안용 손잡이 (게임에는 없음)
@@ -63,7 +65,20 @@ class Rules:
         self.combo = True
         for k, v in over.items():
             setattr(self, k, v)
-        self.days = [d for d in range(1, 32) if (d - 1) % 7 < 5]
+        self.last = meta.get("last_day", 31)
+        self.pay0, self.pay_step = meta.get("pay", [9000, 1350])
+        self.exam_stage = meta.get("exam_stage", 99)      # 이 단계부터 불필요 이관 차감이 exam_mult 배
+        self.exam_mult = meta.get("exam_mult", 1.2)
+        self.junk = meta.get("junk_days", [22, 24])
+        self.rent_by_day = meta.get("rent_by_day")
+        self.rent_scale = 1.0      # 조정안용: 임대료 전체 배율
+        self.strategy = "judge"    # "judge" 제대로 판단 / "refer" 겁나 보이면 다 이관 / "refer_exam" 종합 시험부터만 다 이관
+        for k, v in over.items():
+            setattr(self, k, v)
+        if self.rent_by_day:        # 일요일만 쉼 (2026-12-15 개편)
+            self.days = [d for d in range(1, self.last + 1) if (d - 1) % 7 != 6]
+        else:
+            self.days = [d for d in range(1, 32) if (d - 1) % 7 < 5]
 
     def combo_pays(self, n):
         if self.combo_marks is None:          # 예전 규칙: combo_from 명마다
@@ -74,7 +89,7 @@ class Rules:
         return max(i for i, s in enumerate(self.stage_days) if d >= s)
 
     def pay(self, d):
-        return 9000 + 1350 * self.stage(d)
+        return self.pay0 + self.pay_step * self.stage(d)
 
     def rsec(self, d):
         sec = 0
@@ -84,16 +99,24 @@ class Rules:
         return sec
 
     def rent(self, d):
+        if self.rent_by_day:
+            return int(round(self.rent_by_day[str(d)] * self.rent_scale / 100)) * 100
         r1, r10, r30 = self.rent3
         w = r1 + (max(d, 1) - 1) * (r10 - r1) / 9 if d <= 10 else r10 + (min(d, 30) - 10) * (r30 - r10) / 20
         return int(round(w / 100)) * 100
 
 
-def play_patient(t, rng, row, sp, R):
+def play_patient(t, rng, row, sp, R, refer_all=False):
     """환자 한 명. 돌려주는 값: (걸린 시간, 결과, 잘못 만짐 여부)"""
-    outer, under, dent, refer, vneed, vok, _kind = row
+    outer, under, dent, refer, vneed, vok, _kind = row[:7]
+    scary = row[7] if len(row) > 7 else (refer or vneed)
     T = WALK + sp * (t["R"] + t["D"])
-    work = sp * (t["C"] + outer * t["I"] + under * t["U"] + dent * t["H"])
+    if refer_all and scary:
+        # 겁나 보이면 읽다 말고 바로 이관: 빠르지만, 찍어도 되는 환자였다면 불필요 이관
+        T = WALK + sp * (t["R"] * 0.5 + t["D"])
+        right = refer or (vneed and not vok)
+        return T, ("refer" if right else "unneeded"), False
+    work = sp * (t["C"] + outer * t["I"] + under * t["U"] + dent * t["H"]) + getattr(R, "scan_sec", 0.0)
     miss = (any(rng.random() < t["mv"] for _ in range(outer)) or any(rng.random() < t["mu"] for _ in range(under))
             or (dent and rng.random() < t["md"]))
     touch = rng.random() < t["tc"]
@@ -121,17 +144,20 @@ def career(t, rng, R, data):
         rows = data[str(d)]
         learn = 1.0 + 0.3 * max(0, (10 - idx - 1)) / 9        # 첫 2주는 손이 덜 익음
         time = R.rsec(d)
-        if d in (22, 23, 24):
+        if R.junk[0] <= d <= R.junk[1]:
             calls = 1 + (rng.random() < 0.5) + (rng.random() < 0.25)
             time -= calls * JUNK_SEC
         u = R.pay(d)
+        exam = R.stage(d) >= R.exam_stage
+        refer_all = R.strategy == "refer" or (R.strategy == "refer_exam" and exam)
+        un_mult = R.exam_mult if exam else 1.2
         k = 0.5 if idx < R.trainee else 1.0
         cap = R.cap_mult * R.cast[min(idx, len(R.cast) - 1)]
         seen = 0
         disc0 = disc
         while seen < cap:
             row = rng.choice(rows)
-            T, out, touch = play_patient(t, rng, row, rng.lognormvariate(0, 0.3) * learn, R)
+            T, out, touch = play_patient(t, rng, row, rng.lognormvariate(0, 0.3) * learn, R, refer_all)
             if T > time:
                 break
             time -= T
@@ -153,7 +179,7 @@ def career(t, rng, R, data):
                 if out == "destroyed":
                     tot -= round(2 * u * k); pen += 1; disc += 1
                 elif out == "unneeded":
-                    tot -= round(1.2 * u * k)
+                    tot -= round(un_mult * u * k)
                 elif out == "skip":
                     tot -= round(u * k); pen += 1
                 elif out == "left":
@@ -163,7 +189,7 @@ def career(t, rng, R, data):
         if R.heal and disc == disc0 and disc > 0:
             disc -= 1
         tot -= R.rent(d)
-        if d == 31:
+        if d == R.last:
             break
         nxt = R.days[idx + 1]
         while disc > R.bribe_keep and tot >= R.B + R.rent(nxt):
@@ -184,7 +210,7 @@ def career(t, rng, R, data):
         e = "mom"
     else:
         e = "fired"
-    return dict(end=e, tot=tot, day=31, pen=pen, bribes=bribes, n=n_all)
+    return dict(end=e, tot=tot, day=R.last, pen=pen, bribes=bribes, n=n_all)
 
 
 def table(R, data, label, N=1500, seed=11):
@@ -224,7 +250,7 @@ def radio(t, rng, data, meta, days=40):
     combo = 0
     fee, every = meta["edu"]
     call = meta["vendor_call_sec"] + 1.0
-    R = type("R", (), dict(call_sec=call))
+    R = type("R", (), dict(call_sec=call, scan_sec=SCAN_SEC))
     RR = Rules(meta)
     for d in range(1, days + 1):
         time = 420.0
@@ -274,14 +300,18 @@ def main():
     table(Rules(meta), data, "지금 값 (엔딩 %d/%d/%d만, 패널티 상한 %d회, 수습 %d근무일, 임대료 %s, 뇌물 %d만, 감옥 징계 10회)" % (
         meta["end"][0] / 1e4, meta["end"][1] / 1e4, meta["end"][2] / 1e4, meta.get("pen_cap", 10), meta.get("trainee", 0),
         "→".join(str(r // 10000) + "만" for r in meta["rent"]), meta["bribe"] / 1e4))
+    print()
+    print("---- 종합 시험: 겁나 보이면 다 이관하는 사람과 비교 (같은 손 빠르기·실수율) ----")
+    table(Rules(meta, strategy="refer_exam"), data, "종합 시험(근무 15일차)부터 겁나 보이면 다 이관")
+    table(Rules(meta, strategy="refer"), data, "처음부터 겁나 보이면 다 이관")
     if "--more" in sys.argv:
         print()
         print("---- 비교·조정안 ----")
-        table(Rules(meta, H=6e6, PR=4.5e6, D=2.5e6, pen_cap=10, grace=0), data, "2026-12-13 이전 값 (600/450/250만, 상한 10회, 수습 없음)")
+        table(Rules(meta, strategy="refer_exam", exam_mult=1.2), data, "다 이관 + 불필요 이관 1.2배 그대로였다면")
+        table(Rules(meta, scan_sec=0.0), data, "촬영 중 시계가 멈춘다면 (예전 방식)")
         table(Rules(meta, combo=False), data, "콤보 보너스가 없다면")
-        table(Rules(meta, combo_marks=None, combo_from=5, combo_rate=0.5), data, "예전 콤보 (5명마다 절반)")
-        for r in (0.1, 0.15, 0.2, 0.25, 0.3):
-            table(Rules(meta, combo_rate=r), data, "콤보 금액 비율 %.2f" % r)
+        for sc in (0.6, 0.8, 1.2):
+            table(Rules(meta, rent_scale=sc), data, "임대료 %.1f배" % sc)
         table(Rules(meta, heal=True), data, "무사고 하루 = 징계 1회 지움")
         table(Rules(meta, jail_at=15), data, "감옥 기준 징계 15회")
         table(Rules(meta, B=50000), data, "원장 뇌물 5만 원")
