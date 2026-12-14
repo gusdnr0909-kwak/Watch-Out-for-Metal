@@ -184,6 +184,8 @@ func _build() -> void:
 	streams["wipe_out"] = _noise(0.46, 0.2, 5200.0)
 	streams["boing"] = _sweep(420, 980, 0.13, 0.17)
 	streams["logo_roll"] = _logo_roll()
+	# 114번: 변신이 풀리며 연기가 펑 (2026-12-14)
+	streams["poof"] = _noise(0.36, 0.5, 950.0)
 	# 사용자 제공 효과음 파일
 	for name in FILE_SFX:
 		var st = load("res://assets/audio/sfx/%s.wav" % FILE_SFX[name][0])

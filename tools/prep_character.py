@@ -1270,7 +1270,8 @@ def main():
         #   "height": [a, b]         = 차트 키 범위 직접 지정 (102번 요정)
         #   "fur": true              = 쇄골 아래가 전부 털 (109번): 털도 몸으로 보고 물건을 맞추고, 떼는 물건은 뗀 자리에 맨살 자국 그림(after)을 같이 구움
         #   skip_anchors 에 "item:tattoo_arm" 꼴로 쓰면 그 물건은 어느 자리에도 굽지 않음
-        opt = {k: ov[k] for k in ("no_accessories", "twin", "skip_anchors", "lens_only", "height", "fur") if k in ov}
+        #   "no_wax": true           = 털 캐릭터지만 뗀 자국 그림은 굽지 않음 (114번 여우 수인: 온몸이 털이라 털도 몸으로 보되, 왁싱 장난은 109번만의 것)
+        opt = {k: ov[k] for k in ("no_accessories", "twin", "skip_anchors", "lens_only", "height", "fur", "no_wax") if k in ov}
     h = lms["front"]["foot_bottom"][1] - lms["front"]["top"][1]
     art_px = float(lms["front"].get("art_px", [ART_PX])[0])
     # 키·체형: 그림 크기에서 어림 (같은 틀이라 캐릭터끼리 키 차이가 그대로 살아남)
@@ -1374,7 +1375,7 @@ def main():
                     lms[v][k + "_b"] = val
     else:
         placed = ACC.build_all(out_dir, lms, art_px, imgs, covers, acc_ov, skin_mask, olms, skip=skip_fn, lens=lens_fn,
-                               bald=({"fur": fur_mask, "skin": bare_skin} if opt.get("fur") else None))
+                               bald=({"fur": fur_mask, "skin": bare_skin} if opt.get("fur") and not opt.get("no_wax") else None))
     st_ = getattr(ACC.build_all, "stats", {})
     print("  크기 줄여 맞춤 %d, 옷 그림에 따로 맞춤 %d, 일상복에서는 가려짐 %d" % (st_.get("scaled", 0), st_.get("refit", 0), st_.get("hidden_street", 0)))
     if want_prosthesis:

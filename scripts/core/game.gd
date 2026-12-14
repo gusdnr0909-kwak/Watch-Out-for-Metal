@@ -272,7 +272,9 @@ func next_patient() -> Dictionary:
 		p["revisit"] = int(s["seen_chars"].get(tag, 1)) - 1
 		p["revisit_today"] = int(s["today_chars"].get(tag, 1)) > 1
 		s["day_patients"] = int(s.get("day_patients", 0)) + 1
-	dex_char(CharLib.WEIRD_TAG if weird else tag)
+	# 114번이 다른 환자로 변신해서 온 날은 변신이 풀려야 도감에 오름 (work_screen._on_disguise)
+	if not DB.disguised(p):
+		dex_char(CharLib.WEIRD_TAG if weird else tag)
 	s["cur_char"] = tag
 	s["patient_index"] = idx + 1
 	s["cur_seed"] = seed_value
