@@ -55,6 +55,10 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		p["history"].append(DB.INVISIBLE_HISTORY[rng.randi_range(0, DB.INVISIBLE_HISTORY.size() - 1)])
 	if sp.get("zipper", false):
 		_zipper(p, seed_value)
+	if sp.get("shift", false):
+		var fr := RandomNumberGenerator.new()
+		fr.seed = hash(str(seed_value) + ":foxhint")
+		p["history"].append(DB.FOX_HINTS[fr.randi_range(0, DB.FOX_HINTS.size() - 1)])
 	if p.get("alien", false):
 		# 본모습으로 온 날: 사람 몸에 맞춘 물건은 없음. 차트의 이식물·질환 이력은 그대로 따짐
 		if not p["clean"]:
@@ -77,7 +81,45 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		p["quest"][0][1] = "아니오 (속이 다 보임)"
 	_shuffle(p["history"], rng)
 	p["refer"] = not p["reasons"].is_empty()
+	if sp.get("shift", false):
+		_disguise(p, seed_value, cast)
 	return p
+
+
+## 114번 (2026-12-14 사용자): 일반 환자(1~99번) 한 명으로 변신해서 들어옴. 차트의 인적 사항(DB.FOX_KEYS)은 그 환자 것으로 바꿔 두고
+## 본인 것은 p["self"] 에 넣어 둠. 누르면 연기가 터지며 reveal() 로 되돌림. 따로 굴린 주사위라 본인 차트의 뽑기 순서는 그대로.
+static func _disguise(p: Dictionary, seed_value: int, cast := -1) -> void:
+	var dr := RandomNumberGenerator.new()
+	dr.seed = hash(str(seed_value) + ":fox")
+	var pool: Array = CharLib.cast_pool(cast).filter(func(t): return not DB.is_special(str(t)))
+	if pool.is_empty():
+		return
+	var tag: String = str(pool[dr.randi_range(0, pool.size() - 1)])
+	var q := {}
+	_appearance(q, dr, tag, cast)
+	if str(q.get("char", "")) != tag:
+		return
+	_job(q, dr, 0)
+	var own := DB.char_job(tag)
+	if own != "":
+		q["job"] = own          # 흉내 낸 환자의 인물 설정 직업 그대로 (그 환자 말투로 말하므로)
+	var mine := {}
+	for k in DB.FOX_KEYS:
+		mine[k] = p.get(k)
+		p[k] = q.get(k)
+	p["self"] = mine
+	p["disguise"] = tag
+
+
+## 114번: 변신이 풀림. 차트의 인적 사항을 본인 것으로 되돌림
+static func reveal(p: Dictionary) -> void:
+	if not DB.disguised(p):
+		return
+	var mine: Dictionary = p.get("self", {})
+	for k in mine:
+		p[k] = mine[k]
+	p.erase("self")
+	p["revealed"] = true
 
 
 ## 106번 해골: 나이·생년월일 불명, 뼈·관절 검사만, 과거력은 해골다운 것 몇 줄 (이식물·질환 이력 없음)
@@ -965,6 +1007,9 @@ static func judge_scan(p: Dictionary) -> Dictionary:
 	if p.get("zipper", false) and not p.get("peeled", false):
 		# 112번: 사람 거죽을 쓴 채로는 무조건 터짐 (2026-12-13 사용자). 다른 위험은 따질 것도 없음
 		return {"ok": false, "hits": [{"anchor": "body", "destroy": "alien", "name": DB.ALIEN_WHY}], "medical": false, "alien": true}
+	if DB.disguised(p):
+		# 114번: 변신한 채(남의 일상복 차림) 촬영하면 일상복 그대로 촬영한 것과 같음. 본인 몸의 물건 자리는 이 그림에 없으므로 따지지 않음
+		return {"ok": false, "hits": [{"anchor": "body", "destroy": "whole", "name": "검사복 환복 안 함"}], "medical": false}
 	if not p.get("changed", false):
 		hits.append({"anchor": "body", "destroy": "whole", "name": "검사복 환복 안 함"})
 	if p["refer"]:

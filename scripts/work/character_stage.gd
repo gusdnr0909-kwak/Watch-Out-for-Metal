@@ -10,6 +10,7 @@ signal scan_finished(judge: Dictionary)
 signal item_popped(at: Vector2)            # 물건이 떨어져 나온 자리 (무대 좌표): 반짝이 연출용
 signal impact(power: float)                # 촬영 사고의 세기 0~1: 화면 흔들림용
 signal quirk_fx(kind: String, at: Vector2)  # 귀여운 버릇에 곁들이는 반짝이·음표 (무대 좌표)
+signal disguise(kind: String)              # 114번 변신: poof(눌러서 연기가 터짐) / revealed(본모습으로 바뀜)
 signal zipper(kind: String)                # 112번 지퍼: touch(지퍼 근처를 누름) / pull(손잡이를 잡음) / open(끝까지 내려감) / revealed(외계인으로 바뀜)
 
 const BG := Color("#d3dee0")
@@ -147,6 +148,14 @@ var skin_mats: Array = []
 var skin_t := -1.0
 var pending_safe := false       # 환복 전 한 번 누른 자리가 지퍼 근처였음 (잘못된 터치로 안 침)
 
+# 114번 구미호 (2026-12-14 사용자): 다른 환자로 변신해 있다가 누르면 연기가 펑 터지며 일상복 차림의 본모습이 나옴
+const POOF_SEC := 0.95          # 연기가 터져서 걷힐 때까지 (이 동안은 누르기·촬영·이관이 잠김: 환복 더블클릭의 두 번째 터치를 삼킴)
+const POOF_SWAP := 0.2          # 이때 본모습 그림으로 바뀜 (연기가 가장 짙을 때)
+var disguised := false          # 아직 변신해 있는 중 (그림·키는 흉내 낸 환자 것)
+var poof_t := -1.0              # 연기 연출 경과 초 (-1 = 아님)
+var poof_swapped := false
+var puffs: Array = []           # 연기 덩이·나뭇잎 (화면 좌표)
+
 var scan: Node = null
 
 static var _core_cache := {}    # 윤곽선 계산은 캐릭터·옷·방향마다 한 번만
@@ -238,25 +247,8 @@ func _vp_scale() -> float:
 func set_patient(patient: Dictionary) -> void:
 	clear()
 	p = patient
-	cs = CharLib.get_set(str(p.get("char", "")))
-	if cs.is_empty():
+	if not _load_look():
 		return
-	height_cm = float(p.get("height", 165))
-	var front_img := CharLib.outfit_image(cs, "body", "front")
-	img_size = front_img.get_size()
-	k_cm = height_cm / CharLib.figure_px(cs)
-	for v in ["front", "back"]:
-		var l: Dictionary = cs["landmarks"][v]
-		org[v] = Vector2(float(l["cx"][0]), float(l["foot_bottom"][1]))
-	# 지팡이 없는 세트는 같은 틀로 잘려 있어서, 자리·크기는 기본 세트 것을 그대로 씀 (바꿔 끼워도 안 움직임)
-	zip = cs.get("zipper", {})
-	zip_on = p.get("zipper", false) and not p.get("peeled", false) and not zip.is_empty()
-	cs = CharLib.set_for(p)
-	var sp := DB.special(str(p.get("char", "")))
-	fairy = sp.get("fairy", false) and cs.get("wings", []).size() >= 2
-	robot = p.get("robot", false)
-	lift = FAIRY_LIFT if fairy else 0.0
-	view_cm = max(VIEW_CM_MIN, height_cm + 24.0)
 	view_override = 0.0
 	yaw = 0.0
 	yaw_target = 0.0
@@ -283,8 +275,38 @@ func set_patient(patient: Dictionary) -> void:
 	_apply_camera()
 
 
+## 지금 보여 줄 그림 세트와 크기 기준을 읽음. 114번이 변신해 있는 동안은 흉내 낸 환자의 그림 (p 의 키도 그 환자 것으로 바뀌어 있음)
+func _load_look() -> bool:
+	disguised = DB.disguised(p)
+	cs = CharLib.get_set(DB.look_tag(p))
+	if cs.is_empty():
+		return false
+	height_cm = float(p.get("height", 165))
+	var front_img := CharLib.outfit_image(cs, "body", "front")
+	img_size = front_img.get_size()
+	k_cm = height_cm / CharLib.figure_px(cs)
+	for v in ["front", "back"]:
+		var l: Dictionary = cs["landmarks"][v]
+		org[v] = Vector2(float(l["cx"][0]), float(l["foot_bottom"][1]))
+	# 지팡이 없는 세트는 같은 틀로 잘려 있어서, 자리·크기는 기본 세트 것을 그대로 씀 (바꿔 끼워도 안 움직임)
+	zip = {} if disguised else cs.get("zipper", {})
+	zip_on = p.get("zipper", false) and not p.get("peeled", false) and not zip.is_empty()
+	if not disguised:
+		cs = CharLib.set_for(p)
+	var sp := DB.special(DB.look_tag(p))
+	fairy = sp.get("fairy", false) and cs.get("wings", []).size() >= 2
+	robot = p.get("robot", false)
+	lift = FAIRY_LIFT if fairy else 0.0
+	view_cm = max(VIEW_CM_MIN, height_cm + 24.0)
+	return true
+
+
 func clear() -> void:
 	shown = false
+	disguised = false
+	poof_t = -1.0
+	poof_swapped = false
+	puffs.clear()
 	lens_on = false
 	flyers.clear()
 	bits.clear()
@@ -546,7 +568,8 @@ func _compose() -> void:
 		var lens: Image = CharLib.outfit_image(cs, "body", v).duplicate() if changed else null
 		var hs := []
 		var hl := []
-		var items: Array = p.get("items", [])
+		# 114번이 변신해 있는 동안은 본인 몸에 맞춘 물건을 그리지 않음 (변신이 풀려야 보임)
+		var items: Array = [] if disguised else p.get("items", [])
 		for i in items.size():
 			var it: Dictionary = items[i]
 			if it.get("kind", "item") != "item" or it.get("hidden", false):
@@ -819,7 +842,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if not enabled or not shown or walk_dir != 0.0 or scan.active or peel_t >= 0.0:
+	if not enabled or not shown or walk_dir != 0.0 or scan.active or peel_t >= 0.0 or poof_t >= 0.0:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -980,6 +1003,11 @@ func _click(at: Vector2) -> void:
 			pending_click = 0.0
 			pending_pos = at
 		return
+	if disguised:
+		# 114번: 변신해 있는 동안은 몸 어디를 눌러도 연기가 터지며 본모습이 나옴 (2026-12-14 사용자). 잘못된 터치로 안 침
+		if _opaque_near(facing + "_show", px, (TOL_TOUCH if _is_touch() else TOL_MOUSE * 2.0) / (_px_per_cm() * k_cm)):
+			_poof_start()
+		return
 	if robot and p.get("changed", false):
 		# 로봇(103번): 환복한 뒤에는 어디를 눌러도 나사 같은 조각만 끝없이 튀어나옴 (2026-12-12 사용자). 잘못된 터치로 안 침
 		if _opaque(facing + "_show", px) and Time.get_ticks_msec() - last_change_ms >= 450:
@@ -1080,7 +1108,7 @@ func _set_mouth() -> void:
 
 ## 틀니: 그림에는 없고 입가를 누르면 빠짐
 func _denture_hit(px: Vector2, tol_px: float) -> int:
-	var items: Array = p.get("items", [])
+	var items: Array = [] if disguised else p.get("items", [])
 	for i in items.size():
 		var it: Dictionary = items[i]
 		if it.get("hidden", false) and not it.get("removed", false):
@@ -1093,6 +1121,8 @@ func _denture_hit(px: Vector2, tol_px: float) -> int:
 
 
 func has_denture() -> bool:
+	if disguised:
+		return false
 	for it in p.get("items", []):
 		if it.get("hidden", false) and not it.get("removed", false):
 			return true
@@ -1239,6 +1269,7 @@ func _process(delta: float) -> void:
 	if fairy:
 		_tick_fairy(delta)
 	_tick_zip(delta)
+	_tick_poof(delta)
 	# 환복 연출
 	_tick_change(delta)
 	_tick_refuse(delta)
@@ -1472,6 +1503,146 @@ func _tick_change(delta: float) -> void:
 	for m in [mat_front, mat_back]:
 		m.set_shader_parameter("flash", on)
 		m.set_shader_parameter("wipe", wipe)
+
+
+# ------------------------------------------------------------------ 114번: 변신이 풀리는 연기
+
+## 변신한 몸을 누름: 발끝부터 머리까지 연기 덩이가 터지고, 가장 짙을 때 본모습으로 바뀜
+func _poof_start() -> void:
+	if poof_t >= 0.0 or not disguised:
+		return
+	poof_t = 0.0
+	poof_swapped = false
+	pending_click = -1.0
+	left_down = false
+	drag_mode = ""
+	quirk_stop()
+	_puff_burst(height_cm, true)
+	disguise.emit("poof")
+
+
+## 연기 덩이: 키를 따라 13cm 마다 양옆으로 한 쌍(+ 하나 걸러 가운데 하나). 빠르게 부풀었다가 위로 흩어지며 줄어듦
+func _puff_burst(tall: float, leaf: bool) -> void:
+	var ppc := _px_per_cm()
+	var rows := int(ceil(tall / 13.0)) + 1
+	for r in rows:
+		var y := minf(tall + 4.0, r * 13.0 + randf_range(-3.0, 3.0))
+		var xs := [-randf_range(7.0, 18.0), randf_range(7.0, 18.0)]
+		if r % 2 == 0:
+			xs.append(randf_range(-4.0, 4.0))
+		for x in xs:
+			var out := Vector2(signf(x) * randf_range(8.0, 26.0), -randf_range(10.0, 34.0)) * ppc / 3.0
+			puffs.append({"pos": _world_to_screen(Vector2(x, y)), "vel": out, "r": randf_range(14.0, 22.0) * ppc, "t": -randf() * 0.07,
+				"life": randf_range(0.6, 0.92), "col": randi() % DB.POOF_COLORS.size(), "leaf": false})
+	# 펑: 작은 덩이 몇 개는 사방으로 멀리 튐
+	for i in 10:
+		var dir := Vector2.from_angle(randf() * TAU)
+		puffs.append({"pos": _world_to_screen(Vector2(dir.x * 10.0, tall * randf_range(0.25, 0.85))), "vel": dir * randf_range(70.0, 130.0) * ppc / 3.0,
+			"r": randf_range(6.0, 10.0) * ppc, "t": -randf() * 0.04, "life": randf_range(0.45, 0.7), "col": randi() % DB.POOF_COLORS.size(), "leaf": false})
+	puffs.shuffle()         # 줄 맞춰 쌓인 것처럼 보이지 않게 그리는 순서를 섞음
+	if leaf:
+		# 머리 위에서 나뭇잎 한 장이 팔랑팔랑 (둔갑이 풀린 표시)
+		puffs.append({"pos": _world_to_screen(Vector2(randf_range(-6.0, 6.0), tall + 6.0)), "vel": Vector2(0.0, 46.0), "r": 2.2 * ppc,
+			"t": -POOF_SWAP, "life": 1.7, "col": 0, "leaf": true, "ph": randf() * TAU})
+
+
+func _tick_poof(delta: float) -> void:
+	if poof_t >= 0.0:
+		poof_t += delta
+		if poof_t < POOF_SWAP:
+			# 연기 속으로 움츠러듦
+			var g := poof_t / POOF_SWAP
+			pivot.scale = Vector3(1.0 - 0.1 * g, 1.0 - 0.1 * g, 1.0)
+			for m in [mat_front, mat_back]:
+				m.set_shader_parameter("flash", clampf(g * 1.6, 0.0, 1.0))
+				m.set_shader_parameter("wipe", -1.0)
+		else:
+			if not poof_swapped:
+				poof_swapped = true
+				_poof_swap()
+			# 본모습이 한 번 통 튀며 자리 잡음
+			var k := clampf((poof_t - POOF_SWAP) / 0.34, 0.0, 1.0)
+			var pop := sin(k * PI)
+			pivot.scale = Vector3(lerpf(0.9, 1.0, k) - 0.03 * pop, lerpf(0.9, 1.0, k) + 0.07 * pop, 1.0)
+			for m in [mat_front, mat_back]:
+				m.set_shader_parameter("flash", 1.0 - clampf((poof_t - POOF_SWAP) / 0.16, 0.0, 1.0))
+				m.set_shader_parameter("wipe", -1.0)
+		if poof_t >= POOF_SEC:
+			poof_t = -1.0
+			pivot.scale = Vector3.ONE
+			for m in [mat_front, mat_back]:
+				m.set_shader_parameter("flash", 0.0)
+	if puffs.is_empty():
+		return
+	for q in puffs:
+		q["t"] += delta
+		if q["t"] > 0.0:
+			if q["leaf"]:
+				q["pos"] += Vector2(sin(q["t"] * 5.0 + q["ph"]) * 34.0, q["vel"].y) * delta
+			else:
+				q["pos"] += q["vel"] * delta
+				q["vel"] *= 1.0 - minf(1.0, delta * 2.4)
+	puffs = puffs.filter(func(q): return q["t"] < q["life"])
+	bits_layer.queue_redraw()
+
+
+## 본모습으로 바꿈: 차트의 인적 사항을 본인 것으로 되돌리고, 판을 본인 그림·키로 다시 세움 (보던 방향·확대는 그대로)
+func _poof_swap() -> void:
+	PatientGen.reveal(p)
+	for c in pivot.get_children():
+		c.queue_free()
+	face_front = null
+	face_back = null
+	core_front = null
+	core_back = null
+	tex.clear()
+	img.clear()
+	hits.clear()
+	_glow_tex.clear()
+	if not _load_look():
+		return
+	_build_board()
+	_compose()
+	center_target = _clamp_center(center_target, zoom_target)
+	_apply_camera()
+	disguise.emit("revealed")
+
+
+## 도트 느낌의 둥근 덩이 (4px 계단)
+func _blob(c: Vector2, r: float, col: Color) -> void:
+	var q := 4.0
+	var n := int(ceil(r / q))
+	for j in range(-n, n):
+		var y := (j + 0.5) * q
+		var half: float = floor(sqrt(maxf(0.0, r * r - y * y)) / q) * q
+		if half > 0.0:
+			bits_layer.draw_rect(Rect2(snappedf(c.x - half, q), snappedf(c.y + j * q, q), half * 2.0, q), col)
+
+
+func _draw_puffs() -> void:
+	for q in puffs:
+		var x: float = q["t"]
+		if x <= 0.0:
+			continue
+		var k: float = x / float(q["life"])
+		if q["leaf"]:
+			var a := 1.0 - smoothstep(0.75, 1.0, k)
+			var lr: float = q["r"]
+			bits_layer.draw_set_transform(q["pos"], sin(x * 5.0 + float(q["ph"])) * 0.9, Vector2.ONE)
+			bits_layer.draw_rect(Rect2(-lr * 1.6, -lr * 0.5, lr * 3.2, lr), Color(Color("#2f6b3a"), a))
+			bits_layer.draw_rect(Rect2(-lr * 1.1, -lr * 0.95, lr * 2.2, lr * 1.9), Color(Color("#3f8f4a"), a))
+			bits_layer.draw_rect(Rect2(-lr * 1.3, -lr * 0.12, lr * 2.6, lr * 0.24), Color(Color("#2f6b3a"), a))
+			bits_layer.draw_set_transform(Vector2.ZERO)
+			continue
+		# 빠르게 부풀고(0.12초) 버티다가 뒤쪽 절반 동안 줄어듦
+		var grow := 1.0 - pow(1.0 - clampf(x / 0.12, 0.0, 1.0), 3.0)
+		var fade := 1.0 - smoothstep(0.45, 1.0, k)
+		var r: float = float(q["r"]) * grow * lerpf(0.35, 1.0, fade)
+		if r < 3.0:
+			continue
+		_blob(q["pos"] + Vector2(0, 4), r + 4.0, Color(Color("#8d98a0"), 0.9))
+		_blob(q["pos"], r, Color(DB.POOF_COLORS[int(q["col"])]))
+		_blob(q["pos"] + Vector2(-r * 0.22, -r * 0.24), r * 0.5, Color(1, 1, 1, 0.95))
 
 
 # ------------------------------------------------------------------ 112번: 등의 지퍼, 거죽 벗기
@@ -1786,6 +1957,7 @@ func _tick_bits(delta: float) -> void:
 
 
 func _draw_bits() -> void:
+	_draw_puffs()
 	for b in bits:
 		var tx: Texture2D = b["tex"]
 		var a: float = 1.0 - smoothstep(0.7, 1.0, b["t"] / b["life"])
@@ -1966,6 +2138,7 @@ func _dashed_rect(r: Rect2, dash: float, off: float) -> void:
 
 func start_scan(judge: Dictionary) -> void:
 	_skin_free()          # 바닥에 남은 거죽은 촬영 장면에 따라가지 않음
+	puffs.clear()
 	zip_drag = false
 	zip_auto = false
 	lens_on = false
