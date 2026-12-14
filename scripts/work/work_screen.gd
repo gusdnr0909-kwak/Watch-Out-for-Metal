@@ -44,7 +44,7 @@ var junk_caller := {}
 var junk_t := 0.0
 var junk_beep := 0.0
 var junk_nag := false
-# 보드판 포스트잇 (2026-12-14 사용자): 출근 모드 13~16일. 출근 때나 촬영을 마친 뒤에만 붙음 (이관 뒤에는 안 붙음)
+# 보드판 포스트잇 (2026-12-14 사용자): 출근 모드 15~18일. 출근 때나 촬영을 마친 뒤에만 붙음 (이관 뒤에는 안 붙음)
 var note: Control
 var note_times: Array = []      # 남은 근무 시간이 이 값 아래로 내려간 뒤 촬영을 마치면 붙음 (큰 값부터)
 var note_at_start := false      # 오늘 첫 쪽지가 출근 때 이미 붙어 있는지

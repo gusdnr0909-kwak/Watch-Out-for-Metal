@@ -1647,12 +1647,12 @@ func _selftest() -> void:
 		junk_ok = false
 	print("junk calls ", junk_ok, " lover ", lover_n, "/600 max items d22 ", max7)
 	lines_ok = lines_ok and junk_ok
-	# 보드판 포스트잇: 출근 모드 13~16일에만 하루 1~3장, 쪽지 문장은 쪽지 폭 안에
+	# 보드판 포스트잇: 출근 모드 15~18일에만 하루 1~3장, 쪽지 문장은 쪽지 폭 안에
 	var nw: Control = WorkScreen.new()
 	add_child(nw)
 	var note_ok := true
 	var note_start := 0
-	for row in [["career", 12, 0, 0], ["career", 13, 1, 3], ["career", 14, 1, 3], ["career", 16, 1, 3], ["career", 17, 0, 0], ["radio", 14, 0, 0]]:
+	for row in [["career", 14, 0, 0], ["career", 15, 1, 3], ["career", 16, 1, 3], ["career", 18, 1, 3], ["career", 19, 0, 0], ["radio", 16, 0, 0]]:
 		Game.mode = str(row[0])
 		Game.s = Game._blank()
 		Game.s["day"] = int(row[1])
@@ -3357,17 +3357,17 @@ func _shots_polish() -> void:
 	Sfx.apply_volumes()
 
 
-## 보드판 포스트잇 (2026-12-14): 13~16일. 출근 때 붙어 있거나 촬영 뒤에 붙고, 이관 뒤에는 안 붙음. 눌러 떼면 사라짐
+## 보드판 포스트잇 (2026-12-14): 15~18일. 출근 때 붙어 있거나 촬영 뒤에 붙고, 이관 뒤에는 안 붙음. 눌러 떼면 사라짐
 func _shots_note() -> void:
 	var keep_mode: String = Game.mode
 	var keep_s: Dictionary = Game.s
 	Game.mode = "radio"            # 저장 파일을 건드리지 않도록 만든 뒤 출근 모드 값으로
 	Game.s = Game._blank()
 	Game.mode = "career"
-	Game.s["day"] = 13
+	Game.s["day"] = 15
 	var w: Control = WorkScreen.new()
 	_show(w)
-	seed(13)
+	seed(15)
 	w.begin(true)
 	if not w.note.on:
 		w._stick_note(false)       # 출근 때 쪽지가 안 뽑힌 판이면 같은 모습으로 붙임
@@ -3410,10 +3410,10 @@ func _shots_note() -> void:
 		"  (start=", at_start, " buttons=", btn_free, " peeled=", peeled, " refer=", none_after_refer, " scan=", after_scan,
 		" one=", one_at_a_time, " same=", same, ")")
 	# 방사선사 모드·다른 날에는 계획 자체가 없음
-	Game.s["day"] = 17
+	Game.s["day"] = 19
 	w._plan_notes(true)
 	var d17: bool = w.note_times.is_empty() and not w.note_at_start
-	print("INPUT sticky note only 13~16: ", d17)
+	print("INPUT sticky note only 15~18: ", d17)
 	w.running = false
 	Sfx.music("")
 	Game.mode = keep_mode
