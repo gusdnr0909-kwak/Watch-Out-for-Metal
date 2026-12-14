@@ -158,6 +158,22 @@ var puffs: Array = []           # 연기 덩이·나뭇잎 (화면 좌표)
 
 var scan: Node = null
 
+# 115번 집주인: 혼자만 진짜 3D 모델 (scripts/work/poly_figure.gd). 서 있을 때는 판 그림, 도는 동안만 모델
+const POLY_KEY := 12.0          # A/D: 한 번에 매끈하게 넘어가는 빠르기 (스프링 세기, 출렁임 없음)
+const POLY_FOLLOW := 22.0       # 커서: 끄는 손을 따라붙는 빠르기 (살짝 묵직하게)
+const POLY_SETTLE := 10.5       # 커서를 놓은 뒤 앞/뒤로 돌아가는 빠르기
+const POLY_SETTLE_DAMP := 0.58  # 1 보다 작으면 살짝 지나쳤다 돌아옴 (무게가 실린 느낌)
+const POLY_VEL_MAX := 16.0      # 놓는 순간 남는 회전 빠르기 한도 (rad/초)
+const POLY_HOLD := 0.28         # 끌다가 이만큼 멈춰 있으면 옆모습에 못 머물고 가까운 앞/뒤로 돌아감
+const POLY_EPS := 0.0015        # 앞/뒤에서 이만큼도 안 벗어났으면 판 그림을 보여 줌
+var poly: PolyFigure = null
+var poly_shown := false         # 지금 모델을 보여 주는 중 (판 그림은 숨김)
+var poly_dirty := true          # 액세서리 조각을 다시 얹어야 함
+var poly_mode := ""             # "" 가만히·놓은 뒤 / key A·D / drag 커서로 끄는 중
+var poly_drag := 0.0            # 끄는 손이 가리키는 각도
+var poly_still := 0.0           # 끄는 손이 멈춰 있던 시간
+var _poly_tex := {}             # 물건 그림 -> 조각용 텍스처
+
 static var _core_cache := {}    # 윤곽선 계산은 캐릭터·옷·방향마다 한 번만
 
 
@@ -170,6 +186,7 @@ func _ready() -> void:
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.size = Vector2i(500, 668)
+	vp.mesh_lod_threshold = 0.0
 	add_child(vp)
 	world = Node3D.new()
 	vp.add_child(world)
@@ -339,6 +356,13 @@ func clear() -> void:
 	face_back = null
 	core_front = null
 	core_back = null
+	if poly and is_instance_valid(poly):
+		poly.queue_free()
+	poly = null
+	poly_shown = false
+	poly_dirty = true
+	poly_mode = ""
+	_poly_tex.clear()
 	tex.clear()
 	img.clear()
 	hits.clear()
@@ -427,6 +451,12 @@ func _build_board() -> void:
 	if fairy:
 		_build_wings()
 		pivot.position = Vector3(0, lift, 0)
+	if poly and is_instance_valid(poly):
+		poly.queue_free()       # 그림 세트를 통째로 바꿔 끼울 때(변신이 풀리는 114번 등) 예전 모델이 남지 않게
+	poly = null
+	poly_shown = false
+	if cs.has("model"):
+		_build_poly()
 
 
 ## 요정 날개 (102번): 몸 그림과 같은 틀로 잘린 두 장(A 올림, B 내림)을 등 뒤 판 하나에 번갈아 그림.
@@ -482,6 +512,118 @@ func _tick_fairy(delta: float) -> void:
 
 
 ## 판의 속과 옆면은 지금 입은 옷의 윤곽을 따릅니다 (옷이 바뀌면 다시 만듦)
+# ------------------------------------------------------------------ 115번: 로우 폴리 3D 모델
+
+func _build_poly() -> void:
+	poly = PolyFigure.create(cs)
+	if poly == null:
+		return
+	var mo: Array = cs["model"].get("origin", [0, 0])
+	var m := Vector2(float(mo[0]), float(mo[1]))
+	var sh := {}
+	for v in ["front", "back"]:
+		var o: Vector2 = org[v]
+		sh[v] = Vector2(m.x - o.x, o.y - m.y) * k_cm
+	rig.add_child(poly)         # 도는 축(pivot) 밖: 모델은 셰이더가 직접 돌림
+	poly.set_frame(k_cm, sh["front"], sh["back"])
+	poly.set_plane(THICK * 0.5)
+	poly.visible = false
+	poly_shown = false
+	poly_dirty = true
+	poly_mode = ""
+
+
+## 스프링 한 걸음 (각도). zeta 1 = 출렁임 없이, 1 미만 = 살짝 지나쳤다 돌아옴
+func _poly_spring(target: float, omega: float, zeta: float, delta: float) -> void:
+	var left := minf(delta, 0.1)
+	while left > 0.0:
+		var h := minf(left, 1.0 / 240.0)
+		left -= h
+		yaw_vel += (omega * omega * (target - yaw) - 2.0 * zeta * omega * yaw_vel) * h
+		yaw += yaw_vel * h
+
+
+## 3D 캐릭터 돌리기.
+## A/D 는 늘 같은 박자로 매끈하게, 커서는 손의 빠르기가 그대로 실려서 빨리 휘두르면 휙 돌고 놓으면 기세가 남음.
+## 어느 쪽이든 옆모습에 세워 둘 수는 없음: 끌다 멈추면 가까운 앞/뒤로 돌아감.
+func _tick_poly_spin(delta: float) -> void:
+	if left_down and drag_mode == "spin" and poly_mode == "drag":
+		poly_still += delta
+		if poly_still > POLY_HOLD:
+			var rest: float = round(poly_drag / PI) * PI
+			poly_drag = lerp(poly_drag, rest, min(1.0, delta * 7.0))
+		_poly_spring(poly_drag, POLY_FOLLOW, 1.0, delta)
+		yaw_target = round(yaw / PI) * PI
+		return
+	if poly_mode == "drag":
+		poly_mode = ""          # 끌던 손이 다른 일로 끊김
+	if yaw == yaw_target and yaw_vel == 0.0:
+		return
+	if poly_mode == "key":
+		_poly_spring(yaw_target, POLY_KEY, 1.0, delta)
+	else:
+		_poly_spring(yaw_target, POLY_SETTLE, POLY_SETTLE_DAMP, delta)
+	if abs(yaw_target - yaw) < 0.002 and abs(yaw_vel) < 0.03:
+		yaw = yaw_target
+		yaw_vel = 0.0
+		poly_mode = ""
+
+
+## 판 그림 <-> 모델 바꿔 끼우기. 앞이나 뒤를 똑바로 보고 서 있을 때만 판 그림(물건·돋보기·촬영이 전부 그 위에서 돌아감).
+func _tick_poly() -> void:
+	if not is_instance_valid(poly):
+		return
+	var turning: bool = abs(yaw - round(yaw / PI) * PI) > POLY_EPS
+	if scan.active or face_front == null or core_front == null:
+		# 촬영 연출은 판 그림이 맡음
+		if poly_shown:
+			poly_shown = false
+			poly.visible = false
+			if face_front and core_front:
+				face_front.visible = true
+				face_back.visible = true
+		return
+	if turning != poly_shown:
+		poly_shown = turning
+		poly.visible = turning
+		face_front.visible = not turning
+		face_back.visible = not turning
+	if not turning:
+		return
+	core_front.visible = false
+	core_back.visible = false
+	poly.position = pivot.position
+	poly.scale = pivot.scale
+	poly.set_yaw(yaw)
+	var o := outfit()
+	if poly.cur_outfit != o:
+		poly.set_outfit(o)
+		poly_dirty = true
+	var on: bool = lens_on and p.get("changed", false) and not p.get("weird", false)
+	var s := _vp_scale()
+	poly.set_lens(on, lens_pos * s, LENS_R * s)
+	if change_t < 0.0:
+		poly.set_flash(0.0, 100000.0)
+	if poly_dirty:
+		_poly_refresh()
+
+
+## 지금 몸에 붙어 있는 물건을 모델 겉면에 조각으로 얹음 (판 그림에 합쳐 그린 것과 같은 그림, 같은 자리)
+func _poly_refresh() -> void:
+	poly_dirty = false
+	poly.clear_decals()
+	for v in ["front", "back"]:
+		for kind in ["show", "lens"]:
+			for h in hits.get(v + "_" + kind, []):
+				var r: Rect2i = h["rect"]
+				var key: int = h["image"].get_instance_id()
+				if not _poly_tex.has(key):
+					var im: Image = (h["image"] as Image).duplicate()
+					im.generate_mipmaps()
+					_poly_tex[key] = ImageTexture.create_from_image(im)
+				poly.add_decal(v, _poly_tex[key], Rect2(r), _px_to_local(v, Vector2(r.position)), _px_to_local(v, Vector2(r.end)), kind == "lens")
+
+
 func _swap_cores() -> void:
 	for c in [core_front, core_back]:
 		if c and is_instance_valid(c):
@@ -619,6 +761,7 @@ func _compose() -> void:
 	if changed:
 		mat_front.set_shader_parameter("tex_lens", tex["front_lens"])
 		mat_back.set_shader_parameter("tex_lens", tex["back_lens"])
+	poly_dirty = true
 	_update_lens()
 	overlay.queue_redraw()
 
@@ -759,7 +902,7 @@ func _draw() -> void:
 		var wlen := 12.0 if i % 5 == 0 else 6.0
 		draw_rect(Rect2(rx - 6, yy - 1, wlen, 2), Color("#6b7c84"))
 	# 바닥 그림자
-	var w: float = img_size.x * k_cm * ppc * 0.36 * max(0.25, abs(cos(yaw))) * (1.0 - min(0.3, air * 0.02))      # 뛰어오르면 그림자가 작아짐
+	var w: float = img_size.x * k_cm * ppc * 0.36 * max(0.78 if poly else 0.25, abs(cos(yaw))) * (1.0 - min(0.3, air * 0.02))      # 뛰어오르면 그림자가 작아짐
 	draw_set_transform(Vector2(foot.x, foot.y - 2.0), 0, Vector2(1, 0.16))
 	draw_circle(Vector2.ZERO, w, Color(0.42, 0.5, 0.53, 0.22 if fairy else 0.35))
 	draw_set_transform(Vector2.ZERO)
@@ -777,7 +920,8 @@ func _update_lens() -> void:
 		m.set_shader_parameter("lens_center", lens_pos * s)
 		m.set_shader_parameter("lens_radius", LENS_R * s)
 	# 투명인간(111번): 돋보기 안에서는 판의 하얀 속·옆면도 걷어 냄 → 속옷과 물건만 허공에 떠 보임
-	var cut: bool = on and cs.get("invisible", false)
+	# 3D 캐릭터(115번)도 같음: 도는 3D 모델에는 하얀 판이 없으니, 서 있을 때도 맨몸 틈으로 판이 비치지 않게
+	var cut: bool = on and (cs.get("invisible", false) or cs.has("model"))
 	for c in [core_front, core_back]:
 		if c and is_instance_valid(c):
 			for mk in ["core_mat", "wall_mat"]:
@@ -880,7 +1024,14 @@ func _gui_input(event: InputEvent) -> void:
 			var d := mm.position - press_pos
 			# 확대한 상태에서 위아래로 끌면 화면 이동, 옆으로 끌면 돌리기
 			drag_mode = "pan" if (zoom > 1.05 and abs(d.y) > abs(d.x) * 1.2) else "spin"
-		if left_down and drag_mode == "spin":
+		if left_down and drag_mode == "spin" and poly:
+			# 3D 캐릭터: 손은 '가리키는 각도'만 옮기고, 몸은 무게를 갖고 따라옴 (_tick_poly_spin)
+			if poly_mode != "drag":
+				poly_mode = "drag"
+				poly_drag = yaw
+			poly_drag += mm.relative.x * 0.0125
+			poly_still = 0.0
+		elif left_down and drag_mode == "spin":
 			var dy := mm.relative.x * 0.0125
 			yaw += dy
 			yaw_target = yaw
@@ -900,6 +1051,12 @@ func _pan_by(rel: Vector2) -> void:
 
 func _end_spin() -> void:
 	# 손을 떼면 돌리던 방향을 살려 가까운 앞/뒤로 착 돌아감
+	if poly:
+		# 3D 캐릭터: 돌던 기세를 그대로 싣고 가까운 앞/뒤로 (살짝 지나쳤다 돌아옴)
+		poly_mode = ""
+		yaw_vel = clamp(yaw_vel, -POLY_VEL_MAX, POLY_VEL_MAX)
+		yaw_target = round((yaw + clamp(yaw_vel * 0.11, -1.2, 1.2)) / PI) * PI
+		return
 	var lead: float = clamp(yaw_vel * 0.14, -1.2, 1.2)
 	yaw_target = round((yaw + lead) / PI) * PI
 	yaw_vel = 0.0
@@ -910,6 +1067,8 @@ func rotate_step(dir: int) -> void:
 	if not shown or scan.active:
 		return
 	yaw_target = round(yaw_target / PI) * PI + dir * PI
+	if poly and not (left_down and drag_mode == "spin"):
+		poly_mode = "key"
 	Sfx.play("tick", 1.3)
 
 
@@ -1193,7 +1352,9 @@ func _process(delta: float) -> void:
 				else:
 					touched.emit("wrong", -1)
 	# 돌리기: 빠르게 따라붙는 스프링
-	if not (left_down and drag_mode == "spin"):
+	if poly:
+		_tick_poly_spin(delta)
+	elif not (left_down and drag_mode == "spin"):
 		var diff := yaw_target - yaw
 		if abs(diff) > 0.0005:
 			yaw += diff * min(1.0, delta * 16.0)
@@ -1207,6 +1368,8 @@ func _process(delta: float) -> void:
 	if core_front:
 		core_front.visible = facing == "front"
 		core_back.visible = facing == "back"
+	if poly:
+		_tick_poly()
 	# 확대: 커서 아래 지점을 붙잡은 채 부드럽게
 	if not scan.active:
 		view_override = 0.0          # 촬영 연출이 아닐 때는 늘 기본 화면 기준 (축소된 채 남는 일 방지)
@@ -1503,6 +1666,8 @@ func _tick_change(delta: float) -> void:
 	for m in [mat_front, mat_back]:
 		m.set_shader_parameter("flash", on)
 		m.set_shader_parameter("wipe", wipe)
+	if poly:
+		poly.set_flash(on, (org["front"].y - wipe * img_size.y) * k_cm)
 
 
 # ------------------------------------------------------------------ 114번: 변신이 풀리는 연기
