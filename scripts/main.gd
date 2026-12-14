@@ -1785,7 +1785,7 @@ func _selftest() -> void:
 	get_tree().quit(0 if ok else 1)
 
 
-## 114번 구미호 (2026-12-14 사용자): 일반 환자(1~99번)로 변신해서 오고, 누르면 본모습. 그 뒤는 여느 환자와 같음
+## 114번 일미호 (2026-12-14 사용자): 일반 환자(1~99번)로 변신해서 오고, 누르면 본모습. 그 뒤는 여느 환자와 같음
 func _selftest_fox() -> bool:
 	var ok := true
 	var t114 := CharLib.tag_of("114")
