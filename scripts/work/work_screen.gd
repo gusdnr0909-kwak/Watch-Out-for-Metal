@@ -44,6 +44,10 @@ var junk_caller := {}
 var junk_t := 0.0
 var junk_beep := 0.0
 var junk_nag := false
+# 보드판 포스트잇 (2026-12-14 사용자): 출근 모드 13~16일. 출근 때나 촬영을 마친 뒤에만 붙음 (이관 뒤에는 안 붙음)
+var note: Control
+var note_times: Array = []      # 남은 근무 시간이 이 값 아래로 내려간 뒤 촬영을 마치면 붙음 (큰 값부터)
+var note_at_start := false      # 오늘 첫 쪽지가 출근 때 이미 붙어 있는지
 var rush_on := false            # 마감 1분 전 곡으로 바뀌었는지
 var boss_bubble: Label    # 마지막 주: 원장이 지나가며 한마디 (2026-12-11 사용자)
 var boss: TextureRect     # 원장 그림 (2026-12-12 사용자 승인: 보관해 둔 원장 그림 사용). 왼쪽 아래로 들어와 말하고 돌아서 나감
@@ -93,6 +97,8 @@ func _ready() -> void:
 	board.scan_pressed.connect(_on_scan)
 	board.refer_pressed.connect(_on_refer)
 	board.vendor_pressed.connect(_on_vendor)
+	note = preload("res://scripts/work/sticky_note.gd").new()
+	board.add_child(note)           # 보드판 맨 위 (촬영 중 그늘보다는 아래)
 	mag = preload("res://scripts/work/magnifier.gd").new()
 	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
 	# 안경 (멍청이 월드 엔딩 뒤 해금, 확정): 안경집 없이 돋보기 바로 아래 책상 위 제자리에 놓임 (2026-12-10 사용자)
@@ -318,6 +324,10 @@ func begin(fresh: bool) -> void:
 	Sfx.music(Sfx.work_track(int(Game.s["day"]), Game.mode == "radio"))
 	Sfx.duck(false)
 	_plan_junk_calls()
+	_plan_notes(fresh)
+	if note_at_start:
+		note_at_start = false
+		_stick_note(false)          # 출근해 보니 이미 붙어 있음
 	if Game.forced_quit_note != "":
 		toast(Game.forced_quit_note, UI.RED_D, 4.5)
 		Game.forced_quit_note = ""
@@ -654,6 +664,48 @@ func _on_vendor() -> void:
 	get_tree().create_timer(DB.VENDOR_CALL_SEC).timeout.connect(_vendor_answer.bind(p))
 
 
+## 포스트잇이 붙을 때를 정함: 쓸데없는 전화와 같은 확률 (하루 1장은 꼭, 50%씩 더, 최대 DB.NOTE_MAX 장)
+## fresh: 새 날 시작일 때만 출근 때 붙어 있을 수 있음 (이어하기는 촬영 뒤에만)
+func _plan_notes(fresh: bool) -> void:
+	note_times.clear()
+	note_at_start = false
+	note.clear()
+	if Game.mode != "career" or not DB.note_day(int(Game.s["day"])) or time_left < 40.0:
+		return
+	var n := 1
+	while n < DB.NOTE_MAX and randf() < DB.NOTE_MORE:
+		n += 1
+	if fresh and randf() < DB.NOTE_AT_START:
+		note_at_start = true
+		n -= 1
+	var at := time_left * randf_range(0.6, 0.9)      # 촬영 뒤 첫 쪽지: 근무 시간의 10~40%가 지난 뒤
+	for i in n:
+		if at < 15.0:
+			break
+		note_times.append(at)
+		at -= randf_range(35.0, 70.0)
+
+
+## 촬영을 마치고 돌아왔을 때: 붙일 때가 됐고 보드판에 쪽지가 없으면 한 장
+func _note_after_scan() -> void:
+	if note_times.is_empty() or note.on or time_left <= 0.0 or not running:
+		return
+	if time_left <= float(note_times[0]):
+		note_times.pop_front()
+		_stick_note(true)
+
+
+## 차트 글씨 칸 안 아무 데나, 살짝 비뚤게
+func _stick_note(animate: bool) -> void:
+	var sh: Rect2 = board.SHEET
+	var sz: Vector2 = note.SIZE
+	var at := Vector2(randf_range(sh.position.x + 24.0, sh.end.x - sz.x - 24.0),
+		randf_range(sh.position.y + 40.0, sh.end.y - sz.y - 36.0)).round()
+	var rot := randf_range(0.04, 0.13) * (1.0 if randf() < 0.5 else -1.0)
+	note.stick(str(DB.NOTE_TEXTS[randi() % DB.NOTE_TEXTS.size()]), at, rot, animate)
+	Sfx.play("page", 0.8, -6.0)
+
+
 ## 쓸데없는 전화가 올 시각을 정함: 하루 한 번은 꼭, 그 뒤로는 확률로 더 (최대 DB.JUNK_CALL_MAX 번)
 func _plan_junk_calls() -> void:
 	junk_times.clear()
@@ -857,6 +909,7 @@ func _on_scan_done(judge: Dictionary) -> void:
 		toast("%s  %s 없이 촬영" % [Game.won(int(r["delta"])), _skip_word()], UI.RED, 2.6)
 		Sfx.play("coin_down")
 	stage.clear()
+	_note_after_scan()          # 검사실에 다녀온 사이 누가 붙여 둠 (그늘이 걷히면 이미 있음)
 	_set_dim(false)
 	Sfx.duck(false)
 	_combo_toast(r)
@@ -917,6 +970,7 @@ func _skip_day() -> void:
 func _end_day(wait: float = 1.4, note := "근무 종료!") -> void:
 	junk_on = false
 	junk_times.clear()
+	note_times.clear()
 	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_phone_down()
 	running = false
@@ -1088,6 +1142,7 @@ func _process(delta: float) -> void:
 		junk_times.pop_front()
 		_junk_ring()
 	stage.enabled = not paused and not busy
+	note.enabled = not paused and not stage.scan.active
 	# 엑스레이 모니터: 환자가 있는 동안 언제든 (걸어 들어오는 중·통화 중에도). 촬영이 시작되면 꺼짐
 	xmon.usable = not paused and not stage.scan.active and not p.is_empty() and bool(Game.s.get("in_patient", false))
 	if not paused and not busy and not stage.scan.active and not p.is_empty() and not p.get("weird", false):

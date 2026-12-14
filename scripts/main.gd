@@ -1647,6 +1647,48 @@ func _selftest() -> void:
 		junk_ok = false
 	print("junk calls ", junk_ok, " lover ", lover_n, "/600 max items d22 ", max7)
 	lines_ok = lines_ok and junk_ok
+	# 보드판 포스트잇: 출근 모드 13~16일에만 하루 1~3장, 쪽지 문장은 쪽지 폭 안에
+	var nw: Control = WorkScreen.new()
+	add_child(nw)
+	var note_ok := true
+	var note_start := 0
+	for row in [["career", 12, 0, 0], ["career", 13, 1, 3], ["career", 14, 1, 3], ["career", 16, 1, 3], ["career", 17, 0, 0], ["radio", 14, 0, 0]]:
+		Game.mode = str(row[0])
+		Game.s = Game._blank()
+		Game.s["day"] = int(row[1])
+		for i in 60:
+			nw.time_left = 180.0
+			nw._plan_notes(true)
+			var nn: int = nw.note_times.size() + (1 if nw.note_at_start else 0)
+			if nw.note_at_start:
+				note_start += 1
+			if nn < int(row[2]) or nn > int(row[3]):
+				print("포스트잇 장수가 이상함 ", row, " ", nn)
+				note_ok = false
+			for k in range(1, nw.note_times.size()):
+				if float(nw.note_times[k]) >= float(nw.note_times[k - 1]):
+					note_ok = false
+		nw.time_left = 180.0
+		nw._plan_notes(false)
+		if nw.note_at_start:
+			note_ok = false         # 이어하기로 들어오면 출근 때 쪽지는 없음
+	nw.queue_free()
+	Game.mode = junk_keep_mode
+	Game.s = junk_keep_s
+	var nf: Font = UI.font()
+	for nt in DB.NOTE_TEXTS:
+		var nls: PackedStringArray = str(nt).split("\n")
+		if nls.size() > 4:
+			note_ok = false
+			print("포스트잇 줄이 너무 많음 ", nt)
+		for nl in nls:
+			if nf.get_string_size(nl, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > 126.0:
+				note_ok = false
+				print("포스트잇 글이 쪽지 밖으로 나감 ", nl)
+	if note_start == 0:
+		note_ok = false
+	print("sticky notes ", note_ok, " start ", note_start, "/180 texts ", DB.NOTE_TEXTS.size())
+	lines_ok = lines_ok and note_ok
 	var n_lines := 0
 	for kind in DB.LINES:
 		for g in DB.LINES[kind]:
@@ -2352,6 +2394,10 @@ func _shots() -> void:
 		return
 	if OS.get_environment("SHOT_ONLY") == "junk":
 		await _shots_junk()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "note":
+		await _shots_note()
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "intro":
@@ -3304,10 +3350,74 @@ func _shots_polish() -> void:
 	await _snap("36e_day_cap")
 	await _wait(1.5)
 	await _shots_junk()
+	await _shots_note()
 	Sfx.music("")
 	Game.profile = keep_pf
 	Game.save_profile()
 	Sfx.apply_volumes()
+
+
+## 보드판 포스트잇 (2026-12-14): 13~16일. 출근 때 붙어 있거나 촬영 뒤에 붙고, 이관 뒤에는 안 붙음. 눌러 떼면 사라짐
+func _shots_note() -> void:
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	Game.mode = "radio"            # 저장 파일을 건드리지 않도록 만든 뒤 출근 모드 값으로
+	Game.s = Game._blank()
+	Game.mode = "career"
+	Game.s["day"] = 13
+	var w: Control = WorkScreen.new()
+	_show(w)
+	seed(13)
+	w.begin(true)
+	if not w.note.on:
+		w._stick_note(false)       # 출근 때 쪽지가 안 뽑힌 판이면 같은 모습으로 붙임
+	await _wait(1.6)
+	var at_start: bool = w.note.on and w.note.visible
+	await _snap("47a_note_at_start")
+	# 쪽지가 붙어 있어도 촬영·이관 버튼은 그대로 (보드판 아래라 가리지 않음)
+	var btn_free: bool = not w.note.get_global_rect().intersects(w.board.scan_btn.get_global_rect()) \
+		and not w.note.get_global_rect().intersects(w.board.refer_btn.get_global_rect())
+	await _tap(w.note.get_global_rect().get_center())
+	await _wait(0.12)
+	await _snap("47b_note_peeling")
+	await _wait(0.4)
+	var peeled: bool = not w.note.on and not w.note.visible
+	# 이관 뒤에는 붙지 않음 (붙을 때가 지났어도)
+	w.note_times = [w.time_left + 30.0, w.time_left + 20.0]
+	while w.busy:
+		await _wait(0.2)
+	w._on_refer()
+	while w.busy:
+		await _wait(0.2)
+	var none_after_refer: bool = not w.note.on and w.note_times.size() == 2
+	# 촬영을 마치고 돌아오면 붙음
+	w._on_scan_done({"ok": true, "hits": []})
+	var after_scan: bool = w.note.on and w.note_times.size() == 1
+	await _wait(1.4)
+	await _snap("47c_note_after_scan")
+	# 하나 붙어 있는 동안엔 또 붙지 않음
+	while w.busy:
+		await _wait(0.2)
+	w._on_scan_done({"ok": true, "hits": []})
+	var one_at_a_time: bool = w.note_times.size() == 1
+	# 떼기는 돈·패널티·콤보를 바꾸지 않음
+	await _wait(1.2)
+	var before := [int(Game.s["day_income"]), int(Game.s["penalties"]), int(Game.s.get("combo", 0))]
+	await _tap(w.note.get_global_rect().get_center())
+	await _wait(0.5)
+	var same: bool = before == [int(Game.s["day_income"]), int(Game.s["penalties"]), int(Game.s.get("combo", 0))]
+	print("INPUT sticky note: ", at_start and btn_free and peeled and none_after_refer and after_scan and one_at_a_time and same and not w.note.on,
+		"  (start=", at_start, " buttons=", btn_free, " peeled=", peeled, " refer=", none_after_refer, " scan=", after_scan,
+		" one=", one_at_a_time, " same=", same, ")")
+	# 방사선사 모드·다른 날에는 계획 자체가 없음
+	Game.s["day"] = 17
+	w._plan_notes(true)
+	var d17: bool = w.note_times.is_empty() and not w.note_at_start
+	print("INPUT sticky note only 13~16: ", d17)
+	w.running = false
+	Sfx.music("")
+	Game.mode = keep_mode
+	Game.s = keep_s
 
 
 ## 쓸데없는 전화 (2026-12-12): 출근 모드 22~24일. 폰이 울리면 촬영이 잠기고, 폰을 눌러 끊으면 풀림. 곽소년이면 문자가 옴.
