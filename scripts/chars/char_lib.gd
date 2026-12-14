@@ -83,7 +83,26 @@ static func tags() -> Array:
 
 static func get_set(tag: String) -> Dictionary:
 	_ensure()
-	return _sets.get(tag, {})
+	return _sets.get(RENAMED.get(tag, tag), {})
+
+
+## 이름이 바뀐 캐릭터의 옛 태그 → 새 태그. 예전 저장·도감 기록을 읽을 때 씀 (Game.migrate_tags)
+## 2026-12-15 사용자: "기존에 곽씨인 놈은 다른 성을 붙여" (곽씨는 100번 곽영욱만) → 38번 곽병훈 → 정병훈
+const RENAMED := {"38_곽병훈_43": "38_정병훈_43"}
+
+
+## 저장된 Dictionary 의 키 / Array 의 값 중 옛 태그를 새 태그로 바꿔서 돌려줌
+static func migrate(v):
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			out[RENAMED.get(str(k), k)] = v[k]
+		return out
+	if v is Array:
+		return v.map(func(x): return RENAMED.get(str(x), x) if x is String else x)
+	if v is String:
+		return RENAMED.get(v, v)
+	return v
 
 
 ## 시드로 캐릭터 한 명 고르기. cast > 0 이면 DB.CAST_ORDER 앞에서 cast 명 안에서만 고름 (그날 나올 수 있는 얼굴들)

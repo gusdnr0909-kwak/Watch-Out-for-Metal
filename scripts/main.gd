@@ -1466,6 +1466,15 @@ func _selftest() -> void:
 			if DB.is_blocked(str(tg)):
 				print("막아 둔 캐릭터가 등장 인원에 있음 ", tg)
 				cast_ok = false
+	# 곽씨는 100번 곽영욱만 (2026-12-15 사용자 "기존에 곽씨인 놈은 다른 성을 붙여"). 옛 이름 태그로 된 저장도 읽혀야 함
+	for t in CharLib.tags():
+		if str(CharLib.get_set(str(t)).get("name", "")).begins_with("곽") and not str(t).begins_with("100_"):
+			print("곽씨가 100번 말고도 있음 ", t)
+			cast_ok = false
+	for old_tag in CharLib.RENAMED:
+		if CharLib.get_set(str(old_tag)).is_empty() or CharLib.migrate({old_tag: 2}).keys() != [CharLib.RENAMED[old_tag]]:
+			print("이름 바뀐 캐릭터의 옛 태그를 못 읽음 ", old_tag)
+			cast_ok = false
 	var order_set := {}
 	for cid in DB.CAST_ORDER:
 		order_set[cid] = true

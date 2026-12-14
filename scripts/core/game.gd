@@ -42,6 +42,7 @@ func _load_profile() -> void:
 	if d is Dictionary:
 		for k in d:
 			profile[k] = d[k]
+	profile["dex_chars"] = CharLib.migrate(profile.get("dex_chars", {}))     # 이름 바뀐 캐릭터 (CharLib.RENAMED)
 	AudioServer.set_bus_volume_db(0, linear_to_db(max(0.001, float(profile["volume"]))))
 	AudioServer.set_bus_mute(0, bool(profile.get("mute", false)))
 	UI.apply_palette(bool(profile.get("cb", false)))
@@ -236,6 +237,10 @@ func load_career() -> String:
 	s = _blank()
 	for k in d:
 		s[k] = d[k]
+	# 이름 바뀐 캐릭터의 옛 태그 (CharLib.RENAMED): 만난 얼굴·덱·지금 환자
+	for k in ["seen_chars", "today_chars", "char_deck", "recent_chars", "cur_char"]:
+		if s.has(k):
+			s[k] = CharLib.migrate(s[k])
 	s["day"] = int(s["day"])
 	if DB.is_weekend(int(s["day"])) and not s.get("day_done", false):
 		s["day"] = DB.workday_on_or_after(int(s["day"]))
