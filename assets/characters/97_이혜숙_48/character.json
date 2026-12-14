@@ -96,15 +96,15 @@
    ],
    "nose": [
     334.6,
-    271.8
+    263.4
    ],
    "lip": [
-    327.0,
-    297.7
+    327.8,
+    285
    ],
    "mouth_w": [
-    13.7,
-    0.0
+    20,
+    0
    ],
    "face_w": [
     152.0,
@@ -1865,7 +1865,7 @@
    "file": "acc/nosepierce_nose_front.png",
    "pos": [
     329,
-    266
+    258
    ],
    "size": [
     11,
@@ -1900,8 +1900,8 @@
    "view": "front",
    "file": "acc/lippierce_lip_front.png",
    "pos": [
-    330,
-    298
+    331,
+    285
    ],
    "size": [
     16,

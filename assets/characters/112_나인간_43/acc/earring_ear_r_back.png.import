@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3ltyy612voly"
-path="res://.godot/imported/cross_neck_back_street.png-0b2268ec9e9f533f7c0f9e5216d9e144.ctex"
+uid="uid://brf016egi063f"
+path="res://.godot/imported/earring_ear_r_back.png-2cd0c77e0c9cacdbb1490d60bb2ece35.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/31_마크앤더슨_53/acc/cross_neck_back_street.png"
-dest_files=["res://.godot/imported/cross_neck_back_street.png-0b2268ec9e9f533f7c0f9e5216d9e144.ctex"]
+source_file="res://assets/characters/112_나인간_43/acc/earring_ear_r_back.png"
+dest_files=["res://.godot/imported/earring_ear_r_back.png-2cd0c77e0c9cacdbb1490d60bb2ece35.ctex"]
 
 [params]
 
