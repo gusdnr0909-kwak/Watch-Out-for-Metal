@@ -432,6 +432,9 @@ func _process(delta: float) -> void:
 	# 안경: 장비회사 확인이 필요한데 아직 안 했으면 콜 버튼이, 확인이 끝났으면 정답 버튼이 빛남
 	var v: Dictionary = p.get("vendor", {})
 	var must_call: bool = glasses and v.get("need", false) and not v.get("called", false)
+	# 엑스레이를 봐야 하는데 아직 안 본 환자도 마찬가지: 모니터가 빛나는 동안 버튼은 빛나지 않음 (2026-12-14)
+	if glasses and DB.XRAY_SKIP_PENALTY and p.get("xray_need", false) and not p.get("xray_seen", false) and stage >= DB.XRAY_STAGE:
+		must_call = true
 	var want: Array[Button] = []
 	if must_call:
 		want.append(vendor_btn)

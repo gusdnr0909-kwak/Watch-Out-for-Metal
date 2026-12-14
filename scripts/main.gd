@@ -5154,6 +5154,44 @@ func _shots_xray() -> void:
 	var refer_ok: bool = not w.xmon.on and int(Game.s["patients_total"]) == before_n + 1 and str(Game.s["log"][-1]["kind"]) == "refer_ok"
 	print("INPUT refer while monitor open: ", refer_ok)
 	await _wait(1.6)
+	# 확인 누락 패널티: 사진을 안 본 채 이관하면 정답이어도 패널티, 깨끗한 사진 환자를 안 보고 촬영해도 패널티
+	var qs := _xray_find(15, 5, func(c): return not c["xray"]["dots"].is_empty() and c["refer"] and not c.get("xray_hidden", false), 5)
+	load_p.call(qs, 5)
+	await _wait(0.3)
+	var pen0 := int(Game.s["penalties"])
+	rb = w.board.refer_btn.get_global_rect().get_center()
+	await _drag(rb, rb)
+	await _wait(0.3)
+	var skip_refer: bool = str(Game.s["log"][-1]["kind"]) == "skip_check" and str(Game.s["log"][-1]["missed"][0]) == DB.XRAY_SKIP_NOTE and int(Game.s["penalties"]) == pen0 + 1
+	await _snap("50p_xray_skip_refer_toast")
+	await _wait(1.6)
+	var qn := _xray_find(15, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty(), 7)
+	load_p.call(qn, 5)
+	qn["changed"] = true
+	for it in qn["items"]:
+		it["removed"] = true
+	w._on_scan_done(PatientGen.judge_scan(qn))
+	await _wait(0.3)
+	var skip_scan: bool = str(Game.s["log"][-1]["kind"]) == "skip_check" and str(Game.s["log"][-1]["missed"][0]) == DB.XRAY_SKIP_NOTE
+	await _wait(1.6)
+	# 같은 환자를 사진을 보고 나서 촬영하면 정상 수당
+	var qn2 := _xray_find(15, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty(), 9)
+	load_p.call(qn2, 5)
+	await _wait(0.3)
+	mc = w.xmon.get_global_rect().get_center()
+	await _drag(mc, mc)
+	await _wait(0.5)
+	await _drag(mc + Vector2(520, 0), mc + Vector2(520, 0))
+	await _wait(0.4)
+	qn2["changed"] = true
+	for it in qn2["items"]:
+		it["removed"] = true
+	w._on_scan_done(PatientGen.judge_scan(qn2))
+	await _wait(0.3)
+	var seen_scan: bool = qn2.get("xray_seen", false) and str(Game.s["log"][-1]["kind"]) == "ok"
+	print("INPUT xray skip penalty: ", skip_refer and skip_scan and seen_scan, "  ", [skip_refer, skip_scan, seen_scan])
+	ok = ok and skip_refer and skip_scan and seen_scan
+	await _wait(1.6)
 	# 5) 안경: 파편이 찍힌 환자면 꺼진 모니터가 빛나고, 켜면 점에 청록 테두리
 	var qg := _xray_find(15, 5, func(c): return str(c.get("foreign_id", "")) == "buckshot" and not c["xray"]["dots"].is_empty(), 3)
 	load_p.call(qg, 5)
