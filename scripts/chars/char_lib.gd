@@ -7,7 +7,7 @@ extends RefCounted
 
 const ROOT := "res://assets/characters/"
 ## 일반 환자 목록에 섞이지 않는 특별 캐릭터 (이상한 캐릭터). get_set("weird") 로 꺼냅니다.
-const WEIRD_DIR := "res://assets/characters_special/100_이상한캐릭터_33/"
+const WEIRD_DIR := "res://assets/characters_special/예외04_이상한캐릭터_33/"
 const WEIRD_TAG := "weird"
 ## 지팡이를 든 캐릭터의 "지팡이 없는" 그림 세트 (tools/cane.py). character.json 의 cane_free 가 이 폴더의 태그.
 const SPECIAL_ROOT := "res://assets/characters_special/"

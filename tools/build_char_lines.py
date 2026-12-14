@@ -59,7 +59,7 @@ def main():
         for k in KINDS:
             if k not in d:
                 errors.append("%s: %s 없음" % (cid, k))
-    missing = [c for c in sorted(roster) if c not in out and c != "100"]
+    missing = [c for c in sorted(roster) if c not in out]
     if missing:
         errors.append("대사 없는 캐릭터: %s" % ", ".join(missing))
     seen = {}

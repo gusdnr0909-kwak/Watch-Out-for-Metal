@@ -799,17 +799,27 @@ func _dex(tab := 0, page := 0) -> void:
 	nxt.pressed.connect(_dex.bind(0, page + 1))
 
 
-## 도감 순서: 번호순. 100번 칸은 이상한 캐릭터, 그 뒤로 특수 캐릭터 101번~ (둘 다 칭호 조건에는 안 들어감)
+## 도감 순서: 번호순(일반 1~100번, 특수 101번~), 맨 끝에 예외 캐릭터 (특수·예외는 칭호 조건에 안 들어감)
+## 2026-12-15 사용자: 이상한 캐릭터는 100번 자리를 새 캐릭터(곽영욱)에게 주고 "예외 캐릭터 4번"으로 (DB.EXCEPTION_NO)
 func _dex_order() -> Array:
 	var tags: Array = CharLib.tags().duplicate()
 	tags.append(CharLib.WEIRD_TAG)
-	tags.sort_custom(func(a, b): return _dex_no(str(a)) < _dex_no(str(b)))
+	tags.sort_custom(func(a, b): return _dex_sort(str(a)) < _dex_sort(str(b)))
 	return tags
 
 
-## 도감 번호: 폴더 이름 맨 앞 숫자. 이상한 캐릭터는 100번.
+## 도감 번호: 폴더 이름 맨 앞 숫자. 예외 캐릭터는 예외 번호(칸에는 "예외 No.004")
 func _dex_no(tag: String) -> int:
-	return 100 if tag == CharLib.WEIRD_TAG else int(tag.get_slice("_", 0))
+	return int(DB.EXCEPTION_NO.get(tag, 0)) if DB.EXCEPTION_NO.has(tag) else int(tag.get_slice("_", 0))
+
+
+## 도감 환자 탭 마지막 쪽 (스크린샷용: 특수·예외 캐릭터 칸이 있는 쪽)
+func _dex_last_page() -> int:
+	return int(ceil(float(_dex_order().size()) / DEX_PER_PAGE)) - 1
+
+
+func _dex_sort(tag: String) -> int:
+	return 10000 + _dex_no(tag) if DB.EXCEPTION_NO.has(tag) else _dex_no(tag)
 
 
 ## 환자 한 칸: 얼굴 사진(일상복 정면에서 얼굴만), 이름, 만난 횟수. 아직 못 만났으면 검은 실루엣과 ???
@@ -857,7 +867,7 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> vo
 	nl.size = Vector2(104, 18)
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nl.clip_text = true
-	var info := "No.%03d" % no
+	var info := ("예외 No.%03d" if DB.EXCEPTION_NO.has(tag) else "No.%03d") % no
 	if met > 0:
 		info += "  ×%d" % met
 	var il := UI.label(box, info, 11, UI.MUTED, UI.small())
@@ -1371,7 +1381,7 @@ func _selftest() -> void:
 			if cnt[k] > DB.SAME_FACE_PER_DAY:
 				over += 1
 	var met: int = Game.s["seen_chars"].size()
-	print("캐릭터 뽑기: 연속 %d번, 3명 안에 다시 %d번, 하루 3번 이상 %d, 만난 얼굴 %d/85, 마지막 주 새 얼굴 %d/%d" % [repeat, near, over, met, new_late, late_n])
+	print("캐릭터 뽑기: 연속 %d번, 3명 안에 다시 %d번, 하루 3번 이상 %d, 만난 얼굴 %d/86, 마지막 주 새 얼굴 %d/%d" % [repeat, near, over, met, new_late, late_n])
 	if repeat > 0 or near > 0 or over > 0 or met < 78:
 		ok = false
 	# 가중치: 처음 보는 얼굴 1, 본 얼굴은 D1 1.0 → D18 0.25 (+ 나온 횟수만큼 더 낮게)
@@ -1385,7 +1395,7 @@ func _selftest() -> void:
 	# 특수 캐릭터(101번~, 2026-12-12 사용자)는 한 바퀴마다 3분의 1 확률로만 섞임: 한 바퀴에 많아야 1번, 여러 바퀴 평균은 3분의 1 언저리.
 	var rcast := DB.cast_size(1, true)
 	var rseq := []
-	var radio_ok := rcast == 99 + DB.SPECIAL_CAST.size()
+	var radio_ok := rcast == 100 + DB.SPECIAL_CAST.size()
 	var laps := 0
 	var sp_seen := {}
 	var sp_n := 0
@@ -1411,8 +1421,8 @@ func _selftest() -> void:
 			for k in lap:
 				if not DB.is_special(str(k)):
 					regular += 1
-			if regular != 99 - DB.BLOCKED_CAST.size():
-				print("방사선사 덱 %d바퀴째 일반 캐릭터 %d/%d" % [laps + 1, regular, 99 - DB.BLOCKED_CAST.size()])
+			if regular != 100 - DB.BLOCKED_CAST.size():
+				print("방사선사 덱 %d바퀴째 일반 캐릭터 %d/%d" % [laps + 1, regular, 100 - DB.BLOCKED_CAST.size()])
 				radio_ok = false
 			lap = {}
 			laps += 1
@@ -1442,10 +1452,10 @@ func _selftest() -> void:
 		ok = false
 	# 등장 캐릭터 수 (2026-12-15 사용자): 근무일마다 D1 15 → D17 85명, 방사선사 모드 전부
 	var cast_ok := true
-	for row in [[1, 15], [2, 19], [5, 33], [6, 37], [8, 41], [12, 59], [13, 63], [15, 68], [19, 85], [20, 85]]:
+	for row in [[1, 15], [2, 20], [5, 34], [6, 38], [8, 42], [12, 60], [13, 64], [15, 69], [19, 86], [20, 86]]:
 		if DB.cast_size(int(row[0])) != int(row[1]):
 			cast_ok = false
-	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 99 + DB.SPECIAL_CAST.size():
+	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 100 + DB.SPECIAL_CAST.size():
 		cast_ok = false
 	# 잠깐 막아 둔 캐릭터(DB.BLOCKED_CAST, 2026-12-13 사용자 "95번 잠깐 등장 막아줘"): 어느 인원에도 없고, 그림은 그대로 읽힘
 	for bid in DB.BLOCKED_CAST:
@@ -1478,10 +1488,10 @@ func _selftest() -> void:
 		if seen.size() != allowed.size():
 			print("그날 나와야 할 캐릭터가 덜 나옴 ", row, " ", seen.size(), "/", allowed.size())
 			cast_ok = false
-	# 특수 캐릭터(101번~)는 방사선사 모드 전용: 출근 모드 최대 인원(85명)엔 없고 방사선사 모드엔 있음
+	# 특수 캐릭터(101번~)는 방사선사 모드 전용: 출근 모드 최대 인원(86명)엔 없고 방사선사 모드엔 있음
 	for sid in DB.SPECIAL_CAST:
 		var tsp := CharLib.tag_of(str(sid))
-		if tsp == "" or CharLib.cast_pool(85).has(tsp) or not CharLib.cast_pool(DB.CAST_ORDER.size()).has(tsp):
+		if tsp == "" or CharLib.cast_pool(DB.CAST_BY_WORKDAY[-1]).has(tsp) or not CharLib.cast_pool(DB.CAST_ORDER.size()).has(tsp):
 			print("특수 캐릭터가 방사선사 전용이 아님 ", sid)
 			cast_ok = false
 	# 105번: 수염·머리카락에 덮인 자리(목·배·발목·등·뒤쪽 귀)의 물건은 어느 옷에서도 안 보이고 돋보기로만 보임 (2026-12-12 사용자)
@@ -1669,7 +1679,7 @@ func _selftest() -> void:
 			print("어린이에게 어른 대사 ", kl)
 			lines_ok = false
 			break
-	# 캐릭터 전용 대사 (2026-12-12): 100번(이상한 캐릭터)만 빼고 전원, 상황 7가지 × 3줄. 공통 대사와 섞여 나옴
+	# 캐릭터 전용 대사 (2026-12-12): 이상한 캐릭터(예외 4번)만 빼고 전원, 상황 7가지 × 3줄. 공통 대사와 섞여 나옴
 	var own_n := 0
 	for tag in CharLib.tags():
 		for kind in ["enter", "change", "item", "wrong", "angry", "refer", "idle"]:
@@ -2458,7 +2468,7 @@ func _selftest_trailer() -> bool:
 	var st: Control = preload("res://scripts/work/character_stage.gd").new()
 	for id in DB.QUIRKS:
 		var tag := CharLib.tag_of(str(id))
-		if tag == "" or DB.is_special(tag) or str(id) == "100" or not (DB.QUIRKS[id] in DB.QUIRK_KINDS) or DB.quirk_of(tag) != DB.QUIRKS[id]:
+		if tag == "" or DB.is_special(tag) or not (DB.QUIRKS[id] in DB.QUIRK_KINDS) or DB.quirk_of(tag) != DB.QUIRKS[id]:
 			print("버릇 표 오류 ", id)
 			ok = false
 	for kind in DB.QUIRK_KINDS:
@@ -2526,7 +2536,7 @@ func _selftest_juice() -> bool:
 	if by < 0.6:
 		print("색약 모드 색 차이 부족 ", by)
 		ok = false
-	# 엔딩 기준 (2026-12-13 사용자, 금액은 2026-12-15 개편으로 420·300·180만): 패널티 상한 15회, 수습 3근무일은 마이너스여도 해고 없음
+	# 엔딩 기준 (2026-12-13 사용자, 금액은 2026-12-15 개편으로 400(럭셔리, 2026-12-15 사용자)·300·180만): 패널티 상한 15회, 수습 3근무일은 마이너스여도 해고 없음
 	var keep_mode := Game.mode
 	var keep_s := Game.s
 	Game.mode = "radio"            # 저장 파일을 건드리지 않게 만든 뒤 출근 모드 값으로
@@ -2655,7 +2665,7 @@ func _selftest_polish() -> bool:
 			if p.get("revisit_today", false):
 				re_today += 1
 			Game.finish_patient("ok", p)
-		var want_cap := 30 if m == "career" else 200
+		var want_cap := 30 if m == "career" else 202     # 방사선사: 2 × (일반 100명 + 특수 몫 1명), 2026-12-15 곽영욱 추가로 200 → 202
 		if cap != want_cap or n != want_cap or not first_ok or re != n - (15 if m == "career" else int(Game.s["seen_chars"].size())) or re_today != re:
 			print("접수 마감·단골 오류 ", m, " cap ", cap, " n ", n, " ", first_ok, " re ", re, " today ", re_today)
 			ok = false
@@ -2693,7 +2703,7 @@ func _selftest_polish() -> bool:
 	for it in DB.dex_items():
 		Game.dex_item(str(it[0]))
 	var c1: Array = Game.dex_counts()
-	if c0[0] != 0 or c0[2] != 0 or c0[1] != 99 - DB.BLOCKED_CAST.size() or half or not Game.dex_complete() or c1[0] != c1[1] or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
+	if c0[0] != 0 or c0[2] != 0 or c0[1] != 100 - DB.BLOCKED_CAST.size() or half or not Game.dex_complete() or c1[0] != c1[1] or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
 		print("도감 오류 ", c0, " ", c1, " ", half)
 		ok = false
 	print("도감: 환자 %d명 + 특수 %d명, 금속 %d종" % [c1[1], c1[5], c1[3]])
@@ -2757,6 +2767,25 @@ func _snap(name: String) -> void:
 
 func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, true).timeout
+
+
+## 캐릭터별 일상복·검사복 모습과 차트 (21_cast_*). SHOT_ONLY=cast SHOT_CAST=100 처럼 이것만 따로 찍을 수 있음 (2026-12-15)
+func _shots_cast(w: Control) -> void:
+	var st: Control = w.stage
+	var cast_items := [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"], ["ring", "hand_r"],
+		["anklet", "ankle_r"], ["bracelet", "wrist_r"], ["headband", "head_top"], ["pocketphone", "hip_l"]]
+	for tag in _shot_cast():
+		var p := _shot_patient(5000, 9, cast_items, "knee", tag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		await _snap("21_cast_%s_street" % str(tag).get_slice("_", 0))
+		p["changed"] = true
+		st._compose()
+		await _wait(0.3)
+		await _snap("21_cast_%s_gown" % str(tag).get_slice("_", 0))
 
 
 ## 스크린샷용 환자: 물건을 직접 골라 붙임
@@ -2831,6 +2860,16 @@ func _shots() -> void:
 		print("INPUT earrings and refit: ", await _shots_fit(fw))
 		get_tree().quit()
 		return
+	if OS.get_environment("SHOT_ONLY") == "cast":      # 캐릭터별 모습만 (SHOT_CAST 와 같이)
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var cw: Control = WorkScreen.new()
+		_show(cw)
+		cw.begin(true)
+		await _wait(1.0)
+		await _shots_cast(cw)
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") == "poly":      # 115 집주인 (로우 폴리 3D)
 		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
 		Game.s = Game._blank()
@@ -2883,7 +2922,7 @@ func _shots() -> void:
 		for sid in DB.SPECIAL_CAST:
 			dc2[CharLib.tag_of(str(sid))] = 1
 		Game.profile["dex_chars"] = dc2
-		_dex(0, 3)
+		_dex(0, _dex_last_page())
 		await _wait(0.6)
 		await _snap("39q_dex_special")
 		Game.profile["dex_chars"] = keep_dc
@@ -2897,7 +2936,7 @@ func _shots() -> void:
 		cw.begin(true)
 		await _wait(0.6)
 		print("INPUT collar: ", await _shots_collar(cw))
-		_dex(0, 3)
+		_dex(0, _dex_last_page())
 		await _wait(0.6)
 		await _snap("34b_dex_last_page")
 		get_tree().quit()
@@ -3093,20 +3132,7 @@ func _shots() -> void:
 	await _snap("17c_denture_pop")
 	await _wait(1.0)
 	# 캐릭터 전원: 일상복·검사복 모습과 차트
-	var cast_items := [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"], ["ring", "hand_r"],
-		["anklet", "ankle_r"], ["bracelet", "wrist_r"], ["headband", "head_top"], ["pocketphone", "hip_l"]]
-	for tag in _shot_cast():
-		p = _shot_patient(5000, 9, cast_items, "knee", tag)
-		w.p = p
-		w.busy = false
-		st.set_patient(p)
-		w.board.set_patient(p, DB.stage_of(9))
-		await _wait(0.5)
-		await _snap("21_cast_%s_street" % str(tag).substr(0, 2))
-		p["changed"] = true
-		st._compose()
-		await _wait(0.3)
-		await _snap("21_cast_%s_gown" % str(tag).substr(0, 2))
+	await _shots_cast(w)
 	# 새 문신 4종 (2026-12-10): 캐릭터마다 검사복 위로 보이는 것은 바로 누르고, 검사복 속은 돋보기로
 	var tat_items := [["tattoo_tribal", "arm_upper_r"], ["tattoo_swallow", "chest"], ["tattoo_snake", "calf_l"], ["tattoo_rose", "neck_side_r"]]
 	var tat_ok := true
@@ -3668,7 +3694,7 @@ func _shots_polish() -> void:
 	_dex(0, 0)
 	await _wait(0.6)
 	await _snap("34a_dex_patients")
-	_dex(0, 3)
+	_dex(0, _dex_last_page())
 	await _wait(0.6)
 	await _snap("34b_dex_last_page")
 	_dex(1, 0)
@@ -3680,7 +3706,7 @@ func _shots_polish() -> void:
 	dc[CharLib.WEIRD_TAG] = 1
 	for it in all_items:
 		di[it[0]] = 4
-	_dex(0, 3)
+	_dex(0, _dex_last_page())
 	await _wait(0.6)
 	await _snap("34d_dex_complete")
 	_title()

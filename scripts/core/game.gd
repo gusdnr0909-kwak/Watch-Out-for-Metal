@@ -337,7 +337,7 @@ func _count_visit(tag: String) -> void:
 ## 하루 최대 인원 (2026-12-11 사용자): 그날 등장 인원의 DB.DAY_CAP_MULT 배를 받으면 접수 마감
 func day_cap() -> int:
 	if mode == "radio":
-		# 방사선사 모드: 일반 99명 + 특수 캐릭터 몫 1명 = 100명 기준 (특수 캐릭터가 늘어도 마감 인원은 그대로)
+		# 방사선사 모드: 일반 100명(2026-12-15 곽영욱 추가) + 특수 캐릭터 몫 1명 = 101명 기준 (특수 캐릭터가 늘어도 마감 인원은 그대로)
 		return DB.DAY_CAP_MULT * (DB.CAST_ORDER.size() - DB.SPECIAL_CAST.size() + 1)
 	return DB.DAY_CAP_MULT * DB.cast_size(int(s["day"]), false)
 
