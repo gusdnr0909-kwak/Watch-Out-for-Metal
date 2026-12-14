@@ -1,0 +1,20 @@
+{
+ "model": {
+  "file": "model.glb",
+  "depth": "model_depth.json",
+  "frame_origin": [
+   469,
+   1624
+  ]
+ },
+ "skip_anchors": [
+  "ear_r",
+  "ear_l",
+  "ear_back_r",
+  "ear_back_l",
+  "item:bobbypin",
+  "item:snapclip",
+  "item:pearlpin",
+  "item:headband"
+ ]
+}

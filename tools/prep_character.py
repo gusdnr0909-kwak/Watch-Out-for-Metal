@@ -1454,6 +1454,14 @@ def main():
         meta["invisible"] = True      # 몸이 안 보임: 물건은 '있을 법한 자리'에 떠 있음 (tools/phantom.py)
     # 게임이 따로 읽는 손으로 잰 값 (112번 지퍼 자리 등): landmarks_override.json 의 "extra" 를 그대로 옮김
     meta.update(ov_pre.get("extra", {}))
+    if ov_pre.get("model"):
+        # 3D 모델 캐릭터 (115번 집주인): 그림 여섯 장은 모델을 구워 낸 것(tools/bake_poly.gd). 게임이 돌릴 때 모델을 그림에 딱 맞춰 겹칠 수 있게
+        # 구운 틀에서 잘라 낸 자리(crop)와, 모델 원점(가로 가운데·발바닥)이 잘라 낸 그림의 어느 픽셀인지(origin)를 적어 둠
+        mo = dict(ov_pre["model"])
+        fo = mo.pop("frame_origin", [469, 1624])
+        mo["crop"] = [int(x0) - MARGIN, int(y0) - MARGIN]
+        mo["origin"] = [float(fo[0]) - mo["crop"][0], float(fo[1]) - mo["crop"][1]]
+        meta["model"] = mo
     if args.skin:
         # 벗겨진 거죽 (112번): 본모습과 같은 틀로 잘라 둠. 정면은 본모습 위에, 뒷면은 본모습 아래에 그림 (게임 쪽에서)
         sk_files = {}

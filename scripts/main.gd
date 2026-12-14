@@ -1771,6 +1771,9 @@ func _selftest() -> void:
 	print("111 투명인간 · 112 외계인 · 운영자 모드 · 기록 초기화 ", s4)
 	ok = s4 and ok
 	ok = _selftest_xray() and ok
+	var s115 := _selftest_poly()
+	print("115 집주인 (로우 폴리 3D): 모델 · A/D · 커서 · 옆모습에 못 세움 ", s115)
+	ok = s115 and ok
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
@@ -2421,6 +2424,16 @@ func _shots() -> void:
 		fw.begin(true)
 		await _wait(1.0)
 		print("INPUT earrings and refit: ", await _shots_fit(fw))
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "poly":      # 115 집주인 (로우 폴리 3D)
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var pw: Control = WorkScreen.new()
+		_show(pw)
+		pw.begin(true)
+		await _wait(1.0)
+		print("INPUT special character 115: ", await _shots_poly(pw))
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "special4":      # 111 투명인간 · 112 외계인 · 운영자 모드
@@ -4593,6 +4606,447 @@ func _shots_special4(w: Control) -> bool:
 		await _snap("47o_alien_gown")
 	Game.profile = keep_pf
 	Game.save_profile()
+	w.running = true
+	w.busy = false
+	return ok
+
+
+## 115 집주인 (2026-12-14 사용자 "이녀석만 3d로 처리해줘"): 화면 없이 확인할 수 있는 것.
+## 모델·깊이 표가 있는지, A/D 는 옆모습을 거쳐 출렁임 없이 반 바퀴, 커서는 기세가 실려 살짝 지나쳤다 돌아옴, 옆모습에는 못 세워 둠.
+func _selftest_poly() -> bool:
+	var ok := true
+	var t115 := CharLib.tag_of("115")
+	var c := CharLib.get_set(t115)
+	if c.is_empty() or not c.has("model") or not DB.special(t115).get("poly", false) or not ("115" in DB.SPECIAL_CAST):
+		print("115번 세트 오류")
+		return false
+	for a in c.get("accessories", []):
+		if str(a["anchor"]).begins_with("ear") or str(a["item"]) in ["bobbypin", "snapclip", "pearlpin", "headband"]:
+			print("115번: 귀도 머리카락도 없는데 ", a["item"], "@", a["anchor"])
+			ok = false
+	var st: Control = preload("res://scripts/work/character_stage.gd").new()
+	st.size = Vector2(500, 668)
+	add_child(st)
+	var p := PatientGen.make(6115, 31, 8, false, t115)
+	st.set_patient(p)
+	var dt := 1.0 / 60.0
+	if st.poly == null or st.poly.depth.is_empty() or st.poly.parts.size() != 4:
+		print("115번: 3D 모델이나 깊이 표를 못 읽음")
+		_free_stage(st)
+		return false
+	for nm in ["head", "nude", "gown", "street"]:
+		if not st.poly.parts.has(nm):
+			print("115번: 모델에 덩어리가 없음 ", nm)
+			ok = false
+	# 일반 환자는 3D 모델이 없어야 함
+	var st2: Control = preload("res://scripts/work/character_stage.gd").new()
+	add_child(st2)
+	st2.set_patient(PatientGen.make(6001, 31, 8, false, CharLib.tag_of("01")))
+	if st2.poly != null:
+		print("115번이 아닌데 3D 모델이 붙음")
+		ok = false
+	_free_stage(st2)
+	# A/D: 옆모습을 지나 뒤로. 뒤돌아가는 일 없이 한 방향으로, 끝나면 판 그림
+	st._process(dt)
+	if st.poly_shown:
+		print("115번: 서 있는데 판 그림이 아님")
+		ok = false
+	st.rotate_step(1)
+	var side := false
+	var one_way := true
+	var last := 0.0
+	var t90 := -1
+	for i in 240:
+		st._process(dt)
+		if st.yaw < last - 0.000001:
+			one_way = false
+		last = st.yaw
+		if abs(st.yaw - PI * 0.5) < 0.35 and st.poly_shown:
+			side = true
+		if t90 < 0 and st.yaw > PI * 0.9:
+			t90 = i
+	if not side or not one_way or st.yaw != PI or st.poly_shown or st.facing != "back" or t90 < 8 or t90 > 36:
+		print("115번 A/D 오류: 옆모습 ", side, " 한 방향 ", one_way, " 끝 ", st.yaw, " 3D 표시 ", st.poly_shown, " 90%까지 ", t90, " 프레임")
+		ok = false
+	# 커서로 옆모습까지 끌고 가서 멈추고 있으면: 잠깐은 옆을 보지만 곧 가까운 앞/뒤로 돌아감
+	st.left_down = true
+	st.drag_mode = "spin"
+	st.poly_mode = "drag"
+	st.poly_drag = PI + 1.4
+	st.poly_still = 0.0
+	for i in 14:
+		st._process(dt)
+	var held: float = st.yaw - PI
+	for i in 120:
+		st._process(dt)
+	if held < 1.0 or abs(st.yaw - PI) > 0.03:
+		print("115번: 옆모습에 세워 둘 수 있음 ", held, " → ", st.yaw - PI)
+		ok = false
+	# 휘두르다 놓으면: 기세가 실려 반 바퀴를 넘어갔다가 돌아와 앞에 섬 (A/D 와 다른 박자)
+	st.poly_drag = PI + 1.2
+	st.poly_still = 0.0
+	for i in 5:
+		st._process(dt)
+	st.yaw_vel = 11.0
+	st.left_down = false
+	st._end_spin()
+	st.drag_mode = ""
+	var peak := 0.0
+	for i in 300:
+		st._process(dt)
+		peak = maxf(peak, st.yaw)
+	if st.yaw != TAU or peak < TAU + 0.03 or peak > TAU + 0.6 or st.poly_shown:
+		print("115번 커서 놓기 오류: 끝 ", st.yaw, " 가장 멀리 ", peak - TAU)
+		ok = false
+	# 환복: 3D 모델도 검사복으로, 물건 조각은 옷에 맞춰 다시 얹힘
+	st.change_clothes()
+	st.yaw = 0.6
+	st.yaw_target = 0.6
+	st.yaw_vel = 0.0
+	st._process(dt)
+	if not st.poly_shown or st.poly.cur_outfit != "gown" or not st.poly.parts["gown"].visible or st.poly.parts["street"].visible:
+		print("115번: 환복 뒤 3D 모델 옷이 안 바뀜")
+		ok = false
+	_free_stage(st)
+	return ok
+
+
+## 도는 모습을 30장/초로 찍어 둠 (SHOT_GIF=1 일 때만. 화면 없는 서버는 느려서, 시간을 손으로 한 칸씩 넘기며 찍음)
+## 순서: A/D 두 번 → 커서로 천천히 끌다 휙 놓기 → 커서로 옆까지 끌고 멈춰 있기. 파일 이름 film_<장면>_<번호>.png
+func _poly_film(w: Control) -> void:
+	var st: Control = w.stage
+	var dt := 1.0 / 30.0
+	st.set_process(false)
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	st.yaw_vel = 0.0
+	var cnt := [0]          # 람다는 바깥 변수를 값으로 가져가므로 번호는 배열에 담아 넘김
+	var step := func(tag: String) -> void:
+		st._process(dt)
+		await _snap("film_%s_%03d" % [tag, cnt[0]])
+		cnt[0] += 1
+	for i in 8:
+		await step.call("key")
+	for k in 2:
+		st.rotate_step(1)
+		for i in 28:
+			await step.call("key")
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	cnt[0] = 0
+	for i in 6:
+		await step.call("drag")
+	# 손: 천천히 끌다가(0.5초) 빠르게 휙(0.2초) 하고 놓음
+	st.left_down = true
+	st.drag_mode = "spin"
+	st.poly_mode = "drag"
+	st.poly_drag = 0.0
+	for i in 21:
+		st.poly_drag += 0.035 if i < 15 else 0.33
+		st.poly_still = 0.0
+		await step.call("drag")
+	st.left_down = false
+	st._end_spin()
+	st.drag_mode = ""
+	for i in 40:
+		await step.call("drag")
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	st.yaw_vel = 0.0
+	cnt[0] = 0
+	for i in 6:
+		await step.call("hold")
+	st.left_down = true
+	st.drag_mode = "spin"
+	st.poly_mode = "drag"
+	st.poly_drag = 0.0
+	for i in 54:
+		if i < 14:
+			st.poly_drag += 0.1
+			st.poly_still = 0.0
+		await step.call("hold")
+	st.left_down = false
+	st._end_spin()
+	st.drag_mode = ""
+	for i in 10:
+		await step.call("hold")
+	st.set_process(true)
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	st.yaw_vel = 0.0
+
+
+## 점검용 무대 치우기. 화면 없는 실행에서는 그림이 붙은 채로 지우면 엔진이 오류 줄을 잔뜩 찍으므로 먼저 떼어 냄
+func _free_stage(st: Control) -> void:
+	for n in st.find_children("*", "MeshInstance3D", true, false):
+		n.material_override = null
+		n.mesh = null
+	st.free()
+
+
+## 무대 그림 두 장이 얼마나 다른지 (색 차이 평균 0~255, 눈에 띄게 다른 칸의 비율)
+func _stage_diff(a: Image, b: Image) -> Array:
+	var sum := 0.0
+	var off := 0
+	var n := 0
+	for y in range(0, a.get_height(), 2):
+		for x in range(0, a.get_width(), 2):
+			var ca := a.get_pixel(x, y)
+			var cb := b.get_pixel(x, y)
+			var d: float = (abs(ca.r - cb.r) + abs(ca.g - cb.g) + abs(ca.b - cb.b)) * 85.0 + abs(ca.a - cb.a) * 255.0
+			sum += d
+			n += 1
+			if d > 40.0:
+				off += 1
+	return [sum / maxf(1.0, n), float(off) / maxf(1.0, n)]
+
+
+func _stage_image(st: Control) -> Image:
+	await RenderingServer.frame_post_draw
+	return st.vp.get_texture().get_image()
+
+
+## 115 집주인 (2026-12-14 사용자): 혼자만 로우 폴리 3D. 돌릴 때 옆모습을 거쳐 부드럽게 돌고, 옆모습에 세워 둘 수는 없음.
+## 서 있을 때의 판 그림과 도는 3D 모델이 티 없이 이어지는지, A/D 와 커서의 박자가 다른지, 물건·돋보기·환복이 같이 도는지.
+func _shots_poly(w: Control) -> bool:
+	var st: Control = w.stage
+	var ok := true
+	var stage8 := 8
+	w.running = true
+	w.mag.dock()
+	st._zoom_to(1.0, st.size * 0.5)
+	var t115 := CharLib.tag_of("115")
+	var p := _shot_patient(6115, 31, [["glasses", "face"], ["necklace", "neck"], ["watch", "wrist_r"], ["ring", "hand_l"],
+		["anklet", "ankle_r"], ["navelpierce", "belly"], ["fentanyl", "back_upper"]], "knee", t115)
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, stage8)
+	await _wait(0.6)
+	await _snap("50a_poly_street_front")
+	if st.poly == null or st.poly_shown:
+		print("115번: 3D 모델이 없거나, 서 있는데 판 그림이 아님")
+		return false
+	# 이음매: 똑바로 선 판 그림과, 아주 조금 돌린 3D 모델이 같은 그림인지 (앞·뒤, 옷마다)
+	for side in [0.0, PI]:
+		st.yaw = side
+		st.yaw_target = side
+		st.yaw_vel = 0.0
+		await _wait(0.15)
+		var flat: Image = await _stage_image(st)
+		st.yaw = side + 0.004
+		st.yaw_target = st.yaw
+		await _wait(0.15)
+		var solid: Image = await _stage_image(st)
+		var df := _stage_diff(flat, solid)
+		print("115번 이음매 일상복 ", "앞" if side == 0.0 else "뒤", ": 평균 차이 %.2f, 다른 칸 %.2f%%" % [df[0], df[1] * 100.0], " 3D 표시 ", st.poly_shown)
+		if not st.poly_shown or df[0] > 2.5 or df[1] > 0.03:
+			ok = false
+	# 돌린 모습 (옆모습을 거쳐 감): 사진을 찍으려고 각도를 붙잡아 둠
+	var names := {30: "b", 60: "c", 90: "d", 120: "e", 150: "f", 180: "g", 270: "h"}
+	for deg in names:
+		st.yaw = deg_to_rad(float(deg))
+		st.yaw_target = st.yaw
+		st.yaw_vel = 0.0
+		await _wait(0.2)
+		await _snap("50%s_poly_street_%03d" % [names[deg], deg])
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	await _wait(0.2)
+	# A/D: 반 바퀴를 매끈하게. 도중에 옆모습을 지나가고, 끝나면 판 그림으로 돌아옴
+	var trace_key: Array = []
+	st.rotate_step(1)
+	var seen_side := false
+	for i in 90:
+		await get_tree().process_frame
+		trace_key.append(st.yaw)
+		if abs(st.yaw - PI * 0.5) < 0.5:
+			seen_side = true
+		if st.yaw == st.yaw_target:
+			break
+	var key_frames := trace_key.size()
+	print("115번 A/D: ", key_frames, " 프레임, 옆모습 지남 ", seen_side, ", 끝 ", snappedf(st.yaw, 0.001))
+	if not seen_side or abs(st.yaw - PI) > 0.001:
+		ok = false
+	await _wait(0.2)
+	if st.poly_shown or st.facing != "back":
+		print("115번: 뒤로 돈 뒤 판 그림으로 안 돌아옴")
+		ok = false
+	await _snap("50i_poly_street_back_rest")
+	st.rotate_step(1)
+	await _wait(1.2)
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	# 커서: 빨리 휘두르고 놓으면 기세가 실려 반 바퀴를 넘어갔다 돌아옴 (A/D 보다 빠르기 변화가 큼)
+	var c: Vector2 = st.position + st.size * 0.5
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = c + Vector2(-90, 0)
+	down.global_position = down.position
+	Input.parse_input_event(down)
+	await _wait(0.05)
+	var prev: Vector2 = down.position
+	var vmax_drag := 0.0
+	var last_yaw: float = st.yaw
+	for i in 9:
+		var mm := InputEventMouseMotion.new()
+		mm.position = c + Vector2(-90.0 + 20.0 * (i + 1), 0)
+		mm.global_position = mm.position
+		mm.relative = mm.position - prev
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		prev = mm.position
+		Input.parse_input_event(mm)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = prev
+	up.global_position = prev
+	Input.parse_input_event(up)
+	var peak := 0.0
+	var snapped := false
+	for i in 120:
+		await get_tree().process_frame
+		peak = maxf(peak, st.yaw)
+		vmax_drag = maxf(vmax_drag, abs(st.yaw - last_yaw))
+		last_yaw = st.yaw
+		if not snapped and st.yaw > PI * 0.45:
+			snapped = true
+			await _snap("50j_poly_cursor_fling")
+		if st.yaw == st.yaw_target and st.yaw_vel == 0.0:
+			break
+	print("115번 커서 휘두르기: 끝 ", snappedf(st.yaw, 0.001), ", 가장 멀리 ", snappedf(peak, 0.001))
+	if abs(st.yaw - PI) > 0.001 or peak < PI + 0.02:
+		print("115번: 커서로 휘둘렀는데 기세가 안 실림")
+		ok = false
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	st.yaw_vel = 0.0
+	await _wait(0.2)
+	# 옆모습에 세워 둘 수 없음: 옆까지 끌고 가서 손을 멈추고 있으면 가까운 앞/뒤로 돌아감
+	down = InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = c + Vector2(-60, 0)
+	down.global_position = down.position
+	Input.parse_input_event(down)
+	await _wait(0.05)
+	prev = down.position
+	for i in 10:
+		var mm2 := InputEventMouseMotion.new()
+		mm2.position = c + Vector2(-60.0 + 10.4 * (i + 1), 0)       # 104px = 1.3 rad (옆모습 조금 못 미쳐)
+		mm2.global_position = mm2.position
+		mm2.relative = mm2.position - prev
+		mm2.button_mask = MOUSE_BUTTON_MASK_LEFT
+		prev = mm2.position
+		Input.parse_input_event(mm2)
+		await _wait(0.03)
+	await _wait(0.12)
+	var held: float = st.yaw
+	await _snap("50k_poly_cursor_side_hold")
+	await _wait(1.3)
+	print("115번 옆에서 멈춤: 끌어 둔 각도 ", snappedf(held, 0.01), " → 1.3초 뒤 ", snappedf(st.yaw, 0.01))
+	if held < 0.9 or abs(st.yaw) > 0.05:
+		print("115번: 옆모습에 세워 둘 수 있음")
+		ok = false
+	up = InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = prev
+	up.global_position = prev
+	Input.parse_input_event(up)
+	await _wait(0.5)
+	if OS.get_environment("SHOT_GIF") != "":
+		await _poly_film(w)
+	# 환복: 판 그림에서 섬광 → 검사복. 그 뒤 이음매·돌린 모습
+	w._on_touched("change", -1)
+	await _wait(2.2)
+	await _snap("50l_poly_gown_front")
+	for side in [0.0, PI]:
+		st.yaw = side
+		st.yaw_target = side
+		st.yaw_vel = 0.0
+		await _wait(0.15)
+		var flat2: Image = await _stage_image(st)
+		st.yaw = side + 0.004
+		st.yaw_target = st.yaw
+		await _wait(0.15)
+		var solid2: Image = await _stage_image(st)
+		var df2 := _stage_diff(flat2, solid2)
+		print("115번 이음매 검사복 ", "앞" if side == 0.0 else "뒤", ": 평균 차이 %.2f, 다른 칸 %.2f%%" % [df2[0], df2[1] * 100.0])
+		if df2[0] > 2.5 or df2[1] > 0.03:
+			ok = false
+	for deg in [45, 90, 135, 180]:
+		st.yaw = deg_to_rad(float(deg))
+		st.yaw_target = st.yaw
+		await _wait(0.2)
+		await _snap("50m_poly_gown_%03d" % deg)
+	# 돋보기: 서 있을 때도 도는 중에도 검사복이 걷히고 속의 물건이 보임
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	await _wait(0.2)
+	var belly: Vector2 = st.px_to_screen("front", CharLib.landmark(st.cs, "front", "belly"))
+	w.mag.place_lens_at(st.position + belly)
+	await _wait(0.4)
+	await _snap("50n_poly_lens_rest")
+	var lens_flat: Image = await _stage_image(st)
+	st.yaw = 0.004
+	st.yaw_target = st.yaw
+	await _wait(0.15)
+	var lens_solid: Image = await _stage_image(st)
+	var df3 := _stage_diff(lens_flat, lens_solid)
+	if OS.get_environment("SHOT_SEAM") != "":
+		lens_flat.save_png(shots_dir.path_join("50z_seam_flat.png"))
+		lens_solid.save_png(shots_dir.path_join("50z_seam_solid.png"))
+	print("115번 이음매 돋보기: 평균 차이 %.2f, 다른 칸 %.2f%%" % [df3[0], df3[1] * 100.0])
+	if df3[0] > 2.5 or df3[1] > 0.03:
+		ok = false
+	st.yaw = deg_to_rad(40.0)
+	st.yaw_target = st.yaw
+	await _wait(0.2)
+	await _snap("50o_poly_lens_turn")
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	w.mag.dock()
+	await _wait(0.4)
+	# 물건 떼기: 다른 환자와 똑같이 눌러서 뗌. 뗀 물건은 도는 모습에서도 사라짐
+	if not await _show_pick(w, "glasses", "face", "front", 2.2, "50p_poly_pick_glasses"):
+		print("115번: 안경이 안 떼짐")
+		ok = false
+	await _wait(0.8)
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.7)
+	st.yaw = deg_to_rad(25.0)
+	st.yaw_target = st.yaw
+	await _wait(0.2)
+	await _snap("50q_poly_after_pick_turn")
+	st.yaw = 0.0
+	st.yaw_target = 0.0
+	await _wait(0.3)
+	# 촬영: 반쯤 돌려 둔 채 눌러도 판 그림으로 돌아와 다른 환자와 똑같이 진행 (시계를 안 뗐으니 사고)
+	st.yaw = 1.2
+	st.yaw_target = PI
+	st.poly_mode = "key"
+	await get_tree().process_frame
+	var pen15: int = int(Game.s["penalties"])
+	w._on_scan()
+	var guard := 0
+	var shot_n := 0
+	var poly_seen := false
+	while w.busy and guard < 400:
+		await _wait(0.05)
+		guard += 1
+		if st.scan.active and st.poly_shown:
+			poly_seen = true
+		if guard in [14, 40, 70] :
+			shot_n += 1
+			await _snap("50r_poly_scan_%d" % shot_n)
+	if poly_seen or int(Game.s["penalties"]) <= pen15:
+		print("115번 촬영 오류: 촬영 중 3D 표시 ", poly_seen, " 패널티 ", pen15, " → ", Game.s["penalties"])
+		ok = false
+	await _wait(0.5)
 	w.running = true
 	w.busy = false
 	return ok
