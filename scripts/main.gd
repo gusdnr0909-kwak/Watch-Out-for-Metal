@@ -1682,7 +1682,8 @@ func _selftest() -> void:
 			note_ok = false
 			print("포스트잇 줄이 너무 많음 ", nt)
 		for nl in nls:
-			if nf.get_string_size(nl, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > 126.0:
+			var SN := preload("res://scripts/work/sticky_note.gd")
+			if nf.get_string_size(nl, HORIZONTAL_ALIGNMENT_LEFT, -1, SN.FONT_SIZE).x > SN.TEXT_RECT.size.x:
 				note_ok = false
 				print("포스트잇 글이 쪽지 밖으로 나감 ", nl)
 	if note_start == 0:
@@ -3369,19 +3370,32 @@ func _shots_note() -> void:
 	_show(w)
 	seed(15)
 	w.begin(true)
-	if not w.note.on:
-		w._stick_note(false)       # 출근 때 쪽지가 안 뽑힌 판이면 같은 모습으로 붙임
+	if not w._notes_on():
+		w._stick_notes(false)       # 출근 때 쪽지가 안 뽑힌 판이면 같은 모습으로 붙임
 	await _wait(1.6)
-	var at_start: bool = w.note.on and w.note.visible
+	var on_n := _notes_count(w)
+	var cols := {}
+	for nt in w.notes:
+		if nt.on:
+			cols[nt.col.to_html()] = true
+	var at_start: bool = on_n >= 2 and on_n <= 3 and cols.size() == on_n
 	await _snap("47a_note_at_start")
 	# 쪽지가 붙어 있어도 촬영·이관 버튼은 그대로 (보드판 아래라 가리지 않음)
-	var btn_free: bool = not w.note.get_global_rect().intersects(w.board.scan_btn.get_global_rect()) \
-		and not w.note.get_global_rect().intersects(w.board.refer_btn.get_global_rect())
-	await _tap(w.note.get_global_rect().get_center())
+	var btn_free := true
+	for nt in w.notes:
+		if nt.on and (nt.get_global_rect().intersects(w.board.scan_btn.get_global_rect()) or nt.get_global_rect().intersects(w.board.refer_btn.get_global_rect())):
+			btn_free = false
+	await _tap(_top_note(w).get_global_rect().get_center())
 	await _wait(0.12)
 	await _snap("47b_note_peeling")
+	var one_less: bool = _notes_count(w) == on_n - 1
+	for k in 4:
+		if not w._notes_on():
+			break
+		await _tap(_top_note(w).get_global_rect().get_center())
+		await _wait(0.1)
 	await _wait(0.4)
-	var peeled: bool = not w.note.on and not w.note.visible
+	var peeled: bool = not w._notes_on() and one_less
 	# 이관 뒤에는 붙지 않음 (붙을 때가 지났어도)
 	w.note_times = [w.time_left + 30.0, w.time_left + 20.0]
 	while w.busy:
@@ -3389,13 +3403,13 @@ func _shots_note() -> void:
 	w._on_refer()
 	while w.busy:
 		await _wait(0.2)
-	var none_after_refer: bool = not w.note.on and w.note_times.size() == 2
+	var none_after_refer: bool = not w._notes_on() and w.note_times.size() == 2
 	# 촬영을 마치고 돌아오면 붙음
 	w._on_scan_done({"ok": true, "hits": []})
-	var after_scan: bool = w.note.on and w.note_times.size() == 1
+	var after_scan: bool = _notes_count(w) >= 2 and w.note_times.size() == 1
 	await _wait(1.4)
 	await _snap("47c_note_after_scan")
-	# 하나 붙어 있는 동안엔 또 붙지 않음
+	# 붙어 있는 동안엔 또 붙지 않음
 	while w.busy:
 		await _wait(0.2)
 	w._on_scan_done({"ok": true, "hits": []})
@@ -3403,21 +3417,42 @@ func _shots_note() -> void:
 	# 떼기는 돈·패널티·콤보를 바꾸지 않음
 	await _wait(1.2)
 	var before := [int(Game.s["day_income"]), int(Game.s["penalties"]), int(Game.s.get("combo", 0))]
-	await _tap(w.note.get_global_rect().get_center())
+	for k in 4:
+		if not w._notes_on():
+			break
+		await _tap(_top_note(w).get_global_rect().get_center())
+		await _wait(0.1)
 	await _wait(0.5)
 	var same: bool = before == [int(Game.s["day_income"]), int(Game.s["penalties"]), int(Game.s.get("combo", 0))]
-	print("INPUT sticky note: ", at_start and btn_free and peeled and none_after_refer and after_scan and one_at_a_time and same and not w.note.on,
-		"  (start=", at_start, " buttons=", btn_free, " peeled=", peeled, " refer=", none_after_refer, " scan=", after_scan,
+	print("INPUT sticky note: ", at_start and btn_free and peeled and none_after_refer and after_scan and one_at_a_time and same and not w._notes_on(),
+		"  (start=", at_start, " n=", on_n, " buttons=", btn_free, " peeled=", peeled, " refer=", none_after_refer, " scan=", after_scan,
 		" one=", one_at_a_time, " same=", same, ")")
 	# 방사선사 모드·다른 날에는 계획 자체가 없음
 	Game.s["day"] = 19
 	w._plan_notes(true)
-	var d17: bool = w.note_times.is_empty() and not w.note_at_start
-	print("INPUT sticky note only 15~18: ", d17)
+	var d19: bool = w.note_times.is_empty() and not w.note_at_start
+	print("INPUT sticky note only 15~18: ", d19)
 	w.running = false
 	Sfx.music("")
 	Game.mode = keep_mode
 	Game.s = keep_s
+
+
+func _notes_count(w: Control) -> int:
+	var n := 0
+	for nt in w.notes:
+		if nt.on:
+			n += 1
+	return n
+
+
+## 맨 위(나중에 붙은) 쪽지: 누르면 이게 먼저 떨어짐
+func _top_note(w: Control) -> Control:
+	var top: Control = null
+	for nt in w.notes:
+		if nt.on:
+			top = nt
+	return top
 
 
 ## 쓸데없는 전화 (2026-12-12): 출근 모드 22~24일. 폰이 울리면 촬영이 잠기고, 폰을 눌러 끊으면 풀림. 곽소년이면 문자가 옴.

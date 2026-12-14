@@ -45,7 +45,7 @@ var junk_t := 0.0
 var junk_beep := 0.0
 var junk_nag := false
 # 보드판 포스트잇 (2026-12-14 사용자): 출근 모드 15~18일. 출근 때나 촬영을 마친 뒤에만 붙음 (이관 뒤에는 안 붙음)
-var note: Control
+var notes: Array = []           # 쪽지 3장 (한 번에 색 다른 2~3장이 붙음)
 var note_times: Array = []      # 남은 근무 시간이 이 값 아래로 내려간 뒤 촬영을 마치면 붙음 (큰 값부터)
 var note_at_start := false      # 오늘 첫 쪽지가 출근 때 이미 붙어 있는지
 var rush_on := false            # 마감 1분 전 곡으로 바뀌었는지
@@ -97,8 +97,10 @@ func _ready() -> void:
 	board.scan_pressed.connect(_on_scan)
 	board.refer_pressed.connect(_on_refer)
 	board.vendor_pressed.connect(_on_vendor)
-	note = preload("res://scripts/work/sticky_note.gd").new()
-	board.add_child(note)           # 보드판 맨 위 (촬영 중 그늘보다는 아래)
+	for i in 3:
+		var nt: Control = preload("res://scripts/work/sticky_note.gd").new()
+		board.add_child(nt)         # 보드판 맨 위 (촬영 중 그늘보다는 아래)
+		notes.append(nt)
 	mag = preload("res://scripts/work/magnifier.gd").new()
 	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
 	# 안경 (멍청이 월드 엔딩 뒤 해금, 확정): 안경집 없이 돋보기 바로 아래 책상 위 제자리에 놓임 (2026-12-10 사용자)
@@ -327,7 +329,7 @@ func begin(fresh: bool) -> void:
 	_plan_notes(fresh)
 	if note_at_start:
 		note_at_start = false
-		_stick_note(false)          # 출근해 보니 이미 붙어 있음
+		_stick_notes(false)         # 출근해 보니 이미 붙어 있음
 	if Game.forced_quit_note != "":
 		toast(Game.forced_quit_note, UI.RED_D, 4.5)
 		Game.forced_quit_note = ""
@@ -664,12 +666,13 @@ func _on_vendor() -> void:
 	get_tree().create_timer(DB.VENDOR_CALL_SEC).timeout.connect(_vendor_answer.bind(p))
 
 
-## 포스트잇이 붙을 때를 정함: 쓸데없는 전화와 같은 확률 (하루 1장은 꼭, 50%씩 더, 최대 DB.NOTE_MAX 장)
+## 포스트잇이 붙을 때를 정함: 쓸데없는 전화와 같은 확률 (하루 1번은 꼭, 50%씩 더, 최대 DB.NOTE_MAX 번). 한 번에 색 다른 2~3장
 ## fresh: 새 날 시작일 때만 출근 때 붙어 있을 수 있음 (이어하기는 촬영 뒤에만)
 func _plan_notes(fresh: bool) -> void:
 	note_times.clear()
 	note_at_start = false
-	note.clear()
+	for nt in notes:
+		nt.clear()
 	if Game.mode != "career" or not DB.note_day(int(Game.s["day"])) or time_left < 40.0:
 		return
 	var n := 1
@@ -686,23 +689,51 @@ func _plan_notes(fresh: bool) -> void:
 		at -= randf_range(35.0, 70.0)
 
 
-## 촬영을 마치고 돌아왔을 때: 붙일 때가 됐고 보드판에 쪽지가 없으면 한 장
+func _notes_on() -> bool:
+	for nt in notes:
+		if nt.on:
+			return true
+	return false
+
+
+## 촬영을 마치고 돌아왔을 때: 붙일 때가 됐고 보드판에 쪽지가 하나도 없으면 한 무더기
 func _note_after_scan() -> void:
-	if note_times.is_empty() or note.on or time_left <= 0.0 or not running:
+	if note_times.is_empty() or _notes_on() or time_left <= 0.0 or not running:
 		return
 	if time_left <= float(note_times[0]):
 		note_times.pop_front()
-		_stick_note(true)
+		_stick_notes(true)
 
 
-## 차트 글씨 칸 안 아무 데나, 살짝 비뚤게
-func _stick_note(animate: bool) -> void:
+## 차트 글씨 칸 안 여기저기에 색 다른 2~3장, 저마다 다른 각도로 (서로 너무 겹치지 않게 자리를 몇 번 골라 봄)
+func _stick_notes(animate: bool) -> void:
 	var sh: Rect2 = board.SHEET
-	var sz: Vector2 = note.SIZE
-	var at := Vector2(randf_range(sh.position.x + 24.0, sh.end.x - sz.x - 24.0),
-		randf_range(sh.position.y + 40.0, sh.end.y - sz.y - 36.0)).round()
-	var rot := randf_range(0.04, 0.13) * (1.0 if randf() < 0.5 else -1.0)
-	note.stick(str(DB.NOTE_TEXTS[randi() % DB.NOTE_TEXTS.size()]), at, rot, animate)
+	var sz: Vector2 = notes[0].SIZE
+	var n := randi_range(2, 3)
+	var cols: Array = notes[0].COLORS.duplicate()
+	cols.shuffle()
+	var texts: Array = DB.NOTE_TEXTS.duplicate()
+	texts.shuffle()
+	var spots: Array = []
+	var tilt := 1.0 if randf() < 0.5 else -1.0
+	for i in n:
+		var best := Vector2.ZERO
+		var best_d := -1.0
+		for k in 24:
+			var at := Vector2(randf_range(sh.position.x + 16.0, sh.end.x - sz.x - 16.0),
+				randf_range(sh.position.y + 30.0, sh.end.y - sz.y - 30.0)).round()
+			var d := 9999.0
+			for o in spots:
+				d = minf(d, at.distance_to(o))
+			if d > best_d:
+				best_d = d
+				best = at
+			if d > sz.x * 0.85:
+				break
+		spots.append(best)
+		var rot := randf_range(0.08, 0.38) * tilt       # 장마다 기울기 방향을 번갈아
+		tilt = -tilt
+		notes[i].stick(str(texts[i]), best, rot, cols[i], animate, 0.09 * i)
 	Sfx.play("page", 0.8, -6.0)
 
 
@@ -1142,7 +1173,8 @@ func _process(delta: float) -> void:
 		junk_times.pop_front()
 		_junk_ring()
 	stage.enabled = not paused and not busy
-	note.enabled = not paused and not stage.scan.active
+	for nt in notes:
+		nt.enabled = not paused and not stage.scan.active
 	# 엑스레이 모니터: 환자가 있는 동안 언제든 (걸어 들어오는 중·통화 중에도). 촬영이 시작되면 꺼짐
 	xmon.usable = not paused and not stage.scan.active and not p.is_empty() and bool(Game.s.get("in_patient", false))
 	if not paused and not busy and not stage.scan.active and not p.is_empty() and not p.get("weird", false):
