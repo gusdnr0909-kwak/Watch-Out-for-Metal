@@ -128,7 +128,10 @@ func _ready() -> void:
 	add_child(xmon)
 	# 책상 위에 있을 땐 폰·말풍선 아래, 켜서 올라오면 그 위로 (보이는 순서와 눌리는 순서를 같게)
 	move_child(xmon, phone.get_index())
-	xmon.opened.connect(func(): move_child(xmon, boss.get_index()))
+	xmon.opened.connect(func():
+		move_child(xmon, boss.get_index())
+		if not p.is_empty():
+			p["xray_seen"] = true)       # 이 환자의 사진을 한 번은 봄
 	xmon.docked.connect(func(): move_child(xmon, phone.get_index()))
 	boss = TextureRect.new()
 	boss.texture = BOSS_FRONT
@@ -617,10 +620,21 @@ func _on_scan() -> void:
 	stage.start_scan(PatientGen.judge_scan(p))
 
 
-## 장비회사 확인이 필요한데 콜을 안 한 환자인지
+## 확인을 건너뛴 환자인지: 장비회사 콜이 필요한데 안 했거나, (켜져 있으면) 엑스레이를 봐야 하는데 안 봄
 func _skipped_check() -> bool:
+	p.erase("skip_note")
 	var v: Dictionary = p.get("vendor", {})
-	return v.get("need", false) and not v.get("called", false)
+	if v.get("need", false) and not v.get("called", false):
+		return true
+	if DB.XRAY_SKIP_PENALTY and p.get("xray_need", false) and not p.get("xray_seen", false):
+		p["skip_note"] = DB.XRAY_SKIP_NOTE
+		return true
+	return false
+
+
+## 확인 누락 알림에 쓸 말: "장비회사 확인" 또는 "엑스레이 확인"
+func _skip_word() -> String:
+	return "엑스레이 확인" if p.has("skip_note") else "장비회사 확인"
 
 
 ## 장비회사 콜: 통화하는 동안에도 근무 시계는 흐릅니다. 답은 버튼에 남습니다.
@@ -840,7 +854,7 @@ func _on_scan_done(judge: Dictionary) -> void:
 		toast("+%s  촬영 완료" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
 		Sfx.play("coin_up")
 	elif kind == "skip_check":
-		toast("%s  장비회사 확인 없이 촬영" % Game.won(int(r["delta"])), UI.RED, 2.6)
+		toast("%s  %s 없이 촬영" % [Game.won(int(r["delta"])), _skip_word()], UI.RED, 2.6)
 		Sfx.play("coin_down")
 	stage.clear()
 	_set_dim(false)
@@ -871,7 +885,7 @@ func _on_refer() -> void:
 		toast("%s  불필요 이관" % Game.won(int(r["delta"])), UI.RED, 2.2)
 		Sfx.play("coin_down")
 	elif kind == "skip_check":
-		toast("%s  장비회사 확인 없이 이관" % Game.won(int(r["delta"])), UI.RED, 2.6)
+		toast("%s  %s 없이 이관" % [Game.won(int(r["delta"])), _skip_word()], UI.RED, 2.6)
 		Sfx.play("coin_down")
 	_refresh_hud()
 	_combo_toast(r)

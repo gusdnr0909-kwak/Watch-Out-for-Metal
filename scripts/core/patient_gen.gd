@@ -793,6 +793,8 @@ static func _xray(p: Dictionary, seed_value: int, stage: int) -> void:
 	if real:
 		dots = _xray_dots(part, fid, rng)
 	p["xray"] = {"part": part, "dots": dots}
+	# 사진을 꼭 봐야 하는 환자: 파편 이력이 적혀 있거나 금속 직업 (DB.XRAY_SKIP_PENALTY 가 켜져 있을 때 확인 누락을 따짐)
+	p["xray_need"] = stage >= DB.XRAY_STAGE and (fid != "" or bool(p.get("job_metal", false)))
 
 
 ## 파편 점들: 한 자리를 골라 그 둘레에 사고 종류만큼 흩뿌림. 서로 겹치지 않게

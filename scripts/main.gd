@@ -5021,6 +5021,36 @@ func _selftest_xray() -> bool:
 		print("엑스레이: 모니터 켜기·끄기 오류 ", locked_ok, open_ok, swap_ok)
 		ok = false
 	monitor.free()
+	# 확인 대상(파편 이력·금속 직업)에만 xray_need 가 붙고, 그 전 단계에는 없음
+	var need_ok := true
+	for i in 600:
+		var q := PatientGen.make(990001 + i * 53, 22, DB.stage_of(22))
+		if q.get("weird", false) or q.get("robot", false):
+			continue
+		var cue: bool = str(q.get("foreign_id", "")) != "" or q.get("job_metal", false)
+		if bool(q.get("xray_need", false)) != cue or (not q["xray"]["dots"].is_empty() and not q.get("xray_need", false)):
+			need_ok = false
+		if PatientGen.make(990001 + i * 53, 11, DB.stage_of(11)).get("xray_need", false):
+			need_ok = false
+	# 확인 누락 패널티 (DB.XRAY_SKIP_PENALTY): 켜면 안 보고 촬영·이관한 확인 대상이 걸리고, 보면 풀림. 끄면 안 걸림
+	var keep_skip: bool = DB.XRAY_SKIP_PENALTY
+	var ws: Control = WorkScreen.new()
+	ws.p = {"xray_need": true, "vendor": {}}
+	DB.XRAY_SKIP_PENALTY = false
+	var off_ok: bool = not ws._skipped_check()
+	DB.XRAY_SKIP_PENALTY = true
+	var on_ok: bool = ws._skipped_check() and ws._skip_word() == "엑스레이 확인"
+	ws.p["xray_seen"] = true
+	var seen_ok: bool = not ws._skipped_check()
+	ws.p = {"xray_need": true, "vendor": {"need": true, "called": false}}
+	var vendor_first: bool = ws._skipped_check() and ws._skip_word() == "장비회사 확인"
+	ws.p = {"vendor": {}}
+	var plain_ok: bool = not ws._skipped_check()
+	DB.XRAY_SKIP_PENALTY = keep_skip
+	ws.free()
+	if not (need_ok and off_ok and on_ok and seen_ok and vendor_first and plain_ok) or DB.why_for(DB.XRAY_SKIP_NOTE) == "":
+		print("엑스레이: 확인 누락 규칙 오류 ", [need_ok, off_ok, on_ok, seen_ok, vendor_first, plain_ok])
+		ok = false
 	# 급여명세서: 사진이 깨끗한 환자를 이관하면 따로 적힘
 	var keep_mode := Game.mode
 	var keep_s: Dictionary = Game.s
@@ -5028,6 +5058,10 @@ func _selftest_xray() -> bool:
 	Game.s = Game._blank()
 	Game.finish_patient("unneeded", {"name": "시험", "xray_clear": true})
 	if str(Game.s["log"][-1]["missed"][0]) != "불필요 이관 (엑스레이 깨끗)":
+		ok = false
+	Game.finish_patient("skip_check", {"name": "시험", "skip_note": DB.XRAY_SKIP_NOTE})
+	Game.finish_patient("skip_check", {"name": "시험"})
+	if str(Game.s["log"][-2]["missed"][0]) != DB.XRAY_SKIP_NOTE or str(Game.s["log"][-1]["missed"][0]) != "장비회사 확인 누락":
 		ok = false
 	Game.mode = keep_mode
 	Game.s = keep_s

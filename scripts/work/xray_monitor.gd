@@ -78,6 +78,13 @@ func has_dots() -> bool:
 	return not ((p.get("xray", {}) as Dictionary).get("dots", []) as Array).is_empty()
 
 
+## 안경을 꼈을 때 모니터가 빛날 환자: 파편이 찍혀 있거나, 확인 누락을 따지는 규칙이면 아직 안 본 확인 대상
+func _wants_look() -> bool:
+	if DB.XRAY_SKIP_PENALTY and p.get("xray_need", false):
+		return not p.get("xray_seen", false) or has_dots()
+	return has_dots()
+
+
 func _place() -> void:
 	var e := ease(k, 0.35) if on else k * k
 	var sc := lerpf(DOCK_SCALE, 1.0, e)
@@ -152,7 +159,7 @@ func _draw() -> void:
 	var body := Color(0.5, 0.52, 0.56) if locked else Color.WHITE
 	draw_texture_rect(ON if on else OFF, full, false, body)
 	# 안경: 파편이 찍힌 환자면 꺼져 있는 모니터 둘레에 청록 빛이 흐름
-	if glasses and not locked and not on and k <= 0.0 and has_dots():
+	if glasses and not locked and not on and k <= 0.0 and _wants_look():
 		var pulse := 0.5 + 0.5 * sin(t * 5.0)
 		for i in 3:
 			draw_rect(full.grow(1.0 + i * 2.0), Color(GLOW, (0.9 - i * 0.25) * (0.65 + 0.35 * pulse)), false, 2.0)
