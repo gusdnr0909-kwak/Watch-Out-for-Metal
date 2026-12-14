@@ -5,6 +5,10 @@ extends RefCounted
 
 const SIDES := {"r": "우", "l": "좌"}
 
+## 오늘 검사실 장비의 세기 (T). 단계 DB.TESLA_STAGE 부터 날마다 1.5T 또는 3T (Game.start_day 가 정하고 next_patient 가 여기에 넣음).
+## 이식물 카드의 "조건(몇 T 이하)"과 견주어 정답이 갈림. 점검·도구가 make 를 바로 부를 때는 3T.
+static var machine_t := 3.0
+
 
 ## char_tag 를 주면 그 캐릭터로 고정 (점검·스크린샷용)
 ## cast: 그날 나올 수 있는 캐릭터 수 (DB.cast_size). -1 이면 전부
@@ -17,6 +21,7 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		"cards": [], "card_note": "", "labs": {}, "quest": [], "history": [],
 		"contrast": false, "changed": false, "touches": 0,
 		"vendor": {"need": false, "ok": false, "called": false, "say": ""},
+		"tesla": machine_t, "today": DB.date_of(day),
 	}
 	# 이상한 캐릭터는 사용자가 준 후드 쓴 그림(특별 세트)으로만 나옵니다.
 	_appearance(p, rng, CharLib.WEIRD_TAG if weird else char_tag, cast)
@@ -353,8 +358,8 @@ const CLASH := {"face": ["eyes", "brow"], "eyes": ["face"], "brow": ["face"]}
 static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: int) -> void:
 	var cs := CharLib.get_set(str(p.get("char", "")))
 	# 2026-12-12 사용자: 22일부터는 "무조건 3~6개" 대신 많으면 5개까지(2~5개). 25일 이후·방사선사 모드(단계 8)도 같음("당연하지").
-	var counts := [[1, 3], [1, 3], [2, 4], [2, 4], [2, 5], [2, 5], [2, 5], [2, 5], [2, 5]]
-	var c: Array = counts[stage]
+	var counts := [[1, 3], [1, 3], [2, 4], [2, 4], [2, 5]]
+	var c: Array = counts[mini(stage, counts.size() - 1)]
 	var n := rng.randi_range(c[0], c[1])
 	var used := {}
 	var sp := DB.special(str(p.get("char", "")))
@@ -541,7 +546,7 @@ static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> voi
 	if stage >= DB.VENDOR_STAGE and str(p.get("char", "")).get_slice("_", 0) in DB.MICROCHIP_CHARS:
 		_add_microchip(p, rng)
 		return
-	var refer_chance: float = [0, 0, 0, 0.2, 0.25, 0.3, 0.3, 0.3, 0.32][stage]
+	var refer_chance: float = DB.REFER_CHANCE[clampi(stage, 0, DB.REFER_CHANCE.size() - 1)]
 	var wants_refer := rng.randf() < refer_chance
 	if wants_refer:
 		var cats := ["passive"]
@@ -551,9 +556,13 @@ static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> voi
 			cats.append_array(["foreign", "foreign"])
 		if stage >= 6:
 			cats.append_array(["condition", "condition"])
-		if stage >= 8:
+		if stage >= DB.FAKE_STAGE:
 			cats.append_array(["fake", "fake"])
+		if stage >= DB.TESLA_STAGE:
+			cats.append_array(["tesla", "tesla", "recent", "recent"])
 		var cat: String = _pick(cats, rng)
+		if cat == "tesla" and machine_t < 2.9:
+			cat = "recent"          # 1.5T 장비인 날은 세기 때문에 못 찍는 카드가 없음
 		if not _has_kind(p, cat):
 			cat = "passive"
 		match cat:
@@ -567,20 +576,42 @@ static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> voi
 				_add_condition(p, rng, true)
 			"fake":
 				_add_passive(p, rng, stage, false, true)
-	# 무해한 이식물 (정상 카드) 미끼
-	if rng.randf() < 0.3:
+			"tesla", "recent":
+				_add_passive(p, rng, stage, false, false, cat)
+	# 무해한 이식물 (정상 카드) 미끼. 과잉 거절 함정(단계 TESLA_STAGE~)과 종합 시험(EXAM_STAGE~)에서는 더 자주:
+	# 금속이지만 찍어도 되는 환자가 많아야 "겁나면 다 이관"이 손해가 됨 (2026-12-14 사용자)
+	var bait := 0.3
+	if stage >= DB.EXAM_STAGE:
+		bait = DB.EXAM_BAIT
+	elif stage >= DB.TESLA_STAGE:
+		bait = DB.TRAP_BAIT
+	if rng.randf() < bait:
 		_add_passive(p, rng, stage, false)
-	if stage >= 6 and rng.randf() < 0.45:
+	if stage >= DB.EXAM_STAGE and rng.randf() < DB.EXAM_BAIT_2:
+		_add_passive(p, rng, stage, false)
+	if stage >= 6 and rng.randf() < (DB.EXAM_COND_BAIT if stage >= DB.EXAM_STAGE else 0.45):
 		_add_condition(p, rng, false)
-	if stage >= 5 and p.get("job_metal", false) and rng.randf() < 0.35 and not wants_refer:
-		pass # 직업만 있고 눈 이력 없음 = 촬영 가능 (미끼)
 
 
 static func _has_kind(p: Dictionary, kind: String) -> bool:
+	if kind == "recent":
+		# 시술 후 대기 기간이 있는 이식물(스텐트·판막·필터)을 넣을 수 있는 나이·성별인지
+		for imp in DB.IMPLANTS:
+			if imp.get("wait", false) and _fits_age(p, imp) and not _has_device(p, str(imp["name"])):
+				return true
+		return false
 	if not kind in ["active", "foreign"]:
 		return true
 	for imp in DB.IMPLANTS:
 		if imp["kind"] == kind and _fits_age(p, imp):
+			return true
+	return false
+
+
+## 이미 이 기기의 카드가 있는지 (같은 이식물이 두 번 적히지 않게)
+static func _has_device(p: Dictionary, device: String) -> bool:
+	for c in p["cards"]:
+		if str(c.get("device", "")) == device:
 			return true
 	return false
 
@@ -598,12 +629,15 @@ static func _passive_pool(p: Dictionary, stage: int) -> Array:
 	return out
 
 
-static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, refer: bool, fake := false) -> void:
-	var pool := _passive_pool(p, stage)
+## trap: "tesla" = 카드 조건이 1.5T 까지인데 오늘 장비가 3T → 이관 / "recent" = 시술한 지 6주가 안 됨 → 이관 (둘 다 단계 DB.TESLA_STAGE 부터)
+static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, refer: bool, fake := false, trap := "") -> void:
+	var pool := _passive_pool(p, stage).filter(func(i): return not _has_device(p, str(i["name"])))
 	var safe_pool := []
 	for imp in pool:
 		if not imp.get("refer", false) and not imp.has("force_label"):
 			safe_pool.append(imp)
+	if trap == "recent":
+		safe_pool = safe_pool.filter(func(i): return i.get("wait", false))
 	if pool.is_empty() or (not refer and safe_pool.is_empty()):
 		return
 	var imp: Dictionary
@@ -612,13 +646,25 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 	else:
 		imp = _pick(safe_pool, rng)
 	var line := _implant_line(p, imp, rng)
+	# 시술 후 대기 기간 (단계 TESLA_STAGE~): 스텐트·판막·필터는 자리 잡는 6주 동안 촬영을 미룸 [게임 단순화].
+	# 최근에 시술한 환자는 연도 대신 날짜가 적힘. 6주가 안 됐으면 이관, 지났으면 촬영 (미끼)
+	var ago := -1
+	if stage >= DB.TESLA_STAGE and imp.get("wait", false) and not refer and not fake:
+		if trap == "recent":
+			ago = rng.randi_range(4, DB.WAIT_DAYS - 3)
+		elif rng.randf() < DB.RECENT_OK_CHANCE:
+			ago = rng.randi_range(DB.WAIT_DAYS + 2, DB.WAIT_DAYS + 80)
+	if ago >= 0:
+		line = str(imp["line"]).replace("%d년", DB.date_of(int(p["day"]), ago))
 	var model := ""
 	if imp.get("model", "") != "":
 		model = imp["model"] % rng.randi_range(1, 9) if "%d" in imp["model"] else imp["model"]
-	if stage >= 8 and model != "":
+	if stage >= DB.FAKE_STAGE and model != "":
 		line += " / 모델 " + model
 	p["history"].append(line)
 	var label := "MR Conditional" if rng.randf() < 0.82 else "MR Safe"
+	if trap != "":
+		label = "MR Conditional"
 	var has_card: bool = imp.get("card", false)
 	if refer and not fake:
 		if imp.has("force_label"):
@@ -643,6 +689,16 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 	if has_card:
 		card = {"holder": p["name"], "birth": p["birth"], "device": imp["name"], "model": model, "label": label,
 			"issued": "%d-%02d" % [rng.randi_range(max(2005, NOW_YEAR - int(p["age"]) + 1), 2025), rng.randi_range(1, 12)], "flaw": ""}
+		if ago >= 0:
+			card["issued"] = DB.date_of(int(p["day"]), ago).substr(0, 7)
+		if stage >= DB.TESLA_STAGE and label == "MR Conditional":
+			# 카드 조건: 몇 T 장비까지 되는지. 오늘 장비보다 낮으면 못 찍음 (trap "tesla" 만 일부러 낮게)
+			var ok_fields: Array = ["3T"] if machine_t >= 2.9 else ["1.5T", "3T"]
+			card["field"] = "1.5T" if trap == "tesla" else str(_pick(ok_fields, rng))
+			if imp.get("wait", false):
+				card["wait"] = DB.WAIT_WEEKS
+			if trap != "":
+				card["cond_fail"] = true
 		if fake:
 			var flaws := ["name", "birth", "model", "ai", "cat"]
 			if model == "":
@@ -667,12 +723,16 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 	else:
 		p["card_note"] = "제출된 이식물 카드 없음"
 	var invalid := has_card and fake
-	var needs := refer or invalid
+	var needs := refer or invalid or trap != ""
 	if has_card and label in ["MR Unsafe", "확인 불가"]:
 		needs = true
 	if needs:
 		var why := "카드 없음"
-		if invalid:
+		if trap == "tesla":
+			why = DB.TESLA_WHY
+		elif trap == "recent":
+			why = DB.RECENT_WHY
+		elif invalid:
 			why = "카드 무효 (서류 불일치)"
 		elif has_card:
 			why = "카드 " + label
@@ -805,7 +865,7 @@ static func _xray(p: Dictionary, seed_value: int, stage: int) -> void:
 			p["foreign_id"] = fid
 			_add_reason(p, DB.XRAY_HIDDEN_TEXT, "eyes", "projectile", "몸속 금속 파편")
 			# 장비회사에 전화해도 파편 이야기는 나오지 않음 (사진을 봐야만 알 수 있게)
-		elif roll_clear < DB.XRAY_CLEAR_CHANCE:
+		elif roll_clear < (DB.EXAM_XRAY_CLEAR if stage >= DB.EXAM_STAGE else DB.XRAY_CLEAR_CHANCE):
 			# 파편 이력은 적혀 있지만 사진은 깨끗함 (다 빠졌거나 처음부터 남지 않음)
 			var pool := []
 			for imp in DB.IMPLANTS:

@@ -73,6 +73,12 @@ var t := 0.0
 var idle_t := 0.0     # 환자가 기다린 시간: 오래 아무것도 안 하면 한마디 (대사용)
 const IDLE_SEC := 25.0
 var _save_tick := 0.0
+var scan_clock: Label          # 촬영 중 그늘 위에 띄우는 근무 시계 (2026-12-14 사용자: 촬영 중에도 시간이 흐름)
+# 간이 튜토리얼 (2026-12-14 사용자: 출근 모드 최초에 팝업 → 수락하면 1일차 수준 1분 플레이). Game.begin_tutorial() 로 격리된 판에서 돎
+var tutorial := false
+var coach: Label               # 화면 위 안내 띠: 지금 할 일 한 줄
+var _coach_text := ""
+const TUTORIAL_SEC := 60.0
 
 
 func _ready() -> void:
@@ -171,9 +177,29 @@ func _ready() -> void:
 		cr.size = r.size
 		cr.mouse_filter = Control.MOUSE_FILTER_STOP
 		dim.add_child(cr)
+	# 촬영 중 시계: 어두워진 상단 바의 시계 자리에 그대로 밝게 덮어 그림 (시간이 계속 흐르는 것이 보이게)
+	scan_clock = UI.label(dim, "", 20, Color.WHITE, UI.bold())
+	var scb := StyleBoxFlat.new()
+	scb.bg_color = Color("#11181c")
+	scb.content_margin_left = 6
+	scb.content_margin_right = 6
+	scb.content_margin_top = 2
+	scb.content_margin_bottom = 2
+	scan_clock.add_theme_stylebox_override("normal", scb)
+	scan_clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dim.modulate.a = 0.0
 	dim.visible = false
 	add_child(dim)
+	# 튜토리얼 안내 띠: 상단 바 바로 아래 가운데 (평소엔 안 보임)
+	coach = UI.label(self, "", 19, Color.WHITE, UI.bold())
+	var csb := UI.box(Color("#0e6f69"), UI.INK, 2, 3)
+	csb.content_margin_left = 16
+	csb.content_margin_right = 16
+	csb.content_margin_top = 7
+	csb.content_margin_bottom = 7
+	coach.add_theme_stylebox_override("normal", csb)
+	coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coach.visible = false
 	# 알림(물건 뺌·급여 변화 등)은 상단 바의 빈 자리에 한 줄로. 캐릭터 머리 위 말풍선과 겹치지 않게 (2026-12-10 사용자)
 	toasts = UI.vbox(self, 0)
 	toasts.position = Vector2(560, 9)
@@ -337,12 +363,57 @@ func begin(fresh: bool) -> void:
 	_next()
 
 
+## 간이 튜토리얼 시작 (Game.begin_tutorial() 뒤에 부름): 1일차 수준 환자를 TUTORIAL_SEC 초 동안. 돈·기록은 남지 않음
+func begin_tutorial() -> void:
+	tutorial = true
+	Game.start_day()
+	Game.set_time_left(TUTORIAL_SEC)
+	begin(false)
+
+
+## 튜토리얼 안내 띠: 지금 환자의 상태를 보고 할 일을 한 줄로
+func _coach_update() -> void:
+	if not tutorial:
+		return
+	var text := ""
+	if not running:
+		text = ""
+	elif stage.scan.active:
+		text = "촬영 중에도 근무 시간은 흐릅니다"
+	elif p.is_empty() or busy:
+		text = "환자가 들어옵니다"
+	elif not p.get("changed", false):
+		text = "① 무조건 환복 먼저!  환자를 빠르게 두 번 누르면 검사복으로 갈아입힙니다"
+	else:
+		var left := 0
+		for it in p["items"]:
+			if not it["removed"]:
+				left += 1
+		if left > 0:
+			text = "② 금속 찾기:  A/D 나 옆으로 끌어 돌려 보고, 금속을 눌러 빼세요  (남은 금속 %d개)" % left
+		else:
+			text = "③ 다 뺐으면 보드판 아래 [촬영]  (키보드 1)"
+	if text == _coach_text:
+		return
+	_coach_text = text
+	coach.visible = text != ""
+	if text == "":
+		return
+	coach.text = text
+	coach.size = Vector2.ZERO
+	coach.reset_size()
+	coach.position = Vector2((1280.0 - coach.size.x) * 0.5, HUD_H + 6.0).round()
+	coach.pivot_offset = coach.size * 0.5
+	coach.scale = Vector2(1.06, 1.06)
+	coach.create_tween().tween_property(coach, "scale", Vector2.ONE, 0.18)
+
+
 func _next() -> void:
 	stage.clear()
 	if not junk_on:
 		_phone_down()
 	if time_left <= 0:
-		_end_day()
+		_end_day(1.4, "튜토리얼 끝!" if tutorial else "근무 종료!")
 		return
 	if Game.day_cap_hit():
 		_end_day(1.4, "오늘 접수 마감!")      # 하루 최대 인원 (2026-12-11 사용자)
@@ -1103,10 +1174,16 @@ func toast(text: String, col: Color, sec := 2.0) -> void:
 func _refresh_hud() -> void:
 	var s: Dictionary = Game.s
 	l_day.text = ("%d일차(%s)" % [int(s["day"]), DB.weekday(int(s["day"]))]) if Game.mode == "career" else ("방사선사 %d일" % int(s["day"]))
-	if Game.nosave:
+	if tutorial:
+		l_day.text = "튜토리얼"
+	elif Game.nosave:
 		l_day.text += " 비저장"
 	var sec := int(ceil(max(0.0, time_left)))
 	l_time.text = "%d:%02d" % [sec / 60, sec % 60]
+	scan_clock.text = l_time.text
+	scan_clock.size = Vector2.ZERO
+	scan_clock.position = l_time.global_position - global_position - Vector2(6, 2)
+	scan_clock.add_theme_color_override("font_color", Color("#ff8a80") if sec <= 30 else Color.WHITE)
 	l_time.add_theme_color_override("font_color", UI.RED if sec <= 30 else UI.INK)
 	if UI.cb and sec <= 30:
 		l_time.text += " !"          # 색약 모드: 마감 임박을 색 말고 느낌표로도
@@ -1145,6 +1222,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if paused or busy or stage.scan.active:
 			return
 		match k.keycode:
+			# 버튼 단축키 (2026-12-14 사용자): 1 촬영 · 2 진료과로 이관 · 3 장비회사 콜. 잠긴 버튼은 키로도 안 눌림
+			KEY_1, KEY_KP_1:
+				if not board.scan_btn.disabled:
+					_on_scan()
+			KEY_2, KEY_KP_2:
+				if not board.refer_btn.disabled:
+					_on_refer()
+			KEY_3, KEY_KP_3:
+				if not board.vendor_btn.disabled:
+					_on_vendor()
 			KEY_A, KEY_LEFT:
 				stage.rotate_step(-1)
 			KEY_D, KEY_RIGHT:
@@ -1155,9 +1242,20 @@ func _unhandled_input(event: InputEvent) -> void:
 				stage.zoom_in(stage.size * 0.5)
 
 
+## Tab / Shift+Tab: 보드판 서류 넘기기 (2026-12-14 사용자). 화면의 버튼 초점 이동보다 먼저 받아야 해서 _input 에서 처리
+func _input(event: InputEvent) -> void:
+	if not visible or not running or paused or pause_layer.visible or manual_layer.visible or settings_layer.visible:
+		return
+	if event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_TAB:
+		get_viewport().set_input_as_handled()
+		if not event.echo and not stage.scan.active and not p.is_empty():
+			board.cycle_tab(-1 if (event as InputEventKey).shift_pressed else 1)
+
+
 func _process(delta: float) -> void:
 	t += delta
 	_sync_lens()
+	_coach_update()
 	# 107번: 감고 있던 눈이 돋보기 속에서는 뜨여 있음. 처음 마주친 순간 한마디
 	if running and not busy and p.get("redeye", false) and not p.get("eye_met", false) and stage.lens_over("clens"):
 		p["eye_met"] = true
@@ -1217,7 +1315,8 @@ func _process(delta: float) -> void:
 			stage.pan(delta * 0.9)
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 			stage.pan(-delta * 0.9)
-	var clock_runs: bool = not stage.scan.active and (not paused or Game.mode == "radio")
+	# 촬영 중에도 근무 시계는 흐름 (2026-12-14 사용자. 그 전에는 검사실에 있는 동안 멈췄음)
+	var clock_runs: bool = not paused or Game.mode == "radio"
 	if clock_runs:
 		time_left -= delta
 		_save_tick += delta
@@ -1226,7 +1325,7 @@ func _process(delta: float) -> void:
 			Game.set_time_left(max(0.0, time_left))
 			_refresh_hud()
 		if time_left <= 0 and not busy:
-			_end_day()
+			_end_day(1.4, "튜토리얼 끝!" if tutorial else "근무 종료!")
 		elif time_left <= 0 and busy and not stage.scan.active:
 			# 걸어 나가는 중이면 그 환자가 끝난 뒤 _next 에서 하루를 마칩니다
 			pass

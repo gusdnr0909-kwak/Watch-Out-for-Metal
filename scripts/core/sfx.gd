@@ -87,14 +87,14 @@ func apply_volumes() -> void:
 			AudioServer.set_bus_mute(idx, v <= 0.001)
 
 
-## 그날 근무에 깔리는 곡. 출근 모드: 1~10일 '첫 출근', 11일부터 '쌓이는 차트', 마지막 주(근무일 D20 = 26일차)부터는 처음부터 '마감 1분 전'.
+## 그날 근무에 깔리는 곡. 출근 모드: 근무일 D1~D9 '첫 출근', D10 부터 '쌓이는 차트', 원장 등장(근무일 D17 = 19일차)부터는 처음부터 '마감 1분 전'.
 ## 방사선사 모드는 날마다 두 곡을 번갈아. 어느 모드든 근무 시간이 1분 남으면 '마감 1분 전' 으로 바뀜 (work_screen)
 func work_track(day: int, radio := false) -> String:
 	if radio:
 		return ["charts", "first"][(maxi(day, 1) - 1) % 2]
 	if DB.workdays_until(day) >= DB.FINAL_WEEK_D:
 		return "rush"
-	return "first" if day <= 10 else "charts"
+	return "first" if DB.workdays_until(day) <= 9 else "charts"
 
 
 ## 배경음 바꾸기. "" 이면 끔. 같은 곡이면 그대로 이어 감

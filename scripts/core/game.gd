@@ -4,7 +4,7 @@ extends Node
 
 const CAREER_PATH := "user://career.json"
 const PROFILE_PATH := "user://profile.json"
-const LAST_DAY := 31
+const LAST_DAY := DB.LAST_DAY
 
 var mode := "career"          # career(출근) / radio(방사선사)
 var s := {}                   # 현재 판 상태
@@ -15,7 +15,11 @@ var forced_quit_note := ""
 ## 이 판 동안 생긴 진행 기록은 메모리에만 있다가 타이틀로 돌아가면 버림. 설정(소리·글씨 등)을 바꾼 것은 평소처럼 저장.
 var nosave := false
 var _keep_profile := {}
-const PROGRESS_KEYS := ["seen", "glasses", "opening_seen", "radio_guide_seen", "dex_chars", "dex_items", "alien_seen"]
+const PROGRESS_KEYS := ["seen", "glasses", "opening_seen", "radio_guide_seen", "dex_chars", "dex_items", "alien_seen", "tutorial_asked"]
+## 간이 튜토리얼 (2026-12-14 사용자): 출근 모드를 처음 시작할 때 물어보고, 수락하면 1일차 수준 1분 플레이.
+## 튜토리얼 동안의 판(s)과 프로필(도감 등)은 따로 떠 둔 값으로 되돌려, 돈·패널티·도감 어느 것도 남지 않음.
+var tutorial := false
+var _tut_keep := {}
 ## 운영자 모드 (2026-12-13 사용자): 설정 창의 "소리 · 화면" 버튼을 다섯 번 누르면 켜짐. 저장하지 않으므로 게임을 켤 때마다 꺼진 채로 시작.
 ## 켜져 있을 때만 하루 스킵·저장 없이 출근·"특수 캐릭터만 등장" 체크 상자가 보임.
 var operator := false
@@ -49,6 +53,8 @@ func shake_on() -> bool:
 
 
 func save_profile() -> void:
+	if tutorial:
+		return
 	_write_json(PROFILE_PATH, _stored_profile() if nosave else profile)
 
 
@@ -98,6 +104,7 @@ func reset_records() -> void:
 	profile["seen"] = []
 	profile["glasses"] = false
 	profile["opening_seen"] = false
+	profile["tutorial_asked"] = false
 	profile["dex_chars"] = {}
 	profile["dex_items"] = {}
 	save_profile()
@@ -132,6 +139,26 @@ func _write_json(path: String, data) -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data, "  "))
+
+
+## 튜토리얼 판을 시작: 지금 판과 프로필을 떠 두고, 1일차 빈 판으로 바꿈 (저장하지 않음)
+func begin_tutorial() -> void:
+	_tut_keep = {"s": s.duplicate(true), "profile": profile.duplicate(true), "mode": mode}
+	tutorial = true
+	mode = "career"
+	s = _blank()
+	s["day"] = 1
+
+
+## 튜토리얼을 끝냄: 떠 둔 판과 프로필로 되돌림
+func end_tutorial() -> void:
+	if not tutorial:
+		return
+	s = _tut_keep["s"]
+	profile = _tut_keep["profile"]
+	mode = str(_tut_keep["mode"])
+	tutorial = false
+	_tut_keep = {}
 
 
 func has_career() -> bool:
@@ -177,16 +204,16 @@ func _blank() -> Dictionary:
 		"seen_chars": {}, "today_chars": {}, "today_day": 0,
 		# 다듬기 묶음 (2026-12-11): 콤보 · 하루 최대 인원 · 주간 요약
 		"combo": 0, "day_combo_n": 0, "day_bonus": 0, "day_patients": 0,
-		"week_n": 0, "week_miss": 0, "week_sum": {}}
+		"week_n": 0, "week_miss": 0, "week_sum": {},
+		"sched": DB.SCHEDULE_VER, "tesla": 3.0}
 
 
 func _pick_weird_plan() -> void:
-	# 10~13일차 각 날 40%, 13일차까지 안 나오면 13일차에 반드시 (제안).
-	# 주말 도입(2026-12-11) 뒤 13일차는 토요일이라 10~12일차(수~금), 12일차에 반드시
+	# DB.WEIRD_DAYS (근무일 D6~D8) 의 각 날 40%, 마지막 날까지 안 나오면 그날 반드시
 	var d := 0
-	for day in range(10, 13):
-		if day == 12 or randf() < 0.4:
-			d = day
+	for day in DB.WEIRD_DAYS:
+		if day == int(DB.WEIRD_DAYS[-1]) or randf() < DB.WEIRD_DAY_CHANCE:
+			d = int(day)
 			break
 	s["weird_day"] = d
 
@@ -200,14 +227,19 @@ func load_career() -> String:
 	if not (d is Dictionary):
 		new_career()
 		return ""
+	forced_quit_note = ""
+	if int(d.get("sched", 1)) < DB.SCHEDULE_VER:
+		# 옛 일정(31일·주 5일)의 저장: 날짜와 강화 단계가 서로 달라 이어 갈 수 없음 → 1일차부터 새로 (2026-12-14 근무 18일 개편)
+		new_career()
+		forced_quit_note = "근무 일정이 18일로 개편되어 1일차부터 다시 시작합니다."
+		return ""
 	s = _blank()
 	for k in d:
 		s[k] = d[k]
 	s["day"] = int(s["day"])
 	if DB.is_weekend(int(s["day"])) and not s.get("day_done", false):
-		s["day"] = DB.workday_on_or_after(int(s["day"]))      # 주말 도입 전 저장
+		s["day"] = DB.workday_on_or_after(int(s["day"]))
 	s["patient_index"] = int(s["patient_index"])
-	forced_quit_note = ""
 	if s["in_patient"]:
 		if s["cur_weird"]:
 			return "dumbworld"
@@ -220,7 +252,7 @@ func load_career() -> String:
 
 
 func save_career() -> void:
-	if mode != "career" or nosave:
+	if mode != "career" or nosave or tutorial:
 		return
 	_write_json(CAREER_PATH, s)
 
@@ -228,7 +260,7 @@ func save_career() -> void:
 # ------------------------------------------------------------------ 하루
 
 func stage() -> int:
-	return 8 if mode == "radio" else DB.stage_of(int(s["day"]))
+	return DB.MAX_STAGE if mode == "radio" else DB.stage_of(int(s["day"]))
 
 
 func pay_unit() -> int:
@@ -255,6 +287,8 @@ func start_day() -> void:
 	s["day_patients"] = 0
 	if mode == "career" and not s["weird_seen"] and int(s["day"]) == int(s["weird_day"]):
 		s["weird_at"] = randi_range(1, 4)
+	# 오늘 검사실 장비 세기 (단계 DB.TESLA_STAGE 부터 날마다 1.5T 또는 3T, 그 전에는 따지지 않음)
+	s["tesla"] = (3.0 if randf() < DB.TESLA_3T_CHANCE else 1.5) if stage() >= DB.TESLA_STAGE else 3.0
 	save_career()
 
 
@@ -264,6 +298,7 @@ func next_patient() -> Dictionary:
 	var weird: bool = (idx == int(s["weird_at"]))
 	var cast := DB.cast_size(int(s["day"]), mode == "radio")
 	var tag := "" if weird else draw_char(seed_value, cast)
+	PatientGen.machine_t = float(s.get("tesla", 3.0))
 	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird, tag, cast)
 	if not weird and tag != "":
 		# 단골 (2026-12-11 사용자): 몇 번째 방문인지. 출근 모드는 _draw_weighted 가 이미 세어 둠
@@ -494,6 +529,11 @@ func wrong_touch(p: Dictionary) -> Dictionary:
 	return {"delta": delta, "left": false, "stop": ""}
 
 
+## 불필요 이관 차감 배수: 평소 1.2, 출근 모드 종합 시험(단계 DB.EXAM_STAGE)부터는 더 큼 (2026-12-14 사용자: 겁나서 다 이관하면 손해가 되게)
+func unneeded_mult() -> float:
+	return DB.EXAM_UNNEEDED_MULT if mode == "career" and stage() >= DB.EXAM_STAGE else 1.2
+
+
 func finish_patient(kind: String, p: Dictionary) -> Dictionary:
 	return _apply(kind, p)
 
@@ -506,7 +546,7 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 		"ok", "refer_ok":
 			delta = unit
 		"unneeded", "forced":
-			delta = -int(round(unit * 1.2))
+			delta = -int(round(unit * unneeded_mult()))
 			s["unneeded"] += 1
 		"skip_check":
 			# 장비회사 확인 없이 촬영하거나 이관: 결과가 맞았더라도 기본 차감 + 패널티 (크기는 Claude 제안, 사용자 확인 전)

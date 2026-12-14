@@ -3,7 +3,8 @@ extends Control
 ## 촬영을 누르면 환자는 그 자리에 그대로 있고, 뒤에 베드가 생긴 다음 MRI 기계가 위에서 내려옵니다.
 ## 베드 상판이 환자를 싣고 보어 안으로 들어가 검사 부위가 기계 한가운데(보이지 않는 곳)에 오면 멈춥니다.
 ## 놓친 금속이 있으면 그 부위에 구멍이 나거나 전체가 박살나고, 판 조각이 3D 로 구르며 떨어집니다.
-## 일상복 그대로 들어가면 무조건 전체 박살. Space 나 화면을 꾹 누르면 2.2배속.
+## 일상복 그대로 들어가면 무조건 전체 박살.
+## 2026-12-14 사용자: 촬영 중에도 근무 시계가 흐르고, 빨리 감기(Space·화면 꾹 누르기)는 없앰. 대신 연출 전체가 예전의 1.3배 빠르기.
 
 signal finished(judge: Dictionary)
 
@@ -20,7 +21,7 @@ const BED_TOP_W := 56.0
 const BED_BASE_W := 70.0
 const SPEED := 64.0                              # 베드 속도 (cm/s): 가장 멀리 들어가는 부위가 5초
 const MAX_IN_SEC := 5.0
-const FAST := 2.2
+const SCAN_SPEED := 1.3                        # 연출 빠르기 (예전 = 1.0). 근무 시계와는 무관하게 이 연출만 빨라짐
 const GRAV := 620.0
 
 var st: Control                                  # character_stage
@@ -190,12 +191,11 @@ func _process(delta: float) -> void:
 	if st.frozen:
 		Engine.time_scale = 1.0
 		return
-	var hold := Input.is_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	Engine.time_scale = FAST if hold else 1.0
 	if hitstop > 0.0:
-		hitstop -= delta / maxf(0.01, Engine.time_scale)
+		hitstop -= delta
 		queue_redraw()
 		return
+	delta *= SCAN_SPEED
 	t += delta
 	ph_t += delta
 	while not events.is_empty() and t >= events[0][0]:
