@@ -510,7 +510,7 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 			# 장비회사 확인 없이 촬영하거나 이관: 결과가 맞았더라도 기본 차감 + 패널티 (크기는 Claude 제안, 사용자 확인 전)
 			delta = -unit
 			s["penalties"] += 1
-			entry["missed"] = ["장비회사 확인 누락"]
+			entry["missed"] = [str(p.get("skip_note", "장비회사 확인 누락"))]      # 엑스레이 확인 누락이면 그 이름으로
 		"left":
 			# 터치 1회분(-1.0P)은 이미 빠졌고, 퇴장으로 -0.5P 추가 = 총 -1.5P. 패널티는 환자당 1회 (확정 표)
 			delta = -int(round(unit * 0.5))
@@ -548,7 +548,8 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 		entry["touch"] = true
 	entry["delta"] = delta
 	if kind == "unneeded":
-		entry["missed"] = ["불필요 이관"]
+		# 파편 이력만 보고 돌려보냈는데 사진은 깨끗했던 환자 (2026-12-14 엑스레이 열람 모니터)
+		entry["missed"] = ["불필요 이관 (엑스레이 깨끗)" if p.get("xray_clear", false) else "불필요 이관"]
 	if kind != "weird":
 		s["log"].append(entry)
 	s["in_patient"] = false

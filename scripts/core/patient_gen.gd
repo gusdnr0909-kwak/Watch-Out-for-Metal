@@ -71,6 +71,7 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 				p[CharLib.SWAP_ITEMS[sid][1]] = true
 	if not sp.get("bone", false):
 		_decoys(p, rng, stage)
+	_xray(p, seed_value, stage)
 	_questionnaire(p, rng, stage)
 	if sp.get("bone", false) and not p["quest"].is_empty():
 		p["quest"][0][1] = "아니오 (속이 다 보임)"
@@ -730,6 +731,96 @@ static func _add_foreign(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	p["history"].append(line)
 	_add_reason(p, line, imp["anchor"], "projectile", "몸속 금속 파편")
 	p["important"].append(line)
+	p["foreign_id"] = imp["id"]
+
+
+# ------------------------------------------------------------------ 엑스레이 열람 모니터 (2026-12-14 사용자)
+
+## 이 환자의 엑스레이: p["xray"] = {"part": 부위, "dots": [[x, y, 모양], …]} (칸 좌표, DB.XRAY_SHAPES).
+## 사용자 결정 "사진이 정답을 가름": 과거력은 의심만, 정답은 사진.
+##  - 파편 이력으로 이관이 정답인 환자: 사진에 하얀 점
+##  - 가끔(DB.XRAY_CLEAR_CHANCE) 파편 이력은 있는데 사진이 깨끗한 환자: 이유가 안 생기므로 촬영이 정답
+##  - 금속 직업인데 이력이 없는 환자 가운데 일부(DB.XRAY_HIDDEN_CHANCE): 사진에만 눈 파편 → 이관이 정답
+## 따로 굴린 주사위라 다른 뽑기 순서는 그대로입니다.
+static func _xray(p: Dictionary, seed_value: int, stage: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(seed_value) + ":xray")
+	var roll_hidden := rng.randf()
+	var roll_clear := rng.randf()
+	var fid := str(p.get("foreign_id", ""))
+	var real := fid != ""
+	var sp := DB.special(str(p.get("char", "")))
+	# 새 숙제를 얹어도 되는 환자만: 깨끗한 환자·해골·다른 숙제(장비회사 확인, 머리 코일, 거죽)가 있는 환자는 그대로 둠
+	var plain: bool = stage >= DB.XRAY_STAGE and not p.get("clean", false) and not sp.get("bone", false) \
+		and not p.get("coil_no", false) and not p.get("alien", false) and not p.get("zipper", false) \
+		and not (p.get("vendor", {}) as Dictionary).get("need", false)
+	if plain and not real:
+		if p.get("job_metal", false) and p["reasons"].is_empty() and roll_hidden < DB.XRAY_HIDDEN_CHANCE:
+			# 과거력에는 없고 사진에만 있는 눈 속 파편
+			fid = "eyemetal"
+			real = true
+			p["xray_hidden"] = true
+			p["foreign_id"] = fid
+			_add_reason(p, DB.XRAY_HIDDEN_TEXT, "eyes", "projectile", "몸속 금속 파편")
+			# 장비회사에 전화해도 파편 이야기는 나오지 않음 (사진을 봐야만 알 수 있게)
+		elif roll_clear < DB.XRAY_CLEAR_CHANCE:
+			# 파편 이력은 적혀 있지만 사진은 깨끗함 (다 빠졌거나 처음부터 남지 않음)
+			var pool := []
+			for imp in DB.IMPLANTS:
+				if imp["kind"] == "foreign" and _fits_age(p, imp) and not (imp["id"] == "eyemetal" and DB.is_special(str(p.get("char", "")))):
+					pool.append(imp)
+			if not pool.is_empty():
+				var imp: Dictionary = _pick(pool, rng)
+				fid = imp["id"]
+				p["history"].append(_implant_line(p, imp, rng))
+				p["xray_clear"] = true
+				p["foreign_id"] = fid
+				_vctx(p, "foreign")
+				if fid == "eyemetal":
+					p["job"] = _metal_job(p, rng)
+					p["job_gimmick"] = true
+					p["job_metal"] = true
+	var part := ""
+	if fid != "":
+		for imp in DB.IMPLANTS:
+			if imp["id"] == fid:
+				part = str(DB.XRAY_PARTS.get(imp["anchor"], ""))
+	if part == "":
+		# 의심할 것이 없는 환자의 사진: 금속 직업이면 눈, 아니면 아무 부위나
+		var parts: Array = DB.XRAY_LABEL.keys()
+		part = "eyes" if p.get("job_metal", false) else str(parts[rng.randi_range(0, parts.size() - 1)])
+	var dots := []
+	if real:
+		dots = _xray_dots(part, fid, rng)
+	p["xray"] = {"part": part, "dots": dots}
+	# 사진을 꼭 봐야 하는 환자: 파편 이력이 적혀 있거나 금속 직업 (DB.XRAY_SKIP_PENALTY 가 켜져 있을 때 확인 누락을 따짐)
+	p["xray_need"] = stage >= DB.XRAY_STAGE and (fid != "" or bool(p.get("job_metal", false)))
+
+
+## 파편 점들: 한 자리를 골라 그 둘레에 사고 종류만큼 흩뿌림. 서로 겹치지 않게
+static func _xray_dots(part: String, fid: String, rng: RandomNumberGenerator) -> Array:
+	var spec: Dictionary = DB.XRAY_DOTS.get(fid, DB.XRAY_DOTS["army"])
+	var zones: Array = DB.XRAY_ZONES[part]
+	var zone: Rect2 = zones[rng.randi_range(0, zones.size() - 1)]
+	var n := rng.randi_range(int(spec["n"][0]), int(spec["n"][1]))
+	var spread := float(spec["spread"])
+	var c := Vector2(rng.randf_range(zone.position.x, zone.end.x), rng.randf_range(zone.position.y, zone.end.y))
+	var out := []
+	var tries := 0
+	while out.size() < n and tries < 80:
+		tries += 1
+		var q := c + Vector2(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread))
+		var x := int(clampf(q.x, zone.position.x, zone.end.x - 3.0))
+		var y := int(clampf(q.y, zone.position.y, zone.end.y - 3.0))
+		var clash := false
+		for d in out:
+			if absi(int(d[0]) - x) < 4 and absi(int(d[1]) - y) < 4:
+				clash = true
+		if clash:
+			continue
+		var shapes: Array = spec["shapes"]
+		out.append([x, y, int(shapes[rng.randi_range(0, shapes.size() - 1)])])
+	return out
 
 
 static func _add_condition(p: Dictionary, rng: RandomNumberGenerator, refer: bool) -> void:
@@ -847,9 +938,9 @@ static func _questionnaire(p: Dictionary, rng: RandomNumberGenerator, stage: int
 	q.append(["피부에 붙이는 약이나 기기가 있습니까?", "예" if (has_patch and rng.randf() < 0.5) else "아니오"])
 	q.append(["문신이나 반영구 화장이 있습니까?", "예" if (has_tattoo and rng.randf() < 0.6) else "아니오"])
 	if stage >= 5:
-		var eye := false
+		var eye: bool = p.get("xray_clear", false) and str(p.get("foreign_id", "")) == "eyemetal"
 		for r in p["reasons"]:
-			if r["anchor"] == "eyes":
+			if r["anchor"] == "eyes" and not p.get("xray_hidden", false):
 				eye = true
 		q.append(["눈에 금속 조각이 튄 적이 있습니까?", "예" if (eye and rng.randf() < 0.5) else "아니오"])
 	if stage >= 6:

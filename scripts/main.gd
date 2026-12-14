@@ -1727,6 +1727,7 @@ func _selftest() -> void:
 	var s4 := _selftest_special4()
 	print("111 투명인간 · 112 외계인 · 운영자 모드 · 기록 초기화 ", s4)
 	ok = s4 and ok
+	ok = _selftest_xray() and ok
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
@@ -2343,6 +2344,10 @@ func _shots() -> void:
 		return
 	if OS.get_environment("SHOT_ONLY") == "juice":
 		await _shots_juice()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "xray":
+		await _shots_xray()
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "junk":
@@ -4879,3 +4884,357 @@ func _drag(a: Vector2, b: Vector2) -> void:
 	up.global_position = b
 	Input.parse_input_event(up)
 	await _wait(0.1)
+
+
+# ------------------------------------------------------------------ 엑스레이 열람 모니터 (2026-12-14 사용자)
+
+## 조건에 맞는 환자를 시드를 바꿔 가며 찾음 (점검·스크린샷용). 없으면 빈 사전
+func _xray_find(day: int, stage: int, want: Callable, from := 1) -> Dictionary:
+	for i in 4000:
+		var q := PatientGen.make(from * 100003 + i * 7919, day, stage)
+		if want.call(q):
+			return q
+	return {}
+
+
+## 엑스레이 점검: 사진과 정답이 늘 맞는지, 파편 자리, 비율, 모니터 켜기·끄기
+func _selftest_xray() -> bool:
+	var ok := true
+	# 데이터: 파편 사고마다 부위·그림·점 규칙이 다 있어야 함
+	var monitor: Control = preload("res://scripts/work/xray_monitor.gd").new()
+	for imp in DB.IMPLANTS:
+		if imp["kind"] != "foreign":
+			continue
+		var part := str(DB.XRAY_PARTS.get(imp["anchor"], ""))
+		if part == "" or not monitor.FILMS.has(part) or not DB.XRAY_ZONES.has(part) or not DB.XRAY_LABEL.has(part) or not DB.XRAY_DOTS.has(imp["id"]):
+			print("엑스레이: 부위 정보 빠짐 ", imp["id"])
+			ok = false
+	for part in DB.XRAY_ZONES:
+		for z in DB.XRAY_ZONES[part]:
+			if not Rect2(0, 0, 80, 104).encloses(z):
+				print("엑스레이: 파편 자리가 그림 밖 ", part, z)
+				ok = false
+	for n in ["xray_on", "xray_off"]:
+		if not Sfx.streams.has(n):
+			ok = false
+	if DB.why_for("불필요 이관 (엑스레이 깨끗)") == "" or not ("모니터" in str(DB.BRIEFINGS[15]["points"][0])):
+		print("엑스레이: 오답 노트·브리핑 문구 없음")
+		ok = false
+	var manual_ok := false
+	for pg in DB.MANUAL:
+		if int(pg["stage"]) == DB.XRAY_STAGE and "모니터" in str(pg["how"]):
+			manual_ok = true
+	if not manual_ok:
+		print("엑스레이: 매뉴얼에 모니터 설명 없음")
+		ok = false
+	# 환자: 파편으로 이관해야 하는 환자 = 사진에 점이 있는 환자 (하나도 어긋나면 안 됨)
+	var n := 0
+	var real := 0
+	var clear := 0
+	var hidden := 0
+	var metal_plain := 0
+	var before := 0
+	for day in [11, 15, 22, 31]:
+		var st := DB.stage_of(day)
+		for i in 1500:
+			var q := PatientGen.make(day * 77003 + i * 131, day, st)
+			if q.get("weird", false) or q.get("robot", false):
+				continue
+			var x: Dictionary = q.get("xray", {})
+			if not x.has("part") or not monitor.FILMS.has(str(x["part"])):
+				print("엑스레이: 사진 없음 ", q["char"], " ", day)
+				ok = false
+				continue
+			var frag := false
+			for r in q["reasons"]:
+				if str(r["why"]) == "몸속 금속 파편":
+					frag = true
+			var dots: Array = x["dots"]
+			if frag != (not dots.is_empty()):
+				print("엑스레이: 사진과 정답이 다름 ", q["seed"], " ", q["history"], " ", dots)
+				ok = false
+			for d in dots:
+				var inside := false
+				for z in DB.XRAY_ZONES[str(x["part"])]:
+					if (z as Rect2).grow(0.5).has_point(Vector2(float(d[0]), float(d[1]))):
+						inside = true
+				if not inside:
+					print("엑스레이: 파편이 자리 밖 ", x)
+					ok = false
+			if st < DB.XRAY_STAGE:
+				if frag or q.get("xray_clear", false) or q.get("xray_hidden", false):
+					before += 1
+				continue
+			n += 1
+			if q.get("xray_clear", false):
+				clear += 1
+				# 사진이 깨끗하면 파편 때문에 이관하지 않음: 다른 이유가 없으면 환복하고 물건만 빼면 촬영 성공
+				var foreign_line := false
+				for imp in DB.IMPLANTS:
+					if imp["kind"] == "foreign":
+						for h in q["history"]:
+							if str(h).ends_with(str(imp["line"]).get_slice("년", 1)):
+								foreign_line = true
+				if frag or not foreign_line:
+					print("엑스레이: 깨끗한 사진 환자 오류 ", q["history"])
+					ok = false
+				if q["reasons"].is_empty():
+					q["changed"] = true
+					for it in q["items"]:
+						it["removed"] = true
+					if not PatientGen.judge_scan(q)["ok"] or q["refer"]:
+						ok = false
+			elif q.get("xray_hidden", false):
+				hidden += 1
+				if not q["refer"] or not q.get("job_metal", false) or str(x["part"]) != "eyes" or str(q["reasons"][0]["text"]) in q["history"]:
+					print("엑스레이: 숨은 파편 환자 오류 ", q["job"], " ", q["history"])
+					ok = false
+			elif frag:
+				real += 1
+			elif q.get("job_metal", false):
+				metal_plain += 1
+				if str(x["part"]) != "eyes":
+					ok = false
+	if before > 0:
+		print("엑스레이: 열리기 전 날에 파편 환자 ", before)
+		ok = false
+	var hid_rate := float(hidden) / maxf(1.0, hidden + metal_plain)
+	if real < 40 or clear < 0.025 * n or clear > 0.09 * n or hid_rate < 0.12 or hid_rate > 0.4:
+		ok = false
+	print("엑스레이: 환자 %d명 가운데 파편 이관 %d, 이력만 있고 깨끗 %d (%.1f%%), 금속 직업 %d명 중 숨은 눈 파편 %d (%.0f%%)" % [
+		n, real, clear, 100.0 * clear / maxf(1.0, n), hidden + metal_plain, hidden, 100.0 * hid_rate])
+	# 모니터: 잠긴 날엔 안 켜지고, 열린 날엔 켜졌다 꺼짐. 환자가 바뀌면 꺼짐
+	var some := _xray_find(15, 5, func(q): return not q["xray"]["dots"].is_empty())
+	monitor.set_patient(some)
+	monitor.usable = true
+	monitor.set_locked(true)
+	monitor.open()
+	var locked_ok: bool = not monitor.on
+	monitor.set_locked(false)
+	monitor.open()
+	var open_ok: bool = monitor.on and monitor.has_dots()
+	monitor.set_patient(some)
+	var swap_ok: bool = not monitor.on
+	monitor.open()
+	monitor.close()
+	if not locked_ok or not open_ok or not swap_ok or monitor.on:
+		print("엑스레이: 모니터 켜기·끄기 오류 ", locked_ok, open_ok, swap_ok)
+		ok = false
+	monitor.free()
+	# 확인 대상(파편 이력·금속 직업)에만 xray_need 가 붙고, 그 전 단계에는 없음
+	var need_ok := true
+	for i in 600:
+		var q := PatientGen.make(990001 + i * 53, 22, DB.stage_of(22))
+		if q.get("weird", false) or q.get("robot", false):
+			continue
+		var cue: bool = str(q.get("foreign_id", "")) != "" or q.get("job_metal", false)
+		if bool(q.get("xray_need", false)) != cue or (not q["xray"]["dots"].is_empty() and not q.get("xray_need", false)):
+			need_ok = false
+		if PatientGen.make(990001 + i * 53, 11, DB.stage_of(11)).get("xray_need", false):
+			need_ok = false
+	# 확인 누락 패널티 (DB.XRAY_SKIP_PENALTY): 켜면 안 보고 촬영·이관한 확인 대상이 걸리고, 보면 풀림. 끄면 안 걸림
+	var keep_skip: bool = DB.XRAY_SKIP_PENALTY
+	var ws: Control = WorkScreen.new()
+	ws.p = {"xray_need": true, "vendor": {}}
+	DB.XRAY_SKIP_PENALTY = false
+	var off_ok: bool = not ws._skipped_check()
+	DB.XRAY_SKIP_PENALTY = true
+	var on_ok: bool = ws._skipped_check() and ws._skip_word() == "엑스레이 확인"
+	ws.p["xray_seen"] = true
+	var seen_ok: bool = not ws._skipped_check()
+	ws.p = {"xray_need": true, "vendor": {"need": true, "called": false}}
+	var vendor_first: bool = ws._skipped_check() and ws._skip_word() == "장비회사 확인"
+	ws.p = {"vendor": {}}
+	var plain_ok: bool = not ws._skipped_check()
+	DB.XRAY_SKIP_PENALTY = keep_skip
+	ws.free()
+	if not (need_ok and off_ok and on_ok and seen_ok and vendor_first and plain_ok) or DB.why_for(DB.XRAY_SKIP_NOTE) == "":
+		print("엑스레이: 확인 누락 규칙 오류 ", [need_ok, off_ok, on_ok, seen_ok, vendor_first, plain_ok])
+		ok = false
+	# 급여명세서: 사진이 깨끗한 환자를 이관하면 따로 적힘
+	var keep_mode := Game.mode
+	var keep_s: Dictionary = Game.s
+	Game.mode = "radio"
+	Game.s = Game._blank()
+	Game.finish_patient("unneeded", {"name": "시험", "xray_clear": true})
+	if str(Game.s["log"][-1]["missed"][0]) != "불필요 이관 (엑스레이 깨끗)":
+		ok = false
+	Game.finish_patient("skip_check", {"name": "시험", "skip_note": DB.XRAY_SKIP_NOTE})
+	Game.finish_patient("skip_check", {"name": "시험"})
+	if str(Game.s["log"][-2]["missed"][0]) != DB.XRAY_SKIP_NOTE or str(Game.s["log"][-1]["missed"][0]) != "장비회사 확인 누락":
+		ok = false
+	Game.mode = keep_mode
+	Game.s = keep_s
+	print("엑스레이 열람 모니터 ", ok)
+	return ok
+
+
+## 엑스레이 열람 모니터 화면 (SHOT_ONLY=xray)
+func _shots_xray() -> void:
+	var keep_pf: Dictionary = Game.profile.duplicate(true)
+	Game.profile["cb"] = false
+	Game.profile["font_size"] = 1
+	UI.apply_palette(false)
+	Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+	Game.s = Game._blank()
+	var w: Control = WorkScreen.new()
+	_show(w)
+	w.begin(true)
+	w.stage.scan_finished.disconnect(w._on_scan_done)
+	var st: Control = w.stage
+	var ok := true
+	var load_p := func(q: Dictionary, stage_n: int):
+		w.p = q
+		st.set_patient(q)
+		w.xmon.set_patient(q)
+		w.xmon.set_locked(stage_n < DB.XRAY_STAGE)
+		w.board.set_patient(q, stage_n)
+		Game.s["in_patient"] = true
+		w.busy = false
+	# 1) 잠긴 날(11일차): 책상 위에 어둡게 놓여 있고 눌러도 안 켜짐
+	await _wait(1.6)
+	load_p.call(PatientGen.make(1101, 11, 4), 4)
+	await _wait(0.5)
+	var mc: Vector2 = w.xmon.get_global_rect().get_center()
+	await _drag(mc, mc)
+	await _wait(0.3)
+	var locked_ok: bool = not w.xmon.on
+	await _snap("50a_xray_locked_day11")
+	# 2) 15일차: 파편 이력이 있는 환자. 책상 위 모니터(꺼짐) → 눌러서 켬
+	var shots := [["eyemetal", "50c_xray_eyes"], ["bullet", "50d_xray_thigh"], ["shrapnel", "50e_xray_forearm"], ["buckshot", "50f_xray_back"]]
+	var first := true
+	for pair in shots:
+		var fid := str(pair[0])
+		var q := _xray_find(15, 5, func(c): return str(c.get("foreign_id", "")) == fid and not c["xray"]["dots"].is_empty() and not c.get("xray_hidden", false))
+		if q.is_empty():
+			print("xray shots: 환자 못 찾음 ", fid)
+			ok = false
+			continue
+		load_p.call(q, 5)
+		await _wait(0.4)
+		if first:
+			first = false
+			await _snap("50b_xray_docked_day15")
+		mc = w.xmon.get_global_rect().get_center()
+		await _drag(mc, mc)
+		await _wait(0.6)
+		ok = ok and w.xmon.on and w.xmon.k >= 1.0
+		await _snap(str(pair[1]))
+		# 모니터를 다시 누르면 꺼짐
+		mc = w.xmon.get_global_rect().get_center()
+		await _drag(mc, mc)
+		await _wait(0.4)
+		ok = ok and not w.xmon.on and w.xmon.k <= 0.0
+	print("INPUT xray monitor toggles by click: ", ok and locked_ok)
+	# 3) 이력은 있는데 사진이 깨끗한 환자: 촬영이 정답
+	var qc := _xray_find(15, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty())
+	load_p.call(qc, 5)
+	await _wait(0.3)
+	mc = w.xmon.get_global_rect().get_center()
+	await _drag(mc, mc)
+	await _wait(0.6)
+	await _snap("50g_xray_clear_history")
+	# 다른 곳(차트 종이)을 누르면 꺼짐
+	await _drag(Vector2(1000, 400), Vector2(1000, 400))
+	await _wait(0.4)
+	var away_ok: bool = not w.xmon.on
+	print("INPUT xray monitor closes on outside click: ", away_ok)
+	# 4) 금속 직업인데 이력엔 없고 사진에만 눈 파편. 사진을 본 채로 [진료과로 이관]을 누르면 꺼지면서 바로 이관
+	var qh := _xray_find(15, 5, func(c): return c.get("xray_hidden", false))
+	load_p.call(qh, 5)
+	await _wait(0.3)
+	mc = w.xmon.get_global_rect().get_center()
+	await _drag(mc, mc)
+	await _wait(0.6)
+	await _snap("50h_xray_hidden_metal_job")
+	var before_n := int(Game.s["patients_total"])
+	var rb: Vector2 = w.board.refer_btn.get_global_rect().get_center()
+	await _drag(rb, rb)
+	await _wait(0.3)
+	var refer_ok: bool = not w.xmon.on and int(Game.s["patients_total"]) == before_n + 1 and str(Game.s["log"][-1]["kind"]) == "refer_ok"
+	print("INPUT refer while monitor open: ", refer_ok)
+	await _wait(1.6)
+	# 확인 누락 패널티: 사진을 안 본 채 이관하면 정답이어도 패널티, 깨끗한 사진 환자를 안 보고 촬영해도 패널티
+	var qs := _xray_find(15, 5, func(c): return not c["xray"]["dots"].is_empty() and c["refer"] and not c.get("xray_hidden", false), 5)
+	load_p.call(qs, 5)
+	await _wait(0.3)
+	var pen0 := int(Game.s["penalties"])
+	rb = w.board.refer_btn.get_global_rect().get_center()
+	await _drag(rb, rb)
+	await _wait(0.3)
+	var skip_refer: bool = str(Game.s["log"][-1]["kind"]) == "skip_check" and str(Game.s["log"][-1]["missed"][0]) == DB.XRAY_SKIP_NOTE and int(Game.s["penalties"]) == pen0 + 1
+	await _snap("50p_xray_skip_refer_toast")
+	await _wait(1.6)
+	var qn := _xray_find(15, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty(), 7)
+	load_p.call(qn, 5)
+	qn["changed"] = true
+	for it in qn["items"]:
+		it["removed"] = true
+	w._on_scan_done(PatientGen.judge_scan(qn))
+	await _wait(0.3)
+	var skip_scan: bool = str(Game.s["log"][-1]["kind"]) == "skip_check" and str(Game.s["log"][-1]["missed"][0]) == DB.XRAY_SKIP_NOTE
+	await _wait(1.6)
+	# 같은 환자를 사진을 보고 나서 촬영하면 정상 수당
+	var qn2 := _xray_find(15, 5, func(c): return c.get("xray_clear", false) and c["reasons"].is_empty(), 9)
+	load_p.call(qn2, 5)
+	await _wait(0.3)
+	mc = w.xmon.get_global_rect().get_center()
+	await _drag(mc, mc)
+	await _wait(0.5)
+	await _drag(mc + Vector2(520, 0), mc + Vector2(520, 0))
+	await _wait(0.4)
+	qn2["changed"] = true
+	for it in qn2["items"]:
+		it["removed"] = true
+	w._on_scan_done(PatientGen.judge_scan(qn2))
+	await _wait(0.3)
+	var seen_scan: bool = qn2.get("xray_seen", false) and str(Game.s["log"][-1]["kind"]) == "ok"
+	print("INPUT xray skip penalty: ", skip_refer and skip_scan and seen_scan, "  ", [skip_refer, skip_scan, seen_scan])
+	ok = ok and skip_refer and skip_scan and seen_scan
+	await _wait(1.6)
+	# 5) 안경: 파편이 찍힌 환자면 꺼진 모니터가 빛나고, 켜면 점에 청록 테두리
+	var qg := _xray_find(15, 5, func(c): return str(c.get("foreign_id", "")) == "buckshot" and not c["xray"]["dots"].is_empty(), 3)
+	load_p.call(qg, 5)
+	w.xmon.glasses = true
+	await _wait(0.5)
+	await _snap("50i_xray_glasses_docked")
+	w.xmon.open()
+	await _wait(0.6)
+	await _snap("50j_xray_glasses_open")
+	w.xmon.close()
+	w.xmon.glasses = false
+	# 안경이 책상에 놓여 있을 때 자리: 돋보기 → 모니터 → 안경 (2026-12-14 사용자: 모니터와 안경 자리 바꿈)
+	w.desk_glasses.visible = true
+	await _wait(0.3)
+	await _snap("50o_xray_above_glasses")
+	var order_ok: bool = w.xmon.position.y + w.xmon.size.y <= w.desk_glasses.position.y + 4.0 and w.desk_glasses.position.y + w.desk_glasses.size.y <= 466.0
+	print("INPUT monitor above glasses: ", order_ok)
+	ok = ok and order_ok
+	w.desk_glasses.visible = false
+	# 6) 이상한 캐릭터: 사진이 잡히지 않음
+	var qw := PatientGen.make(1000, 12, 5, true)
+	load_p.call(qw, 5)
+	await _wait(0.4)
+	w.xmon.open()
+	await _wait(0.6)
+	await _snap("50k_xray_weird_noise")
+	w.xmon.close()
+	await _wait(0.3)
+	# 7) 통화 중 말풍선이 책상 위 모니터를 덮는지, 매뉴얼
+	load_p.call(qc, 5)
+	w._phone_up()
+	await _wait(0.6)
+	w._phone_say("장비회사: 그건 기기가 아니라 금속 파편 같은데요. 저희 담당 아닙니다.", UI.MUTED)
+	await _wait(0.2)
+	await _snap("50l_xray_with_phone")
+	w._phone_down()
+	await _wait(0.5)
+	w.manual_layer.open(5, 5)
+	w.manual_layer.visible = true
+	await _wait(0.4)
+	await _snap("50m_manual_stage5")
+	_briefing(15)
+	await _wait(0.5)
+	await _snap("50n_briefing_day15")
+	Game.profile = keep_pf
+	print("XRAY SHOTS ", "OK" if ok and locked_ok and away_ok and refer_ok else "FAIL")
