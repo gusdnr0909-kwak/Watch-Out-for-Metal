@@ -534,9 +534,9 @@ func wrong_touch(p: Dictionary) -> Dictionary:
 	return {"delta": delta, "left": false, "stop": ""}
 
 
-## 불필요 이관 차감 배수: 평소 1.2, 출근 모드 종합 시험(단계 DB.EXAM_STAGE)부터는 더 큼 (2026-12-14 사용자: 겁나서 다 이관하면 손해가 되게)
+## 불필요 이관 차감 배수: 평소 DB.UNNEEDED_MULT(1.1), 출근 모드 종합 시험(단계 DB.EXAM_STAGE)부터는 더 큼 (2026-12-14 사용자: 겁나서 다 이관하면 손해가 되게)
 func unneeded_mult() -> float:
-	return DB.EXAM_UNNEEDED_MULT if mode == "career" and stage() >= DB.EXAM_STAGE else 1.2
+	return DB.EXAM_UNNEEDED_MULT if mode == "career" and stage() >= DB.EXAM_STAGE else DB.UNNEEDED_MULT
 
 
 func finish_patient(kind: String, p: Dictionary) -> Dictionary:
@@ -559,8 +559,8 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 			s["penalties"] += 1
 			entry["missed"] = [str(p.get("skip_note", "장비회사 확인 누락"))]      # 엑스레이 확인 누락이면 그 이름으로
 		"left":
-			# 터치 1회분(-1.0P)은 이미 빠졌고, 퇴장으로 -0.5P 추가 = 총 -1.5P. 패널티는 환자당 1회 (확정 표)
-			delta = -int(round(unit * 0.5))
+			# 터치 1회분(-1.0P)은 이미 빠졌고, 퇴장으로 DB.LEFT_EXTRA_MULT 추가 (2026-12-15: 0.5 → 0.3, 총 1.3P). 패널티는 환자당 1회
+			delta = -int(round(unit * DB.LEFT_EXTRA_MULT))
 			s["discipline"] += 1
 		"destroyed":
 			delta = -unit * 2
