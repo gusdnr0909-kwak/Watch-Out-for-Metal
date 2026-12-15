@@ -92,7 +92,15 @@ const SPECIAL_CAST := ["101", "102", "103", "104", "105", "106", "107", "108", "
 const SPECIAL_RATE := 1.0 / 3.0
 ## 예외 캐릭터: 일반·특수 번호와 따로 세는 번호 (2026-12-15 사용자 "기존 100번(이상한캐릭터)은 예외캐릭터 4번으로").
 ## 이상한 캐릭터의 그림은 assets/characters_special/예외04_이상한캐릭터_33. 100번은 이제 일반 캐릭터 곽영욱.
-const EXCEPTION_NO := {"weird": 4}
+## 2026-12-15 사용자 "곽예진 원장 곽소년 순서" → 1 곽키키(크레딧 이름, 곽예진) · 2 원장 · 3 곽소년 · 4 이상한 캐릭터.
+## 1~3번은 환자가 아니라 도감 칸만 있음. 그림은 크레딧·원장 그림(assets/credits), face = 도감 얼굴 칸으로 자를 자리.
+## 도감에 오르는 때(Claude 판단): 1·3 크레딧 화면을 처음 볼 때, 2 원장이 처음 말 걸 때(출근 모드 마지막 주), 3 은 애인 전화를 끊을 때도.
+const EXCEPTION_NO := {"ex_kiki": 1, "ex_director": 2, "ex_sonyeon": 3, "weird": 4}
+const EXCEPTION_PEOPLE := {
+	"ex_kiki": {"name": "곽키키", "front": "res://assets/credits/yejin_front.png", "face": Rect2(28, 32, 180, 180)},
+	"ex_director": {"name": "원장", "front": "res://assets/credits/director_front.png", "face": Rect2(46, 0, 150, 150)},
+	"ex_sonyeon": {"name": "곽소년", "front": "res://assets/credits/hyunwook_front.png", "face": Rect2(38, 4, 160, 160)},
+}
 ## 기믹 표. sex_label = 차트 성별 칸 글자 ("101번 수인은 남성이 아니라 수컷이야")
 ##  fairy = 아주 작고(차트 키 30cm 안팎) 날개로 떠 있음 / robot = 치울 물건 없음·촬영 불가·누르면 나사가 튀어나옴
 ##  twin = 샴쌍둥이(둘째 몸의 자리는 이름 뒤에 _b): 발찌·목걸이가 여러 개 / hair = 긴 수염·머리카락에 금속 링이 숨어 있음

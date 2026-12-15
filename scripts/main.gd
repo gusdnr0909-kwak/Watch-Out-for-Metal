@@ -803,7 +803,7 @@ func _dex(tab := 0, page := 0) -> void:
 ## 2026-12-15 사용자: 이상한 캐릭터는 100번 자리를 새 캐릭터(곽영욱)에게 주고 "예외 캐릭터 4번"으로 (DB.EXCEPTION_NO)
 func _dex_order() -> Array:
 	var tags: Array = CharLib.tags().duplicate()
-	tags.append(CharLib.WEIRD_TAG)
+	tags.append_array(DB.EXCEPTION_NO.keys())     # 예외 캐릭터 1~4 (이상한 캐릭터 포함)
 	tags.sort_custom(func(a, b): return _dex_sort(str(a)) < _dex_sort(str(b)))
 	return tags
 
@@ -827,7 +827,14 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> vo
 	var cs: Dictionary = CharLib.get_set(tag)
 	var frame := UI.panel(box, Rect2(pos, Vector2(96, 96)), Color("#eef3f4") if met > 0 else Color("#d9e0e2"), UI.INK, 0)
 	frame.clip_contents = true
-	if not cs.is_empty():
+	var ex: Dictionary = DB.EXCEPTION_PEOPLE.get(tag, {})
+	if not ex.is_empty() and ResourceLoader.exists(str(ex["front"])):
+		# 예외 캐릭터 1~3: 크레딧·원장 그림에서 얼굴만
+		var eat := AtlasTexture.new()
+		eat.atlas = load(str(ex["front"]))
+		eat.region = ex["face"]
+		_dex_face(frame, eat, met)
+	elif not cs.is_empty():
 		var files: Dictionary = cs.get("files", {})
 		var f := str(files.get("street_front", files.get("gown_front", "")))
 		var path := str(cs["dir"]) + f
@@ -844,24 +851,11 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> vo
 			r.position.x = clampf(r.position.x, 0.0, maxf(0.0, tex.get_width() - side))
 			r.position.y = maxf(0.0, r.position.y)
 			at.region = r
-			var tr := TextureRect.new()
-			tr.texture = at
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-			tr.position = Vector2(4, 4)
-			tr.size = Vector2(88, 88)
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			if met <= 0:
-				# 실루엣: 얼굴·옷 무늬가 비치지 않게 한 가지 색으로 칠함 (2026-12-13 사용자: 더 어둡게)
-				var sm := ShaderMaterial.new()
-				sm.shader = _dex_sil_shader()
-				tr.material = sm
-			frame.add_child(tr)
+			_dex_face(frame, at, met)
 	var weird := tag == CharLib.WEIRD_TAG
 	var nm := "???"
 	if met > 0:
-		nm = "???" if weird else str(cs.get("name", "?"))
+		nm = "???" if weird else str(ex.get("name", cs.get("name", "?")))
 	var nl := UI.label(box, nm, 13, UI.INK if met > 0 else UI.MUTED, UI.bold())
 	nl.position = pos + Vector2(-4, 100)
 	nl.size = Vector2(104, 18)
@@ -874,6 +868,24 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> vo
 	il.position = pos + Vector2(-4, 119)
 	il.size = Vector2(104, 14)
 	il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+## 도감 얼굴 칸 그림 (못 만났으면 실루엣)
+func _dex_face(frame: Control, tex: Texture2D, met: int) -> void:
+	var tr := TextureRect.new()
+	tr.texture = tex
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	tr.position = Vector2(4, 4)
+	tr.size = Vector2(88, 88)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if met <= 0:
+		# 실루엣: 얼굴·옷 무늬가 비치지 않게 한 가지 색으로 칠함 (2026-12-13 사용자: 더 어둡게)
+		var sm := ShaderMaterial.new()
+		sm.shader = _dex_sil_shader()
+		tr.material = sm
+	frame.add_child(tr)
 
 
 var _dex_sil: Shader
@@ -1013,6 +1025,10 @@ var credit_dolls := []
 
 func _credits(id: String) -> void:
 	var c := _screen()
+	# 도감 예외 캐릭터 1·3번 (크레딧의 두 사람)은 크레딧 화면을 보면 도감에 오름 (처음 한 번만 셈)
+	for ex_tag in ["ex_kiki", "ex_sonyeon"]:
+		if not Game.profile.get("dex_chars", {}).has(ex_tag):
+			Game.dex_char(ex_tag)
 	Sfx.music("title")
 	# 세로형 작은 창 (2026-12-10 사용자: 창은 작게, 캐릭터 위·글 아래, 캐릭터와 글 사이 넉넉히)
 	const W := 540.0
@@ -2716,6 +2732,15 @@ func _selftest_polish() -> bool:
 		print("도감 오류 ", c0, " ", c1, " ", half)
 		ok = false
 	print("도감: 환자 %d명 + 특수 %d명, 금속 %d종" % [c1[1], c1[5], c1[3]])
+	# 예외 캐릭터 1~4 (2026-12-15 사용자: 곽예진·원장·곽소년·이상한 캐릭터): 도감 맨 끝에 번호순, 그림이 있어야 함
+	var ex_tail: Array = _dex_order().slice(-DB.EXCEPTION_NO.size())
+	if ex_tail != ["ex_kiki", "ex_director", "ex_sonyeon", CharLib.WEIRD_TAG]:
+		print("도감 예외 캐릭터 순서 오류 ", ex_tail)
+		ok = false
+	for ex_tag in DB.EXCEPTION_PEOPLE:
+		if not ResourceLoader.exists(str(DB.EXCEPTION_PEOPLE[ex_tag]["front"])):
+			print("예외 캐릭터 그림 없음 ", ex_tag)
+			ok = false
 	Game.profile["dex_chars"] = keep_dc
 	Game.profile["dex_items"] = keep_di
 	Game.save_profile()
@@ -3713,6 +3738,8 @@ func _shots_polish() -> void:
 	for t in tags:
 		dc[t] = 3
 	dc[CharLib.WEIRD_TAG] = 1
+	for ex_tag in DB.EXCEPTION_PEOPLE:
+		dc[ex_tag] = 1
 	for it in all_items:
 		di[it[0]] = 4
 	_dex(0, _dex_last_page())
