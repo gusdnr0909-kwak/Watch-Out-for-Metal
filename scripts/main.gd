@@ -2072,7 +2072,7 @@ func _selftest_schedule() -> bool:
 	if scan_rate < 0.5 or scan_rate > 0.75 or scary_rate < 0.5 or kinds.size() < 8 or not kinds.has(DB.TESLA_WHY) or not kinds.has(DB.RECENT_WHY):
 		ok = false
 	PatientGen.machine_t = keep_t
-	# 불필요 이관: 종합 시험부터 2배, 그 전과 방사선사 모드는 1.2배. 장비 세기는 단계가 열린 날부터 날마다 정해짐
+	# 불필요 이관: 종합 시험부터 1.8배, 그 전과 방사선사 모드는 1.1배 (2026-12-15). 장비 세기는 단계가 열린 날부터 날마다 정해짐
 	Game.mode = "career"
 	Game.s = Game._blank()
 	Game.s["day"] = DB.day_of_workday(14)
@@ -2081,7 +2081,7 @@ func _selftest_schedule() -> bool:
 	var m_exam := Game.unneeded_mult()
 	Game.mode = "radio"
 	var m_radio := Game.unneeded_mult()
-	if not is_equal_approx(m_before, 1.2) or not is_equal_approx(m_exam, DB.EXAM_UNNEEDED_MULT) or not is_equal_approx(m_radio, 1.2) or DB.EXAM_UNNEEDED_MULT <= 1.2:
+	if not is_equal_approx(m_before, DB.UNNEEDED_MULT) or not is_equal_approx(m_exam, DB.EXAM_UNNEEDED_MULT) or not is_equal_approx(m_radio, DB.UNNEEDED_MULT) or DB.EXAM_UNNEEDED_MULT <= DB.UNNEEDED_MULT:
 		print("개편: 불필요 이관 배수 오류 ", [m_before, m_exam, m_radio])
 		ok = false
 	# 튜토리얼: 하던 판·기록을 떠 뒀다가 그대로 되돌림. 저장 파일도 안 건드림
