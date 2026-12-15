@@ -1003,8 +1003,11 @@ func _ranking() -> void:
 func _story(cuts: Array, title: String, can_skip: bool, then: Callable, glasses := false) -> void:
 	var sp: Control = StoryPlayer.new()
 	_show(sp)
-	Sfx.music("")
-	sp.finished.connect(then)
+	# 이야기마다 한 곡 (2026-12-15 사용자 제공 12곡). 첫 컷에서 시작해 컷이 바뀌어도 이어지고, 나갈 때 0.15초로 줄임
+	Sfx.music(DB.story_bgm(cuts))
+	sp.finished.connect(func():
+		Sfx.music("", Sfx.STORY_EXIT_FADE)
+		then.call())
 	sp.play(cuts, title, can_skip, glasses)
 
 
@@ -1913,8 +1916,39 @@ func _selftest() -> void:
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
+	var sb := _selftest_story_bgm()
+	print("스토리 곡 12개 (오프닝 + 엔딩 11): 이야기마다 곡 · 다시 보기 · 파일 ", sb)
+	ok = sb and ok
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 스토리 곡 점검 (2026-12-15 사용자 제공 12곡): 오프닝·엔딩 11개가 저마다 다른 곡을 찾고, 파일이 열리며 반복되는지,
+## 해고 엔딩처럼 금액이 들어간 컷·엔딩 기록에서 다시 보기도 같은 곡인지
+func _selftest_story_bgm() -> bool:
+	var ok := true
+	var seen := {}
+	var lists := [["opening", DB.OPENING]]
+	for id in DB.ENDING_ORDER:
+		lists.append([id, DB.ENDINGS[id]["cuts"]])
+	for pair in lists:
+		var want := "story_" + str(pair[0])
+		var got := DB.story_bgm(pair[1])
+		if got != want or seen.has(got) or not Sfx.BGM.has(got):
+			print("스토리 곡: ", pair[0], " → ", got)
+			ok = false
+			continue
+		seen[got] = true
+		var st = load(Sfx.BGM[got])
+		if not (st is AudioStreamOggVorbis) or st.get_length() < 20.0:
+			print("스토리 곡 파일: ", got)
+			ok = false
+	for id in ["early", "fired"]:
+		if DB.story_bgm(DB.ending_cuts(id, 1234567, true)) != "story_" + id:
+			ok = false
+	if DB.story_bgm([]) != "":
+		ok = false
+	return ok and seen.size() == 12
 
 
 ## 근무 18일 개편 점검 (2026-12-15 사용자): 새 기믹(장비 세기·시술 후 대기·과잉 거절 함정), 종합 시험 구성,

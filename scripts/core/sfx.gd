@@ -13,14 +13,34 @@ var _voice_timer := 0.0
 ##   charts 쌓이는 차트 (변주)       : 근무 11일~
 ##   rush   마감 1분 전 (긴박한 변주) : 날마다 근무 시간이 1분 남으면, 그리고 마지막 주는 처음부터
 ## 어느 곡을 언제 쓰는지는 곡 이름·설명에 맞춰 Claude 가 정함 (사용자 확인 전)
+## 오프닝·엔딩 이야기에는 2026-12-15 사용자가 만든 이야기별 12곡 (아래 story_*). 주말 자막은 여전히 무음
 const BGM := {
 	"first": "res://assets/audio/bgm_first_shift.ogg",
 	"charts": "res://assets/audio/bgm_charts_piling_up.ogg",
 	"rush": "res://assets/audio/bgm_one_minute_left.ogg",
+	# 스토리 곡 (2026-12-15 사용자 제공 12곡, 같이 온 '장면별 음원 안내' 대로 이야기마다 한 곡).
+	# 이야기 첫 컷에서 시작해 컷이 바뀌어도 이어지고, 마지막 컷에 오래 있으면 반복, 나갈 때 0.15초로 줄임 (DB.STORY_BGM)
+	"story_opening": "res://assets/audio/story/00_breaking_news.ogg",     # 오프닝 〈속보, 첫 출근입니다〉
+	"story_home": "res://assets/audio/story/01_house_keys.ogg",           # 승진과 내 집 마련 〈열쇠 두 개〉
+	"story_luxury": "res://assets/audio/story/02_fine_print.ogg",         # 럭셔리 라이프 〈샴페인과 등기우편〉
+	"story_promo": "res://assets/audio/story/03_paid_leave.ogg",          # 승진 〈휴가계는 내일〉
+	"story_decent": "res://assets/audio/story/04_next_review.ogg",        # 번듯한 직장인 〈내년의 내 자리〉
+	"story_mom": "res://assets/audio/story/05_phone_home.ogg",            # 엄마 걱정하지마 〈엄마, 나 밥 먹었어〉
+	"story_fired": "res://assets/audio/story/06_pink_slip.ogg",           # 해고 〈타인의 박수〉
+	"story_jail": "res://assets/audio/story/07_cell.ogg",                 # 감옥 수감 〈면회 시간〉
+	"story_early": "res://assets/audio/story/08_one_can.ogg",             # 조기 해고 〈캔 하나의 퇴직금〉
+	"story_early2": "res://assets/audio/story/09_one_can_plus.ogg",       # 조기 해고 2 〈안경을 썼는데도〉
+	"story_volunteer": "res://assets/audio/story/10_ten_years.ogg",       # 히든 무료 봉사원 10년 〈마지막 대기 번호〉
+	"story_dumbworld": "res://assets/audio/story/11_outside.ogg",         # 히든 멍청이 월드에서 탈출 〈안경 너머의 세계〉
 }
 const BGM_ALIAS := {"title": "first"}      # 타이틀 화면은 기본 테마. 1~10일 근무로 넘어갈 때 끊기지 않고 이어짐
 ## 곡마다 크기가 달라 맞춤 (dB). 배경음은 효과음보다 한참 뒤에 깔리게
-const BGM_GAIN := {"first": -11.0, "charts": -11.0, "rush": -11.5}
+const BGM_GAIN := {"first": -11.0, "charts": -11.0, "rush": -11.5,
+	# 스토리 12곡: 잰 크기(-15.7~-16.3 LUFS)에 맞춰 근무 곡과 같은 크기(약 -27.8)로 들리게
+	"story_opening": -12.1, "story_home": -11.6, "story_luxury": -11.9, "story_promo": -11.7,
+	"story_decent": -11.9, "story_mom": -11.5, "story_fired": -11.7, "story_jail": -12.0,
+	"story_early": -11.7, "story_early2": -11.8, "story_volunteer": -11.6, "story_dumbworld": -11.9}
+const STORY_EXIT_FADE := 0.15             # 이야기를 나갈 때 (끝까지 보든 건너뛰든) 줄이는 시간 (음원 안내문)
 const RUSH_SEC := 60.0                     # 근무 시간이 이만큼 남으면 '마감 1분 전' 으로 바뀜
 
 ## 사용자 제공 효과음 (2026-12-13, 같은 음원 패키지의 04_SFX). 이름 → [assets/audio/sfx 안의 파일, 크기 보정 dB]
@@ -103,7 +123,7 @@ func work_track(day: int, radio := false) -> String:
 
 
 ## 배경음 바꾸기. "" 이면 끔. 같은 곡이면 그대로 이어 감
-func music(name: String) -> void:
+func music(name: String, fade := FADE_SEC) -> void:
 	name = str(BGM_ALIAS.get(name, name))
 	if name == music_name:
 		return
@@ -114,7 +134,7 @@ func music(name: String) -> void:
 	music_a = music_b
 	music_b = old            # music_a = 새 곡, music_b = 물러나는 곡
 	_music_tw = create_tween().set_parallel(true)
-	_music_tw.tween_property(music_b, "volume_db", -60.0, FADE_SEC)
+	_music_tw.tween_property(music_b, "volume_db", -60.0, fade)
 	_music_tw.chain().tween_callback(music_b.stop)
 	if name == "" or not BGM.has(name):
 		return
@@ -128,7 +148,11 @@ func music(name: String) -> void:
 	music_a.stream = _bgm_cache[name]
 	music_a.volume_db = -60.0
 	music_a.play()
-	create_tween().tween_property(music_a, "volume_db", float(BGM_GAIN.get(name, -11.0)), FADE_SEC)
+	create_tween().tween_property(music_a, "volume_db", _gain(name), fade)
+
+
+func _gain(name: String) -> float:
+	return float(BGM_GAIN.get(name, -11.0))
 
 
 ## 촬영 연출 동안 배경음을 낮춤 (기계 소리가 들리게)
@@ -138,7 +162,7 @@ func duck(on: bool) -> void:
 	if _duck_tw:
 		_duck_tw.kill()
 	_duck_tw = create_tween()
-	_duck_tw.tween_property(music_a, "volume_db", float(BGM_GAIN.get(music_name, -11.0)) - (14.0 if on else 0.0), 0.35)
+	_duck_tw.tween_property(music_a, "volume_db", _gain(music_name) - (14.0 if on else 0.0), 0.35)
 
 
 func _build() -> void:
