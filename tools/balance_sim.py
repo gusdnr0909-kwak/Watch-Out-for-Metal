@@ -253,7 +253,7 @@ def radio(t, rng, data, meta, days=40):
     R = type("R", (), dict(call_sec=call, scan_sec=SCAN_SEC))
     RR = Rules(meta)
     for d in range(1, days + 1):
-        time = 420.0
+        time = float(meta.get("radio_sec", 300.0))   # 방사선사 모드 하루 시간 (2026-12-15: 7분 → 5분)
         while True:
             row = rng.choice(rows)
             if row[6] == "robot":

@@ -41,7 +41,7 @@ func run(args: Array) -> void:
 		rent_by_day[str(day)] = DB.rent(day)
 	out["meta"] = {
 		"stage_days": DB.STAGE_DAYS, "round": DB.ROUND_STEPS, "rent": [DB.RENT_FIRST, DB.RENT_MID, DB.RENT_LAST], "rent_mid_d": DB.RENT_MID_D,
-		"end": [DB.END_LUXURY, DB.END_PROMO, DB.END_DECENT], "end_home": DB.END_HOME, "pen_cap": DB.END_PEN_CAP, "trainee": DB.TRAINEE_DAYS, "bribe": DB.BRIBE_COST,
+		"end": [DB.END_LUXURY, DB.END_PROMO, DB.END_DECENT], "end_home": DB.END_HOME, "pen_cap": DB.END_PEN_CAP, "radio_sec": DB.RADIO_ROUND_SEC, "trainee": DB.TRAINEE_DAYS, "bribe": DB.BRIBE_COST,
 		"combo": [DB.COMBO_MARKS, DB.COMBO_STREAK_FROM, DB.COMBO_BONUS_RATE], "cap_mult": DB.DAY_CAP_MULT,
 		"cast": DB.CAST_BY_WORKDAY, "refer_stage": DB.REFER_STAGE, "vendor_stage": DB.VENDOR_STAGE,
 		"edu": [DB.EDU_FEE, DB.EDU_EVERY], "vendor_call_sec": DB.VENDOR_CALL_SEC,
