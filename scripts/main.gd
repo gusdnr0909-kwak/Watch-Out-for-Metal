@@ -521,7 +521,7 @@ func _briefing(day: int) -> void:
 		var pl := UI.label(v, "·  " + pnt, 19)
 		pl.custom_minimum_size = Vector2(840, 0)
 		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Sfx.play("briefing")      # 2026-12-15 사용자: 브리핑 말소리(띠로로로로록) 뺌, 새 효과음 자리 (Sfx.FILE_SFX)
+	Sfx.play("briefing", 1.0, -3.0)      # 2026-12-15 사용자: 브리핑 말소리(띠로로로로록) 대신 출입증 찍는 소리 (Sfx.FILE_SFX)
 	var ok := UI.button(box, "확인", "primary", 22)
 	UI.place(ok, Vector2(780, 520), Vector2(140, 52))
 	ok.pressed.connect(func():
@@ -2759,8 +2759,11 @@ func _selftest_polish() -> bool:
 			ok = false
 	# 사용자 제공 효과음 (2026-12-13): 파일이 다 읽혔는지, 반복용은 반복으로 설정됐는지
 	for k in Sfx.FILE_SFX:
-		if k in Sfx.PENDING_SFX and not Sfx.streams.has(k):
-			continue      # 아직 안 받은 효과음 자리
+		if k in Sfx.PENDING_SFX and not ResourceLoader.exists("res://assets/audio/sfx/%s.wav" % Sfx.FILE_SFX[k][0]):
+			if not Sfx.streams.has(k):
+				print("효과음 대신 소리 없음 ", k)
+				ok = false
+			continue      # 파일이 없어 코드로 만든 소리를 쓰는 자리
 		var fs = Sfx.streams.get(k)
 		if not (fs is AudioStreamWAV) or (fs as AudioStreamWAV).get_length() < 0.2 or not Sfx.file_gain.has(k) \
 				or ((fs as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD) != (k in Sfx.LOOP_SFX):

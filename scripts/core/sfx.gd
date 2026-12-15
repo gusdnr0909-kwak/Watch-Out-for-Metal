@@ -39,12 +39,12 @@ const FILE_SFX := {
 	"metal_found": ["metal_found", -5.0],       # 돋보기로 숨은 금속을 찾아 뺄 때 맑은 두 음
 	"m_necklace": ["metal_removed", -3.0],      # 목걸이를 뺄 때
 	"m_watch": ["watch_bounce", -2.0],          # 손목시계를 뺄 때 (바닥에 튀는 소리)
-	# 아침 브리핑 화면 (2026-12-15 사용자: 예전 "띠로로로로록" 말소리를 빼고 새 효과음을 줄 예정).
-	# 빈 자리: assets/audio/sfx/briefing.wav 를 넣으면 바로 남. 파일이 없으면 아무 소리 없음
+	# 아침 브리핑 화면 (2026-12-15 사용자: 예전 "띠로로로로록" 말소리를 빼고 "다른걸로 만들어줘 대충").
+	# 지금은 코드로 만든 출입증 찍는 소리(_briefing_beep). assets/audio/sfx/briefing.wav 를 넣으면 그 파일이 대신 남
 	"briefing": ["briefing", 0.0],
 }
 const LOOP_SFX := ["mri_hum", "mri_scan", "phone_loop"]
-## 사용자에게 받을 예정인 효과음 자리 (파일이 아직 없어도 됨)
+## 파일이 없으면 코드로 만든 소리를 쓰는 자리 (파일을 넣으면 파일이 우선)
 const PENDING_SFX := ["briefing"]
 var file_gain := {}
 var loops := {}                # 이름 -> 반복 재생 중인 AudioStreamPlayer
@@ -204,6 +204,9 @@ func _build() -> void:
 				st.loop_end = int(st.get_length() * st.mix_rate)
 			streams[name] = st
 			file_gain[name] = float(FILE_SFX[name][1])
+	# 브리핑: 차갑게 "띡—딩" 출입증 찍는 소리 (2026-12-15, Claude 가 만듦). 사용자 파일이 없을 때만
+	if not streams.has("briefing"):
+		streams["briefing"] = _tone([[1319, 0.05], [0, 0.06], [880, 0.18]], "tri", 0.2)
 
 
 ## 로고가 맞춰질 때 "또로로로록": 배경음과 같은 E단조 5음 음계를 빠르게 굴러 올라감 (트레일러 인트로의 올라가는 음을 본뜸)
