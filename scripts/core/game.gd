@@ -42,6 +42,7 @@ func _load_profile() -> void:
 	if d is Dictionary:
 		for k in d:
 			profile[k] = d[k]
+	profile["dex_chars"] = CharLib.migrate(profile.get("dex_chars", {}))     # 이름 바뀐 캐릭터 (CharLib.RENAMED)
 	AudioServer.set_bus_volume_db(0, linear_to_db(max(0.001, float(profile["volume"]))))
 	AudioServer.set_bus_mute(0, bool(profile.get("mute", false)))
 	UI.apply_palette(bool(profile.get("cb", false)))
@@ -236,6 +237,10 @@ func load_career() -> String:
 	s = _blank()
 	for k in d:
 		s[k] = d[k]
+	# 이름 바뀐 캐릭터의 옛 태그 (CharLib.RENAMED): 만난 얼굴·덱·지금 환자
+	for k in ["seen_chars", "today_chars", "char_deck", "recent_chars", "cur_char"]:
+		if s.has(k):
+			s[k] = CharLib.migrate(s[k])
 	s["day"] = int(s["day"])
 	if DB.is_weekend(int(s["day"])) and not s.get("day_done", false):
 		s["day"] = DB.workday_on_or_after(int(s["day"]))
@@ -337,7 +342,7 @@ func _count_visit(tag: String) -> void:
 ## 하루 최대 인원 (2026-12-11 사용자): 그날 등장 인원의 DB.DAY_CAP_MULT 배를 받으면 접수 마감
 func day_cap() -> int:
 	if mode == "radio":
-		# 방사선사 모드: 일반 99명 + 특수 캐릭터 몫 1명 = 100명 기준 (특수 캐릭터가 늘어도 마감 인원은 그대로)
+		# 방사선사 모드: 일반 100명(2026-12-15 곽영욱 추가) + 특수 캐릭터 몫 1명 = 101명 기준 (특수 캐릭터가 늘어도 마감 인원은 그대로)
 		return DB.DAY_CAP_MULT * (DB.CAST_ORDER.size() - DB.SPECIAL_CAST.size() + 1)
 	return DB.DAY_CAP_MULT * DB.cast_size(int(s["day"]), false)
 
@@ -529,9 +534,9 @@ func wrong_touch(p: Dictionary) -> Dictionary:
 	return {"delta": delta, "left": false, "stop": ""}
 
 
-## 불필요 이관 차감 배수: 평소 1.2, 출근 모드 종합 시험(단계 DB.EXAM_STAGE)부터는 더 큼 (2026-12-14 사용자: 겁나서 다 이관하면 손해가 되게)
+## 불필요 이관 차감 배수: 평소 DB.UNNEEDED_MULT(1.1), 출근 모드 종합 시험(단계 DB.EXAM_STAGE)부터는 더 큼 (2026-12-14 사용자: 겁나서 다 이관하면 손해가 되게)
 func unneeded_mult() -> float:
-	return DB.EXAM_UNNEEDED_MULT if mode == "career" and stage() >= DB.EXAM_STAGE else 1.2
+	return DB.EXAM_UNNEEDED_MULT if mode == "career" and stage() >= DB.EXAM_STAGE else DB.UNNEEDED_MULT
 
 
 func finish_patient(kind: String, p: Dictionary) -> Dictionary:
@@ -554,8 +559,8 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 			s["penalties"] += 1
 			entry["missed"] = [str(p.get("skip_note", "장비회사 확인 누락"))]      # 엑스레이 확인 누락이면 그 이름으로
 		"left":
-			# 터치 1회분(-1.0P)은 이미 빠졌고, 퇴장으로 -0.5P 추가 = 총 -1.5P. 패널티는 환자당 1회 (확정 표)
-			delta = -int(round(unit * 0.5))
+			# 터치 1회분(-1.0P)은 이미 빠졌고, 퇴장으로 DB.LEFT_EXTRA_MULT 추가 (2026-12-15: 0.5 → 0.3, 총 1.3P). 패널티는 환자당 1회
+			delta = -int(round(unit * DB.LEFT_EXTRA_MULT))
 			s["discipline"] += 1
 		"destroyed":
 			delta = -unit * 2

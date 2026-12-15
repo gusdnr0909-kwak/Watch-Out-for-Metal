@@ -1,5 +1,5 @@
 extends Control
-## 화면 관리자: 타이틀 → 모드 → (오프닝) → 브리핑 → 근무 → 급여명세서 → … → 엔딩 → 크레딧.
+## 화면 관리자: 타이틀 → 모드 → (오프닝) → 브리핑 → 근무 → 급여명세서 → … → 엔딩 → 메인 화면(2026-12-15부터 크레딧은 메인의 크레딧 버튼으로만).
 ## 실행 인자: --shots=폴더 (자동 스크린샷), --selftest (자동 점검 후 종료)
 
 const WorkScreen := preload("res://scripts/work/work_screen.gd")
@@ -521,7 +521,7 @@ func _briefing(day: int) -> void:
 		var pl := UI.label(v, "·  " + pnt, 19)
 		pl.custom_minimum_size = Vector2(840, 0)
 		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Sfx.voice(0.9, 8)
+	Sfx.play("briefing", 1.0, -3.0)      # 2026-12-15 사용자: 브리핑 말소리(띠로로로로록) 대신 출입증 찍는 소리 (Sfx.FILE_SFX)
 	var ok := UI.button(box, "확인", "primary", 22)
 	UI.place(ok, Vector2(780, 520), Vector2(140, 52))
 	ok.pressed.connect(func():
@@ -799,17 +799,27 @@ func _dex(tab := 0, page := 0) -> void:
 	nxt.pressed.connect(_dex.bind(0, page + 1))
 
 
-## 도감 순서: 번호순. 100번 칸은 이상한 캐릭터, 그 뒤로 특수 캐릭터 101번~ (둘 다 칭호 조건에는 안 들어감)
+## 도감 순서: 번호순(일반 1~100번, 특수 101번~), 맨 끝에 예외 캐릭터 (특수·예외는 칭호 조건에 안 들어감)
+## 2026-12-15 사용자: 이상한 캐릭터는 100번 자리를 새 캐릭터(곽영욱)에게 주고 "예외 캐릭터 4번"으로 (DB.EXCEPTION_NO)
 func _dex_order() -> Array:
 	var tags: Array = CharLib.tags().duplicate()
-	tags.append(CharLib.WEIRD_TAG)
-	tags.sort_custom(func(a, b): return _dex_no(str(a)) < _dex_no(str(b)))
+	tags.append_array(DB.EXCEPTION_NO.keys())     # 예외 캐릭터 1~4 (이상한 캐릭터 포함)
+	tags.sort_custom(func(a, b): return _dex_sort(str(a)) < _dex_sort(str(b)))
 	return tags
 
 
-## 도감 번호: 폴더 이름 맨 앞 숫자. 이상한 캐릭터는 100번.
+## 도감 번호: 폴더 이름 맨 앞 숫자. 예외 캐릭터는 예외 번호(칸에는 "예외 No.004")
 func _dex_no(tag: String) -> int:
-	return 100 if tag == CharLib.WEIRD_TAG else int(tag.get_slice("_", 0))
+	return int(DB.EXCEPTION_NO.get(tag, 0)) if DB.EXCEPTION_NO.has(tag) else int(tag.get_slice("_", 0))
+
+
+## 도감 환자 탭 마지막 쪽 (스크린샷용: 특수·예외 캐릭터 칸이 있는 쪽)
+func _dex_last_page() -> int:
+	return int(ceil(float(_dex_order().size()) / DEX_PER_PAGE)) - 1
+
+
+func _dex_sort(tag: String) -> int:
+	return 10000 + _dex_no(tag) if DB.EXCEPTION_NO.has(tag) else _dex_no(tag)
 
 
 ## 환자 한 칸: 얼굴 사진(일상복 정면에서 얼굴만), 이름, 만난 횟수. 아직 못 만났으면 검은 실루엣과 ???
@@ -817,7 +827,14 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> vo
 	var cs: Dictionary = CharLib.get_set(tag)
 	var frame := UI.panel(box, Rect2(pos, Vector2(96, 96)), Color("#eef3f4") if met > 0 else Color("#d9e0e2"), UI.INK, 0)
 	frame.clip_contents = true
-	if not cs.is_empty():
+	var ex: Dictionary = DB.EXCEPTION_PEOPLE.get(tag, {})
+	if not ex.is_empty() and ResourceLoader.exists(str(ex["front"])):
+		# 예외 캐릭터 1~3: 크레딧·원장 그림에서 얼굴만
+		var eat := AtlasTexture.new()
+		eat.atlas = load(str(ex["front"]))
+		eat.region = ex["face"]
+		_dex_face(frame, eat, met)
+	elif not cs.is_empty():
 		var files: Dictionary = cs.get("files", {})
 		var f := str(files.get("street_front", files.get("gown_front", "")))
 		var path := str(cs["dir"]) + f
@@ -834,36 +851,41 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> vo
 			r.position.x = clampf(r.position.x, 0.0, maxf(0.0, tex.get_width() - side))
 			r.position.y = maxf(0.0, r.position.y)
 			at.region = r
-			var tr := TextureRect.new()
-			tr.texture = at
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-			tr.position = Vector2(4, 4)
-			tr.size = Vector2(88, 88)
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			if met <= 0:
-				# 실루엣: 얼굴·옷 무늬가 비치지 않게 한 가지 색으로 칠함 (2026-12-13 사용자: 더 어둡게)
-				var sm := ShaderMaterial.new()
-				sm.shader = _dex_sil_shader()
-				tr.material = sm
-			frame.add_child(tr)
+			_dex_face(frame, at, met)
 	var weird := tag == CharLib.WEIRD_TAG
 	var nm := "???"
 	if met > 0:
-		nm = "???" if weird else str(cs.get("name", "?"))
+		nm = "???" if weird else str(ex.get("name", cs.get("name", "?")))
 	var nl := UI.label(box, nm, 13, UI.INK if met > 0 else UI.MUTED, UI.bold())
 	nl.position = pos + Vector2(-4, 100)
 	nl.size = Vector2(104, 18)
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nl.clip_text = true
-	var info := "No.%03d" % no
+	var info := ("예외 No.%03d" if DB.EXCEPTION_NO.has(tag) else "No.%03d") % no
 	if met > 0:
 		info += "  ×%d" % met
 	var il := UI.label(box, info, 11, UI.MUTED, UI.small())
 	il.position = pos + Vector2(-4, 119)
 	il.size = Vector2(104, 14)
 	il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+## 도감 얼굴 칸 그림 (못 만났으면 실루엣)
+func _dex_face(frame: Control, tex: Texture2D, met: int) -> void:
+	var tr := TextureRect.new()
+	tr.texture = tex
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	tr.position = Vector2(4, 4)
+	tr.size = Vector2(88, 88)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if met <= 0:
+		# 실루엣: 얼굴·옷 무늬가 비치지 않게 한 가지 색으로 칠함 (2026-12-13 사용자: 더 어둡게)
+		var sm := ShaderMaterial.new()
+		sm.shader = _dex_sil_shader()
+		tr.material = sm
+	frame.add_child(tr)
 
 
 var _dex_sil: Shader
@@ -995,7 +1017,8 @@ func _ending(id: String) -> void:
 		Game.mark_seen(id)
 		if Game.mode == "career":
 			Game.delete_career()
-		_credits(id), glasses)
+		# 2026-12-15 사용자: 엔딩 뒤에는 크레딧 창 없이, 게임을 켰을 때처럼 메인 화면으로 (인트로부터)
+		_title(true), glasses)
 
 
 var credit_dolls := []
@@ -1003,6 +1026,10 @@ var credit_dolls := []
 
 func _credits(id: String) -> void:
 	var c := _screen()
+	# 도감 예외 캐릭터 1·3번 (크레딧의 두 사람)은 크레딧 화면을 보면 도감에 오름 (처음 한 번만 셈)
+	for ex_tag in ["ex_kiki", "ex_sonyeon"]:
+		if not Game.profile.get("dex_chars", {}).has(ex_tag):
+			Game.dex_char(ex_tag)
 	Sfx.music("title")
 	# 세로형 작은 창 (2026-12-10 사용자: 창은 작게, 캐릭터 위·글 아래, 캐릭터와 글 사이 넉넉히)
 	const W := 540.0
@@ -1371,7 +1398,7 @@ func _selftest() -> void:
 			if cnt[k] > DB.SAME_FACE_PER_DAY:
 				over += 1
 	var met: int = Game.s["seen_chars"].size()
-	print("캐릭터 뽑기: 연속 %d번, 3명 안에 다시 %d번, 하루 3번 이상 %d, 만난 얼굴 %d/85, 마지막 주 새 얼굴 %d/%d" % [repeat, near, over, met, new_late, late_n])
+	print("캐릭터 뽑기: 연속 %d번, 3명 안에 다시 %d번, 하루 3번 이상 %d, 만난 얼굴 %d/86, 마지막 주 새 얼굴 %d/%d" % [repeat, near, over, met, new_late, late_n])
 	if repeat > 0 or near > 0 or over > 0 or met < 78:
 		ok = false
 	# 가중치: 처음 보는 얼굴 1, 본 얼굴은 D1 1.0 → D18 0.25 (+ 나온 횟수만큼 더 낮게)
@@ -1385,7 +1412,7 @@ func _selftest() -> void:
 	# 특수 캐릭터(101번~, 2026-12-12 사용자)는 한 바퀴마다 3분의 1 확률로만 섞임: 한 바퀴에 많아야 1번, 여러 바퀴 평균은 3분의 1 언저리.
 	var rcast := DB.cast_size(1, true)
 	var rseq := []
-	var radio_ok := rcast == 99 + DB.SPECIAL_CAST.size()
+	var radio_ok := rcast == 100 + DB.SPECIAL_CAST.size()
 	var laps := 0
 	var sp_seen := {}
 	var sp_n := 0
@@ -1411,8 +1438,8 @@ func _selftest() -> void:
 			for k in lap:
 				if not DB.is_special(str(k)):
 					regular += 1
-			if regular != 99 - DB.BLOCKED_CAST.size():
-				print("방사선사 덱 %d바퀴째 일반 캐릭터 %d/%d" % [laps + 1, regular, 99 - DB.BLOCKED_CAST.size()])
+			if regular != 100 - DB.BLOCKED_CAST.size():
+				print("방사선사 덱 %d바퀴째 일반 캐릭터 %d/%d" % [laps + 1, regular, 100 - DB.BLOCKED_CAST.size()])
 				radio_ok = false
 			lap = {}
 			laps += 1
@@ -1442,10 +1469,10 @@ func _selftest() -> void:
 		ok = false
 	# 등장 캐릭터 수 (2026-12-15 사용자): 근무일마다 D1 15 → D17 85명, 방사선사 모드 전부
 	var cast_ok := true
-	for row in [[1, 15], [2, 19], [5, 33], [6, 37], [8, 41], [12, 59], [13, 63], [15, 68], [19, 85], [20, 85]]:
+	for row in [[1, 15], [2, 20], [5, 34], [6, 38], [8, 42], [12, 60], [13, 64], [15, 69], [19, 86], [20, 86]]:
 		if DB.cast_size(int(row[0])) != int(row[1]):
 			cast_ok = false
-	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 99 + DB.SPECIAL_CAST.size():
+	if DB.cast_size(5, true) != DB.CAST_ORDER.size() or DB.CAST_ORDER.size() != 100 + DB.SPECIAL_CAST.size():
 		cast_ok = false
 	# 잠깐 막아 둔 캐릭터(DB.BLOCKED_CAST, 2026-12-13 사용자 "95번 잠깐 등장 막아줘"): 어느 인원에도 없고, 그림은 그대로 읽힘
 	for bid in DB.BLOCKED_CAST:
@@ -1456,6 +1483,15 @@ func _selftest() -> void:
 			if DB.is_blocked(str(tg)):
 				print("막아 둔 캐릭터가 등장 인원에 있음 ", tg)
 				cast_ok = false
+	# 곽씨는 100번 곽영욱만 (2026-12-15 사용자 "기존에 곽씨인 놈은 다른 성을 붙여"). 옛 이름 태그로 된 저장도 읽혀야 함
+	for t in CharLib.tags():
+		if str(CharLib.get_set(str(t)).get("name", "")).begins_with("곽") and not str(t).begins_with("100_"):
+			print("곽씨가 100번 말고도 있음 ", t)
+			cast_ok = false
+	for old_tag in CharLib.RENAMED:
+		if CharLib.get_set(str(old_tag)).is_empty() or CharLib.migrate({old_tag: 2}).keys() != [CharLib.RENAMED[old_tag]]:
+			print("이름 바뀐 캐릭터의 옛 태그를 못 읽음 ", old_tag)
+			cast_ok = false
 	var order_set := {}
 	for cid in DB.CAST_ORDER:
 		order_set[cid] = true
@@ -1478,10 +1514,10 @@ func _selftest() -> void:
 		if seen.size() != allowed.size():
 			print("그날 나와야 할 캐릭터가 덜 나옴 ", row, " ", seen.size(), "/", allowed.size())
 			cast_ok = false
-	# 특수 캐릭터(101번~)는 방사선사 모드 전용: 출근 모드 최대 인원(85명)엔 없고 방사선사 모드엔 있음
+	# 특수 캐릭터(101번~)는 방사선사 모드 전용: 출근 모드 최대 인원(86명)엔 없고 방사선사 모드엔 있음
 	for sid in DB.SPECIAL_CAST:
 		var tsp := CharLib.tag_of(str(sid))
-		if tsp == "" or CharLib.cast_pool(85).has(tsp) or not CharLib.cast_pool(DB.CAST_ORDER.size()).has(tsp):
+		if tsp == "" or CharLib.cast_pool(DB.CAST_BY_WORKDAY[-1]).has(tsp) or not CharLib.cast_pool(DB.CAST_ORDER.size()).has(tsp):
 			print("특수 캐릭터가 방사선사 전용이 아님 ", sid)
 			cast_ok = false
 	# 105번: 수염·머리카락에 덮인 자리(목·배·발목·등·뒤쪽 귀)의 물건은 어느 옷에서도 안 보이고 돋보기로만 보임 (2026-12-12 사용자)
@@ -1669,7 +1705,7 @@ func _selftest() -> void:
 			print("어린이에게 어른 대사 ", kl)
 			lines_ok = false
 			break
-	# 캐릭터 전용 대사 (2026-12-12): 100번(이상한 캐릭터)만 빼고 전원, 상황 7가지 × 3줄. 공통 대사와 섞여 나옴
+	# 캐릭터 전용 대사 (2026-12-12): 이상한 캐릭터(예외 4번)만 빼고 전원, 상황 7가지 × 3줄. 공통 대사와 섞여 나옴
 	var own_n := 0
 	for tag in CharLib.tags():
 		for kind in ["enter", "change", "item", "wrong", "angry", "refer", "idle"]:
@@ -2002,7 +2038,7 @@ func _selftest_schedule() -> bool:
 	if scan_rate < 0.5 or scan_rate > 0.75 or scary_rate < 0.5 or kinds.size() < 8 or not kinds.has(DB.TESLA_WHY) or not kinds.has(DB.RECENT_WHY):
 		ok = false
 	PatientGen.machine_t = keep_t
-	# 불필요 이관: 종합 시험부터 2배, 그 전과 방사선사 모드는 1.2배. 장비 세기는 단계가 열린 날부터 날마다 정해짐
+	# 불필요 이관: 종합 시험부터 1.8배, 그 전과 방사선사 모드는 1.1배 (2026-12-15). 장비 세기는 단계가 열린 날부터 날마다 정해짐
 	Game.mode = "career"
 	Game.s = Game._blank()
 	Game.s["day"] = DB.day_of_workday(14)
@@ -2011,7 +2047,7 @@ func _selftest_schedule() -> bool:
 	var m_exam := Game.unneeded_mult()
 	Game.mode = "radio"
 	var m_radio := Game.unneeded_mult()
-	if not is_equal_approx(m_before, 1.2) or not is_equal_approx(m_exam, DB.EXAM_UNNEEDED_MULT) or not is_equal_approx(m_radio, 1.2) or DB.EXAM_UNNEEDED_MULT <= 1.2:
+	if not is_equal_approx(m_before, DB.UNNEEDED_MULT) or not is_equal_approx(m_exam, DB.EXAM_UNNEEDED_MULT) or not is_equal_approx(m_radio, DB.UNNEEDED_MULT) or DB.EXAM_UNNEEDED_MULT <= DB.UNNEEDED_MULT:
 		print("개편: 불필요 이관 배수 오류 ", [m_before, m_exam, m_radio])
 		ok = false
 	# 튜토리얼: 하던 판·기록을 떠 뒀다가 그대로 되돌림. 저장 파일도 안 건드림
@@ -2458,7 +2494,7 @@ func _selftest_trailer() -> bool:
 	var st: Control = preload("res://scripts/work/character_stage.gd").new()
 	for id in DB.QUIRKS:
 		var tag := CharLib.tag_of(str(id))
-		if tag == "" or DB.is_special(tag) or str(id) == "100" or not (DB.QUIRKS[id] in DB.QUIRK_KINDS) or DB.quirk_of(tag) != DB.QUIRKS[id]:
+		if tag == "" or DB.is_special(tag) or not (DB.QUIRKS[id] in DB.QUIRK_KINDS) or DB.quirk_of(tag) != DB.QUIRKS[id]:
 			print("버릇 표 오류 ", id)
 			ok = false
 	for kind in DB.QUIRK_KINDS:
@@ -2526,7 +2562,7 @@ func _selftest_juice() -> bool:
 	if by < 0.6:
 		print("색약 모드 색 차이 부족 ", by)
 		ok = false
-	# 엔딩 기준 (2026-12-13 사용자, 금액은 2026-12-15 개편으로 420·300·180만): 패널티 상한 15회, 수습 3근무일은 마이너스여도 해고 없음
+	# 엔딩 기준 (2026-12-13 사용자, 금액은 2026-12-15 개편으로 400(럭셔리, 2026-12-15 사용자)·300·180만): 패널티 상한 15회, 수습 3근무일은 마이너스여도 해고 없음
 	var keep_mode := Game.mode
 	var keep_s := Game.s
 	Game.mode = "radio"            # 저장 파일을 건드리지 않게 만든 뒤 출근 모드 값으로
@@ -2655,7 +2691,7 @@ func _selftest_polish() -> bool:
 			if p.get("revisit_today", false):
 				re_today += 1
 			Game.finish_patient("ok", p)
-		var want_cap := 30 if m == "career" else 200
+		var want_cap := 30 if m == "career" else 202     # 방사선사: 2 × (일반 100명 + 특수 몫 1명), 2026-12-15 곽영욱 추가로 200 → 202
 		if cap != want_cap or n != want_cap or not first_ok or re != n - (15 if m == "career" else int(Game.s["seen_chars"].size())) or re_today != re:
 			print("접수 마감·단골 오류 ", m, " cap ", cap, " n ", n, " ", first_ok, " re ", re, " today ", re_today)
 			ok = false
@@ -2693,10 +2729,19 @@ func _selftest_polish() -> bool:
 	for it in DB.dex_items():
 		Game.dex_item(str(it[0]))
 	var c1: Array = Game.dex_counts()
-	if c0[0] != 0 or c0[2] != 0 or c0[1] != 99 - DB.BLOCKED_CAST.size() or half or not Game.dex_complete() or c1[0] != c1[1] or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
+	if c0[0] != 0 or c0[2] != 0 or c0[1] != 100 - DB.BLOCKED_CAST.size() or half or not Game.dex_complete() or c1[0] != c1[1] or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
 		print("도감 오류 ", c0, " ", c1, " ", half)
 		ok = false
 	print("도감: 환자 %d명 + 특수 %d명, 금속 %d종" % [c1[1], c1[5], c1[3]])
+	# 예외 캐릭터 1~4 (2026-12-15 사용자: 곽예진·원장·곽소년·이상한 캐릭터): 도감 맨 끝에 번호순, 그림이 있어야 함
+	var ex_tail: Array = _dex_order().slice(-DB.EXCEPTION_NO.size())
+	if ex_tail != ["ex_kiki", "ex_director", "ex_sonyeon", CharLib.WEIRD_TAG]:
+		print("도감 예외 캐릭터 순서 오류 ", ex_tail)
+		ok = false
+	for ex_tag in DB.EXCEPTION_PEOPLE:
+		if not ResourceLoader.exists(str(DB.EXCEPTION_PEOPLE[ex_tag]["front"])):
+			print("예외 캐릭터 그림 없음 ", ex_tag)
+			ok = false
 	Game.profile["dex_chars"] = keep_dc
 	Game.profile["dex_items"] = keep_di
 	Game.save_profile()
@@ -2714,6 +2759,11 @@ func _selftest_polish() -> bool:
 			ok = false
 	# 사용자 제공 효과음 (2026-12-13): 파일이 다 읽혔는지, 반복용은 반복으로 설정됐는지
 	for k in Sfx.FILE_SFX:
+		if k in Sfx.PENDING_SFX and not ResourceLoader.exists("res://assets/audio/sfx/%s.wav" % Sfx.FILE_SFX[k][0]):
+			if not Sfx.streams.has(k):
+				print("효과음 대신 소리 없음 ", k)
+				ok = false
+			continue      # 파일이 없어 코드로 만든 소리를 쓰는 자리
 		var fs = Sfx.streams.get(k)
 		if not (fs is AudioStreamWAV) or (fs as AudioStreamWAV).get_length() < 0.2 or not Sfx.file_gain.has(k) \
 				or ((fs as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD) != (k in Sfx.LOOP_SFX):
@@ -2757,6 +2807,25 @@ func _snap(name: String) -> void:
 
 func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, true).timeout
+
+
+## 캐릭터별 일상복·검사복 모습과 차트 (21_cast_*). SHOT_ONLY=cast SHOT_CAST=100 처럼 이것만 따로 찍을 수 있음 (2026-12-15)
+func _shots_cast(w: Control) -> void:
+	var st: Control = w.stage
+	var cast_items := [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"], ["ring", "hand_r"],
+		["anklet", "ankle_r"], ["bracelet", "wrist_r"], ["headband", "head_top"], ["pocketphone", "hip_l"]]
+	for tag in _shot_cast():
+		var p := _shot_patient(5000, 9, cast_items, "knee", tag)
+		w.p = p
+		w.busy = false
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		await _snap("21_cast_%s_street" % str(tag).get_slice("_", 0))
+		p["changed"] = true
+		st._compose()
+		await _wait(0.3)
+		await _snap("21_cast_%s_gown" % str(tag).get_slice("_", 0))
 
 
 ## 스크린샷용 환자: 물건을 직접 골라 붙임
@@ -2831,6 +2900,16 @@ func _shots() -> void:
 		print("INPUT earrings and refit: ", await _shots_fit(fw))
 		get_tree().quit()
 		return
+	if OS.get_environment("SHOT_ONLY") == "cast":      # 캐릭터별 모습만 (SHOT_CAST 와 같이)
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var cw: Control = WorkScreen.new()
+		_show(cw)
+		cw.begin(true)
+		await _wait(1.0)
+		await _shots_cast(cw)
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") == "poly":      # 115 집주인 (로우 폴리 3D)
 		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
 		Game.s = Game._blank()
@@ -2883,7 +2962,7 @@ func _shots() -> void:
 		for sid in DB.SPECIAL_CAST:
 			dc2[CharLib.tag_of(str(sid))] = 1
 		Game.profile["dex_chars"] = dc2
-		_dex(0, 3)
+		_dex(0, _dex_last_page())
 		await _wait(0.6)
 		await _snap("39q_dex_special")
 		Game.profile["dex_chars"] = keep_dc
@@ -2897,7 +2976,7 @@ func _shots() -> void:
 		cw.begin(true)
 		await _wait(0.6)
 		print("INPUT collar: ", await _shots_collar(cw))
-		_dex(0, 3)
+		_dex(0, _dex_last_page())
 		await _wait(0.6)
 		await _snap("34b_dex_last_page")
 		get_tree().quit()
@@ -3093,20 +3172,7 @@ func _shots() -> void:
 	await _snap("17c_denture_pop")
 	await _wait(1.0)
 	# 캐릭터 전원: 일상복·검사복 모습과 차트
-	var cast_items := [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"], ["ring", "hand_r"],
-		["anklet", "ankle_r"], ["bracelet", "wrist_r"], ["headband", "head_top"], ["pocketphone", "hip_l"]]
-	for tag in _shot_cast():
-		p = _shot_patient(5000, 9, cast_items, "knee", tag)
-		w.p = p
-		w.busy = false
-		st.set_patient(p)
-		w.board.set_patient(p, DB.stage_of(9))
-		await _wait(0.5)
-		await _snap("21_cast_%s_street" % str(tag).substr(0, 2))
-		p["changed"] = true
-		st._compose()
-		await _wait(0.3)
-		await _snap("21_cast_%s_gown" % str(tag).substr(0, 2))
+	await _shots_cast(w)
 	# 새 문신 4종 (2026-12-10): 캐릭터마다 검사복 위로 보이는 것은 바로 누르고, 검사복 속은 돋보기로
 	var tat_items := [["tattoo_tribal", "arm_upper_r"], ["tattoo_swallow", "chest"], ["tattoo_snake", "calf_l"], ["tattoo_rose", "neck_side_r"]]
 	var tat_ok := true
@@ -3668,7 +3734,7 @@ func _shots_polish() -> void:
 	_dex(0, 0)
 	await _wait(0.6)
 	await _snap("34a_dex_patients")
-	_dex(0, 3)
+	_dex(0, _dex_last_page())
 	await _wait(0.6)
 	await _snap("34b_dex_last_page")
 	_dex(1, 0)
@@ -3678,9 +3744,11 @@ func _shots_polish() -> void:
 	for t in tags:
 		dc[t] = 3
 	dc[CharLib.WEIRD_TAG] = 1
+	for ex_tag in DB.EXCEPTION_PEOPLE:
+		dc[ex_tag] = 1
 	for it in all_items:
 		di[it[0]] = 4
-	_dex(0, 3)
+	_dex(0, _dex_last_page())
 	await _wait(0.6)
 	await _snap("34d_dex_complete")
 	_title()

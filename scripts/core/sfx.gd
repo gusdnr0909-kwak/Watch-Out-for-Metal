@@ -39,8 +39,13 @@ const FILE_SFX := {
 	"metal_found": ["metal_found", -5.0],       # 돋보기로 숨은 금속을 찾아 뺄 때 맑은 두 음
 	"m_necklace": ["metal_removed", -3.0],      # 목걸이를 뺄 때
 	"m_watch": ["watch_bounce", -2.0],          # 손목시계를 뺄 때 (바닥에 튀는 소리)
+	# 아침 브리핑 화면 (2026-12-15 사용자: 예전 "띠로로로로록" 말소리를 빼고 "다른걸로 만들어줘 대충").
+	# 지금은 코드로 만든 출입증 찍는 소리(_briefing_beep). assets/audio/sfx/briefing.wav 를 넣으면 그 파일이 대신 남
+	"briefing": ["briefing", 0.0],
 }
 const LOOP_SFX := ["mri_hum", "mri_scan", "phone_loop"]
+## 파일이 없으면 코드로 만든 소리를 쓰는 자리 (파일을 넣으면 파일이 우선)
+const PENDING_SFX := ["briefing"]
 var file_gain := {}
 var loops := {}                # 이름 -> 반복 재생 중인 AudioStreamPlayer
 const FADE_SEC := 0.7
@@ -188,7 +193,10 @@ func _build() -> void:
 	streams["poof"] = _noise(0.36, 0.5, 950.0)
 	# 사용자 제공 효과음 파일
 	for name in FILE_SFX:
-		var st = load("res://assets/audio/sfx/%s.wav" % FILE_SFX[name][0])
+		var path := "res://assets/audio/sfx/%s.wav" % FILE_SFX[name][0]
+		if not ResourceLoader.exists(path):
+			continue       # 아직 안 받은 효과음 자리 (briefing 등)
+		var st = load(path)
 		if st is AudioStreamWAV:
 			if name in LOOP_SFX:
 				st.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -196,6 +204,9 @@ func _build() -> void:
 				st.loop_end = int(st.get_length() * st.mix_rate)
 			streams[name] = st
 			file_gain[name] = float(FILE_SFX[name][1])
+	# 브리핑: 차갑게 "띡—딩" 출입증 찍는 소리 (2026-12-15, Claude 가 만듦). 사용자 파일이 없을 때만
+	if not streams.has("briefing"):
+		streams["briefing"] = _tone([[1319, 0.05], [0, 0.06], [880, 0.18]], "tri", 0.2)
 
 
 ## 로고가 맞춰질 때 "또로로로록": 배경음과 같은 E단조 5음 음계를 빠르게 굴러 올라감 (트레일러 인트로의 올라가는 음을 본뜸)

@@ -480,6 +480,7 @@ func _boss_pass() -> void:
 	if day >= Game.LAST_DAY:
 		pool += DB.DIRECTOR_LAST_LINES
 	boss_say(str(pool[randi() % pool.size()]))
+	Game.dex_char("ex_director")      # 도감 예외 캐릭터 2번 원장
 
 
 func boss_say(text: String) -> void:
@@ -895,6 +896,8 @@ func _junk_hangup() -> void:
 	Sfx.play("click")
 	board.set_scan_enabled(not p.get("weird", false))
 	var after := str(junk_caller.get("after", ""))
+	if str(junk_caller.get("who", "")) == DB.JUNK_LOVER:
+		Game.dex_char("ex_sonyeon")   # 도감 예외 캐릭터 3번 곽소년
 	if after != "":
 		_phone_say(str(junk_caller["who"]) + ": " + after, UI.TEAL_D)
 		Sfx.play("phone_buzz")      # 문자가 온 진동
