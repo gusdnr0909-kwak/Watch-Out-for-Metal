@@ -1,5 +1,5 @@
 extends Control
-## 화면 관리자: 타이틀 → 모드 → (오프닝) → 브리핑 → 근무 → 급여명세서 → … → 엔딩 → 크레딧.
+## 화면 관리자: 타이틀 → 모드 → (오프닝) → 브리핑 → 근무 → 급여명세서 → … → 엔딩 → 메인 화면(2026-12-15부터 크레딧은 메인의 크레딧 버튼으로만).
 ## 실행 인자: --shots=폴더 (자동 스크린샷), --selftest (자동 점검 후 종료)
 
 const WorkScreen := preload("res://scripts/work/work_screen.gd")
@@ -521,7 +521,7 @@ func _briefing(day: int) -> void:
 		var pl := UI.label(v, "·  " + pnt, 19)
 		pl.custom_minimum_size = Vector2(840, 0)
 		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Sfx.voice(0.9, 8)
+	Sfx.play("briefing")      # 2026-12-15 사용자: 브리핑 말소리(띠로로로로록) 뺌, 새 효과음 자리 (Sfx.FILE_SFX)
 	var ok := UI.button(box, "확인", "primary", 22)
 	UI.place(ok, Vector2(780, 520), Vector2(140, 52))
 	ok.pressed.connect(func():
@@ -1017,7 +1017,8 @@ func _ending(id: String) -> void:
 		Game.mark_seen(id)
 		if Game.mode == "career":
 			Game.delete_career()
-		_credits(id), glasses)
+		# 2026-12-15 사용자: 엔딩 뒤에는 크레딧 창 없이, 게임을 켰을 때처럼 메인 화면으로 (인트로부터)
+		_title(true), glasses)
 
 
 var credit_dolls := []
@@ -2758,6 +2759,8 @@ func _selftest_polish() -> bool:
 			ok = false
 	# 사용자 제공 효과음 (2026-12-13): 파일이 다 읽혔는지, 반복용은 반복으로 설정됐는지
 	for k in Sfx.FILE_SFX:
+		if k in Sfx.PENDING_SFX and not Sfx.streams.has(k):
+			continue      # 아직 안 받은 효과음 자리
 		var fs = Sfx.streams.get(k)
 		if not (fs is AudioStreamWAV) or (fs as AudioStreamWAV).get_length() < 0.2 or not Sfx.file_gain.has(k) \
 				or ((fs as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD) != (k in Sfx.LOOP_SFX):

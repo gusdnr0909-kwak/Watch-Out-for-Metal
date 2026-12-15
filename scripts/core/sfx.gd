@@ -39,8 +39,13 @@ const FILE_SFX := {
 	"metal_found": ["metal_found", -5.0],       # 돋보기로 숨은 금속을 찾아 뺄 때 맑은 두 음
 	"m_necklace": ["metal_removed", -3.0],      # 목걸이를 뺄 때
 	"m_watch": ["watch_bounce", -2.0],          # 손목시계를 뺄 때 (바닥에 튀는 소리)
+	# 아침 브리핑 화면 (2026-12-15 사용자: 예전 "띠로로로로록" 말소리를 빼고 새 효과음을 줄 예정).
+	# 빈 자리: assets/audio/sfx/briefing.wav 를 넣으면 바로 남. 파일이 없으면 아무 소리 없음
+	"briefing": ["briefing", 0.0],
 }
 const LOOP_SFX := ["mri_hum", "mri_scan", "phone_loop"]
+## 사용자에게 받을 예정인 효과음 자리 (파일이 아직 없어도 됨)
+const PENDING_SFX := ["briefing"]
 var file_gain := {}
 var loops := {}                # 이름 -> 반복 재생 중인 AudioStreamPlayer
 const FADE_SEC := 0.7
@@ -188,7 +193,10 @@ func _build() -> void:
 	streams["poof"] = _noise(0.36, 0.5, 950.0)
 	# 사용자 제공 효과음 파일
 	for name in FILE_SFX:
-		var st = load("res://assets/audio/sfx/%s.wav" % FILE_SFX[name][0])
+		var path := "res://assets/audio/sfx/%s.wav" % FILE_SFX[name][0]
+		if not ResourceLoader.exists(path):
+			continue       # 아직 안 받은 효과음 자리 (briefing 등)
+		var st = load(path)
 		if st is AudioStreamWAV:
 			if name in LOOP_SFX:
 				st.loop_mode = AudioStreamWAV.LOOP_FORWARD
