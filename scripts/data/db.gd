@@ -1321,6 +1321,21 @@ static func _won(n: int) -> String:
 	return ("-" if n < 0 else "") + out + "원"
 
 
+## 스토리 곡 (2026-12-15 사용자 제공 12곡). 이야기 첫 컷의 장면으로 어느 이야기인지 알아냄 (첫 장면은 이야기마다 다름).
+## 오프닝·엔딩 기록에서 다시 보기·자체 점검 어디서 틀어도 같은 곡이 나오게 컷만 보고 정함
+static func story_bgm(cuts: Array) -> String:
+	if cuts.is_empty():
+		return ""
+	var first = cuts[0]
+	var scene := str(first.get("scene", "")) if first is Dictionary else str(first[0])
+	if scene == str(OPENING[0]["scene"]):
+		return "story_opening"
+	for id in ENDINGS:
+		if str(ENDINGS[id]["cuts"][0][0]) == scene:
+			return "story_" + str(id)
+	return ""
+
+
 const ENDING_ORDER := ["home", "luxury", "promo", "decent", "mom", "fired", "jail", "early", "early2", "volunteer", "dumbworld"]
 
 ## 면책 문구 (기획서 원문, 맞춤법만 다듬음)
