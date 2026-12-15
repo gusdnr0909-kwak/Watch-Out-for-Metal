@@ -273,7 +273,7 @@ func pay_unit() -> int:
 
 
 func round_seconds() -> float:
-	return 420.0 if mode == "radio" else DB.round_seconds(int(s["day"]))
+	return DB.RADIO_ROUND_SEC if mode == "radio" else DB.round_seconds(int(s["day"]))
 
 
 func start_day() -> void:
