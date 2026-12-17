@@ -12,7 +12,7 @@ AI 부정 시험으로 무자격자가 자격자로 둔갑한 디스토피아 �
 | 모드 | 내용 |
 | --- | --- |
 | 출근 모드 | 1일차(월요일)부터 20일차(토요일)까지 주 6일 근무하며 월급을 모읍니다. 일요일만 쉬어서 근무는 18일. 새 기믹은 근무일 기준 1·2·3·4·5·7·9·11·13·15·17번째 날에 풀리고, 하루 근무는 3분에서 4분(근무 5일차부터), 5분(근무 10일차부터)으로 늘어납니다. 처음 시작하면 1분짜리 간이 튜토리얼을 해 볼지 물어봅니다. 매일 숙소 임대료가 빠지고, 마지막 근무가 끝나면 엔딩. 환자 입장마다 자동 저장, 타이틀에서 이어하기. 징계 10회면 감옥행. |
-| 방사선사 모드 | 모든 기믹이 풀린 난이도로 7분 근무를 계속 버팁니다. 저장 없음, 일시 정지 중에도 시간이 흐릅니다. 징계 1회 또는 불필요 이관 3회면 게임 오버, 5일마다 보수교육비. 랭킹은 총 소득 기준. |
+| 방사선사 모드 | 모든 기믹이 풀린 난이도로 5분 근무를 계속 버팁니다. 저장 없음, 일시 정지 중에도 시간이 흐릅니다. 징계 1회 또는 불필요 이관 3회면 게임 오버, 5일마다 보수교육비. 랭킹은 총 소득 기준. |
 
 엔딩은 히든 2개를 포함해 11종이고, 타이틀의 **엔딩 기록**에서 다시 볼 수 있습니다. 만난 환자와 찾은 금속은 **도감**에 남습니다.
 
@@ -37,7 +37,7 @@ AI 부정 시험으로 무자격자가 자격자로 둔갑한 디스토피아 �
 **Windows에서 바로 하기**
 
 [WatchOutForMetal-windows.zip](https://github.com/gusdnr0909-kwak/Watch-Out-for-Metal/releases/latest/download/WatchOutForMetal-windows.zip) 을 받아 압축을 풀고 `WatchOutForMetal.exe` 를 실행합니다.
-이 주소는 항상 최신 빌드를 가리킵니다. `main` 에 변경이 합쳐질 때마다 GitHub Actions(`.github/workflows/release.yml`)가 자체 점검을 돌리고 새로 빌드해 [릴리스](https://github.com/gusdnr0909-kwak/Watch-Out-for-Metal/releases)에 올립니다.
+이 주소는 항상 최신 빌드를 가리킵니다. `main` 에 변경이 합쳐질 때마다 GitHub Actions(`.github/workflows/release.yml`)가 자체 점검과 완주 봇을 돌리고 새로 빌드해 [릴리스](https://github.com/gusdnr0909-kwak/Watch-Out-for-Metal/releases)에 올립니다.
 
 **Godot로 열기**
 
@@ -55,19 +55,21 @@ AI 부정 시험으로 무자격자가 자격자로 둔갑한 디스토피아 �
 ## 개발용 점검
 
 - `godot --headless -- --selftest` : 날짜별 환자 생성, 캐릭터 그림·액세서리, 라운드 시간, 엔딩 데이터 자체 점검 (`SELFTEST OK` 출력)
-- `godot --rendering-driver opengl3 -- --shots=<폴더>` : 주요 화면 스크린샷 자동 촬영
+- `godot --rendering-driver opengl3 --fixed-fps 60 -- --shots=<폴더>` : 주요 화면 스크린샷 자동 촬영과 입력 점검 (`INPUT …: true` 출력). 느린 컴퓨터에서는 `--fixed-fps 60` 을 꼭 붙이세요. 없으면 연출 시간이 밀려 인트로·건너뛰기 점검이 틀리게 나옵니다. `SHOT_ONLY=sched` 처럼 묶음 하나만 찍을 수도 있습니다
+- `XDG_DATA_HOME=/tmp/bot godot --headless res://tests/playthrough_bot.tscn -- --wipe-saves-ok --bot=career --skill=1.0 --tutorial --expect=home` : 완주 봇. 오프닝부터 18일 근무, 엔딩, 타이틀까지 실제 화면 흐름으로 플레이합니다 (`BOT ALL DONE` 출력). `--bot=radio` 는 방사선사 모드, `--skill=0.6` 은 실수하는 봇. 저장 기록을 지우고 시작하므로 따로 둔 저장 폴더에서만 돌리세요
 - `godot --headless -- --tool=res://tools/balance_stats.gd stats.json` 뒤 `python3 tools/balance_sim.py stats.json` : 지금 코드의 환자 구성으로 출근 모드 돈·엔딩 분포 시뮬레이션 (종합 시험에서 "겁나면 다 이관"하는 경우와의 비교 포함)
 
 ## 구조
 
 | 경로 | 내용 |
 | --- | --- |
-| `scripts/core/` | 게임 상태·저장·급여·엔딩 판정, 환자 생성, 칩튠 효과음 |
+| `scripts/core/` | 게임 상태·저장·급여·엔딩 판정, 환자 생성, 칩튠 효과음. `save_file.gd` 는 저장 파일 안전장치(임시 파일에 쓰고 바꿔치기, 깨지면 백업에서 되살림) |
+| `tests/playthrough_bot.gd` | 완주 봇: 실제 화면 흐름으로 처음부터 엔딩까지 플레이해 보는 자동 점검 |
 | `scripts/data/db.gd` | 아이템·과거력·협진 정답표·매뉴얼·스토리 대사 데이터 |
 | `scripts/chars/` | 캐릭터 그림 세트 보관소 (`assets/characters/<번호_이름_나이>/`) |
 | `scripts/work/` | 근무 화면: 두께 있는 보드형 캐릭터 무대, 촬영 연출(베드·MRI 기계·판 파손), 차트 보드판, 돋보기, HUD |
 | `tools/prep_character.py` | 받은 캐릭터 그림 6장을 정리하고 기준점·액세서리를 자동으로 맞춰 붙이는 도구 |
 | `tools/fit_review.py` | 액세서리가 얼굴·몸 부위에 잘 맞았는지 확대 컷으로 모아 보는 점검표 도구 |
-| `scripts/story/` | 도트 컷 그림과 레터박스 스토리 재생 |
+| `scripts/story/` | 레터박스 스토리 재생 (컷 그림은 `assets/story/story_<장면>.png`) |
 | `scripts/ranking/` | 랭킹 인터페이스와 로컬 저장 구현 (온라인 백엔드는 미정) |
 | `assets/brand/` | 아이콘 로고, 글자 로고, AI 글라스 도트 |

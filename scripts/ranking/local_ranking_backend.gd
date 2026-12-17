@@ -6,10 +6,7 @@ const PATH := "user://ranking_local.json"
 
 
 func _load() -> Array:
-	if not FileAccess.file_exists(PATH):
-		return []
-	var f := FileAccess.open(PATH, FileAccess.READ)
-	var d = JSON.parse_string(f.get_as_text())
+	var d = SaveFile.read(PATH)
 	return d if d is Array else []
 
 
@@ -19,9 +16,7 @@ func submit(entry: Dictionary, done: Callable) -> void:
 	all = RankingBackend.sort_entries(all)
 	if all.size() > 100:
 		all.resize(100)
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify(all))
-	done.call(true)
+	done.call(SaveFile.write(PATH, all))
 
 
 func fetch_top(n: int, done: Callable) -> void:
@@ -32,8 +27,7 @@ func fetch_top(n: int, done: Callable) -> void:
 
 
 func clear() -> void:
-	if FileAccess.file_exists(PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	SaveFile.remove(PATH)
 
 
 func label() -> String:
