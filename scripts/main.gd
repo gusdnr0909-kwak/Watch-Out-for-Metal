@@ -1902,13 +1902,13 @@ func _selftest() -> void:
 	ok = ok and v_ok
 	ok = ok and lines_ok
 	var secs := []
-	for d in [1, 4, 5, 10, 11, 20]:
+	for d in [1, 4, 5, 10, 11, 14, 15, 20]:
 		secs.append(int(DB.round_seconds(d)))
 	var keep_mode_r := Game.mode
 	Game.mode = "radio"
-	secs.append(int(Game.round_seconds()))     # 방사선사 모드 5분 (2026-12-15 사용자)
+	secs.append(int(Game.round_seconds()))     # 방사선사 모드 6분 (2026-12-17 사용자)
 	Game.mode = keep_mode_r
-	if secs != [180, 180, 240, 240, 300, 300, 300]:
+	if secs != [180, 180, 240, 240, 300, 300, 360, 360, 360]:
 		print("라운드 시간 ", secs)
 		ok = false
 	ok = _selftest_polish() and ok

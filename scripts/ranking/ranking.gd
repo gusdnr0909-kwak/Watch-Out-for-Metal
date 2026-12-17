@@ -1,7 +1,7 @@
 extends Node
 ## 랭킹 autoload "Ranking". 백엔드를 바꾸려면 backend 만 교체하면 됩니다.
 
-const VERSION := "0.4.1"
+const VERSION := "0.4.2"
 var backend: RankingBackend = LocalRankingBackend.new()
 
 
