@@ -126,20 +126,13 @@ func mark_seen(ending_id: String) -> void:
 
 # ------------------------------------------------------------------ 파일
 
+## 읽기·쓰기는 SaveFile 이 맡음: 임시 파일에 쓰고 바꿔치기, 깨졌으면 백업에서 되살림 (2026-12-17 저장 파일 안전장치)
 func _read_json(path: String):
-	if not FileAccess.file_exists(path):
-		return null
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return null
-	var txt := f.get_as_text()
-	return JSON.parse_string(txt)
+	return SaveFile.read(path)
 
 
 func _write_json(path: String, data) -> void:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data, "  "))
+	SaveFile.write(path, data)
 
 
 ## 튜토리얼 판을 시작: 지금 판과 프로필을 떠 두고, 1일차 빈 판으로 바꿈 (저장하지 않음)
@@ -163,14 +156,13 @@ func end_tutorial() -> void:
 
 
 func has_career() -> bool:
-	return FileAccess.file_exists(CAREER_PATH)
+	return SaveFile.exists(CAREER_PATH)
 
 
 func delete_career() -> void:
 	if nosave:
 		return      # 저장하지 않는 판의 엔딩이 진짜 저장을 지우면 안 됨
-	if has_career():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(CAREER_PATH))
+	SaveFile.remove(CAREER_PATH)
 
 
 # ------------------------------------------------------------------ 판 시작
@@ -225,10 +217,15 @@ func load_career() -> String:
 	end_nosave()
 	mode = "career"
 	var d = _read_json(CAREER_PATH)
+	var src := SaveFile.last_source
+	forced_quit_note = ""
 	if not (d is Dictionary):
 		new_career()
+		# 저장 파일이 있었는데 백업으로도 못 살림: 말없이 1일차가 되지 않게 알려 줌 (2026-12-17)
+		if src == "lost":
+			forced_quit_note = "저장 파일이 손상되어 읽지 못했습니다. 1일차부터 다시 시작합니다."
 		return ""
-	forced_quit_note = ""
+	var recovered := "저장 파일이 손상되어 직전 저장에서 되살렸습니다." if src in ["tmp", "bak"] else ""
 	if int(d.get("sched", 1)) < DB.SCHEDULE_VER:
 		# 옛 일정(31일·주 5일)의 저장: 날짜와 강화 단계가 서로 달라 이어 갈 수 없음 → 1일차부터 새로 (2026-12-14 근무 18일 개편)
 		new_career()
@@ -253,6 +250,8 @@ func load_career() -> String:
 			DB.cast_size(int(s["day"]), false))
 		_apply("forced", p)
 		forced_quit_note = "지난번 강제 종료한 환자(%s)는 불필요 이관으로 처리됐습니다." % p["name"]
+	if recovered != "":
+		forced_quit_note = recovered if forced_quit_note == "" else recovered + " " + forced_quit_note
 	return ""
 
 

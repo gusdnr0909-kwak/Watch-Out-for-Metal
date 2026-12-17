@@ -1,6 +1,6 @@
 # Windows 실행 파일을 만들어 릴리스에 올리는 작업.
 #
-# - PR: 자체 점검(--selftest)과 Windows 내보내기까지만 하고, zip 은 작업 결과물(artifact)로 7일 보관.
+# - PR: 자체 점검(--selftest)·완주 봇과 Windows 내보내기까지만 하고, zip 은 작업 결과물(artifact)로 7일 보관.
 # - main 에 합쳐질 때 / 수동 실행: 같은 빌드를 "v<버전>" 릴리스에 올림.
 #   고정 주소: https://github.com/<owner>/<repo>/releases/latest/download/WatchOutForMetal-windows.zip
 #
@@ -14,6 +14,7 @@ on:
       - "assets/**"
       - "scenes/**"
       - "scripts/**"
+      - "tests/**"
       - "project.godot"
       - "export_presets.cfg"
       - "tools/set_exe_icon.py"
@@ -23,6 +24,7 @@ on:
       - "assets/**"
       - "scenes/**"
       - "scripts/**"
+      - "tests/**"
       - "project.godot"
       - "export_presets.cfg"
       - "tools/set_exe_icon.py"
@@ -109,6 +111,35 @@ jobs:
           set -euo pipefail
           timeout 15m godot --headless -- --selftest 2>&1 | tee "$RUNNER_TEMP/selftest.log" | tail -n 60 || true
           grep -q "SELFTEST OK" "$RUNNER_TEMP/selftest.log"
+
+      # 자체 점검은 조각을 하나씩 보고, 완주 봇은 그 조각들이 이어져 끝까지 가는지를 봄 (tests/playthrough_bot.gd).
+      # 실수 없는 봇은 튜토리얼부터 18일 근무를 마치고 내 집 마련 엔딩을 봐야 하고, 실수하는 봇과 방사선사 모드 봇은
+      # 어떤 결말이든 멈춤·스크립트 오류 없이 타이틀로 돌아와야 함. 셋을 동시에 돌려 3~5분.
+      - name: 완주 봇 (처음부터 엔딩까지 실제 흐름으로 플레이)
+        run: |
+          set -euo pipefail
+          bot() {
+            local name="$1"; shift
+            XDG_DATA_HOME="$RUNNER_TEMP/bot_$name" timeout 20m godot --headless res://tests/playthrough_bot.tscn -- \
+              --wipe-saves-ok --speed=40 "$@" > "$RUNNER_TEMP/bot_$name.log" 2>&1 \
+              || echo "bot $name exit code $?" >> "$RUNNER_TEMP/bot_$name.log"
+          }
+          bot perfect --bot=career --skill=1.0 --tutorial --expect=home &
+          bot sloppy --bot=career --skill=0.6 --seed=8 &
+          bot radio --bot=radio --skill=0.93 --seed=10 --runs=3 &
+          wait
+          fail=0
+          for name in perfect sloppy radio; do
+            log="$RUNNER_TEMP/bot_$name.log"
+            echo "== $name"
+            grep -E "^BOT (run|radio|STUCK|FAIL|ALL)" "$log" | tail -n 8 || true
+            if ! grep -q "^BOT ALL DONE" "$log" || grep -q "SCRIPT ERROR" "$log"; then
+              echo "::error::완주 봇 $name 실패"
+              grep -E -B2 -A6 "SCRIPT ERROR|BOT STUCK|BOT FAIL|exit code" "$log" | head -n 60 || true
+              fail=1
+            fi
+          done
+          exit $fail
 
       - name: Windows 실행 파일 내보내기
         run: |

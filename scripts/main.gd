@@ -12,6 +12,9 @@ const Wipe := preload("res://scripts/ui/wipe.gd")
 var cur: Control = null
 var shots_dir := ""
 var wipe: CanvasLayer = null      # 화면 전환 층 (처음 쓸 때 만듦)
+## 전체 화면 촬영(--shots) 동안 근무 시계를 이 값에 붙잡아 둠 (0 보다 클 때만).
+## 촬영 중에도 시계가 흐르게 바뀐 뒤(2026-12-14)로는 몇 분짜리 촬영 순서 도중 근무가 끝나 버려 뒤쪽 점검이 줄줄이 틀렸음 (2026-12-17)
+var _shot_clock := -1.0
 
 
 func _ready() -> void:
@@ -37,6 +40,11 @@ func _ready() -> void:
 		_shots.call_deferred()
 		return
 	_title(true)
+
+
+func _process(_delta: float) -> void:
+	if _shot_clock > 0.0 and cur != null and is_instance_valid(cur) and cur.get_script() == WorkScreen:
+		cur.time_left = _shot_clock
 
 
 func _show(c: Control) -> Control:
@@ -88,7 +96,7 @@ func _title(intro := false) -> void:
 	v.custom_minimum_size = Vector2(340, 0)
 	var career_txt := "출근 모드"
 	if Game.has_career():
-		var d = Game._read_json(Game.CAREER_PATH)
+		var d = SaveFile.peek(Game.CAREER_PATH)
 		if d is Dictionary:
 			career_txt = "출근 모드  ·  %d일차 이어하기" % int(d.get("day", 1))
 	var b1 := UI.button(v, career_txt, "primary", 22)
@@ -1920,11 +1928,120 @@ func _selftest() -> void:
 	for id in DB.ENDING_ORDER:
 		if not DB.ENDINGS.has(id):
 			ok = false
+	# 스토리 컷 그림: 오프닝·엔딩에 쓰는 장면마다 그림 파일이 있어야 함 (코드로 그리던 임시 도트는 2026-12-17 에 없앰)
+	var cut_scenes := {}
+	for c in DB.OPENING:
+		cut_scenes[str(c["scene"])] = true
+	for id in DB.ENDINGS:
+		for c in DB.ENDINGS[id]["cuts"]:
+			cut_scenes[str(c[0])] = true
+	var cut_missing := []
+	for k in cut_scenes:
+		if not ResourceLoader.exists("res://assets/story/story_%s.png" % k):
+			cut_missing.append(k)
+	print("스토리 컷 그림 ", cut_scenes.size(), "장, 없는 것 ", cut_missing)
+	if not cut_missing.is_empty():
+		ok = false
+	var sv := _selftest_savefile()
+	print("저장 파일 안전장치: 바꿔치기 · 백업에서 되살리기 · 깨진 저장 알림 ", sv)
+	ok = sv and ok
 	var sb := _selftest_story_bgm()
 	print("스토리 곡 12개 (오프닝 + 엔딩 11): 이야기마다 곡 · 다시 보기 · 파일 ", sb)
 	ok = sb and ok
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 저장 파일 안전장치 점검 (2026-12-17): 임시 파일에 쓰고 바꿔치기, 직전 저장은 백업으로, 깨진 파일은 백업에서 되살림.
+## 다 깨졌으면 말없이 1일차가 되지 않고 알림이 뜨는지까지
+func _selftest_savefile() -> bool:
+	var ok := true
+	var pth := "user://_selftest_save.json"
+	var raw := func(path: String, txt: String) -> void:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(txt)
+		f.close()
+	SaveFile.remove(pth)
+	if FileAccess.file_exists(pth + SaveFile.BROKEN):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(pth + SaveFile.BROKEN))
+	# 두 번 쓰면: 본 파일은 새것, 백업은 직전 것, 임시 파일은 남지 않음
+	SaveFile.write(pth, {"n": 1})
+	SaveFile.write(pth, {"n": 2})
+	var a = SaveFile.read(pth)
+	var two_ok: bool = a is Dictionary and int(a["n"]) == 2 and SaveFile.last_source == "" and not FileAccess.file_exists(pth + SaveFile.TMP) \
+		and int(SaveFile._parse(pth + SaveFile.BAK)["n"]) == 1
+	# 쓰다가 꺼짐 (본 파일이 반쯤 쓰인 것과 같음): 백업에서 되살리고, 본 파일도 다시 멀쩡해짐
+	raw.call(pth, "{\"n\": 3, \"li")
+	var b = SaveFile.read(pth)
+	var bak_ok: bool = b is Dictionary and int(b["n"]) == 1 and SaveFile.last_source == "bak" and SaveFile._parse(pth) != null \
+		and FileAccess.file_exists(pth + SaveFile.BROKEN)
+	# 바꿔치기 직전에 꺼짐 (본 파일 없음 + 다 쓴 임시 파일): 임시 파일이 가장 새것
+	SaveFile.write(pth, {"n": 4})
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(pth))
+	raw.call(pth + SaveFile.TMP, "{\"n\": 5}")
+	var c = SaveFile.peek(pth)
+	var keep_src := SaveFile.last_source
+	var peek_ok: bool = c is Dictionary and int(c["n"]) == 5 and not FileAccess.file_exists(pth) and SaveFile.exists(pth)
+	c = SaveFile.read(pth)
+	var tmp_ok: bool = peek_ok and keep_src == "bak" and c is Dictionary and int(c["n"]) == 5 and SaveFile.last_source == "tmp"
+	# 임시 파일을 쓰다가 꺼짐 (반쯤 쓰인 임시 파일 + 멀쩡한 본 파일): 본 파일 그대로
+	raw.call(pth + SaveFile.TMP, "{\"n\": 6, ")
+	var d = SaveFile.read(pth)
+	var part_ok: bool = d is Dictionary and int(d["n"]) == 5 and SaveFile.last_source == ""
+	# 전부 깨짐: null + "lost", 그 뒤에는 "none" (깨진 것들이 치워져 다시 걸리지 않음)
+	raw.call(pth, "???")
+	raw.call(pth + SaveFile.BAK, "{")
+	var e = SaveFile.read(pth)
+	var lost_ok: bool = e == null and SaveFile.last_source == "lost" and not SaveFile.exists(pth)
+	e = SaveFile.read(pth)
+	lost_ok = lost_ok and e == null and SaveFile.last_source == "none"
+	SaveFile.remove(pth)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(pth + SaveFile.BROKEN))
+	if not (two_ok and bak_ok and tmp_ok and part_ok and lost_ok):
+		print("저장 파일 안전장치 오류 ", two_ok, " ", bak_ok, " ", tmp_ok, " ", part_ok, " ", lost_ok)
+		ok = false
+	# 출근 저장: 깨지면 직전 저장(앞 환자)에서 이어 가고, 다 깨졌으면 1일차 + 알림. 엔딩 뒤 지우면 백업까지 지워짐
+	var keep_mode := Game.mode
+	var keep_s := Game.s
+	var keep_note := Game.forced_quit_note
+	var files := {}
+	for ext in ["", SaveFile.TMP, SaveFile.BAK]:
+		var fp: String = Game.CAREER_PATH + ext
+		files[fp] = FileAccess.get_file_as_string(fp) if FileAccess.file_exists(fp) else null
+	Game.mode = "career"
+	Game.nosave = false
+	Game.s = Game._blank()
+	Game.s["day"] = 9
+	Game.s["total"] = 111
+	Game.save_career()
+	Game.s["total"] = 222
+	Game.save_career()
+	raw.call(Game.CAREER_PATH, "{\"day\": 9, \"tot")
+	var title_day := int((SaveFile.peek(Game.CAREER_PATH) as Dictionary).get("day", 0))
+	Game.load_career()
+	var rec_ok: bool = title_day == 9 and int(Game.s["day"]) == 9 and int(Game.s["total"]) == 111 and "되살렸습니다" in Game.forced_quit_note
+	raw.call(Game.CAREER_PATH, "{\"day\": 9, \"tot")
+	raw.call(Game.CAREER_PATH + SaveFile.BAK, "")
+	Game.load_career()
+	var gone_ok: bool = int(Game.s["day"]) == 1 and int(Game.s["total"]) == 0 and "손상" in Game.forced_quit_note and Game.has_career()
+	Game.save_career()
+	Game.delete_career()
+	var del_ok: bool = not Game.has_career() and not FileAccess.file_exists(Game.CAREER_PATH + SaveFile.BAK)
+	Game.load_career()      # 저장이 아예 없으면 알림 없이 새 게임
+	var fresh_ok: bool = int(Game.s["day"]) == 1 and Game.forced_quit_note == ""
+	if not (rec_ok and gone_ok and del_ok and fresh_ok):
+		print("출근 저장 되살리기 오류 ", rec_ok, " ", gone_ok, " ", del_ok, " ", fresh_ok)
+		ok = false
+	SaveFile.remove(Game.CAREER_PATH)
+	if FileAccess.file_exists(Game.CAREER_PATH + SaveFile.BROKEN):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.CAREER_PATH + SaveFile.BROKEN))
+	for fp in files:
+		if files[fp] != null:
+			raw.call(fp, str(files[fp]))
+	Game.mode = keep_mode
+	Game.s = keep_s
+	Game.forced_quit_note = keep_note
+	return ok
 
 
 ## 스토리 곡 점검 (2026-12-15 사용자 제공 12곡): 오프닝·엔딩 11개가 저마다 다른 곡을 찾고, 파일이 열리며 반복되는지,
@@ -2431,8 +2548,8 @@ func _selftest_special4() -> bool:
 			var f := FileAccess.open(str(paths[i]), FileAccess.WRITE)
 			f.store_string(str(backup[i]))
 			f.close()
-		elif FileAccess.file_exists(str(paths[i])):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(str(paths[i])))
+		else:
+			SaveFile.remove(str(paths[i]))      # 임시·백업까지 (하나만 지우면 백업에서 되살아남)
 	Game.mode = keep_mode
 	Game.s = keep_s
 	Game.profile = keep_pf
@@ -2491,8 +2608,8 @@ func _selftest_nosave() -> bool:
 			var f := FileAccess.open(str(row[0]), FileAccess.WRITE)
 			f.store_string(str(row[2]))
 			f.close()
-		elif FileAccess.file_exists(str(row[0])):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(str(row[0])))
+		else:
+			SaveFile.remove(str(row[0]))
 	return ok
 
 
@@ -3028,6 +3145,7 @@ func _shots() -> void:
 	var w: Control = WorkScreen.new()
 	_show(w)
 	w.begin(true)
+	_shot_clock = w.time_left      # 이 근무 화면으로 찍는 동안은 시계를 붙잡아 둠 (아래 하루 스킵 점검 앞에서 풂)
 	w.stage.scan_finished.disconnect(w._on_scan_done)
 	var st: Control = w.stage
 	var p := _shot_patient(4242, 9, [["watch", "wrist_l"], ["necklace", "neck"], ["earring", "ear_r"], ["glasses", "face"],
@@ -3614,6 +3732,11 @@ func _shots() -> void:
 	w.day_over.connect(func(): skipped[0] = true)
 	w.running = true
 	w.busy = false
+	_shot_clock = -1.0
+	var keep_op: bool = Game.operator
+	Game.operator = true            # 하루 스킵 버튼은 운영자 모드에서만 생김 (2026-12-14)
+	w._operator_tools()
+	Game.operator = keep_op
 	if w.skip_btn:
 		await _tap(w.skip_btn.global_position + w.skip_btn.size * 0.5)
 		await _wait(0.9)
@@ -3724,29 +3847,28 @@ func _shots() -> void:
 	_credits("")
 	await _wait(0.6)
 	await _snap("31f_credits_from_title")
-	# 주말 자막 (2026-12-11): 금요일 결산 뒤 출근 → 토·일 한 줄씩 → 월요일 브리핑
+	# 주말 자막 (2026-12-11, 2026-12-14 주 6일로): 토요일 결산 뒤 출근 → 일요일 한 줄 → 월요일 브리핑
 	Game.mode = "career"
 	Game.s = Game._blank()
-	Game.s["day"] = 12
+	Game.s["day"] = 13
 	Game.s["total"] = 300000
 	Game.s["discipline"] = 6
 	Game.end_day()
 	_payslip(true)
 	await _wait(0.5)
-	await _snap("32a_payslip_friday")
+	await _snap("32a_payslip_saturday")
 	Game.on_clock_in()
+	var off_days: Array = Game.s.get("weekend", []).duplicate()
 	_weekend_then_begin()
 	await _wait(1.0)
-	await _snap("32b_weekend_sat")
+	await _snap("32b_weekend_sun")
 	var key_ev := InputEventKey.new()
 	key_ev.keycode = KEY_SPACE
 	key_ev.pressed = true
 	Input.parse_input_event(key_ev)
-	await _wait(1.0)
-	await _snap("32c_weekend_sun")
-	await _wait(3.8)
+	await _wait(1.2)
 	await _snap("32d_monday_briefing")
-	print("INPUT weekend to monday: ", int(Game.s["day"]) == 15 and Game.s.get("weekend", [0]).is_empty())
+	print("INPUT weekend to monday: ", off_days == [14] and int(Game.s["day"]) == 15 and Game.s.get("weekend", [0]).is_empty())
 	await _shots_polish()
 	get_tree().quit()
 
@@ -3840,8 +3962,8 @@ func _shots_polish() -> void:
 	var open_notes := cur.find_children("", "Label", true, false).filter(func(l): return (l as Label).visible and "FDA 2009" in (l as Label).text).size()
 	print("INPUT payslip note opens: ", rows.size() == 5 and open_notes == 1)
 	await _snap("35b_payslip_notes")
-	# 주말 자막 + 이번 주 요약
-	Game.s["day"] = 19
+	# 주말 자막 + 이번 주 요약 (13일차 토요일 → 14일차 일요일 휴일)
+	Game.s["day"] = 13
 	Game.s["week_n"] = 62
 	Game.s["week_miss"] = 3
 	Game.on_clock_in()
@@ -3849,9 +3971,9 @@ func _shots_polish() -> void:
 	await _wait(1.6)
 	await _snap("35c_weekend_summary")
 	print("INPUT weekend summary: ", int(Game.s["week_sum"]["n"]) == 62 and int(Game.s["week_sum"]["miss"]) == 3 and int(Game.s["week_n"]) == 0)
-	# 마지막 주 (26일차 = 근무일 D20): 긴장된 곡 + 원장 한마디
+	# 원장 등장 (19일차 = 근무일 D17): 긴장된 곡 + 원장 한마디
 	Game.s = Game._blank()
-	Game.s["day"] = 26
+	Game.s["day"] = 19
 	Game.s["total"] = 3200000
 	var w: Control = WorkScreen.new()
 	_show(w)
@@ -3882,7 +4004,7 @@ func _shots_polish() -> void:
 	w.p = {}
 	w._next()
 	await _wait(0.5)
-	print("INPUT day cap ends the day: ", not w.running and Game.day_cap() == 170)
+	print("INPUT day cap ends the day: ", not w.running and Game.day_cap() == DB.DAY_CAP_MULT * DB.cast_size(19, false))
 	await _snap("36e_day_cap")
 	await _wait(1.5)
 	await _shots_junk()
@@ -3997,7 +4119,7 @@ func _shots_junk() -> void:
 	Game.mode = "radio"            # 저장 파일을 건드리지 않도록 만든 뒤 출근 모드 값으로
 	Game.s = Game._blank()
 	Game.mode = "career"
-	Game.s["day"] = 22
+	Game.s["day"] = int(DB.JUNK_CALL_DAYS[0])      # 쓸데없는 전화가 오는 첫날 (근무 18일 개편 뒤 13일차)
 	var w: Control = WorkScreen.new()
 	_show(w)
 	w.begin(true)

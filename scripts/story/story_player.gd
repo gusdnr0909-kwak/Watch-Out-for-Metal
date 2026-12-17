@@ -4,11 +4,8 @@ extends Control
 
 signal finished
 
-const PainterScript := preload("res://scripts/story/scene_painter.gd")
-
-var painter: Control
 var clip: Control
-var pic: TextureRect          # 사용자 컷 그림 (assets/story/story_<장면>.png). 없으면 painter 의 임시 도트
+var pic: TextureRect          # 사용자 컷 그림 (assets/story/story_<장면>.png). 46장이 모두 들어와 코드로 그리던 임시 도트는 없앰 (2026-12-17)
 var pic_tw: Tween
 var title_l: Label
 var sub: Label
@@ -29,11 +26,6 @@ func _ready() -> void:
 	UI.full(bg)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	painter = PainterScript.new()
-	painter.position = Vector2(0, 86)
-	painter.size = Vector2(1280, 548)
-	painter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(painter)
 	clip = Control.new()
 	clip.position = Vector2(0, 86)
 	clip.size = Vector2(1280, 548)
@@ -63,7 +55,8 @@ func _ready() -> void:
 
 
 ## raw: [{scene,text}] 또는 [[scene, text]]
-func play(raw: Array, title := "", can_skip := false, glasses_hero := false) -> void:
+## _glasses_hero 는 임시 도트 그림 시절의 인자 (안경 쓴 주인공). 지금은 컷 그림에 이미 그려져 있어 쓰지 않음
+func play(raw: Array, title := "", can_skip := false, _glasses_hero := false) -> void:
 	cuts.clear()
 	for c in raw:
 		if c is Dictionary:
@@ -72,7 +65,6 @@ func play(raw: Array, title := "", can_skip := false, glasses_hero := false) -> 
 			cuts.append(c)
 	title_l.text = title
 	skip_btn.visible = can_skip
-	painter.glasses_hero = glasses_hero
 	idx = -1
 	done = false
 	_next()
@@ -86,9 +78,8 @@ func _next() -> void:
 	var key: String = str(cuts[idx][0])
 	var path := "res://assets/story/story_%s.png" % key
 	var has_pic := ResourceLoader.exists(path)
-	painter.visible = not has_pic
 	clip.visible = has_pic
-	var fade: CanvasItem = painter
+	var fade: CanvasItem = clip
 	if has_pic:
 		pic.texture = load(path)
 		# 천천히 다가가는 카메라 (컷마다 방향을 바꿔 밋밋하지 않게)
@@ -100,9 +91,8 @@ func _next() -> void:
 		pic_tw = create_tween().set_parallel(true)
 		pic_tw.tween_property(pic, "scale", Vector2.ONE * (1.08 if zin else 1.02), 7.0).set_trans(Tween.TRANS_SINE)
 		pic_tw.tween_property(pic, "position", Vector2(10.0 if zin else -10.0, 0), 7.0).set_trans(Tween.TRANS_SINE)
-		fade = clip
 	else:
-		painter.show_scene(key)
+		push_warning("스토리 컷 그림이 없습니다: " + path)      # 자체 점검이 46장을 다 확인하므로 여기 올 일은 없음. 자막만 나옴
 	full_text = cuts[idx][1]
 	shown = 0.0
 	sub.text = ""
