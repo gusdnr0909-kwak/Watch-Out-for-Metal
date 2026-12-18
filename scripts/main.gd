@@ -570,13 +570,16 @@ func _briefing(day: int) -> void:
 			return
 		var st := DB.stage_of(day)
 		var has_new := false
+		var dated_new := false      # 날짜 이벤트 쪽이 오늘 열림 (16일차 장비 점검, 17일차 기다리다 지친 환자): 그 쪽만 NEW
 		for page in DB.MANUAL:
-			if int(page["stage"]) == st:
+			if page.has("day"):
+				dated_new = dated_new or int(page["day"]) == day
+			elif int(page["stage"]) == st:
 				has_new = true
-		if has_new:
+		if has_new or dated_new:
 			var m := ManualScreen.new()
 			c.add_child(m)
-			m.open(st, st)
+			m.open(st, -1 if dated_new else st, day)
 			m.closed.connect(func(): _work(true))
 		else:
 			_work(true))
@@ -2450,8 +2453,8 @@ func _selftest_schedule() -> bool:
 	var keep_mode: String = Game.mode
 	var keep_s: Dictionary = Game.s
 	var day_t := DB.day_of_workday(13)
-	var day_x := DB.day_of_workday(15)
-	if DB.stage_of(day_t) != DB.TESLA_STAGE or DB.stage_of(day_x) != DB.EXAM_STAGE or DB.stage_of(DB.day_of_workday(17)) != DB.BOSS_STAGE \
+	var day_x := DB.day_of_workday(16)      # 2026-12-18 사용자: 종합 시험은 18일차(D16)부터
+	if day_x != 18 or DB.stage_of(17) != DB.TESLA_STAGE or DB.stage_of(day_t) != DB.TESLA_STAGE or DB.stage_of(day_x) != DB.EXAM_STAGE or DB.stage_of(DB.day_of_workday(17)) != DB.BOSS_STAGE \
 			or DB.stage_of(DB.LAST_DAY) != DB.MAX_STAGE or DB.stage_of(DB.day_of_workday(4)) != DB.REFER_STAGE \
 			or DB.stage_of(DB.day_of_workday(5)) != DB.VENDOR_STAGE or DB.stage_of(DB.day_of_workday(7)) != DB.XRAY_STAGE:
 		print("개편: 단계가 열리는 날이 다름")
@@ -2563,7 +2566,7 @@ func _selftest_schedule() -> bool:
 	if scan_rate < 0.5 or scan_rate > 0.75 or scary_rate < 0.5 or kinds.size() < 8 or not kinds.has(DB.TESLA_WHY) or not kinds.has(DB.RECENT_WHY):
 		ok = false
 	PatientGen.machine_t = keep_t
-	# 불필요 이관: 종합 시험부터 1.8배, 그 전과 방사선사 모드는 1.1배 (2026-12-15). 장비 세기는 단계가 열린 날부터 날마다 정해짐
+	# 불필요 이관: 2026-12-18 사용자 "2배 차감은 없애고" → 종합 시험·방사선사 모드 모두 1.1배
 	Game.mode = "career"
 	Game.s = Game._blank()
 	Game.s["day"] = DB.day_of_workday(14)
@@ -2572,7 +2575,7 @@ func _selftest_schedule() -> bool:
 	var m_exam := Game.unneeded_mult()
 	Game.mode = "radio"
 	var m_radio := Game.unneeded_mult()
-	if not is_equal_approx(m_before, DB.UNNEEDED_MULT) or not is_equal_approx(m_exam, DB.EXAM_UNNEEDED_MULT) or not is_equal_approx(m_radio, DB.UNNEEDED_MULT) or DB.EXAM_UNNEEDED_MULT <= DB.UNNEEDED_MULT:
+	if not is_equal_approx(m_before, DB.UNNEEDED_MULT) or not is_equal_approx(m_exam, DB.UNNEEDED_MULT) or not is_equal_approx(m_radio, DB.UNNEEDED_MULT):
 		print("개편: 불필요 이관 배수 오류 ", [m_before, m_exam, m_radio])
 		ok = false
 	# 튜토리얼: 하던 판·기록을 떠 뒀다가 그대로 되돌림. 저장 파일도 안 건드림
@@ -2654,7 +2657,7 @@ func _selftest_schedule() -> bool:
 			print("개편: 브리핑 없는 강화일 ", sd)
 			ok = false
 	for bd in DB.BRIEFINGS:
-		if not (int(bd) in DB.STAGE_DAYS) and int(bd) != DB.LAST_DAY:
+		if not (int(bd) in DB.STAGE_DAYS) and not (int(bd) in [DB.LAST_DAY, DB.MAINT_DAY, DB.IMPATIENT_FROM_DAY]):
 			print("개편: 강화일이 아닌 날의 브리핑 ", bd)
 			ok = false
 	if not ("환복" in str(DB.BRIEFINGS[1]["line"]) or "환복" in str(DB.BRIEFINGS[1]["points"][0])):
@@ -2669,9 +2672,114 @@ func _selftest_schedule() -> bool:
 	if staged.size() != DB.MAX_STAGE + 1:
 		print("개편: 매뉴얼에 빠진 단계가 있음 ", staged.keys())
 		ok = false
+	ok = _selftest_day16_17() and ok
 	Game.mode = keep_mode
 	Game.s = keep_s
 	print("근무 18일 개편 ", ok)
+	return ok
+
+
+## 2026-12-18 사용자: 16일차 장비 점검 날("3T 장비에서만" 카드), 17일차부터 30초 넘으면 환자 퇴장 + 징계, 종합 시험 18일차
+func _selftest_day16_17() -> bool:
+	var ok := true
+	var keep := [PatientGen.machine_t, PatientGen.three_t_only, PatientGen.maint]
+	# 1.5T 인 날 + "3T 장비에서만" 이 섞이는 날: 그 카드가 이관 사유가 됨. 1.5T 까지 카드 때문에 이관하는 일은 없음
+	PatientGen.machine_t = 1.5
+	PatientGen.three_t_only = true
+	PatientGen.maint = true
+	var n_low := 0
+	for i in 400:
+		var q := PatientGen.make(600000 + i * 13, DB.MAINT_DAY, DB.TESLA_STAGE)
+		for r in q["reasons"]:
+			if str(r["why"]) == DB.TESLA_WHY:
+				print("16일차: 1.5T 인 날에 '1.5T 까지' 카드로 이관 ", q["seed"])
+				ok = false
+			if str(r["why"]) == DB.TESLA_LOW_WHY:
+				n_low += 1
+				var has3 := false
+				for c in q["cards"]:
+					has3 = has3 or str(c.get("field", "")) == DB.FIELD_3T_ONLY
+				if not has3 and not q["cards"].is_empty():
+					print("16일차: 3T 전용 이관 사유인데 카드가 3T 전용이 아님 ", q["seed"])
+					ok = false
+		if not q.get("maint", false):
+			ok = false
+	# 3T 인 날: "3T 장비에서만" 카드는 미끼(찍어도 됨)
+	PatientGen.machine_t = 3.0
+	PatientGen.maint = false
+	var n_bait := 0
+	for i in 400:
+		var q := PatientGen.make(610000 + i * 13, 18, DB.TESLA_STAGE)
+		var low_reason := false
+		for r in q["reasons"]:
+			low_reason = low_reason or str(r["why"]) == DB.TESLA_LOW_WHY
+		for c in q["cards"]:
+			if str(c.get("field", "")) == DB.FIELD_3T_ONLY and not c.get("cond_fail", false):
+				n_bait += 1
+		if low_reason:
+			print("3T 인 날에 3T 전용 카드로 이관 ", q["seed"])
+			ok = false
+	PatientGen.machine_t = keep[0]
+	PatientGen.three_t_only = keep[1]
+	PatientGen.maint = keep[2]
+	if n_low < 25 or n_bait < 20:
+		print("16일차: 3T 전용 카드가 너무 적음 ", [n_low, n_bait])
+		ok = false
+	if DB.three_t_only_on("career", 15) or not DB.three_t_only_on("career", 16) or not DB.three_t_only_on("radio", 1):
+		print("3T 전용 카드가 섞이는 날 오류")
+		ok = false
+	# 장비 점검 날은 출근 모드에서 하루 종일 1.5T, 쪽지에 점검 표시
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = DB.MAINT_DAY
+	for k in 6:
+		Game.start_day()
+		if float(Game.s["tesla"]) != 1.5:
+			print("장비 점검 날인데 3T")
+			ok = false
+	var mp := Game.next_patient()
+	if not mp.get("maint", false) or float(mp["tesla"]) != 1.5:
+		print("장비 점검 날 환자에 표시 없음")
+		ok = false
+	var tb: Control = preload("res://scripts/work/board.gd").new()
+	add_child(tb)
+	tb.set_patient(mp, Game.stage())
+	if not mp.get("weird", false) and not ("3T 점검 중" in tb.today_l.text):
+		print("장비 점검 쪽지 없음 ", tb.today_l.text)
+		ok = false
+	tb.queue_free()
+	# 기다리다 지친 환자: 17일차부터 출근 모드만. 차감 1.3배 + 패널티 + 징계
+	if DB.impatient_on("career", 16) or not DB.impatient_on("career", 17) or not DB.impatient_on("career", DB.LAST_DAY) or not DB.impatient_on("radio", 1):
+		print("기다리다 지친 환자: 날짜 오류")
+		ok = false
+	Game.s["day"] = 17
+	Game.start_day()
+	var ip := Game.next_patient()
+	var d0 := int(Game.s["discipline"])
+	var p0 := int(Game.s["penalties"])
+	var t0 := int(Game.s["total"])
+	var ir := Game.finish_patient("impatient", ip)
+	if int(Game.s["discipline"]) != d0 + 1 or int(Game.s["penalties"]) != p0 + 1 or int(ir["delta"]) != -int(round(Game.pay_unit() * DB.IMPATIENT_MULT)) \
+			or int(Game.s["total"]) != t0 + int(ir["delta"]) or str(Game.s["log"][-1]["missed"][0]) != DB.IMPATIENT_WHY or DB.why_for(DB.IMPATIENT_WHY) == "" \
+			or DB.why_for(DB.TESLA_LOW_WHY) == "":
+		print("기다리다 지친 환자: 차감·징계 오류 ", ir, " ", Game.s["discipline"])
+		ok = false
+	# 매뉴얼: 날짜 쪽은 그날부터 보이고 그날은 맨 위
+	var man: Control = ManualScreen.new()
+	for case in [[15, ""], [16, "장비 점검 날"], [17, "기다리다 지친 환자"], [18, "종합 시험"], [-1, ""]]:
+		man.open(DB.stage_of(maxi(int(case[0]), 1)) if int(case[0]) > 0 else DB.MAX_STAGE, -1, int(case[0]))
+		var heads := []
+		for card in man.list.get_children():
+			if not card.is_queued_for_deletion():
+				heads.append(str((card.get_child(0) as Label).text))
+		var has16 := heads.has("장비 점검 날")
+		var has17 := heads.has("기다리다 지친 환자")
+		var day := int(case[0])
+		if has16 != (day >= 16) or has17 != (day >= 17 or day == -1) or (str(case[1]) != "" and heads[0] != str(case[1])):
+			print("매뉴얼 날짜 쪽 오류 ", case, " ", heads.slice(0, 4))
+			ok = false
+	man.free()
+	print("16·17일차 ", ok)
 	return ok
 
 
@@ -6933,10 +7041,10 @@ func _selftest_xray() -> bool:
 	monitor.usable = true
 	monitor.set_locked(true)
 	monitor.open()
-	var locked_ok: bool = not monitor.on
+	var locked_ok: bool = not monitor.on and not monitor.visible
 	monitor.set_locked(false)
 	monitor.open()
-	var open_ok: bool = monitor.on and monitor.has_dots()
+	var open_ok: bool = monitor.on and monitor.has_dots() and monitor.visible
 	monitor.set_patient(some)
 	var swap_ok: bool = not monitor.on
 	monitor.open()
@@ -7191,14 +7299,14 @@ func _shots_xray() -> void:
 		w.board.set_patient(q, stage_n)
 		Game.s["in_patient"] = true
 		w.busy = false
-	# 1) 잠긴 날(11일차): 책상 위에 어둡게 놓여 있고 눌러도 안 켜짐
+	# 1) 잠긴 날(11일차): 책상 위에 아예 안 보이고(2026-12-18 사용자) 그 자리를 눌러도 안 켜짐
 	await _wait(1.6)
 	load_p.call(PatientGen.make(1101, 11, 4), 4)
 	await _wait(0.5)
 	var mc: Vector2 = w.xmon.get_global_rect().get_center()
 	await _drag(mc, mc)
 	await _wait(0.3)
-	var locked_ok: bool = not w.xmon.on
+	var locked_ok: bool = not w.xmon.on and not w.xmon.visible
 	await _snap("50a_xray_locked_day11")
 	# 2) 15일차: 파편 이력이 있는 환자. 책상 위 모니터(꺼짐) → 눌러서 켬
 	var shots := [["eyemetal", "50c_xray_eyes"], ["bullet", "50d_xray_thigh"], ["shrapnel", "50e_xray_forearm"], ["buckshot", "50f_xray_back"]]

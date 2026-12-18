@@ -50,8 +50,10 @@ func set_patient(patient: Dictionary) -> void:
 	close(true)
 
 
+## 2026-12-18 사용자 "엑스레이 도구 그림은 나중에 나오게": 열리기 전(잠긴 날)에는 책상에 아예 안 보임
 func set_locked(v: bool) -> void:
 	locked = v
+	visible = not v
 	mouse_default_cursor_shape = Control.CURSOR_ARROW if v else Control.CURSOR_POINTING_HAND
 	queue_redraw()
 
