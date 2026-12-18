@@ -288,6 +288,23 @@ func _tab_button(id: String, label: String) -> void:
 	tab_order.append(id)
 
 
+## 번역한 탭 이름이 길어 네 장이 종이 폭을 넘으면 글씨를 줄임 (한국어에서는 아무것도 안 함)
+func _fit_tabs() -> void:
+	if Lang.cur() == Lang.DEFAULT or tab_buttons.is_empty():
+		return
+	var room := SHEET.end.x - tabs_box.position.x
+	var fs := 16
+	while fs > 10:
+		var w := 3.0 * (tab_buttons.size() - 1)
+		for id in tab_buttons:
+			w += UI.font().get_string_size(Lang.t((tab_buttons[id] as Button).text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 22.0
+		if w <= room:
+			break
+		fs -= 1
+	for id in tab_buttons:
+		(tab_buttons[id] as Button).add_theme_font_size_override("font_size", fs)
+
+
 ## 서류 넘기기 (Tab = 다음 장, Shift+Tab = 앞 장. 끝에서 처음으로 돎)
 func cycle_tab(dir: int) -> void:
 	if tab_order.size() < 2:
@@ -375,6 +392,7 @@ func refresh() -> void:
 		sb.content_margin_bottom = 5 if on else 3
 		for st_name in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(st_name, sb)
+	_fit_tabs()
 	if p.is_empty():
 		text.text = ""
 		return
