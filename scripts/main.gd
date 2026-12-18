@@ -2161,20 +2161,32 @@ func _selftest_dex_detail() -> bool:
 	facts_ok = facts_ok and d.fact_values.get("자주 찍은 영상", "") == "무릎 (2번)" and Game.dex_top_exam("없는_태그") == ["", 0] \
 		and DB.dex_appears(CharLib.tag_of("115")) == "방사선사 모드 희귀" and DB.dex_appears(CharLib.tag_of("61")) == "방사선사 모드 전용"
 	Game.profile["dex_exams"] = keep_ex
-	# 한 번 누른 것은 아무 일도 아니고, 두 번이면 검사복, 또 두 번이면 일상복
+	# 한 번 누르면 그 캐릭터의 전용 대사 말풍선(옷은 그대로), 두 번이면 검사복, 또 두 번이면 일상복
+	# 2026-12-18 사용자: "터치할 때마다, 그 캐릭터들이 하던 특유의 대사들도 도감에서 말풍선" → 21줄을 다 듣기 전엔 같은 말이 또 안 나옴
 	var got := []
 	st.touched.connect(func(kind: String, _i: int): got.append(kind))
 	var body: Vector2 = st.px_to_screen("front", CharLib.landmark(st.cs, "front", "belly"))
+	var own_lines: Array = DB.dex_talk_lines(first)
+	var heard := {}
+	var single_ok: bool = own_lines.size() == 21
+	for i in own_lines.size():
+		st._click(body)
+		single_ok = single_ok and st.bubble.visible and st.bubble_label.text in own_lines and not heard.has(st.bubble_label.text)
+		heard[st.bubble_label.text] = true
+		st._process(st.DOUBLE_SEC + 0.1)
+	var last_line: String = st.bubble_label.text
 	st._click(body)
+	single_ok = single_ok and st.bubble_label.text in own_lines and st.bubble_label.text != last_line
 	st._process(st.DOUBLE_SEC + 0.1)
-	var single_ok: bool = got.is_empty() and st.outfit() == "street"
+	single_ok = single_ok and got.count("talk") == own_lines.size() + 1 and got.size() == got.count("talk") and st.outfit() == "street"
+	got.clear()
 	st._click(body)
 	st._click(body)
-	var gown_ok: bool = got == ["change"] and st.outfit() == "gown"
+	var gown_ok: bool = got == ["talk", "change"] and st.outfit() == "gown" and st.bubble_label.text in DB.char_lines(first, "change")
 	st._tick_change(1.0)
 	st._click(body)
 	st._click(body)
-	var back_ok: bool = got == ["change", "change"] and st.outfit() == "street"
+	var back_ok: bool = got == ["talk", "change", "talk", "change"] and st.outfit() == "street"
 	# 돋보기: 버튼을 누르면 나오고, 다시 누르면 들어감
 	d._on_mag_btn()
 	var out_ok: bool = d.mag.visible and not d.mag.docked and not d.mag_icon.visible
@@ -2207,9 +2219,10 @@ func _selftest_dex_detail() -> bool:
 	got.clear()
 	body = st.px_to_screen("front", CharLib.landmark(st.cs, "front", "belly"))
 	st._click(body)
+	var weird_said: bool = st.bubble_label.text in DB.WEIRD_LINES
 	st._click(body)
-	var weird_ok: bool = d.tag == CharLib.WEIRD_TAG and st.visible and d.no_label.text == "No.???" and d.name_label.text == "???" \
-		and d.fact_values.get("직업", "") == "???" and d.fact_values.get("만난 횟수", "") == "1번" and got == ["weird_change"] and st.outfit() == "street"
+	var weird_ok: bool = weird_said and st.bubble_label.text in DB.WEIRD_REFUSE and d.tag == CharLib.WEIRD_TAG and st.visible and d.no_label.text == "No.???" and d.name_label.text == "???" \
+		and d.fact_values.get("직업", "") == "???" and d.fact_values.get("만난 횟수", "") == "1번" and got == ["weird", "weird_change"] and st.outfit() == "street"
 	d.close()
 	var closed_ok: bool = d.is_queued_for_deletion()
 	# 화면 없는 실행(headless)에서는 판 그림이 붙은 무대를 지울 때 엔진이 오류 줄을 쏟아냄 → 판을 먼저 떼고 바로 지움
@@ -3341,6 +3354,11 @@ func _shots_dexview() -> void:
 	d._refresh_note(true)
 	await _wait(0.3)
 	await _snap("60c_search_blue")
+	# 누르면 그 캐릭터의 대사 말풍선
+	d._on_touched("talk", -1)
+	await _wait(0.3)
+	await _snap("60v_talk_bubble")
+	await _wait(2.6)
 	d.stage.rotate_step(1)
 	await _wait(0.12)
 	await _snap("60d_turning")
@@ -3383,6 +3401,9 @@ func _shots_dexview() -> void:
 		d._show_char()
 		await _wait(0.6)
 		await _snap("60k_char_%s" % cid.strip_edges())
+		d._on_touched("weird" if tg == CharLib.WEIRD_TAG else "talk", -1)
+		await _wait(0.3)
+		await _snap("60w_talk_%s" % cid.strip_edges())
 	d.at = 0
 	d._show_char()
 	# 운영자 모드: 설명 쓰기

@@ -3,6 +3,7 @@ extends Control
 ## - 도감 환자 탭에서 이미 만난 캐릭터 칸을 누르면 열림. 왼쪽에 전신, 오른쪽에 이름과 설명.
 ## - 전신은 근무 화면의 환자와 같은 무대(character_stage.gd 의 showcase): A/D·끌기로 앞뒤, 휠로 확대,
 ##   몸을 두 번 누르면 일상복 <-> 검사복을 오감. 잘못된 터치·패널티 같은 것은 없음.
+## - 몸을 누를 때마다 그 캐릭터의 전용 대사가 말풍선으로 나옴 (2026-12-18 사용자). 한 바퀴 다 듣기 전엔 같은 말을 또 하지 않음.
 ## - 예외 캐릭터(곽키키·원장·곽소년)는 도감에 나오지 않음 (2026-12-18 사용자).
 ##   이상한 캐릭터만 맨 끝에 "No.???" 로 있고, 정보는 전부 "???", 옷은 여기서도 안 갈아입음.
 ## - 이전·다음(◀ ▶)을 누르면 근무 화면에서 이관·등장할 때처럼 걸어 나가고 걸어 들어옴.
@@ -36,6 +37,8 @@ var tags: Array = []          # 볼 수 있는(만난) 캐릭터, 도감 순서
 var at := 0
 var tag := ""
 var p := {}
+var talk_deck: Array = []      # 아직 안 한 말 (다 떨어지면 다시 섞음)
+var talk_last := ""
 
 var box: Panel
 var frame: Panel
@@ -228,6 +231,8 @@ func _step_arrive() -> void:
 ## enter: 0 = 그 자리에 서 있음, +1 = 왼쪽에서 걸어 들어옴 (근무 화면의 등장), -1 = 오른쪽에서
 func _show_char(enter := 0) -> void:
 	tag = str(tags[at]) if at < tags.size() else ""
+	talk_deck.clear()
+	talk_last = ""
 	var met := int(Game.profile.get("dex_chars", {}).get(tag, 0))
 	var rows := []          # [[항목, 값], …]
 	p = PatientGen.showcase(tag)
@@ -320,15 +325,38 @@ func _scroll_note(ch: int) -> void:
 	note.scroll_to_line(maxi(0, note.get_character_line(ch) - 1))
 
 
+## 다음에 할 말: 전용 대사를 섞어 두고 하나씩 꺼냄. 새로 섞었을 때 방금 한 말이 바로 또 나오지 않게 함
+func _next_talk() -> String:
+	if talk_deck.is_empty():
+		talk_deck = DB.dex_talk_lines(tag)
+		talk_deck.shuffle()
+		if talk_deck.size() > 1 and str(talk_deck[-1]) == talk_last:
+			talk_deck.push_front(talk_deck.pop_back())
+	if talk_deck.is_empty():
+		return ""
+	talk_last = str(talk_deck.pop_back())
+	return talk_last
+
+
 func _on_touched(kind: String, _index: int) -> void:
 	match kind:
+		"talk":
+			# 누를 때마다 그 캐릭터가 하던 말
+			var line := _next_talk()
+			if line != "":
+				Sfx.voice(float(p.get("voice", 1.0)), 3)
+				stage.say(line, 2.0)
 		"change":
 			stage.toggle_clothes()
 			Sfx.play("change_gown")
+			# 검사복으로 갈아입을 땐 환복할 때 하던 말
+			var cl: Array = DB.char_lines(tag, "change")
+			if stage.outfit() == "gown" and not cl.is_empty():
+				stage.say(str(cl[randi() % cl.size()]), 2.0)
 		"weird":
-			# 이상한 캐릭터: 한 번 누르면 말만 겁니다
+			# 이상한 캐릭터: 누를 때마다 말만 겁니다
 			Sfx.play("glitch")
-			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 2.4)
+			stage.say(_next_talk(), 2.4)
 		"weird_change":
 			# 옷은 여기서도 끝까지 안 갈아입음 (붉게 반짝)
 			Sfx.play("glitch")

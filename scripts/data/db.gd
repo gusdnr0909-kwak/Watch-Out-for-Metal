@@ -1109,6 +1109,18 @@ static func char_lines(char_tag: String, kind: String) -> Array:
 	return own.get(kind, [])
 
 
+## 도감에서 누를 때마다 하는 말 (2026-12-18 사용자: "터치할 때마다, 그 캐릭터들이 하던 특유의 대사들도 도감에서 말풍선"):
+## 그 캐릭터의 전용 대사 전부(상황 7가지 × 3줄). 이상한 캐릭터는 정해진 대사.
+const DEX_TALK_KINDS := ["enter", "change", "item", "wrong", "angry", "refer", "idle"]
+static func dex_talk_lines(char_tag: String) -> Array:
+	if char_tag == "weird":
+		return WEIRD_LINES.duplicate()
+	var out: Array = []
+	for kind in DEX_TALK_KINDS:
+		out += char_lines(char_tag, kind)
+	return out
+
+
 static func line_for(kind: String, p: Dictionary) -> String:
 	# 114번이 변신해 있는 동안은 흉내 낸 환자의 말투로 (나이·성별 칸도 그 환자 것으로 바뀌어 있음)
 	var who := look_tag(p)

@@ -1174,9 +1174,11 @@ func _click(at: Vector2) -> void:
 		else:
 			pending_click = 0.0
 			pending_pos = at
+			if showcase:
+				touched.emit("weird", -1)      # 도감: 누르자마자 한마디
 		return
 	if showcase:
-		# 도감: 몸(가장자리 조금 바깥 포함)을 곧바로 두 번 누르면 옷을 바꿔 입음
+		# 도감: 몸(가장자리 조금 바깥 포함)을 누를 때마다 한마디("talk"), 곧바로 두 번 누르면 옷을 바꿔 입음
 		if not _opaque_near(facing + "_show", px, (TOL_TOUCH if _is_touch() else TOL_MOUSE * 2.0) / (_px_per_cm() * k_cm)):
 			return
 		if pending_click >= 0.0 and at.distance_to(pending_pos) < 60.0:
@@ -1185,6 +1187,7 @@ func _click(at: Vector2) -> void:
 		else:
 			pending_click = 0.0
 			pending_pos = at
+			touched.emit("talk", -1)
 		return
 	if disguised:
 		# 114번: 변신해 있는 동안은 몸 어디를 눌러도 연기가 터지며 본모습이 나옴 (2026-12-14 사용자). 잘못된 터치로 안 침
@@ -1368,7 +1371,9 @@ func _process(delta: float) -> void:
 		pending_click += delta
 		if pending_click > DOUBLE_SEC:
 			pending_click = -1.0
-			if enabled and p.get("weird", false):
+			if showcase:
+				pass      # 도감에서는 누른 순간 이미 말을 함
+			elif enabled and p.get("weird", false):
 				touched.emit("weird", -1)
 			elif enabled and not p.get("changed", false) and not showcase:
 				if pending_safe:
