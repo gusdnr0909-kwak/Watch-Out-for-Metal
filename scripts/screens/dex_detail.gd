@@ -3,6 +3,8 @@ extends Control
 ## - 도감 환자 탭에서 이미 만난 캐릭터 칸을 누르면 열림. 왼쪽에 전신, 오른쪽에 이름과 설명.
 ## - 전신은 근무 화면의 환자와 같은 무대(character_stage.gd 의 showcase): A/D·끌기로 앞뒤, 휠로 확대,
 ##   몸을 두 번 누르면 일상복 <-> 검사복을 오감. 잘못된 터치·패널티 같은 것은 없음.
+## - 이전·다음(◀ ▶)을 누르면 근무 화면에서 이관·등장할 때처럼 걸어 나가고 걸어 들어옴.
+## - 이름 아래 필수 정보 표(나이·성별·키·몸무게·직업·등장·자주 찍은 영상·만난 횟수), 그 아래 설명.
 ## - 오른쪽 위: 검색 칸 · 돋보기 버튼 · X. 검색하면 설명에서 그 말이 파랗게 칠해짐.
 ## - 이스터에그: 돋보기 버튼 자체를 누르면 진짜 돋보기가 버튼에서 툭 떨어져 나옴. 끌어서 검사복 속을 볼 수 있고,
 ##   버튼 근처에 놓거나 버튼을 다시 누르면 제자리로 돌아감.
@@ -18,7 +20,13 @@ const BOX := Rect2(140, 24, 1000, 672)           # 도감 창과 같은 자리·
 const STAGE_RECT := Rect2(28, 28, 392, 616)      # 창 안, 전신이 서는 칸
 const COL_X := 444.0                             # 오른쪽 글 칸의 왼쪽 끝
 const COL_W := 528.0
-const NOTE_RECT := Rect2(COL_X, 152, COL_W, 430)
+## 설명 칸: 2026-12-18 사용자 "설명창 너무 커. 2/3 로 줄이고 필수 정보를 더 위에" → 높이 430 의 2/3, 위는 정보 표
+const NOTE_RECT := Rect2(COL_X, 295, COL_W, 287)
+const FACTS_Y := 106.0                           # 정보 표의 위 끝
+const FACT_H := 42.0                             # 표 한 줄 높이
+const FACT_LABEL_W := 104.0                      # 표의 항목 이름 칸 너비
+const STEP_OUT := 2.1                            # 이전·다음: 걸어 나가는 빠르기 (근무 화면 이관은 1.2)
+const STEP_IN := 1.6                             # 걸어 들어오는 빠르기 (근무 화면 등장은 1.05)
 const MAG_REST := Vector2(700, 330)              # 툭 떨어진 돋보기의 렌즈가 놓이는 자리 (창 안)
 const HILITE := Color("#3b86c8")                 # 검색된 말을 칠하는 파랑
 const EMPTY_NOTE := "아직 적힌 설명이 없습니다."
@@ -34,7 +42,11 @@ var stage: Control
 var doll: Control = null
 var no_label: Label
 var name_label: Label
-var info_label: Label
+var facts: Control             # 필수 정보 표 (캐릭터가 바뀔 때마다 다시 채움)
+var fact_values := {}          # 항목 이름 -> 값 (점검용)
+var stepping := false          # 이전·다음: 걸어 나가는 중
+var step_to := 0               # 걸어 나간 뒤 보여 줄 칸
+var step_dir := 0
 var search: LineEdit
 var count_label: Label
 var mag_btn: Button
@@ -57,7 +69,7 @@ func open(met_tags: Array, index: int) -> void:
 	tags = met_tags
 	at = clampi(index, 0, maxi(0, tags.size() - 1))
 	_build()
-	_show_char()
+	_show_char(1)       # 처음 열 때도 근무 화면처럼 걸어 들어옴
 	Sfx.play("page")
 
 
@@ -82,8 +94,10 @@ func _build() -> void:
 	no_label.position = Vector2(COL_X + 2, 30)
 	name_label = UI.label(box, "", 30, UI.INK, UI.bold())
 	name_label.position = Vector2(COL_X, 56)
-	info_label = UI.label(box, "", 16, UI.MUTED)
-	info_label.position = Vector2(COL_X + 2, 106)
+	facts = Control.new()
+	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(facts, Vector2(COL_X, FACTS_Y), Vector2(COL_W, FACT_H * 4))
+	box.add_child(facts)
 	# 검색 칸 · 돋보기 버튼 · X
 	var close_btn := UI.button(box, "✕", "plain", 18)
 	UI.place(close_btn, Vector2(COL_X + COL_W - 40, 24), Vector2(40, 40))
@@ -113,11 +127,6 @@ func _build() -> void:
 	count_label.position = Vector2(COL_X + COL_W - 296, 68)
 	count_label.size = Vector2(200, 16)
 	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var rule := ColorRect.new()
-	rule.color = UI.LINE
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.place(rule, Vector2(COL_X, 138), Vector2(COL_W, 2))
-	box.add_child(rule)
 	# 설명 (종이 한 장)
 	var paper := UI.panel(box, NOTE_RECT, UI.PAPER, UI.LINE, 0)
 	note = RichTextLabel.new()
@@ -185,16 +194,39 @@ func close() -> void:
 
 # ------------------------------------------------------------------ 캐릭터 한 명 보여 주기
 
+## 이전(-1)·다음(+1). 무대에 서 있던 캐릭터는 근무 화면에서 이관될 때처럼 걸어 나가고(다음 = 오른쪽, 이전 = 왼쪽),
+## 새 캐릭터가 반대쪽에서 걸어 들어옴. 걸어 나가는 중에 또 누르면 기다리지 않고 바로 넘어감 (빨리 넘겨 볼 수 있게)
 func _step(dir: int) -> void:
 	if tags.size() < 2:
 		return
 	_end_edit(false)
-	at = posmod(at + dir, tags.size())
-	_show_char()
 	Sfx.play("page")
+	if stepping:
+		stage.walk_done = Callable()
+		stepping = false
+		at = posmod(step_to + dir, tags.size())
+		_show_char(dir)
+		return
+	step_to = posmod(at + dir, tags.size())
+	step_dir = dir
+	if not (stage.visible and stage.shown):
+		at = step_to
+		_show_char(dir)
+		return
+	stepping = true
+	stage.walk_out(false, _step_arrive)
+	stage.walk_target = 1.05 * dir
+	stage.walk_dir = STEP_OUT * dir
 
 
-func _show_char() -> void:
+func _step_arrive() -> void:
+	stepping = false
+	at = step_to
+	_show_char(step_dir)
+
+
+## enter: 0 = 그 자리에 서 있음, +1 = 왼쪽에서 걸어 들어옴 (근무 화면의 등장), -1 = 오른쪽에서
+func _show_char(enter := 0) -> void:
 	tag = str(tags[at]) if at < tags.size() else ""
 	var met := int(Game.profile.get("dex_chars", {}).get(tag, 0))
 	var ex: Dictionary = DB.EXCEPTION_PEOPLE.get(tag, {})
@@ -202,7 +234,7 @@ func _show_char() -> void:
 		doll.queue_free()
 	doll = null
 	p = {}
-	var info := []
+	var rows := []          # [[항목, 값], …]
 	if not ex.is_empty():
 		# 예외 캐릭터 1~3 (환자가 아님): 크레딧의 인형처럼 앞뒤로만 돎
 		stage.clear()
@@ -231,19 +263,53 @@ func _show_char() -> void:
 				stage.center = stage._clamp_center(Vector2(0.0, stage.lift + stage.height_cm * 0.5), 3.0)
 				stage.center_target = stage.center
 				stage._apply_camera()
+			if enter != 0:
+				stage.walk_in(Callable())
+				stage.walk = -1.0 * enter
+				stage.walk_dir = STEP_IN * enter
 			name_label.text = str(p.get("name", "?"))
-			if not p.get("weird", false):
+			if p.get("weird", false):
+				for k in ["나이", "성별", "키", "몸무게", "직업", "등장", "자주 찍은 영상"]:
+					rows.append([k, "???"])
+			else:
 				var age := DB.age_label(p)
-				info.append(age + "세" if age.is_valid_int() else "나이 " + age)
 				var sex := DB.sex_label(p)
-				info.append(sex + "성" if sex in ["여", "남"] else sex)
-	info.append("만난 횟수 %d번" % met)
-	info_label.text = "  ·  ".join(info)
+				var top: Array = Game.dex_top_exam(tag)
+				var job := str(p.get("job", ""))
+				rows = [["나이", age + "세" if age.is_valid_int() else age], ["성별", sex + "성" if sex in ["여", "남"] else sex],
+					["키", "%dcm" % int(p["height"])], ["몸무게", "%dkg" % int(p["weight"])],
+					["직업", job if job != "" else "-"], ["등장", DB.dex_appears(tag)],
+					["자주 찍은 영상", "%s (%d번)" % [top[0], top[1]] if int(top[1]) > 0 else "아직 기록 없음"]]
+	rows.append(["만난 횟수", "%d번" % met])
+	_fill_facts(rows)
 	no_label.text = ("예외 No.%03d" % int(DB.EXCEPTION_NO[tag])) if DB.EXCEPTION_NO.has(tag) else ("No.%03d" % int(tag.get_slice("_", 0)))
 	page_label.text = "%d / %d" % [at + 1, tags.size()]
 	prev_btn.disabled = tags.size() < 2
 	next_btn.disabled = tags.size() < 2
 	_refresh_note(true)
+
+
+## 필수 정보 표: 두 칸씩, 차트처럼 항목 이름(옅은 바탕) + 값
+func _fill_facts(rows: Array) -> void:
+	for c in facts.get_children():
+		c.queue_free()
+	fact_values.clear()
+	var half := COL_W * 0.5
+	for i in rows.size():
+		var cell := Vector2((i % 2) * half, (i / 2) * (FACT_H - 2.0))
+		var w := half + 2.0 if i % 2 == 0 else half      # 가운데 선이 겹쳐 한 줄로 보이게
+		var kp := UI.panel(facts, Rect2(cell, Vector2(FACT_LABEL_W, FACT_H)), Color("#eef3f4"), UI.LINE, 0)
+		var kl := UI.label(kp, str(rows[i][0]), 13, UI.MUTED, UI.small())
+		kl.position = Vector2(10, 0)
+		kl.size = Vector2(FACT_LABEL_W - 14, FACT_H)
+		kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var vp := UI.panel(facts, Rect2(cell + Vector2(FACT_LABEL_W - 2.0, 0), Vector2(w - FACT_LABEL_W + 2.0, FACT_H)), Color.WHITE, UI.LINE, 0)
+		var vl := UI.label(vp, str(rows[i][1]), 15, UI.INK)
+		vl.position = Vector2(10, 0)
+		vl.size = Vector2(w - FACT_LABEL_W - 16.0, FACT_H)
+		vl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		vl.clip_text = true
+		fact_values[str(rows[i][0])] = str(rows[i][1])
 
 
 ## 설명 글과 검색 칠하기. jump = 찾은 첫 자리가 보이게 글을 내림

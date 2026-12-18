@@ -15,7 +15,7 @@ var forced_quit_note := ""
 ## 이 판 동안 생긴 진행 기록은 메모리에만 있다가 타이틀로 돌아가면 버림. 설정(소리·글씨 등)을 바꾼 것은 평소처럼 저장.
 var nosave := false
 var _keep_profile := {}
-const PROGRESS_KEYS := ["seen", "glasses", "opening_seen", "radio_guide_seen", "dex_chars", "dex_items", "alien_seen", "tutorial_asked"]
+const PROGRESS_KEYS := ["seen", "glasses", "opening_seen", "radio_guide_seen", "dex_chars", "dex_items", "dex_exams", "alien_seen", "tutorial_asked"]
 ## 간이 튜토리얼 (2026-12-14 사용자): 출근 모드를 처음 시작할 때 물어보고, 수락하면 1일차 수준 1분 플레이.
 ## 튜토리얼 동안의 판(s)과 프로필(도감 등)은 따로 떠 둔 값으로 되돌려, 돈·패널티·도감 어느 것도 남지 않음.
 var tutorial := false
@@ -35,7 +35,7 @@ func _ready() -> void:
 
 func _load_profile() -> void:
 	profile = {"seen": [], "glasses": false, "opening_seen": false, "volume": 0.8, "vol_bgm": 0.7, "vol_sfx": 1.0, "mute": false,
-		"fullscreen": false, "stains": true, "dex_chars": {}, "dex_items": {},
+		"fullscreen": false, "stains": true, "dex_chars": {}, "dex_items": {}, "dex_exams": {},
 		# 보기 편하게 (2026-12-13 사용자: 색약 모드 · 글씨 크기 · 화면 흔들림 끄기). font_size 0~3 = 작게/보통/크게/아주 크게
 		"cb": false, "shake": true, "font_size": 1,
 		# 언어 (2026-12-18): assets/lang/flags.json 의 locale 값. 본문 번역은 아직 없음 → Lang
@@ -45,6 +45,7 @@ func _load_profile() -> void:
 		for k in d:
 			profile[k] = d[k]
 	profile["dex_chars"] = CharLib.migrate(profile.get("dex_chars", {}))     # 이름 바뀐 캐릭터 (CharLib.RENAMED)
+	profile["dex_exams"] = CharLib.migrate(profile.get("dex_exams", {}))
 	AudioServer.set_bus_volume_db(0, linear_to_db(max(0.001, float(profile["volume"]))))
 	AudioServer.set_bus_mute(0, bool(profile.get("mute", false)))
 	UI.apply_palette(bool(profile.get("cb", false)))
@@ -110,6 +111,7 @@ func reset_records() -> void:
 	profile["tutorial_asked"] = false
 	profile["dex_chars"] = {}
 	profile["dex_items"] = {}
+	profile["dex_exams"] = {}
 	save_profile()
 	Ranking.backend.clear()
 
@@ -315,6 +317,8 @@ func next_patient() -> Dictionary:
 		s["day_patients"] = int(s.get("day_patients", 0)) + 1
 	# 114번이 다른 환자로 변신해서 온 날은 변신이 풀려야 도감에 오름 (work_screen._on_disguise)
 	if not DB.disguised(p):
+		if not weird:
+			dex_exam(tag, str(p.get("exam", "")))
 		dex_char(CharLib.WEIRD_TAG if weird else tag)
 	s["cur_char"] = tag
 	s["patient_index"] = idx + 1
@@ -361,6 +365,30 @@ func dex_char(tag: String) -> void:
 	d[tag] = int(d.get(tag, 0)) + 1
 	profile["dex_chars"] = d
 	save_profile()
+
+
+## 그 캐릭터가 찍으러 온 검사 부위를 셈 (2026-12-18 사용자: 도감 상세 보기의 "자주 찍은 영상"). 저장은 곧이어 부르는 dex_char 가 함
+func dex_exam(tag: String, exam: String) -> void:
+	if tag == "" or exam == "":
+		return
+	var d: Dictionary = profile.get("dex_exams", {})
+	var mine: Dictionary = d.get(tag, {})
+	mine[exam] = int(mine.get(exam, 0)) + 1
+	d[tag] = mine
+	profile["dex_exams"] = d
+
+
+## 가장 자주 찍은 검사 [부위, 횟수]. 기록이 없으면 ["", 0]. 횟수가 같으면 DB.EXAMS 순서가 앞선 것
+func dex_top_exam(tag: String) -> Array:
+	var mine: Dictionary = profile.get("dex_exams", {}).get(tag, {})
+	var best := ""
+	var best_n := 0
+	for e in DB.EXAMS:
+		var n := int(mine.get(e[0], 0))
+		if n > best_n:
+			best = str(e[0])
+			best_n = n
+	return [best, best_n]
 
 
 func dex_item(id: String) -> void:
