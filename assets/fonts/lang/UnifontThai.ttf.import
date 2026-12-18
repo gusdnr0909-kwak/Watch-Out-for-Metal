@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cm7rvhvu2msyv"
-path="res://.godot/imported/UnifontThai.otf-d72deee764407ef60100b8935bd80270.fontdata"
+uid="uid://wna0nsciuivc"
+path="res://.godot/imported/UnifontThai.ttf-6b34eba4794d1629f683fbcef040f311.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/lang/UnifontThai.otf"
-dest_files=["res://.godot/imported/UnifontThai.otf-d72deee764407ef60100b8935bd80270.fontdata"]
+source_file="res://assets/fonts/lang/UnifontThai.ttf"
+dest_files=["res://.godot/imported/UnifontThai.ttf-6b34eba4794d1629f683fbcef040f311.fontdata"]
 
 [params]
 

@@ -65,6 +65,7 @@ func _ready() -> void:
 	add_child(sheet)
 	text = RichTextLabel.new()
 	text.bbcode_enabled = true
+	text.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED      # 차트 글은 조각마다 직접 번역함 (_chart 등)
 	text.scroll_active = true
 	text.position = Vector2(20, 18)
 	text.size = Vector2(SHEET.size.x - 38.0, 436)
@@ -287,6 +288,23 @@ func _tab_button(id: String, label: String) -> void:
 	tab_order.append(id)
 
 
+## 번역한 탭 이름이 길어 네 장이 종이 폭을 넘으면 글씨를 줄임 (한국어에서는 아무것도 안 함)
+func _fit_tabs() -> void:
+	if Lang.cur() == Lang.DEFAULT or tab_buttons.is_empty():
+		return
+	var room := SHEET.end.x - tabs_box.position.x
+	var fs := 16
+	while fs > 10:
+		var w := 3.0 * (tab_buttons.size() - 1)
+		for id in tab_buttons:
+			w += UI.font().get_string_size(Lang.t((tab_buttons[id] as Button).text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 22.0
+		if w <= room:
+			break
+		fs -= 1
+	for id in tab_buttons:
+		(tab_buttons[id] as Button).add_theme_font_size_override("font_size", fs)
+
+
 ## 서류 넘기기 (Tab = 다음 장, Shift+Tab = 앞 장. 끝에서 처음으로 돎)
 func cycle_tab(dir: int) -> void:
 	if tab_order.size() < 2:
@@ -303,10 +321,10 @@ func _show_today() -> void:
 	if not today_l.visible:
 		return
 	var t := float(p.get("tesla", 3.0))
-	today_l.text = "오늘 %s\n장비 %s" % [str(p.get("today", "")), "3T" if t >= 2.9 else "1.5T"]
+	today_l.text = Lang.f("오늘 %s\n장비 %s", [str(p.get("today", "")), "3T" if t >= 2.9 else "1.5T"])
 	var maint: bool = p.get("maint", false)
 	if maint:
-		today_l.text += " · 3T 점검 중"      # 출근 모드 16일차 장비 점검 날
+		today_l.text += Lang.t(" · 3T 점검 중")      # 출근 모드 16일차 장비 점검 날
 	today_l.add_theme_stylebox_override("normal", maint_sb if maint else today_sb)
 	today_l.size = Vector2.ZERO
 	today_l.reset_size()
@@ -334,13 +352,21 @@ func show_stamp(word: String) -> void:
 	Sfx.play("stamp")
 
 
-func _imp(line: String) -> String:
+## 안경을 꼈을 때 중요한 줄을 강조. 판단은 한국어 원문(line)으로 하고, 화면에는 shown(번역한 글)을 씀
+func _imp(line: String, shown := "") -> String:
+	if shown == "":
+		shown = line
 	if not glasses:
-		return line
+		return shown
 	for k in p.get("important", []):
 		if k != "" and (line.find(k) >= 0 or k.find(line) >= 0):
-			return "[b][flow]%s[/flow][/b]" % line
-	return line
+			return "[b][flow]%s[/flow][/b]" % shown
+	return shown
+
+
+## 지금 언어로 바꾼 뒤 꺾쇠를 글자로 (차트에 넣을 글)
+func _t(s: String) -> String:
+	return _esc(Lang.t(s))
 
 
 func _esc(s: String) -> String:
@@ -366,6 +392,7 @@ func refresh() -> void:
 		sb.content_margin_bottom = 5 if on else 3
 		for st_name in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(st_name, sb)
+	_fit_tabs()
 	if p.is_empty():
 		text.text = ""
 		return
@@ -382,56 +409,86 @@ func refresh() -> void:
 	text.text = out
 
 
+## 차트는 조각마다 여기서 직접 번역함 (text 는 자동 번역을 끔): 줄 이름(k)은 번역하고, 값(v)은 부르는 쪽이 번역해서 넘김
 func _row(k: String, v: String) -> String:
-	return "%s   %s\n" % [k, v]
+	return "%s   %s\n" % [Lang.t(k), v]
+
+
+func _box(on: bool) -> String:
+	return "[■]" if on else "[ ]"
 
 
 func _chart() -> String:
-	var o := "MRI 검사 요청서    No. %05d\n" % (int(p["seed"]) % 100000)
+	var o := Lang.f("MRI 검사 요청서    No. %05d", [int(p["seed"]) % 100000]) + "\n"
 	o += rule + "\n"
 	var sex := DB.sex_label(p)      # 101번 수인은 "수컷", 103번은 "로봇" (2026-12-12 사용자)
 	if p.get("weird", false):
 		sex = "?"
 	# 글씨 크기가 바뀌어도 줄이 어긋나지 않게 표로 맞춤 (큰 글씨는 두 칸, 나머지는 네 칸)
 	var big: bool = int(Game.profile.get("font_size", 1)) >= 2
+	var nm := _esc(Lang.person(str(p["name"])))
+	var cells: Array = [Lang.t("이름"), nm, Lang.t("성별/나이"), "%s / %s" % [_t(sex), _t(DB.age_label(p))],
+		Lang.t("생년월일"), _t(str(p["birth"])), Lang.t("키/몸무게"), "%dcm / %dkg" % [p["height"], p["weight"]]]
+	# 번역한 항목 이름이 길어 네 칸에 안 들어가면 두 칸으로 (예: 독일어 "Geburtsdatum")
+	if not big and Lang.cur() != Lang.DEFAULT:
+		var w := 0.0
+		for col in 4:
+			w += maxf(Lang.width_of(str(cells[col])), Lang.width_of(str(cells[col + 4])))
+		big = w > 21.0
 	o += "[table=%d]" % (2 if big else 4)
 	# 긴 외국 이름은 성·이름을 두 줄로 (칸이 넓어져 오른쪽 글자가 잘리지 않게)
-	var nm := _esc(str(p["name"]))
-	if nm.length() > 6 and " " in nm:
-		nm = nm.replace(" ", "\n")
-	for cell in ["이름", nm, "성별/나이", "%s / %s" % [sex, DB.age_label(p)],
-			"생년월일", str(p["birth"]), "키/몸무게", "%dcm / %dkg" % [p["height"], p["weight"]]]:
+	if not big and Lang.width_of(nm) > 6.0 and " " in nm:
+		cells[1] = nm.replace(" ", "\n")
+	for cell in cells:
 		o += "[cell padding=0,0,14,5]%s[/cell]" % cell
 	o += "[/table]\n"
-	o += _row("직업", _imp(_esc(p.get("job", ""))) if not p.get("job_metal", false) else _esc(p.get("job", "")))
-	var exam: String = p["exam"] + " MRI"
+	var job := str(p.get("job", ""))
+	var job_shown := _esc(Lang.t2(job, "직업"))
+	o += _row("직업", _imp(_esc(job), job_shown) if not p.get("job_metal", false) else job_shown)
+	var exam := "%s MRI"
 	if stage >= 6:
-		exam += " (조영)" if p.get("contrast", false) else " (비조영)"
-	var exam_line := exam
+		exam = "%s MRI (조영)" if p.get("contrast", false) else "%s MRI (비조영)"
+	var exam_line := _esc(Lang.f(exam, [str(p["exam"])]))
 	if glasses and p.get("contrast", false) and p.get("refer", false) and str(p["reasons"][0].get("why", "")).begins_with("조영"):
-		exam_line = "[b][flow]%s[/flow][/b]" % exam
+		exam_line = "[b][flow]%s[/flow][/b]" % exam_line
 	o += _row("검사", exam_line)
-	o += "\n과거력 / 수술력\n"
+	o += "\n%s\n" % Lang.t("과거력 / 수술력")
 	for line in p["history"]:
-		o += " - " + _imp(_esc(line)) + "\n"
+		var shown := _t(line)
+		if p.get("weird", false) and Lang.cur() != Lang.DEFAULT:
+			shown = _esc(_garbled(line))
+		o += " - " + _imp(_esc(line), shown) + "\n"
 	if p.get("weird", false):
-		o += "\n메모   넌 왜 열심히만 하지?\n"
+		o += "\n" + _row("메모", Lang.t("넌 왜 열심히만 하지?"))
 	return o
 
 
+## 이상한 캐릭터의 깨진 과거력: 한국어 글자를 깨뜨려 둔 글이라 번역할 수 없음 → 다른 언어에서는 번역한 과거력 한 줄을 같은 식으로 깨뜨려 보여 줌
+func _garbled(line: String) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(line)
+	var s: String = Lang.t(str(DB.DECOYS[rng.randi() % DB.DECOYS.size()])).replace("%d", str(rng.randi_range(1990, 2025)))
+	var out := ""
+	for i in s.length():
+		out += ["?", "_", "#", "x", "o"][rng.randi() % 5] if s[i] != " " and rng.randf() < 0.3 else s[i]
+	return out
+
+
 func _quest() -> String:
-	var o := "사전 문진표 (환자 작성)\n" + rule + "\n"
+	var o := Lang.t("사전 문진표 (환자 작성)") + "\n" + rule + "\n"
+	var yes := Lang.t("예")
+	var no := Lang.t("아니오")
 	for q in p.get("quest", []):
 		var ans: String = q[1]
-		var line := "%s\n     %s 예   %s 아니오" % [q[0], "[■]" if ans == "예" else "[ ]", "[■]" if ans == "아니오" else "[ ]"]
+		var line := "%s\n     %s %s   %s %s" % [Lang.t(q[0]), _box(ans == "예"), yes, _box(ans == "아니오"), no]
 		if q[0].begins_with("임신"):
-			line += "   %s 모름" % ("[■]" if ans == "모름" else "[ ]")
+			line += "   %s %s" % [_box(ans == "모름"), Lang.t("모름")]
 			if glasses and ans != "아니오":
 				line = "[b][flow]%s[/flow][/b]" % line
 		elif q[0].begins_with("좁은"):
-			line = "%s\n     %s 예   %s 조금   %s 아니오" % [q[0], "[■]" if ans == "예" else "[ ]", "[■]" if ans == "조금" else "[ ]", "[■]" if ans == "아니오" else "[ ]"]
+			line = "%s\n     %s %s   %s %s   %s %s" % [Lang.t(q[0]), _box(ans == "예"), yes, _box(ans == "조금"), Lang.t("조금"), _box(ans == "아니오"), no]
 		o += _esc(line).replace("[lb]b]", "[b]").replace("[lb]/b]", "[/b]").replace("[lb]flow]", "[flow]").replace("[lb]/flow]", "[/flow]") + "\n\n"
-	o += "서명  %s" % p["name"]
+	o += _esc(Lang.f("서명  %s", [Lang.person(str(p["name"]))]))
 	return o
 
 
@@ -440,27 +497,29 @@ func _cards() -> String:
 	if cards.is_empty():
 		var note: String = p.get("card_note", "")
 		if note == "":
-			return "이식물 카드\n" + rule + "\n해당 없음 (제출 서류 없음)"
-		var o := "이식물 카드\n" + rule + "\n" + note
+			return Lang.t("이식물 카드") + "\n" + rule + "\n" + Lang.t("해당 없음 (제출 서류 없음)")
+		var o := Lang.t("이식물 카드") + "\n" + rule + "\n" + _t(note)
 		return "[b][flow]%s[/flow][/b]" % o if glasses else o
 	var o := ""
 	for c in cards:
 		var bad: bool = c.get("flaw", "") != ""
 		var lines := [
-			"MR 이식물 카드                %s" % (c.get("watermark", "") if c.has("watermark") else ""),
+			Lang.f("MR 이식물 카드                %s", [str(c.get("watermark", ""))]),
 			"" + rule + "",
-			_row("이름", c["holder"]).strip_edges(),
-			_row("생년월일", c["birth"]).strip_edges(),
-			_row("기기", c["device"]).strip_edges(),
-			_row("모델", c["model"] if c["model"] != "" else "-").strip_edges(),
-			_row("MR 등급", c["label"]).strip_edges(),
+			_row("이름", _esc(Lang.person(str(c["holder"])))).strip_edges(),
+			_row("생년월일", _t(str(c["birth"]))).strip_edges(),
+			_row("기기", _t(str(c["device"]))).strip_edges(),
+			_row("모델", _t(str(c["model"])) if c["model"] != "" else "-").strip_edges(),
+			_row("MR 등급", _t(str(c["label"]))).strip_edges(),
 		]
 		# 단계 DB.TESLA_STAGE 부터: 조건부(MR Conditional) 카드에 장비 세기 조건, 일부 이식물은 시술 후 대기 기간
 		if c.has("field"):
-			var fl := "3T 장비에서만" if str(c["field"]) == DB.FIELD_3T_ONLY else "%s 장비까지" % c["field"]
-			lines.append(_row("조건", fl + (("  ·  시술 %d주 뒤부터" % int(c["wait"])) if c.has("wait") else "")).strip_edges())
-		lines.append(_row("발급", c["issued"]).strip_edges())
-		lines.append(_row("사진", "(고양이)" if c.get("photo", "") == "cat" else "(본인)").strip_edges())
+			var cond := Lang.t("3T 장비에서만") if str(c["field"]) == DB.FIELD_3T_ONLY else Lang.f("%s 장비까지", [str(c["field"])])
+			if c.has("wait"):
+				cond += "  ·  " + Lang.f("시술 %d주 뒤부터", [int(c["wait"])])
+			lines.append(_row("조건", cond).strip_edges())
+		lines.append(_row("발급", str(c["issued"])).strip_edges())
+		lines.append(_row("사진", Lang.t("(고양이)" if c.get("photo", "") == "cat" else "(본인)")).strip_edges())
 		var block := "\n".join(lines)
 		var important: bool = bad or c["label"] in ["MR Unsafe", "확인 불가"] or c.get("cond_fail", false)
 		for r in p.get("reasons", []):
@@ -477,13 +536,13 @@ func _cards() -> String:
 func _labs() -> String:
 	var labs: Dictionary = p.get("labs", {})
 	var egfr: int = labs.get("egfr", 70 + int(p["seed"]) % 45)
-	var o := "혈액검사 결과지\n" + rule + "\n"
-	o += "검사일   2026-11-%02d\n\n" % (1 + int(p["seed"]) % 28)
-	var line := "eGFR     %d   mL/min/1.73㎡   (참고치 60 이상)" % egfr
+	var o := Lang.t("혈액검사 결과지") + "\n" + rule + "\n"
+	o += "%s   2026-11-%02d\n\n" % [Lang.t("검사일"), 1 + int(p["seed"]) % 28]
+	var line := Lang.f("eGFR     %d   mL/min/1.73㎡   (참고치 60 이상)", [egfr])
 	if glasses and p.get("contrast", false) and egfr < 30:
 		line = "[b][flow]%s[/flow][/b]" % line
 	o += line + "\n"
-	o += "Cr       %.2f  mg/dL      (참고치 0.5~1.2)\n" % (0.8 + (90.0 - egfr) / 60.0)
+	o += Lang.f("Cr       %.2f  mg/dL      (참고치 0.5~1.2)", [0.8 + (90.0 - egfr) / 60.0]) + "\n"
 	o += "Hb       %.1f  g/dL\n" % (12.0 + float(int(p["seed"]) % 30) / 10.0)
 	return o
 

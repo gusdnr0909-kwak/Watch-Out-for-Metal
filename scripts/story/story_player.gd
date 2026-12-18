@@ -48,6 +48,7 @@ func _ready() -> void:
 	sub.custom_minimum_size = Vector2(1120, 0)
 	sub.size = Vector2(1120, 60)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED      # 한 글자씩 찍는 글: 번역은 _next 가 통째로 먼저 함
 	hint = SkipHint.add_to(self)
 	hint.show_next(true)
 	skip_btn = hint.skip_btn
@@ -93,7 +94,7 @@ func _next() -> void:
 		pic_tw.tween_property(pic, "position", Vector2(10.0 if zin else -10.0, 0), 7.0).set_trans(Tween.TRANS_SINE)
 	else:
 		push_warning("스토리 컷 그림이 없습니다: " + path)      # 자체 점검이 46장을 다 확인하므로 여기 올 일은 없음. 자막만 나옴
-	full_text = cuts[idx][1]
+	full_text = Lang.t(str(cuts[idx][1]))
 	shown = 0.0
 	sub.text = ""
 	fade.modulate.a = 0.0
@@ -125,7 +126,7 @@ func _process(delta: float) -> void:
 		return
 	if shown < full_text.length():
 		var before := int(shown)
-		shown += delta * 28.0
+		shown += delta * (28.0 if Lang.wide() else 50.0)      # 한글 한 글자 = 라틴 문자 두 글자쯤
 		sub.text = full_text.substr(0, int(shown))
 		if int(shown) != before and int(shown) % 3 == 0:
 			Sfx.play("tick", 1.6, -16.0)

@@ -28,6 +28,10 @@ window/stretch/aspect="keep"
 
 pointing/emulate_touch_from_mouse=false
 
+[internationalization]
+
+locale/include_text_server_data=true
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
