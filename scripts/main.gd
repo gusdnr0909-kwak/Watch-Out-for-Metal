@@ -412,11 +412,13 @@ func _maybe_tutorial() -> void:
 	var box := UI.panel(c, Rect2(310, 170, 660, 380))
 	var t := UI.label(box, "첫 출근 전에 연습해 볼까요?", 30, UI.INK, UI.bold())
 	t.position = Vector2(40, 34)
+	UI.fit_label(t, 580.0, 16)
 	var l := UI.label(box, "1분짜리 간이 튜토리얼입니다.\n1일차 수준의 환자로 환복 → 금속 빼기 → 촬영을 직접 해 봅니다.\n연습이라 돈도 패널티도 기록에 남지 않습니다.", 19)
 	l.position = Vector2(42, 100)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(580, 0)
 	l.size = Vector2(580, 130)
+	UI.fit_wrapped(l, 580.0, 130.0, 12)
 	var yes := UI.button(box, "튜토리얼 하기 (1분)", "primary", 21)
 	UI.place(yes, Vector2(60, 280), Vector2(280, 58))
 	yes.name = "TutorialYes"

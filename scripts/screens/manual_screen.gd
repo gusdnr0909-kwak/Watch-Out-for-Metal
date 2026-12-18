@@ -108,6 +108,8 @@ func open(stage: int, new_stage := -1, today := -2) -> void:
 		var set_open := func(on: bool):
 			detail.visible = on
 			more.text = "접기 ▴" if on else "자세히 ▾"
+			UI.fit_button(more, 96.0)      # 번역한 글이 길면 글씨를 줄여 버튼 폭 그대로
+			more.size = Vector2(96, 28)
 			card.custom_minimum_size = Vector2(910, open_h if on else shut_h)
 		more.pressed.connect(func():
 			set_open.call(not detail.visible)
