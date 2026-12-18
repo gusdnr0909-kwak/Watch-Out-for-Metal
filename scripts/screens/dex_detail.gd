@@ -1,0 +1,438 @@
+extends Control
+## 도감 캐릭터 상세 보기 (2026-12-18 사용자)
+## - 도감 환자 탭에서 이미 만난 캐릭터 칸을 누르면 열림. 왼쪽에 전신, 오른쪽에 이름과 설명.
+## - 전신은 근무 화면의 환자와 같은 무대(character_stage.gd 의 showcase): A/D·끌기로 앞뒤, 휠로 확대,
+##   몸을 두 번 누르면 일상복 <-> 검사복을 오감. 잘못된 터치·패널티 같은 것은 없음.
+## - 오른쪽 위: 검색 칸 · 돋보기 버튼 · X. 검색하면 설명에서 그 말이 파랗게 칠해짐.
+## - 이스터에그: 돋보기 버튼 자체를 누르면 진짜 돋보기가 버튼에서 툭 떨어져 나옴. 끌어서 검사복 속을 볼 수 있고,
+##   버튼 근처에 놓거나 버튼을 다시 누르면 제자리로 돌아감.
+## - 설명은 사용자가 직접 씀 (DB.dex_note). 운영자 모드에서는 이 창에서 바로 써서 저장할 수 있음.
+
+signal closed
+
+const Stage := preload("res://scripts/work/character_stage.gd")
+const Magnifier := preload("res://scripts/work/magnifier.gd")
+const CreditDoll := preload("res://scripts/ui/credit_doll.gd")
+
+const BOX := Rect2(140, 24, 1000, 672)           # 도감 창과 같은 자리·크기
+const STAGE_RECT := Rect2(28, 28, 392, 616)      # 창 안, 전신이 서는 칸
+const COL_X := 444.0                             # 오른쪽 글 칸의 왼쪽 끝
+const COL_W := 528.0
+const NOTE_RECT := Rect2(COL_X, 152, COL_W, 430)
+const MAG_REST := Vector2(700, 330)              # 툭 떨어진 돋보기의 렌즈가 놓이는 자리 (창 안)
+const HILITE := Color("#3b86c8")                 # 검색된 말을 칠하는 파랑
+const EMPTY_NOTE := "아직 적힌 설명이 없습니다."
+
+var tags: Array = []          # 볼 수 있는(만난) 캐릭터, 도감 순서
+var at := 0
+var tag := ""
+var p := {}
+
+var box: Panel
+var frame: Panel
+var stage: Control
+var doll: Control = null
+var no_label: Label
+var name_label: Label
+var info_label: Label
+var search: LineEdit
+var count_label: Label
+var mag_btn: Button
+var mag_icon: TextureRect
+var mag: Control
+var popping := false          # 돋보기가 떨어지는 중 (잡을 수 없음)
+var pop_tw: Tween = null
+var note: RichTextLabel
+var page_label: Label
+var prev_btn: Button
+var next_btn: Button
+var editor: TextEdit = null   # 운영자 모드: 설명 쓰는 칸
+var edit_btn: Button = null
+var cancel_btn: Button = null
+var folder_btn: Button = null
+
+
+## met_tags: 만난 캐릭터 태그(도감 순서), index: 그중 처음 보여 줄 칸
+func open(met_tags: Array, index: int) -> void:
+	tags = met_tags
+	at = clampi(index, 0, maxi(0, tags.size() - 1))
+	_build()
+	_show_char()
+	Sfx.play("page")
+
+
+func _build() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var dim := ColorRect.new()
+	dim.color = Color(0.07, 0.11, 0.13, 0.55)
+	add_child(dim)
+	UI.full(dim)
+	box = UI.panel(self, BOX, Color.WHITE)
+	# 왼쪽: 전신 (근무 화면과 같은 바탕·키 눈금)
+	frame = UI.panel(box, STAGE_RECT, Stage.BG, UI.INK, 0)
+	frame.clip_contents = true
+	stage = Stage.new()
+	stage.showcase = true
+	stage.position = Vector2(2, 2)
+	stage.size = STAGE_RECT.size - Vector2(4, 4)
+	frame.add_child(stage)
+	stage.touched.connect(_on_touched)
+	# 오른쪽 위: 번호 · 이름 · 한 줄 정보
+	no_label = UI.label(box, "", 14, UI.MUTED, UI.small())
+	no_label.position = Vector2(COL_X + 2, 30)
+	name_label = UI.label(box, "", 30, UI.INK, UI.bold())
+	name_label.position = Vector2(COL_X, 56)
+	info_label = UI.label(box, "", 16, UI.MUTED)
+	info_label.position = Vector2(COL_X + 2, 106)
+	# 검색 칸 · 돋보기 버튼 · X
+	var close_btn := UI.button(box, "✕", "plain", 18)
+	UI.place(close_btn, Vector2(COL_X + COL_W - 40, 24), Vector2(40, 40))
+	close_btn.pressed.connect(close)
+	mag_btn = UI.button(box, "", "plain", 18)
+	UI.place(mag_btn, Vector2(COL_X + COL_W - 88, 24), Vector2(40, 40))
+	mag_btn.pressed.connect(_on_mag_btn)
+	mag_icon = TextureRect.new()
+	mag_icon.texture = Magnifier.TEX
+	mag_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mag_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mag_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	mag_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mag_icon.position = Vector2(6, 5)
+	mag_icon.size = Vector2(28, 26)
+	mag_btn.add_child(mag_icon)
+	search = LineEdit.new()
+	search.placeholder_text = "설명에서 찾기"
+	search.max_length = 30
+	search.add_theme_font_size_override("font_size", 16)
+	search.add_theme_color_override("font_placeholder_color", UI.LINE)
+	search.add_theme_color_override("selection_color", Color(HILITE, 0.35))
+	UI.place(search, Vector2(COL_X + COL_W - 296, 24), Vector2(200, 40))
+	box.add_child(search)
+	search.text_changed.connect(func(_t): _refresh_note(true))
+	count_label = UI.label(box, "", 13, UI.MUTED, UI.small())
+	count_label.position = Vector2(COL_X + COL_W - 296, 68)
+	count_label.size = Vector2(200, 16)
+	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var rule := ColorRect.new()
+	rule.color = UI.LINE
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(rule, Vector2(COL_X, 138), Vector2(COL_W, 2))
+	box.add_child(rule)
+	# 설명 (종이 한 장)
+	var paper := UI.panel(box, NOTE_RECT, UI.PAPER, UI.LINE, 0)
+	note = RichTextLabel.new()
+	note.bbcode_enabled = true
+	note.scroll_active = true
+	note.selection_enabled = false
+	note.add_theme_font_size_override("normal_font_size", UI.fs(17))
+	note.add_theme_constant_override("line_separation", 7)
+	note.add_theme_color_override("default_color", UI.INK)
+	UI.place(note, Vector2(18, 14), NOTE_RECT.size - Vector2(30, 28))
+	paper.add_child(note)
+	# 아래: 이전 · 쪽수 · 다음
+	prev_btn = UI.button(box, "◀", "plain", 18)
+	UI.place(prev_btn, Vector2(COL_X, 600), Vector2(50, 44))
+	prev_btn.pressed.connect(_step.bind(-1))
+	page_label = UI.label(box, "", 15, UI.MUTED, UI.small())
+	page_label.position = Vector2(COL_X + 54, 613)
+	page_label.size = Vector2(84, 18)
+	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	next_btn = UI.button(box, "▶", "plain", 18)
+	UI.place(next_btn, Vector2(COL_X + 142, 600), Vector2(50, 44))
+	next_btn.pressed.connect(_step.bind(1))
+	if Game.operator:
+		_build_editor(paper)
+	# 돋보기: 창 전체 좌표에 둠 (렌즈가 화면 밖으로 못 나가게). 버튼을 누르기 전에는 안 보임
+	mag = Magnifier.new()
+	mag.tray_rect = Rect2(BOX.position + mag_btn.position, mag_btn.size)
+	add_child(mag)
+	mag.visible = false
+	mag.docked_changed.connect(_on_mag_docked)
+
+
+## 운영자 모드: 설명을 이 창에서 바로 씀. user://dex_notes.json 에 저장 (게임에 든 글보다 먼저 보임)
+func _build_editor(paper: Control) -> void:
+	editor = TextEdit.new()
+	editor.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	editor.add_theme_font_size_override("font_size", UI.fs(17))
+	editor.add_theme_constant_override("line_spacing", 7)
+	editor.add_theme_color_override("font_color", UI.INK)
+	editor.add_theme_color_override("caret_color", UI.INK)
+	editor.add_theme_color_override("selection_color", Color(HILITE, 0.35))
+	editor.add_theme_color_override("font_placeholder_color", UI.LINE)
+	editor.add_theme_stylebox_override("normal", UI.box(Color.WHITE, UI.TEAL_D, 2))
+	editor.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	editor.placeholder_text = "이 캐릭터의 설명을 적어 주세요."
+	UI.place(editor, Vector2.ZERO, NOTE_RECT.size)
+	editor.visible = false
+	paper.add_child(editor)
+	edit_btn = UI.button(box, "설명 쓰기", "plain", 16)
+	UI.place(edit_btn, Vector2(COL_X + COL_W - 130, 600), Vector2(130, 44))
+	edit_btn.pressed.connect(_on_edit_btn)
+	cancel_btn = UI.button(box, "취소", "plain", 16)
+	UI.place(cancel_btn, Vector2(COL_X + COL_W - 220, 600), Vector2(82, 44))
+	cancel_btn.pressed.connect(_end_edit.bind(false))
+	cancel_btn.visible = false
+	folder_btn = UI.button(box, "저장 폴더", "plain", 14)
+	folder_btn.tooltip_text = "운영자용: 쓴 설명이 저장되는 dex_notes.json 이 있는 폴더를 엽니다"
+	UI.place(folder_btn, Vector2(COL_X + COL_W - 234, 600), Vector2(96, 44))
+	folder_btn.pressed.connect(func(): OS.shell_open(OS.get_user_data_dir()))
+
+
+func close() -> void:
+	closed.emit()
+
+
+# ------------------------------------------------------------------ 캐릭터 한 명 보여 주기
+
+func _step(dir: int) -> void:
+	if tags.size() < 2:
+		return
+	_end_edit(false)
+	at = posmod(at + dir, tags.size())
+	_show_char()
+	Sfx.play("page")
+
+
+func _show_char() -> void:
+	tag = str(tags[at]) if at < tags.size() else ""
+	var met := int(Game.profile.get("dex_chars", {}).get(tag, 0))
+	var ex: Dictionary = DB.EXCEPTION_PEOPLE.get(tag, {})
+	if doll and is_instance_valid(doll):
+		doll.queue_free()
+	doll = null
+	p = {}
+	var info := []
+	if not ex.is_empty():
+		# 예외 캐릭터 1~3 (환자가 아님): 크레딧의 인형처럼 앞뒤로만 돎
+		stage.clear()
+		stage.visible = false
+		var front := str(ex["front"])
+		var back := front.replace("_front", "_back")
+		doll = CreditDoll.new()
+		doll.setup(front, back if ResourceLoader.exists(back) else front)
+		var ds := Vector2(310, 450)
+		doll.position = Vector2((STAGE_RECT.size.x - ds.x) * 0.5, STAGE_RECT.size.y - ds.y - 70.0)
+		doll.size = ds
+		frame.add_child(doll)
+		name_label.text = str(ex.get("name", "?"))
+	else:
+		p = PatientGen.showcase(tag)
+		stage.visible = not p.is_empty()
+		if p.is_empty():
+			stage.clear()
+			name_label.text = "?"
+		else:
+			stage.set_patient(p)
+			if stage.height_cm < 80.0:
+				# 아주 작은 캐릭터(요정)는 처음부터 가까이서
+				stage.zoom = 3.0
+				stage.zoom_target = 3.0
+				stage.center = stage._clamp_center(Vector2(0.0, stage.lift + stage.height_cm * 0.5), 3.0)
+				stage.center_target = stage.center
+				stage._apply_camera()
+			name_label.text = str(p.get("name", "?"))
+			if not p.get("weird", false):
+				var age := DB.age_label(p)
+				info.append(age + "세" if age.is_valid_int() else "나이 " + age)
+				var sex := DB.sex_label(p)
+				info.append(sex + "성" if sex in ["여", "남"] else sex)
+	info.append("만난 횟수 %d번" % met)
+	info_label.text = "  ·  ".join(info)
+	no_label.text = ("예외 No.%03d" % int(DB.EXCEPTION_NO[tag])) if DB.EXCEPTION_NO.has(tag) else ("No.%03d" % int(tag.get_slice("_", 0)))
+	page_label.text = "%d / %d" % [at + 1, tags.size()]
+	prev_btn.disabled = tags.size() < 2
+	next_btn.disabled = tags.size() < 2
+	_refresh_note(true)
+
+
+## 설명 글과 검색 칠하기. jump = 찾은 첫 자리가 보이게 글을 내림
+func _refresh_note(jump := false) -> void:
+	var text := DB.dex_note(tag)
+	var q := search.text.strip_edges()
+	if text == "":
+		note.text = "[color=#%s]%s[/color]" % [UI.MUTED.to_html(false), EMPTY_NOTE]
+		count_label.text = ""
+		return
+	var found: Array = DB.find_all(text, q)
+	note.text = DB.highlight_bbcode(text, q, HILITE)
+	count_label.text = "" if q == "" else ("%d곳" % found.size() if not found.is_empty() else "없음")
+	if jump:
+		var first := int(found[0][0]) if not found.is_empty() else 0
+		_scroll_note.call_deferred(first)
+
+
+func _scroll_note(ch: int) -> void:
+	if not is_instance_valid(note):
+		return
+	if ch <= 0:
+		note.scroll_to_line(0)
+		return
+	# 찾은 말이 든 줄의 한 줄 위부터 보이게
+	note.scroll_to_line(maxi(0, note.get_character_line(ch) - 1))
+
+
+func _on_touched(kind: String, _index: int) -> void:
+	match kind:
+		"change":
+			stage.toggle_clothes()
+			Sfx.play("change_gown")
+		"weird":
+			# 예외 4번: 한 번 누르면 말만 겁니다
+			Sfx.play("glitch")
+			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 2.4)
+		"weird_change":
+			# 옷은 여기서도 끝까지 안 갈아입음 (붉게 반짝)
+			Sfx.play("glitch")
+			Sfx.play("buzz")
+			stage.say(DB.WEIRD_REFUSE[randi() % DB.WEIRD_REFUSE.size()], 2.2)
+
+
+# ------------------------------------------------------------------ 돋보기 이스터에그
+
+func _on_mag_btn() -> void:
+	if popping:
+		return
+	if mag.visible:
+		_mag_back()
+	else:
+		_mag_pop()
+
+
+## 버튼 속 돋보기 그림이 진짜 돋보기가 되어 툭 떨어짐: 작게 튀어나와 커지면서 아래로 떨어져 두어 번 튐
+func _mag_pop() -> void:
+	popping = true
+	mag_icon.visible = false
+	var from: Vector2 = BOX.position + mag_btn.position + mag_btn.size * 0.5
+	var to: Vector2 = BOX.position + MAG_REST - Magnifier.LENS_C
+	mag.place_lens_at(from)
+	mag.visible = true
+	mag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mag.pivot_offset = Magnifier.LENS_C
+	mag.scale = Vector2.ONE * 0.1
+	mag.rotation = -0.9
+	Sfx.play("logo_pop", 1.25, -4.0)
+	var tw := create_tween()
+	pop_tw = tw
+	tw.set_parallel(true)
+	tw.tween_property(mag, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mag, "position:x", to.x, 0.62).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mag, "position:y", to.y, 0.62).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mag, "rotation", 0.0, 0.62).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(Sfx.play.bind("thud", 1.5, -5.0)).set_delay(0.23)      # 바닥에 처음 닿는 순간
+	tw.tween_callback(Sfx.play.bind("tick", 0.7, -6.0)).set_delay(0.45)
+	tw.chain().tween_callback(func():
+		popping = false
+		mag.position = mag.position.round()
+		mag.mouse_filter = Control.MOUSE_FILTER_STOP)
+
+
+func _mag_back() -> void:
+	mag.dock()      # docked_changed(true) → _on_mag_docked 가 숨김
+	Sfx.play("tick", 1.4)
+
+
+func _on_mag_docked(is_docked: bool) -> void:
+	if is_docked:
+		mag.visible = false
+		mag_icon.visible = true
+
+
+## 돋보기 위치를 무대의 렌즈로 전달 (검사복 차림일 때만 속이 보임: 무대가 알아서 가림)
+func _sync_lens() -> void:
+	var sp: Vector2 = BOX.position + STAGE_RECT.position + stage.position
+	var lp: Vector2 = mag.lens_center() - sp
+	var want: bool = mag.visible and not mag.docked and not popping and stage.visible \
+		and Rect2(Vector2.ZERO, stage.size).grow(40.0).has_point(lp)
+	if want != stage.lens_on or (want and lp != stage.lens_pos):
+		stage.lens_on = want
+		stage.lens_pos = lp
+		stage._update_lens()
+
+
+# ------------------------------------------------------------------ 운영자 모드: 설명 쓰기
+
+func _on_edit_btn() -> void:
+	if editor.visible:
+		_end_edit(true)
+		return
+	editor.text = DB.dex_note(tag)
+	editor.visible = true
+	editor.grab_focus()
+	editor.set_caret_line(editor.get_line_count() - 1)
+	editor.set_caret_column(editor.get_line(editor.get_line_count() - 1).length())
+	edit_btn.text = "저장"
+	UI.restyle(edit_btn, "primary")
+	cancel_btn.visible = true
+	folder_btn.visible = false
+
+
+func _end_edit(save: bool) -> void:
+	if editor == null or not editor.visible:
+		return
+	if save:
+		if DB.set_dex_note(tag, editor.text):
+			Sfx.play("save")
+		else:
+			Sfx.play("buzz")
+	editor.visible = false
+	editor.release_focus()
+	edit_btn.text = "설명 쓰기"
+	edit_btn.remove_theme_stylebox_override("normal")
+	edit_btn.remove_theme_stylebox_override("hover")
+	edit_btn.remove_theme_stylebox_override("pressed")
+	edit_btn.remove_theme_stylebox_override("disabled")
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+		edit_btn.remove_theme_color_override(k)
+	cancel_btn.visible = false
+	folder_btn.visible = true
+	_refresh_note(true)
+
+
+# ------------------------------------------------------------------ 입력
+
+func _typing() -> bool:
+	return search.has_focus() or (editor != null and editor.has_focus())
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_ESCAPE:
+		# ESC: 쓰던 글 취소 → 검색 지우기 → 창 닫기 순서
+		get_viewport().set_input_as_handled()
+		if editor != null and editor.visible:
+			_end_edit(false)
+		elif search.text != "" or search.has_focus():
+			search.text = ""
+			search.release_focus()
+			_refresh_note(true)
+		else:
+			close()
+	elif event is InputEventMouseButton and event.pressed and search.has_focus():
+		# 검색 칸 밖을 누르면 글자 입력을 끝냄 (A/D 가 다시 캐릭터를 돌리게)
+		if not search.get_global_rect().has_point((event as InputEventMouseButton).global_position):
+			search.release_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo) or _typing() or not stage.visible:
+		return
+	match (event as InputEventKey).keycode:
+		KEY_A, KEY_LEFT:
+			stage.rotate_step(-1)
+		KEY_D, KEY_RIGHT:
+			stage.rotate_step(1)
+		KEY_Q:
+			stage.zoom_out()
+		KEY_E:
+			stage.zoom_in(stage.size * 0.5)
+
+
+func _process(delta: float) -> void:
+	if stage == null:
+		return
+	_sync_lens()
+	if stage.visible and not _typing():
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			stage.pan(delta * 0.9)
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			stage.pan(-delta * 0.9)

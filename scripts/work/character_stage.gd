@@ -49,6 +49,8 @@ var cs: Dictionary = {}
 var shown := false
 var enabled := true
 var frozen := false             # 일시 정지: 촬영 연출을 멈춤
+## 도감 상세 보기 (2026-12-18 사용자): 몸을 두 번 누르면 일상복 <-> 검사복을 오가고, 한 번 누른 것은 아무 일도 아님 (잘못된 터치 없음)
+var showcase := false
 var glasses := false
 var height_cm := 165.0
 var k_cm := 0.1                 # 그림 1px = 몇 cm
@@ -783,6 +785,16 @@ func change_clothes() -> void:
 	pending_click = -1.0
 
 
+## 도감 상세 보기: 일상복 <-> 검사복 (같은 섬광 연출)
+func toggle_clothes() -> void:
+	p["changed"] = not p.get("changed", false)
+	_compose()
+	_swap_cores()
+	change_t = 0.0
+	last_change_ms = Time.get_ticks_msec()
+	pending_click = -1.0
+
+
 func remove_item(index: int, at := Vector2(-1, -1)) -> void:
 	var it: Dictionary = p["items"][index]
 	# 떼어낸 그림이 모든 것 위로 올라와 커지며 사라짐
@@ -1162,6 +1174,17 @@ func _click(at: Vector2) -> void:
 			pending_click = 0.0
 			pending_pos = at
 		return
+	if showcase:
+		# 도감: 몸(가장자리 조금 바깥 포함)을 곧바로 두 번 누르면 옷을 바꿔 입음
+		if not _opaque_near(facing + "_show", px, (TOL_TOUCH if _is_touch() else TOL_MOUSE * 2.0) / (_px_per_cm() * k_cm)):
+			return
+		if pending_click >= 0.0 and at.distance_to(pending_pos) < 60.0:
+			pending_click = -1.0
+			touched.emit("change", -1)
+		else:
+			pending_click = 0.0
+			pending_pos = at
+		return
 	if disguised:
 		# 114번: 변신해 있는 동안은 몸 어디를 눌러도 연기가 터지며 본모습이 나옴 (2026-12-14 사용자). 잘못된 터치로 안 침
 		if _opaque_near(facing + "_show", px, (TOL_TOUCH if _is_touch() else TOL_MOUSE * 2.0) / (_px_per_cm() * k_cm)):
@@ -1346,7 +1369,7 @@ func _process(delta: float) -> void:
 			pending_click = -1.0
 			if enabled and p.get("weird", false):
 				touched.emit("weird", -1)
-			elif enabled and not p.get("changed", false):
+			elif enabled and not p.get("changed", false) and not showcase:
 				if pending_safe:
 					zipper.emit("touch")
 				else:

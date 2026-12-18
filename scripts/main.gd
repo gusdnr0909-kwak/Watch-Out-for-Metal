@@ -8,6 +8,7 @@ const ManualScreen := preload("res://scripts/screens/manual_screen.gd")
 const SettingsPanel := preload("res://scripts/screens/settings_panel.gd")
 const TitleLogo := preload("res://scripts/ui/title_logo.gd")
 const Wipe := preload("res://scripts/ui/wipe.gd")
+const DexDetail := preload("res://scripts/screens/dex_detail.gd")
 
 var cur: Control = null
 var shots_dir := ""
@@ -760,6 +761,7 @@ func _dex(tab := 0, page := 0) -> void:
 	var c := _screen()
 	Sfx.music("title")
 	var box := UI.panel(c, Rect2(140, 24, 1000, 672), Color.WHITE)
+	c.set_meta("dex_box", box)
 	var t := UI.label(box, "도감", 30, UI.INK, UI.bold())
 	t.position = Vector2(36, 20)
 	var cnt: Array = Game.dex_counts()
@@ -779,6 +781,9 @@ func _dex(tab := 0, page := 0) -> void:
 	var back := UI.button(box, "돌아가기", "plain", 18)
 	UI.place(back, Vector2(824, 612), Vector2(140, 44))
 	back.pressed.connect(_title)
+	if Game.operator:
+		var opl := UI.label(box, "운영자 모드: 전부 열림", 13, UI.MUTED, UI.small())
+		opl.position = Vector2(36, 628)
 	if tab == 1:
 		_dex_items(box)
 		return
@@ -792,7 +797,7 @@ func _dex(tab := 0, page := 0) -> void:
 			break
 		var tag: String = str(tags[idx])
 		var cell := Vector2(36 + (k % 9) * 104, 118 + (k / 9) * 162)
-		_dex_cell(box, cell, tag, _dex_no(tag), int(dc.get(tag, 0)))
+		_dex_cell(box, cell, tag, _dex_no(tag), int(dc.get(tag, 0)), Game.operator)
 	var pl := UI.label(box, "%d / %d" % [page + 1, pages], 17, UI.INK, UI.bold())
 	pl.position = Vector2(470, 622)
 	pl.size = Vector2(60, 24)
@@ -831,7 +836,9 @@ func _dex_sort(tag: String) -> int:
 
 
 ## 환자 한 칸: 얼굴 사진(일상복 정면에서 얼굴만), 이름, 만난 횟수. 아직 못 만났으면 검은 실루엣과 ???
-func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> void:
+## open_all = 운영자 모드 (2026-12-18 사용자: "운영자 모드에서는 도감 싹다 열리게"): 못 만난 칸도 얼굴·이름이 보이고 눌림. 만난 횟수 기록은 그대로
+func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met_real: int, open_all := false) -> void:
+	var met := maxi(met_real, 1) if open_all else met_real
 	var cs: Dictionary = CharLib.get_set(tag)
 	var frame := UI.panel(box, Rect2(pos, Vector2(96, 96)), Color("#eef3f4") if met > 0 else Color("#d9e0e2"), UI.INK, 0)
 	frame.clip_contents = true
@@ -870,12 +877,44 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met: int) -> vo
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nl.clip_text = true
 	var info := ("예외 No.%03d" if DB.EXCEPTION_NO.has(tag) else "No.%03d") % no
-	if met > 0:
-		info += "  ×%d" % met
+	if met_real > 0:
+		info += "  ×%d" % met_real
 	var il := UI.label(box, info, 11, UI.MUTED, UI.small())
 	il.position = pos + Vector2(-4, 119)
 	il.size = Vector2(104, 14)
 	il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if met > 0:
+		# 만난 캐릭터 칸을 누르면 상세 보기 (2026-12-18 사용자: 전신 + 설명). 올려놓으면 청록 테두리
+		var hit := Button.new()
+		hit.focus_mode = Control.FOCUS_NONE
+		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var none := StyleBoxEmpty.new()
+		for k in ["normal", "disabled", "focus"]:
+			hit.add_theme_stylebox_override(k, none)
+		var edge := UI.box(Color(0, 0, 0, 0), UI.TEAL_D, 3)
+		hit.add_theme_stylebox_override("hover", edge)
+		hit.add_theme_stylebox_override("pressed", UI.box(Color(UI.TEAL, 0.18), UI.TEAL_D, 3))
+		UI.place(hit, pos, Vector2(96, 96))
+		hit.pressed.connect(_dex_detail.bind(tag))
+		box.add_child(hit)
+		if not box.has_meta("cells"):
+			box.set_meta("cells", {})
+		(box.get_meta("cells") as Dictionary)[tag] = hit      # 점검용: 태그 -> 누르는 자리
+
+
+## 도감 캐릭터 상세 보기: 도감 화면 위에 창을 띄움. 닫으면 보던 쪽 그대로
+func _dex_detail(tag: String) -> Control:
+	var dc: Dictionary = Game.profile.get("dex_chars", {})
+	var met: Array = _dex_order().filter(func(t): return Game.operator or int(dc.get(t, 0)) > 0)
+	var d: Control = DexDetail.new()
+	cur.add_child(d)
+	UI.full(d)
+	d.open(met, maxi(0, met.find(tag)))
+	d.closed.connect(func():
+		Sfx.play("page")
+		d.queue_free())
+	cur.set_meta("dex_detail", d)
+	return d
 
 
 ## 도감 얼굴 칸 그림 (못 만났으면 실루엣)
@@ -911,15 +950,16 @@ func _dex_items(box: Control) -> void:
 	var per_col := int(ceil(items.size() / 3.0))
 	for k in items.size():
 		var id: String = items[k][0]
-		var n := int(di.get(id, 0))
+		var n_real := int(di.get(id, 0))
+		var n := maxi(n_real, 1) if Game.operator else n_real      # 운영자 모드: 이름이 전부 보임 (횟수는 실제 기록)
 		var x := 40 + (k / per_col) * 312
 		var y := 120 + (k % per_col) * 25
 		var l := UI.label(box, ("·  %s" % items[k][1]) if n > 0 else "·  ???", 15, UI.INK if n > 0 else UI.MUTED)
 		l.position = Vector2(x, y)
 		l.size = Vector2(250, 20)
 		l.clip_text = true
-		if n > 0:
-			var nl := UI.label(box, "×%d" % n, 13, UI.TEAL_D, UI.small())
+		if n_real > 0:
+			var nl := UI.label(box, "×%d" % n_real, 13, UI.TEAL_D, UI.small())
 			nl.position = Vector2(x + 254, y + 2)
 
 
@@ -1948,8 +1988,146 @@ func _selftest() -> void:
 	var sb := _selftest_story_bgm()
 	print("스토리 곡 12개 (오프닝 + 엔딩 11): 이야기마다 곡 · 다시 보기 · 파일 ", sb)
 	ok = sb and ok
+	var dv := _selftest_dex_detail()
+	print("도감 상세 보기: 전원 전신 · 두 번 눌러 환복 · 검색 칠하기 · 돋보기 · 설명 저장 ", dv)
+	ok = dv and ok
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 도감 상세 보기 (2026-12-18): 도감에 있는 모든 칸이 전신으로 열리고, 옷이 두 번 누르기로 오가고, 검색이 맞게 칠해지는지
+func _selftest_dex_detail() -> bool:
+	var ok := true
+	# 검색 칠하기: 자리·개수, 대소문자, 꺾쇠 글자
+	var m: Array = DB.find_all("MRI 는 mri, 금속은 금속", "mri")
+	var m2: Array = DB.find_all("금속은 금속금속", "금속")
+	var bb := DB.highlight_bbcode("a[b] 금속", "금속", Color("#3b86c8"))
+	if m != [[0, 3], [6, 3]] or m2.size() != 3 or not DB.find_all("가나다", " ").is_empty() \
+		or bb != "a[lb]b] [bgcolor=#3b86c8][color=#ffffff]금속[/color][/bgcolor]":
+		print("검색 칠하기가 다름 ", m, " ", m2, " ", bb)
+		ok = false
+	# 모든 칸: 겉모습 환자가 만들어지고 옷 그림이 있음
+	for t in _dex_order():
+		var tag := str(t)
+		if DB.EXCEPTION_PEOPLE.has(tag):
+			continue
+		var sp := PatientGen.showcase(tag)
+		if sp.is_empty() or str(sp.get("char", "")) != str(CharLib.get_set(tag).get("tag", "")) or not (sp["items"] as Array).is_empty() or int(sp["height"]) <= 0:
+			print("도감 전신을 만들지 못함 ", tag)
+			ok = false
+	if not PatientGen.showcase("없는_태그").is_empty():
+		ok = false
+	# 창을 실제로 열어 봄
+	var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
+	var keep_op := Game.operator
+	var dc := {}
+	for t in _dex_order():
+		dc[str(t)] = 1
+	Game.profile["dex_chars"] = dc
+	Game.operator = false
+	_dex(0, 0)
+	var first := str(_dex_order()[0])
+	var cell: Button = ((cur.get_meta("dex_box") as Control).get_meta("cells", {}) as Dictionary).get(first, null)
+	if cell == null:
+		print("만난 캐릭터 칸에 누르는 자리가 없음")
+		Game.profile["dex_chars"] = keep_dc
+		return false
+	cell.pressed.emit()
+	var d: Control = cur.get_meta("dex_detail")
+	var st: Control = d.stage
+	var opened: bool = d.tags.size() == _dex_order().size() and d.tag == first and st.shown and st.showcase and st.outfit() == "street" and d.edit_btn == null
+	# 한 번 누른 것은 아무 일도 아니고, 두 번이면 검사복, 또 두 번이면 일상복
+	var got := []
+	st.touched.connect(func(kind: String, _i: int): got.append(kind))
+	var body: Vector2 = st.px_to_screen("front", CharLib.landmark(st.cs, "front", "belly"))
+	st._click(body)
+	st._process(st.DOUBLE_SEC + 0.1)
+	var single_ok: bool = got.is_empty() and st.outfit() == "street"
+	st._click(body)
+	st._click(body)
+	var gown_ok: bool = got == ["change"] and st.outfit() == "gown"
+	st._tick_change(1.0)
+	st._click(body)
+	st._click(body)
+	var back_ok: bool = got == ["change", "change"] and st.outfit() == "street"
+	# 돋보기: 버튼을 누르면 나오고, 다시 누르면 들어감
+	d._on_mag_btn()
+	var out_ok: bool = d.mag.visible and not d.mag.docked and not d.mag_icon.visible
+	d.pop_tw.custom_step(2.0)      # 떨어지는 연출을 끝까지 돌림
+	out_ok = out_ok and not d.popping and d.mag.mouse_filter == Control.MOUSE_FILTER_STOP and d.mag.scale.is_equal_approx(Vector2.ONE) and absf(d.mag.rotation) < 0.001
+	d._on_mag_btn()
+	var in_ok: bool = not d.mag.visible and d.mag_icon.visible
+	# 다음·이전, 맨 끝에서 처음으로
+	d._step(-1)
+	var wrap_ok: bool = d.at == d.tags.size() - 1
+	d._step(1)
+	wrap_ok = wrap_ok and d.at == 0 and d.tag == first
+	# 예외 캐릭터(환자 아님)는 인형으로, 이상한 캐릭터는 옷을 안 갈아입음
+	d.at = d.tags.find("ex_kiki")
+	d._show_char()
+	var doll_ok: bool = d.doll != null and not st.visible and d.name_label.text == "곽키키"
+	d.at = d.tags.find(CharLib.WEIRD_TAG)
+	d._show_char()
+	got.clear()
+	body = st.px_to_screen("front", CharLib.landmark(st.cs, "front", "belly"))
+	st._click(body)
+	st._click(body)
+	var weird_ok: bool = st.visible and d.doll == null and d.name_label.text == "???" and got == ["weird_change"] and st.outfit() == "street"
+	d.close()
+	var closed_ok: bool = d.is_queued_for_deletion()
+	# 화면 없는 실행(headless)에서는 판 그림이 붙은 무대를 지울 때 엔진이 오류 줄을 쏟아냄 → 판을 먼저 떼고 바로 지움
+	var drop := func(win: Control) -> void:
+		for mi in win.stage.world.find_children("*", "MeshInstance3D", true, false):
+			mi.mesh = null
+		win.free()
+	drop.call(d)
+	# 운영자 모드에서 쓴 설명: 저장되고, 검색에 칠해지고, 게임에 든 글과 같게 되돌리면 지워짐
+	DB._dex_notes_ensure()
+	var keep_user: Dictionary = DB._dex_notes_user.duplicate()
+	var had_file := SaveFile.exists(DB.DEX_NOTES_USER)
+	Game.operator = true
+	d = _dex_detail(first)
+	var builtin := str(DB._dex_notes.get(DB.dex_note_key(first), ""))
+	d._on_edit_btn()
+	d.editor.text = "  금속을 싫어함. 금속 탐지기 [소리]도 싫어함.  "
+	d._on_edit_btn()
+	d.search.text = "금속"
+	d._refresh_note()
+	var disk = SaveFile.peek(DB.DEX_NOTES_USER)
+	var note_ok: bool = d.edit_btn != null and not d.editor.visible and DB.dex_note(first) == "금속을 싫어함. 금속 탐지기 [소리]도 싫어함." \
+		and disk is Dictionary and str(disk.get(DB.dex_note_key(first), "")) == DB.dex_note(first) \
+		and d.count_label.text == "2곳" and d.note.get_parsed_text() == DB.dex_note(first)
+	DB.set_dex_note(first, builtin)
+	note_ok = note_ok and DB.dex_note(first) == builtin and not DB._dex_notes_user.has(DB.dex_note_key(first))
+	drop.call(d)
+	# 운영자 모드: 한 명도 안 만났어도 도감이 전부 열림 (기록은 그대로). 꺼져 있으면 만난 칸만 눌림
+	Game.profile["dex_chars"] = {first: 2}
+	_dex(0, 0)
+	var cells_op: Dictionary = (cur.get_meta("dex_box") as Control).get_meta("cells", {})
+	d = _dex_detail(str(_dex_order()[1]))
+	var all_ok: bool = cells_op.size() == DEX_PER_PAGE and d.tags.size() == _dex_order().size() and d.tag == str(_dex_order()[1]) \
+		and d.info_label.text.ends_with("만난 횟수 0번") and (Game.profile["dex_chars"] as Dictionary) == {first: 2}
+	drop.call(d)
+	Game.operator = false
+	_dex(0, 0)
+	var cells_off: Dictionary = (cur.get_meta("dex_box") as Control).get_meta("cells", {})
+	d = _dex_detail(first)
+	all_ok = all_ok and cells_off.size() == 1 and cells_off.has(first) and d.tags == [first]
+	drop.call(d)
+	note_ok = note_ok and all_ok
+	# 되돌리기
+	DB._dex_notes_user = keep_user
+	if had_file:
+		SaveFile.write(DB.DEX_NOTES_USER, keep_user)
+	else:
+		SaveFile.remove(DB.DEX_NOTES_USER)
+	Game.operator = keep_op
+	Game.profile["dex_chars"] = keep_dc
+	if not (opened and single_ok and gown_ok and back_ok and out_ok and in_ok and wrap_ok and doll_ok and weird_ok and closed_ok and note_ok):
+		print("도감 상세 보기 점검: ", {"opened": opened, "single": single_ok, "gown": gown_ok, "back": back_ok, "mag_out": out_ok, "mag_in": in_ok,
+			"wrap": wrap_ok, "doll": doll_ok, "weird": weird_ok, "closed": closed_ok, "note": note_ok})
+		ok = false
+	return ok
 
 
 ## 저장 파일 안전장치 점검 (2026-12-17): 임시 파일에 쓰고 바꿔치기, 직전 저장은 백업으로, 깨진 파일은 백업에서 되살림.
@@ -2964,6 +3142,85 @@ func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, true).timeout
 
 
+## 도감 캐릭터 상세 보기 (SHOT_ONLY=dexview, SHOT_CAST=번호들 로 볼 캐릭터를 고름). 저장 파일은 건드리지 않음
+func _shots_dexview() -> void:
+	var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
+	var keep_user: Dictionary = DB._dex_notes_user.duplicate()
+	var dc := {}
+	for t in _dex_order():
+		dc[str(t)] = 1 + (hash(str(t)) % 7)
+	Game.profile["dex_chars"] = dc
+	var sample := "스물두 살 대학생. 금속 액세서리를 좋아해서 올 때마다 무언가를 달고 온다.\n\n검사복으로 갈아입는 건 빠르지만, 귀걸이는 늘 깜빡한다. 금속 탐지기 소리를 들으면 괜히 주머니를 뒤진다.\n\n(이 글은 화면 점검용 예시입니다.)"
+	var first := str(_dex_order()[0])
+	DB._dex_notes_user[DB.dex_note_key(first)] = sample
+	_dex(0, 0)
+	await _wait(0.4)
+	await _snap("60a_dex_grid")
+	var d: Control = _dex_detail(first)
+	await _wait(0.6)
+	await _snap("60b_detail_street")
+	d.search.text = "금속"
+	d._refresh_note(true)
+	await _wait(0.3)
+	await _snap("60c_search_blue")
+	d.stage.rotate_step(1)
+	await _wait(0.12)
+	await _snap("60d_turning")
+	await _wait(0.6)
+	await _snap("60e_back")
+	d.stage.rotate_step(1)
+	await _wait(0.6)
+	d._on_touched("change", -1)
+	await _wait(0.16)
+	await _snap("60f_change_flash")
+	await _wait(0.6)
+	await _snap("60g_gown")
+	d._on_mag_btn()
+	for i in 4:
+		await _wait(0.1)
+		await _snap("60h_mag_pop_%d" % i)
+	await _wait(0.6)
+	await _snap("60i_mag_landed")
+	var sp: Vector2 = d.BOX.position + d.STAGE_RECT.position + d.stage.position
+	d.mag.place_lens_at(sp + d.stage.px_to_screen("front", CharLib.landmark(d.stage.cs, "front", "chest")))
+	await _wait(0.3)
+	await _snap("60j_mag_on_gown")
+	d.search.text = ""
+	d._refresh_note(true)
+	d._mag_back()
+	# 설명이 없는 캐릭터 · 고른 캐릭터들
+	for cid in OS.get_environment("SHOT_CAST").split(",", false):
+		var tg := CharLib.tag_of(cid.strip_edges()) if cid.strip_edges().is_valid_int() else cid.strip_edges()
+		if d.tags.find(tg) < 0:
+			continue
+		d.at = d.tags.find(tg)
+		d._show_char()
+		await _wait(0.6)
+		await _snap("60k_char_%s" % cid.strip_edges())
+	# 운영자 모드: 설명 쓰기
+	d.close()
+	Game.operator = true
+	d = _dex_detail(first)
+	await _wait(0.5)
+	await _snap("60m_operator")
+	d._on_edit_btn()
+	await _wait(0.3)
+	await _snap("60n_operator_editing")
+	d._end_edit(false)
+	d.close()
+	# 운영자 모드: 아무도 안 만났어도 전부 열림
+	Game.profile["dex_chars"] = {}
+	_dex(0, _dex_last_page())
+	await _wait(0.4)
+	await _snap("60p_operator_all_open")
+	Game.operator = false
+	_dex(0, _dex_last_page())
+	await _wait(0.4)
+	await _snap("60q_player_locked")
+	DB._dex_notes_user = keep_user
+	Game.profile["dex_chars"] = keep_dc
+
+
 ## 캐릭터별 일상복·검사복 모습과 차트 (21_cast_*). SHOT_ONLY=cast SHOT_CAST=100 처럼 이것만 따로 찍을 수 있음 (2026-12-15)
 func _shots_cast(w: Control) -> void:
 	var st: Control = w.stage
@@ -3043,6 +3300,10 @@ func _shots() -> void:
 		return
 	if OS.get_environment("SHOT_ONLY") == "skip":
 		await _shots_skip()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "dexview":      # 도감 캐릭터 상세 보기
+		await _shots_dexview()
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "fit":

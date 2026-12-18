@@ -91,6 +91,24 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 	return p
 
 
+## 도감 상세 보기용 (2026-12-18 사용자): 그 캐릭터의 겉모습만. 물건·차트·기믹 없이 일상복 차림으로 서 있음.
+## 키는 그 캐릭터 범위의 한가운데 값이라 볼 때마다 같음. 없는 태그면 빈 Dictionary.
+static func showcase(char_tag: String) -> Dictionary:
+	var cs := CharLib.get_set(char_tag)
+	if cs.is_empty():
+		return {}
+	var p := {"seed": 0, "weird": char_tag == CharLib.WEIRD_TAG, "items": [], "history": [], "changed": false, "touches": 0}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("dex:" + char_tag)
+	_appearance(p, rng, char_tag)
+	var hr: Array = cs.get("height_range", [155, 170] if str(cs.get("sex", "F")) == "F" else [165, 183])
+	p["height"] = int(round((float(hr[0]) + float(hr[1])) * 0.5))
+	if p["weird"]:
+		p["name"] = "???"
+		p["age"] = 0
+	return p
+
+
 ## 114번 (2026-12-14 사용자): 일반 환자(1~99번) 한 명으로 변신해서 들어옴. 차트의 인적 사항(DB.FOX_KEYS)은 그 환자 것으로 바꿔 두고
 ## 본인 것은 p["self"] 에 넣어 둠. 누르면 연기가 터지며 reveal() 로 되돌림. 따로 굴린 주사위라 본인 차트의 뽑기 순서는 그대로.
 static func _disguise(p: Dictionary, seed_value: int, cast := -1) -> void:
