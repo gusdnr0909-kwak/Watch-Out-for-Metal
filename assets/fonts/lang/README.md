@@ -10,13 +10,15 @@
 | 일본어 | `PixelMplus12-Regular.ttf` | PixelMplus12 (2013-06-02) | M+ FONTS LICENSE | https://github.com/itouhiro/PixelMplus |
 | 중국어 간체 | `ark-pixel-12px-proportional-zh_hans.ttf` | Ark Pixel 12px 方舟像素字体 (2026.11.10) | SIL OFL 1.1 | https://github.com/TakWolf/ark-pixel-font |
 | 중국어 번체 | `Cubic_11.ttf` | Cubic 11 俐方體11號 (1.451) | SIL OFL 1.1 | https://github.com/ACh-K/Cubic-11 |
-| 태국어 | `UnifontThai.otf` | GNU Unifont 15.1.01 에서 태국 문자만 추린 것 | SIL OFL 1.1 (GPL 2+ 와 이중) | https://unifoundry.com/unifont/ |
+| 태국어 | `UnifontThai.ttf` | GNU Unifont 15.1.01 에서 태국 문자만 추리고 점 크기를 맞춘 것 | SIL OFL 1.1 (GPL 2+ 와 이중) | https://unifoundry.com/unifont/ |
 
-`UnifontThai.otf` 다시 만들기:
+`UnifontThai.ttf` 다시 만들기 (Unifont 는 16칸, 다른 글꼴은 12칸이라 같은 글씨 크기에서 점 크기가 같아지게 키움):
 
 ```
-pyftsubset unifont.otf --unicodes="U+0020-007E,U+00A0,U+0E00-0E7F,U+200B-200D,U+2010-2015,U+2018-201D,U+2026,U+25CC" \
-  --layout-features='*' --name-IDs='*' --notdef-outline --output-file=UnifontThai.otf
+python3 tools/make_thai_font.py unifont.otf assets/fonts/lang/UnifontThai.ttf
 ```
+
+굵은 글씨는 Galmuri11-Bold 에 글자가 다 있는 언어(한국어 · 영어 · 스페인어 · 포르투갈어 · 독일어 · 이탈리아어 · 프랑스어)만 그 글꼴을 쓰고,
+나머지 언어는 보통 글꼴을 굵게 그려서 씁니다 (`Lang.ui_font`).
 
 태국어는 도트 전용 무료 글꼴이 드물어 16칸 비트맵인 Unifont 를 씁니다. 더 어울리는 태국어 도트 글꼴을 구하면 `FONTS["th"]` 한 줄만 바꾸면 됩니다.

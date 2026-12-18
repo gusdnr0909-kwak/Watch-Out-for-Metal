@@ -54,6 +54,12 @@ func stick(text: String, at: Vector2, rot: float, color: Color, animate := true,
 	if tw:
 		tw.kill()
 	col = color
+	# 번역한 쪽지가 칸보다 넓으면 글씨를 줄임 (한국어는 늘 FONT_SIZE 그대로)
+	text = Lang.t(text)
+	var fs := FONT_SIZE
+	while fs > 11 and UI.font().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > TEXT_RECT.size.x:
+		fs -= 1
+	label.add_theme_font_size_override("font_size", fs)
 	label.text = text
 	position = at
 	rotation = rot

@@ -38,6 +38,11 @@ func _ready() -> void:
 			get_tree().quit()
 			return
 	if shots_dir != "":
+		# SHOT_LANG=en 처럼 주면 그 언어로 찍음 (저장된 설정은 건드리지 않음). 화면에 한글이 남은 곳은 LEAK 줄로 알려 줌
+		if OS.get_environment("SHOT_LANG") != "":
+			Lang.force = OS.get_environment("SHOT_LANG")
+			Lang.apply()
+			theme = UI.theme()
 		_shots.call_deferred()
 		return
 	_title(true)
@@ -85,10 +90,14 @@ func _title(intro := false) -> void:
 	head.add_child(logo)
 	var kr := UI.label(head, "금속을 조심해!", 26, UI.INK, UI.bold())
 	kr.position = Vector2(560, 300)
+	if Lang.cur() != Lang.DEFAULT:      # 번역한 제목은 길이가 제각각이라 가운데로 맞춤
+		kr.position = Vector2(0, 300)
+		kr.size = Vector2(1280, 34)
+		kr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# 히든 칭호: 도감을 전부 채우면 (2026-12-11 사용자)
 	var tl: Label = null
 	if Game.dex_complete():
-		tl = UI.label(c, "칭호 · " + DB.DEX_TITLE, 14, UI.TEAL_D, UI.bold())
+		tl = UI.label(c, "칭호 · %s" % DB.DEX_TITLE, 14, UI.TEAL_D, UI.bold())
 		tl.position = Vector2(0, 330)
 		tl.size = Vector2(1280, 18)
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -193,9 +202,16 @@ func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Con
 	notice.position = Vector2(0, 0)
 	notice.size = Vector2(1280, 720)
 	notice.modulate.a = 0.0
-	var words := INTRO_LINE.split(" ")
+	var intro_line := Lang.t(INTRO_LINE)
+	var words := intro_line.split(" ")
+	if words.size() < 4:      # 띄어쓰기가 없는 언어(일본어·중국어·태국어)는 몇 글자씩 끊어서 찍음
+		words = PackedStringArray()
+		for i in range(0, intro_line.length(), 3):
+			words.append(intro_line.substr(i, 3))
+	var glue := " " if intro_line.contains(" ") and words.size() == intro_line.split(" ").size() else ""
 	var line := UI.label(black, "", 24, Color("#f4f7f7"))
-	line.position = Vector2((1280.0 - UI.font().get_string_size(INTRO_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x) * 0.5, 640)
+	line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	line.position = Vector2((1280.0 - UI.font().get_string_size(intro_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x) * 0.5, 640)
 	# 맨 위에서 클릭을 받아 건너뛰게 하는 투명한 판
 	var catcher := Control.new()
 	UI.full(catcher)
@@ -237,7 +253,7 @@ func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Con
 		var n := mini(words.size(), int(x))
 		if n != shown[0]:
 			shown[0] = n
-			line.text = " ".join(words.slice(0, n))
+			line.text = glue.join(words.slice(0, n))
 			Sfx.play("tick", 1.5, -13.0)
 	tw.tween_interval(0.2)
 	tw.tween_property(notice, "modulate:a", 1.0, INTRO_NOTICE_IN)
@@ -282,10 +298,16 @@ func _go(then: Callable) -> void:
 	wipe.run(then)
 
 
-func _open_settings(c: Control) -> void:
+func _open_settings(c: Control, tab := 0) -> void:
 	var sp: Control = SettingsPanel.new()
 	c.add_child(sp)
-	sp.open()
+	sp.open(tab)
+	# 언어를 바꾸면 글꼴과 글이 통째로 바뀜: 타이틀을 새로 그리고 설정 창을 언어 탭으로 다시 엶
+	sp.lang_changed.connect(func():
+		(func():
+			theme = UI.theme()
+			_title()
+			_open_settings(cur, SettingsPanel.TAB_LANG)).call_deferred())
 	var cb0 := UI.cb
 	var op0 := Game.operator
 	var redraw := [false]
@@ -519,7 +541,7 @@ func _briefing(day: int) -> void:
 	t.position = Vector2(40, 54)
 	var who := UI.label(box, b["who"], 18, UI.TEAL_D, UI.bold())
 	who.position = Vector2(40, 118)
-	var line := UI.label(box, "\"%s\"" % b["line"], 20)
+	var line := UI.label(box, "\"%s\"" % Lang.t(str(b["line"])), 20)
 	line.position = Vector2(40, 150)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.custom_minimum_size = Vector2(880, 0)
@@ -657,7 +679,10 @@ func _payslip(quiet := false) -> void:
 				parts.append("잘못된 터치")
 			if e["kind"] == "left":
 				parts.append("환자 퇴장")
-			_miss_row(list, "%s  ·  %s  (%s)" % [e["name"], ", ".join(parts), Game.won(int(e["delta"]))], parts)
+			var shown_parts := PackedStringArray()      # 조각마다 번역해서 이음 (오답 노트는 한국어 이름으로 찾으므로 parts 는 그대로)
+			for x in parts:
+				shown_parts.append(Lang.t(str(x)))
+			_miss_row(list, "%s  ·  %s  (%s)" % [Lang.person(str(e["name"])), ", ".join(shown_parts), Lang.t(Game.won(int(e["delta"])))], parts)
 		if not any:
 			hh.visible = false
 			UI.label(list, "없음. 깔끔한 하루였습니다.", 16, UI.TEAL_D)
@@ -742,7 +767,7 @@ func _miss_row(list: Control, text: String, parts: Array) -> void:
 		var why := DB.why_for(str(nm))
 		if why != "" and not seen.has(why):
 			seen[why] = true
-			lines.append("%s: %s" % [nm, why])
+			lines.append("%s: %s" % [Lang.t(str(nm)), Lang.t(why)])
 	note.text = "\n".join(lines)
 	b.pressed.connect(func():
 		if lines.is_empty():
@@ -876,7 +901,7 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met_real: int, 
 	nl.size = Vector2(104, 18)
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nl.clip_text = true
-	var info := ("예외 No.%03d" if DB.EXCEPTION_NO.has(tag) else "No.%03d") % no
+	var info: String = Lang.t(("예외 No.%03d" if DB.EXCEPTION_NO.has(tag) else "No.%03d") % no)
 	if met_real > 0:
 		info += "  ×%d" % met_real
 	var il := UI.label(box, info, 11, UI.MUTED, UI.small())
@@ -1064,7 +1089,7 @@ func _ending(id: String) -> void:
 	var seen := Game.has_seen(id)
 	var glasses := id in ["early2", "glasses_on"]
 	# 해고 엔딩은 왜 해고됐는지 이번 판의 숫자로 알려 줌 (2026-12-14 테스터)
-	_story(DB.ending_cuts(id, int(Game.s.get("total", 0)), true), "엔딩 · " + e["title"], seen, func():
+	_story(DB.ending_cuts(id, int(Game.s.get("total", 0)), true), "엔딩 · %s" % e["title"], seen, func():
 		Game.mark_seen(id)
 		if Game.mode == "career":
 			Game.delete_career()
@@ -1095,7 +1120,7 @@ func _credits(id: String) -> void:
 	n.size = Vector2(W, 18)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if id == "dumbworld":
-		n.text += "   ·   새로 열림: 출근 모드 책상 위 AI 글라스"
+		n.text = "%s   ·   새로 열림: 출근 모드 책상 위 AI 글라스" % Lang.t(n.text)
 	# 만든 사람: 캐릭터가 위, 글이 아래 (A/D 는 같이, 끌기·터치는 각자 돎)
 	var dolls := []
 	for i in DB.CREDIT_PEOPLE.size():
@@ -1132,8 +1157,8 @@ func _credits(id: String) -> void:
 	var src := []
 	for line in DB.CREDITS:
 		if line != "" and line != "금속을 조심해!" and line != "주요 근거":
-			src.append(line)
-	var sl := UI.label(box, "주요 근거  " + "  ·  ".join(src), 11, UI.INK, UI.small())
+			src.append(Lang.t(line))
+	var sl := UI.label(box, "주요 근거  %s" % "  ·  ".join(src), 11, UI.INK, UI.small())
 	sl.position = Vector2(28, 464)
 	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sl.custom_minimum_size = Vector2(W - 56, 0)
@@ -1162,7 +1187,7 @@ func _album() -> void:
 		b.custom_minimum_size = Vector2(720, 40)
 		b.disabled = not seen
 		var eid: String = id
-		b.pressed.connect(func(): _story(DB.ending_cuts(eid), "엔딩 · " + DB.ENDINGS[eid]["title"], true, _album, eid == "early2"))
+		b.pressed.connect(func(): _story(DB.ending_cuts(eid), "엔딩 · %s" % DB.ENDINGS[eid]["title"], true, _album, eid == "early2"))
 	var back := UI.button(box, "돌아가기", "plain", 18)
 	UI.place(back, Vector2(620, 580), Vector2(140, 44))
 	back.pressed.connect(_title)
@@ -2035,14 +2060,79 @@ func _selftest_lang() -> bool:
 	if Lang.index_of("ko") != 0 or Lang.font_for("ko") != UI.font() or Lang.font_for("ru") != UI.font():
 		print("한국어가 첫 줄이 아니거나, 기본 글꼴을 쓸 언어가 다른 글꼴을 씀")
 		ok = false
-	# 설정의 언어 탭
+	# 번역 파일: 언어마다 있고, 거의 다 채워져 있고, 자리 표시(%d %s {money})가 원문과 같은지
+	var src = Lang._read_json(Lang.TEXT_DIR + "source.json")
+	if not (src is Array) or (src as Array).size() < 1000:
+		print("번역 원문 파일(source.json)이 없거나 비어 있음")
+		return false
+	var spec := RegEx.new()
+	spec.compile("%(?:\\d+\\$)?[-+0 ]*\\d*(?:\\.\\d+)?[sdf]|\\{[a-zA-Z][a-zA-Z0-9_]*\\}")
+	var norm := func(text: String) -> Array:
+		var out := []
+		var num := RegEx.new()
+		num.compile("\\d+\\$")
+		for m in spec.search_all(text.replace("%%", "")):
+			out.append(num.sub(m.get_string(), ""))
+		out.sort()
+		return out
+	for e in rows:
+		var code := str(e["locale"])
+		if code == Lang.DEFAULT:
+			continue
+		if not Lang.translated(code):
+			# 아직 번역이 없는 언어는 '번역 준비 중'으로 나오니 괜찮음. 영어는 다른 언어의 기댈 곳이라 꼭 있어야 함
+			if code == Lang.FALLBACK:
+				print("영어 번역 파일이 없음")
+				ok = false
+			continue
+		var tr = Lang._read_json(Lang.TEXT_DIR + code + ".json")
+		if not (tr is Dictionary):
+			print("번역 파일이 없거나 깨짐: ", code)
+			ok = false
+			continue
+		var have := 0
+		var bad := 0
+		for r in src:
+			var t = (tr as Dictionary).get(str(r["id"]))
+			if not (t is String) or t == "":
+				continue
+			have += 1
+			if norm.call(str(r["ko"])) != norm.call(t) or Lang.has_ko(t):
+				bad += 1
+				if bad <= 3:
+					print("번역 오류 (자리 표시가 다르거나 한글이 남음): ", code, " ", r["id"], " ", t)
+		if have < int((src as Array).size() * 0.98) or bad > 0:
+			print("번역이 모자라거나 오류가 있음: ", code, " ", have, "/", (src as Array).size(), " 오류 ", bad)
+			ok = false
+	# 번역 적용: 그대로 찾기 · 틀로 조립한 글 · 금액 · 줄바꿈 · 한국어로 되돌리기
 	var keep_pf: Dictionary = Game.profile.duplicate(true)
 	var keep_tut: bool = Game.tutorial
 	Game.tutorial = true            # 이 값이 켜져 있으면 설정 파일에 쓰지 않음: 점검이 진짜 설정을 바꾸지 않게
+	for code in ["en", "ja", "th", "ru"]:
+		if not Lang.translated(code):
+			continue
+		Lang.force = code
+		Lang.apply()
+		var made: Array = [Lang.t("촬영"), Lang.t("%d일차 (%s) 아침 브리핑" % [3, "수"]), Lang.t("12,300원"), Lang.t("오늘 +%s" % "1,200"),
+			Lang.t("콤보 보너스 (%d회)" % 2), Lang.f("%s 뺌", ["목걸이"]), Lang.t(str(DB.ending_cuts("fired", 1234000, true)[0][1])),
+			Lang.person("김민수"), Lang.t("%s / 모델 %s" % ["%d년 인공 고관절 치환술 (%s)" % [2019, "좌"], "AXIS-H3"])]
+		for text in made:
+			if text == "" or Lang.has_ko(text):
+				print("번역을 적용했는데 한글이 남음: ", code, " ", text)
+				ok = false
+		if Lang.cur() != code or UI.font() != Lang.font_for(code):
+			print("고른 언어의 글꼴이 화면 글꼴이 되지 않음: ", code)
+			ok = false
+		if code == "en" and (Lang.wrap("aaaa bbbb cccc dddd", 5).count("\n") != 1 or not str(made[1]).contains("3")):
+			print("줄바꿈이나 숫자 끼우기가 틀림: ", made[1])
+			ok = false
+	Lang.force = ""
 	Game.profile["lang"] = "xx"      # 목록에 없는 값이 저장돼 있으면 한국어로
-	if Lang.current() != "ko":
+	Lang.apply()
+	if Lang.current() != "ko" or Lang.cur() != "ko" or Lang.t("촬영") != "촬영" or Lang.f("%s 뺌", ["목걸이"]) != "목걸이 뺌":
 		print("모르는 언어 값인데 한국어로 돌아가지 않음")
 		ok = false
+	# 설정의 언어 탭
 	var sp: Control = SettingsPanel.new()
 	sp.open()
 	sp._tab_pressed(sp.TAB_LANG)
@@ -2054,22 +2144,31 @@ func _selftest_lang() -> bool:
 			if (sp.lang_names[i] as Label).text != str(rows[i]["label"]):
 				print("언어 이름이 자기 나라말 그대로가 아님: ", rows[i]["locale"])
 				ok = false
-		if sp.body.get_node_or_null("LangNote") != null:
-			print("한국어인데 번역 준비 중 안내가 보임")
-			ok = false
 		var changed := [0]
 		sp.lang_changed.connect(func(): changed[0] += 1)
 		(sp.lang_btns[Lang.index_of("ja")] as Button).pressed.emit()
-		if Lang.current() != "ja" or changed[0] != 1 or sp.body.get_node_or_null("LangNote") == null:
-			print("일본어를 눌렀는데 저장 값 · 알림 · 준비 중 안내가 맞지 않음")
+		if Lang.current() != "ja" or Lang.cur() != "ja" or changed[0] != 1 or sp.body.get_node_or_null("LangNote") != null:
+			print("일본어를 눌렀는데 저장 값 · 적용 · 알림이 맞지 않음")
 			ok = false
 		(sp.lang_btns[0] as Button).pressed.emit()
-		if Lang.current() != "ko" or changed[0] != 2:
+		if Lang.current() != "ko" or Lang.cur() != "ko" or changed[0] != 2:
 			print("한국어로 되돌리기가 안 됨")
 			ok = false
 	sp.free()
+	# 근무 중 일시 정지 창에서는 언어를 못 바꿈
+	var sp2: Control = SettingsPanel.new()
+	sp2.allow_lang = false
+	sp2.open(sp2.TAB_LANG)
+	(sp2.lang_btns[Lang.index_of("en")] as Button).pressed.emit()
+	sp2._pick_lang("en")
+	if Lang.current() != "ko" or sp2.body.get_node_or_null("LangNote") == null:
+		print("근무 중인데 언어가 바뀌거나 안내가 없음")
+		ok = false
+	sp2.free()
 	Game.profile = keep_pf
 	Game.tutorial = keep_tut
+	Lang.apply()
+	theme = UI.theme()
 	return ok
 
 
@@ -3245,28 +3344,42 @@ func _shots_lang() -> bool:
 	await _wait(0.5)
 	_open_settings(cur)
 	await _wait(0.3)
-	var sp: Control = null
-	for ch in cur.get_children():
-		if ch is SettingsPanel:
-			sp = ch
+	# 언어를 고르면 타이틀과 설정 창이 새로 그려지므로, 설정 창은 누를 때마다 다시 찾음
+	var find := func() -> Control:
+		for ch in cur.get_children():
+			if ch is SettingsPanel:
+				return ch
+		return null
+	var sp: Control = find.call()
 	var tabb: Button = sp.tab_btns[sp.TAB_LANG]
 	await _tap(tabb.global_position + tabb.size * 0.5)
 	await _wait(0.3)
 	await _snap("60a_lang_list_korean")
 	var ok: bool = sp.tab == sp.TAB_LANG and sp.lang_btns.size() == Lang.list().size()
-	for code in ["th", "es-419", "ja"]:
+	for code in ["th", "es-419", "ja", "en"]:
+		sp = find.call()
 		var b: Button = sp.lang_btns[Lang.index_of(code)]
 		await _tap(b.global_position + b.size * 0.5)
-		await _wait(0.2)
-		ok = ok and Lang.current() == code
+		await _wait(0.4)
+		sp = find.call()
+		ok = ok and Lang.current() == code and Lang.cur() == code and sp != null and sp.tab == sp.TAB_LANG
 		await _snap("60b_lang_picked_" + code.replace("-", "_"))
+		if code == "en":      # 고른 언어로 바뀐 타이틀
+			sp.closed.emit()
+			await _wait(0.3)
+			await _snap("60c_title_" + code)
+			_open_settings(cur, SettingsPanel.TAB_LANG)
+			await _wait(0.3)
+	sp = find.call()
 	var kb: Button = sp.lang_btns[0]
 	await _tap(kb.global_position + kb.size * 0.5)
-	await _wait(0.2)
-	ok = ok and Lang.current() == "ko"
+	await _wait(0.4)
+	sp = find.call()
+	ok = ok and Lang.current() == "ko" and Lang.cur() == "ko"
 	sp.closed.emit()
 	await _wait(0.3)
 	Lang.set_current(keep_lang)
+	Lang.apply()
 	return ok
 
 
@@ -3275,6 +3388,33 @@ func _snap(name: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(shots_dir.path_join(name + ".png"))
 	print("shot ", name)
+	if Lang.cur() != Lang.DEFAULT:
+		_leak_scan(self, name)
+
+
+## 다른 언어로 찍을 때: 화면에 보이는 글 가운데 한글이 남은 것(번역이 새는 곳)과 화면 밖으로 나간 글을 알려 줌
+var _leaks := {}
+func _leak_scan(n: Node, shot: String) -> void:
+	if n is CanvasItem and not (n as CanvasItem).visible:
+		return
+	if n is Label or n is Button or n is RichTextLabel or n is LineEdit:
+		var raw := str(n.get("text"))
+		if n is LineEdit and raw == "":
+			raw = (n as LineEdit).placeholder_text
+		var shown: String = n.atr(raw)      # 자동 번역을 끈 글자는 atr 이 받은 그대로 돌려줌
+		if n is RichTextLabel:
+			shown = (n as RichTextLabel).get_parsed_text()
+		if Lang.has_ko(shown) and not n.has_meta("own_lang"):
+			for ln in shown.split("\n"):      # 한글이 남은 줄만
+				if Lang.has_ko(ln) and not _leaks.has(ln):
+					_leaks[ln] = true
+					print("LEAK ", shot, " ", n.get_class(), " ", ln.strip_edges().left(110))
+		var r: Rect2 = (n as Control).get_global_rect()
+		if shown != "" and (n as Control).get_global_transform().get_rotation() == 0.0 and (r.position.x < -2 or r.end.x > 1282) and r.size.x < 1280 and not _leaks.has("off:" + shown):
+			_leaks["off:" + shown] = true
+			print("OFFSCREEN ", shot, " ", n.get_class(), " x=", int(r.position.x), "..", int(r.end.x), " ", shown.replace("\n", "⏎").left(60))
+	for c in n.get_children():
+		_leak_scan(c, shot)
 
 
 func _wait(sec: float) -> void:
@@ -6509,7 +6649,7 @@ func _shots_juice() -> void:
 		Game.profile["font_size"] = lv
 		w.board.apply_font()
 		st.say(DB.line_for("enter", p3), 3.0)
-		w.toast("%s 뺌" % "목걸이", UI.MUTED, 3.0)
+		w.toast(Lang.f("%s 뺌", ["목걸이"]), UI.MUTED, 3.0)
 		await _wait(0.3)
 		await _snap("41e_font_%s" % ("huge" if lv == 3 else "small"))
 	w._open_manual()

@@ -1,7 +1,9 @@
-UnifontThai.otf
+UnifontThai.ttf
 
-This file is a subset of GNU Unifont 15.1.01 (unifont.otf): the Thai block (U+0E00-0E7F),
-Basic Latin and a few punctuation marks. Made with fontTools (pyftsubset). Nothing else was changed.
+This file is a modified subset of GNU Unifont 15.1.01 (unifont.otf), made with tools/make_thai_font.py:
+only the Thai block (U+0E00-0E7F) is kept, the outlines are converted to TrueType, and unitsPerEm is
+reduced to 3/4 so that one pixel of the bitmap design has the same size as in the game's other
+12-pixel fonts. The glyph shapes are unchanged.
 Source: https://unifoundry.com/unifont/
 
 Copyright (C) 1998-2023 Roman Czyborra, Paul Hardy, Qianqian Fang, Andrew Miller, Johnnie Weaver,

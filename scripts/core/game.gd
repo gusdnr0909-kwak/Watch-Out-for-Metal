@@ -49,6 +49,7 @@ func _load_profile() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(max(0.001, float(profile["volume"]))))
 	AudioServer.set_bus_mute(0, bool(profile.get("mute", false)))
 	UI.apply_palette(bool(profile.get("cb", false)))
+	Lang.apply()
 
 
 ## 화면 흔들림을 켜 뒀는지 (설정 > 보기 편하게). 끄면 폭발·촬영 때 화면과 카메라가 흔들리지 않음
@@ -758,6 +759,10 @@ func jail_ending() -> String:
 func wear_glasses() -> void:
 	s["glasses_used"] = true
 	save_career()
+
+
+func _exit_tree() -> void:
+	Lang.shutdown()
 
 
 func won(n: int) -> String:

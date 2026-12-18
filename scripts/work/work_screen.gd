@@ -285,6 +285,7 @@ func _build_pause() -> void:
 			paused = false)
 	settings_layer = preload("res://scripts/screens/settings_panel.gd").new()
 	settings_layer.allow_reset = false       # 기록 초기화는 타이틀에서만 (근무 중엔 하던 판이 엉킴)
+	settings_layer.allow_lang = false        # 언어도 타이틀에서만 (화면을 통째로 다시 그려야 함)
 	settings_layer.operator_on.connect(_operator_tools)
 	settings_layer.visible = false
 	add_child(settings_layer)
@@ -487,7 +488,7 @@ func boss_say(text: String) -> void:
 	if boss_tw:
 		boss_tw.kill()
 	boss_bubble.add_theme_font_size_override("font_size", mini(UI.fs(16), 19))
-	boss_bubble.text = "원장\n" + _wrap(text, 10)
+	boss_bubble.text = Lang.t("원장") + "\n" + Lang.wrap(Lang.t(text), 10)
 	boss_bubble.size = Vector2.ZERO
 	boss_bubble.reset_size()
 	boss_bubble.position = Vector2(12.0, BOSS_Y - boss_bubble.size.y - 8.0)
@@ -593,19 +594,19 @@ func _on_touched(kind: String, index: int) -> void:
 			Game.dex_item(str(it.get("id", "")))
 			basket += 1
 			board.set_basket(basket)
-			var verb := "뺌"
+			var verb := "%s 뺌"
 			match it.get("action", "remove"):
 				"peel":
-					verb = "뗌"
+					verb = "%s 뗌"
 				"cool":
-					verb = "찬 물수건 조치"
+					verb = "%s 찬 물수건 조치"
 			Sfx.item_sound(it)       # 물건 모양마다 다른 소리: 사슬은 짤랑, 반지는 띵, 패치는 찌익
 			# 돋보기로 검사복 속에 숨은 금속을 찾아 뺐을 때는 맑은 두 음이 한 번 더 (2026-12-13 사용자 제공 '금속 발견음')
 			if stage.lens_on and str(it.get("layer", "")) != "outer" and str(it.get("action", "remove")) == "remove":
 				Sfx.play("metal_found", 1.0, -2.0)
 			if it["kind"] == "layered":
-				verb = "벗김"
-			toast("%s %s" % [it["name"], verb], UI.MUTED, 1.6)
+				verb = "%s 벗김"
+			toast(Lang.f(verb, [str(it["name"])]), UI.MUTED, 1.6)
 			var cool: bool = it.get("action", "remove") == "cool"
 			if str(it.get("id", "")) == str(DB.COLORLENS["id"]):
 				stage.say(DB.REDEYE_AFTER_LINES[randi() % DB.REDEYE_AFTER_LINES.size()], 2.2)
@@ -874,7 +875,7 @@ func _junk_ring() -> void:
 	var who := str(junk_caller["who"])
 	phone_tw = phone.create_tween()
 	phone_tw.tween_property(phone, "position", _phone_pos(true), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	phone_tw.tween_callback(func(): _phone_say("전화: " + who, UI.RED_D))
+	phone_tw.tween_callback(func(): _phone_say("전화: %s" % who, UI.RED_D))
 	board.set_scan_enabled(false)
 	Sfx.loop("phone_loop", true)      # 끊을 때까지 벨과 진동 (2026-12-13 사용자 제공 효과음)
 
@@ -900,7 +901,7 @@ func _junk_hangup() -> void:
 	if str(junk_caller.get("who", "")) == DB.JUNK_LOVER:
 		Game.dex_char("ex_sonyeon")   # 도감 예외 캐릭터 3번 곽소년
 	if after != "":
-		_phone_say(str(junk_caller["who"]) + ": " + after, UI.TEAL_D)
+		_phone_say(Lang.t(str(junk_caller["who"])) + ": " + Lang.t(after), UI.TEAL_D)
 		Sfx.play("phone_buzz")      # 문자가 온 진동
 		_phone_down(2.8)
 	else:
@@ -918,9 +919,11 @@ func _phone_pos(shown: bool) -> Vector2:
 
 ## 폰 위 말풍선. 폰이 올라와 있는 동안만 보임
 func _phone_say(text: String, col: Color) -> void:
-	if UI.cb and col in [UI.TEAL, UI.TEAL_D, UI.RED, UI.RED_D] and text.begins_with("장비회사"):
+	var vendor := text.begins_with("장비회사")
+	text = Lang.t(text)
+	if UI.cb and col in [UI.TEAL, UI.TEAL_D, UI.RED, UI.RED_D] and vendor:
 		text = UI.mark(col in [UI.TEAL, UI.TEAL_D]) + text        # 색약 모드: 가능·불가를 기호로도
-	phone_bubble.text = _wrap(text, 22)
+	phone_bubble.text = Lang.wrap(text, 22)
 	phone_bubble.add_theme_font_size_override("font_size", mini(UI.fs(17), 20))
 	phone_bubble.add_theme_color_override("font_color", UI.INK)
 	var bg := UI.box(Color.WHITE, col, 3, 2)
@@ -933,21 +936,6 @@ func _phone_say(text: String, col: Color) -> void:
 	phone_bubble.reset_size()
 	phone_bubble.visible = true
 	_place_phone_bubble()
-
-
-## 띄어쓰기 기준으로 한 줄 n 글자 안쪽에서 줄바꿈
-func _wrap(text: String, n: int) -> String:
-	var out := []
-	var line := ""
-	for word in text.split(" "):
-		if line != "" and (line + " " + word).length() > n:
-			out.append(line)
-			line = word
-		else:
-			line = word if line == "" else line + " " + word
-	if line != "":
-		out.append(line)
-	return "\n".join(out)
 
 
 func _place_phone_bubble() -> void:
@@ -1000,7 +988,7 @@ func _vendor_answer(who: Dictionary) -> void:
 		v["called"] = true
 		var ok: bool = v.get("ok", false)
 		board.set_vendor_result("콜: 촬영 가능" if ok else "콜: 촬영 불가")
-		_phone_say("장비회사: " + str(v.get("say", "")), UI.TEAL_D if ok else UI.RED_D)
+		_phone_say("장비회사: %s" % str(v.get("say", "")), UI.TEAL_D if ok else UI.RED_D)
 		_phone_down(4.5)
 		Sfx.play("page")
 	else:
@@ -1008,7 +996,7 @@ func _vendor_answer(who: Dictionary) -> void:
 		board.set_vendor_result("콜: 해당 없음")
 		if p.get("bighead", false):
 			board.set_vendor_result("콜: 머리 코일 불가" if p.get("coil_no", false) else "콜: 코일 문제없음")
-		_phone_say("장비회사: " + DB.vendor_none_line(p), UI.MUTED)
+		_phone_say("장비회사: %s" % DB.vendor_none_line(p), UI.MUTED)
 		_phone_down(3.0)
 		Sfx.play("buzz", 1.2, -8.0)
 
@@ -1149,6 +1137,7 @@ func toast(text: String, col: Color, sec := 2.0) -> void:
 	var right := (skip_btn.position.x if skip_btn else 1280.0 - 100.0) - 12.0
 	var fs := mini(UI.fs(17), 21)
 	# 색약 모드: 좋은 알림·나쁜 알림을 색 말고 기호로도 구별
+	text = Lang.t(text)
 	if UI.cb and col in [UI.TEAL, UI.TEAL_D]:
 		text = UI.mark(true) + text
 	elif UI.cb and col in [UI.RED, UI.RED_D]:
@@ -1181,7 +1170,7 @@ func _refresh_hud() -> void:
 	if tutorial:
 		l_day.text = "튜토리얼"
 	elif Game.nosave:
-		l_day.text += " 비저장"
+		l_day.text = "%s 비저장" % Lang.t(l_day.text)
 	var sec := int(ceil(max(0.0, time_left)))
 	l_time.text = "%d:%02d" % [sec / 60, sec % 60]
 	scan_clock.text = l_time.text

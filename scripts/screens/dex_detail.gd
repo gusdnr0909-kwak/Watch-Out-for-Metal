@@ -276,9 +276,9 @@ func _show_char(enter := 0) -> void:
 				var sex := DB.sex_label(p)
 				var top: Array = Game.dex_top_exam(tag)
 				var job := str(p.get("job", ""))
-				rows = [["나이", age + "세" if age.is_valid_int() else age], ["성별", sex + "성" if sex in ["여", "남"] else sex],
+				rows = [["나이", Lang.f("%s세", [age]) if age.is_valid_int() else age], ["성별", {"여": "여성", "남": "남성"}.get(sex, sex)],
 					["키", "%dcm" % int(p["height"])], ["몸무게", "%dkg" % int(p["weight"])],
-					["직업", job if job != "" else "-"], ["등장", DB.dex_appears(tag)],
+					["직업", Lang.t2(job, "직업") if job != "" else "-"], ["등장", DB.dex_appears(tag)],
 					["자주 찍은 영상", "%s (%d번)" % [top[0], top[1]] if int(top[1]) > 0 else "아직 기록 없음"]]
 	rows.append(["만난 횟수", "%d번" % met])
 	_fill_facts(rows)
@@ -314,10 +314,11 @@ func _fill_facts(rows: Array) -> void:
 
 ## 설명 글과 검색 칠하기. jump = 찾은 첫 자리가 보이게 글을 내림
 func _refresh_note(jump := false) -> void:
-	var text := DB.dex_note(tag)
+	var text := Lang.exact(DB.dex_note(tag))      # 설명 글은 통째로 번역된 것만 바꿔 보여 줌 (직접 쓴 글을 조각내어 바꾸지 않게 자동 번역은 끔)
 	var q := search.text.strip_edges()
+	note.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	if text == "":
-		note.text = "[color=#%s]%s[/color]" % [UI.MUTED.to_html(false), EMPTY_NOTE]
+		note.text = "[color=#%s]%s[/color]" % [UI.MUTED.to_html(false), Lang.t(EMPTY_NOTE)]
 		count_label.text = ""
 		return
 	var found: Array = DB.find_all(text, q)

@@ -11,6 +11,7 @@ signal lang_changed           # 언어를 바꿈 (본문 번역이 들어오면 
 
 ## 기록 초기화 버튼을 누를 수 있는지. 근무 중(일시 정지)에는 막아 둠: 하던 판이 엉키지 않게 타이틀에서만
 var allow_reset := true
+var allow_lang := true        # 언어 바꾸기를 받을지 (근무 중 일시 정지 창에서는 끔: 화면을 통째로 다시 그려야 해서 타이틀에서만)
 var op_taps := 0              # "소리 · 화면" 버튼을 이어서 누른 횟수 (2026-12-13 사용자: 다섯 번이면 운영자 모드)
 var op_note: Label
 
@@ -52,9 +53,9 @@ func _init() -> void:
 	ok_btn.pressed.connect(func(): closed.emit())
 
 
-func open() -> void:
+func open(start_tab := 0) -> void:
 	op_taps = 0
-	_show_tab(0)
+	_show_tab(start_tab)
 
 
 ## 탭 버튼을 누름. "소리 · 화면"을 이어서 DB.OPERATOR_TAPS 번 누르면 운영자 모드가 켜짐 (다른 탭을 누르면 처음부터).
@@ -254,7 +255,7 @@ func _access_tab() -> void:
 	# 지금 쓰는 색 한 쌍을 미리 보여 줌
 	for i in 2:
 		var good: bool = i == 0
-		var sw := UI.label(body, UI.mark(good) + ["좋은 일", "나쁜 일"][i], 15, Color.WHITE, UI.bold())
+		var sw := UI.label(body, UI.mark(good) + Lang.t(["좋은 일", "나쁜 일"][i]), 15, Color.WHITE, UI.bold())
 		sw.add_theme_stylebox_override("normal", UI.box(UI.TEAL_D if good else UI.RED_D, UI.INK, 2))
 		sw.position = Vector2(350 + i * 94, y + 4)
 	_note("좋은 일은 파랑, 나쁜 일은 주황으로 바꾸고 알림 앞에 ○ ✕ 기호를 붙입니다.", y + 46.0)
@@ -338,20 +339,25 @@ func _lang_tab() -> void:
 			fsz -= 1
 		var nm := UI.label(b, str(e["label"]), Lang.size_for(code, fsz), UI.INK, f)
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nm.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED      # 언어 이름은 늘 그 나라말 그대로
+		nm.set_meta("own_lang", true)
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nm.clip_text = true
 		UI.place(nm, Vector2(66, 1), Vector2(LANG_NAME_W + 4.0, 36))
 		lang_btns.append(b)
 		lang_names.append(nm)
+		b.disabled = not allow_lang
 		b.pressed.connect(func(): _pick_lang(code))
 	_mark_lang()
 	_lang_note()
 
 
+## 언어를 고르면 바로 화면에 적용함. 이미 그려진 화면은 글꼴이 옛것이라, 타이틀이 lang_changed 를 받아 화면을 새로 그림
 func _pick_lang(code: String) -> void:
-	if Lang.current() == code:
+	if Lang.current() == code or not allow_lang:
 		return
 	Lang.set_current(code)
+	Lang.apply()
 	_mark_lang()
 	_lang_note()
 	lang_changed.emit()
@@ -364,14 +370,19 @@ func _mark_lang() -> void:
 		(lang_names[i] as Label).add_theme_color_override("font_color", Color.WHITE if i == cur else UI.INK)
 
 
-## 번역이 아직 없는 언어를 골랐을 때만 목록 아래에 한 줄 (번역이 들어오면 Lang.TRANSLATED 에 더해 없앰)
+## 목록 아래 한 줄: 근무 중에는 못 바꾼다는 안내, 또는 번역 파일이 없는 언어를 골랐을 때의 안내
 func _lang_note() -> void:
 	var old := body.get_node_or_null("LangNote")
 	if old:
 		body.remove_child(old)
 		old.queue_free()
-	if Lang.translated(Lang.current()):
+	var text := ""
+	if not allow_lang:
+		text = "언어는 타이틀 화면의 설정에서 바꿀 수 있습니다."
+	elif not Lang.translated(Lang.current()):
+		text = "번역 준비 중 · Translation in progress (지금은 한국어로 나옵니다)"
+	if text == "":
 		return
-	var n := UI.label(body, "번역 준비 중 · Translation in progress (지금은 한국어로 나옵니다)", 13, UI.MUTED, UI.small())
+	var n := UI.label(body, text, 13, UI.MUTED, UI.small())
 	n.name = "LangNote"
 	n.position = Vector2(0, 354)

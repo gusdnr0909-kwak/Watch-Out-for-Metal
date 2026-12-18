@@ -1339,16 +1339,17 @@ func walk_out(angry: bool, done: Callable) -> void:
 
 
 func say(text: String, sec := 1.8) -> void:
+	text = Lang.t(text)
 	bubble_label.text = text
 	bubble_label.add_theme_font_size_override("font_size", UI.fs(18))      # 글씨 크기 설정 반영
-	var long := text.length() > 18
+	var long := Lang.width_of(text) > 18.0
 	bubble_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
 	bubble_label.custom_minimum_size = Vector2(minf(380.0 * UI.fs(18) / 18.0, size.x - 40.0) if long else 0.0, 0)
 	bubble.custom_minimum_size = Vector2.ZERO
 	bubble.size = Vector2.ZERO
 	bubble.visible = true
 	bubble.reset_size()
-	bubble_time = max(sec, 0.9 + text.length() * 0.06)      # 긴 대사는 읽을 시간을 더 줌
+	bubble_time = max(sec, 0.9 + Lang.width_of(text) * 0.06)      # 긴 대사는 읽을 시간을 더 줌
 
 
 func head_screen() -> Vector2:

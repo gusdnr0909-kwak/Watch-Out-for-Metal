@@ -52,22 +52,31 @@ static func glasses_tex() -> Texture2D:
 	return tex("ai_glasses_px")
 
 
+## 글꼴은 지금 언어에 맞는 것으로 (한국어 · 라틴 · 키릴은 Galmuri, 일본어 · 중국어 · 태국어는 그 나라 글꼴) → Lang.ui_font()
 static func font() -> Font:
 	if _font == null:
-		_font = load("res://assets/fonts/Galmuri11.ttf")
+		_font = Lang.ui_font("regular")
 	return _font
 
 
 static func bold() -> Font:
 	if _bold == null:
-		_bold = load("res://assets/fonts/Galmuri11-Bold.ttf")
+		_bold = Lang.ui_font("bold")
 	return _bold
 
 
 static func small() -> Font:
 	if _small == null:
-		_small = load("res://assets/fonts/Galmuri9.ttf")
+		_small = Lang.ui_font("small")
 	return _small
+
+
+## 언어가 바뀜: 글꼴과 테마를 새로 고름. 이미 만든 화면은 다시 그려야 바뀜
+static func reset_fonts() -> void:
+	_font = null
+	_bold = null
+	_small = null
+	_theme = null
 
 
 ## 설정의 색약 모드를 색에 반영. 이미 만들어진 화면은 다시 그려야 바뀜 (타이틀·근무 화면이 알아서 다시 칠함)
@@ -239,8 +248,25 @@ static func panel(parent: Node, rect: Rect2, bg := PAPER, border := INK, shadow 
 static func place(c: Control, pos: Vector2, size := Vector2.ZERO) -> Control:
 	c.position = pos
 	if size != Vector2.ZERO:
+		if c is Button:
+			fit_button(c, size.x)
 		c.size = size
 	return c
+
+
+## 번역한 글이 버튼 폭(w)보다 길면 들어갈 때까지 글씨를 줄임 (한국어에서는 아무것도 안 함).
+## Godot 버튼은 글보다 작아질 수 없어서, 그냥 두면 버튼이 옆으로 늘어나 옆 버튼을 덮음
+static func fit_button(b: Button, w: float) -> void:
+	if Lang.cur() == Lang.DEFAULT or b.text == "":
+		return
+	var f: Font = font()
+	var fs: int = b.get_theme_font_size("font_size")
+	var text := Lang.t(b.text)
+	var room := w - 24.0
+	while fs > 10 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 1
+	b.add_theme_font_size_override("font_size", fs)
+	b.clip_text = true
 
 
 static func full(c: Control) -> Control:

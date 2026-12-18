@@ -354,7 +354,7 @@ static func _job(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
 ## 금속 직업 + 경력. 경력은 스무 살부터 일한 것보다 길 수 없음
 static func _metal_job(p: Dictionary, rng: RandomNumberGenerator) -> String:
 	var most: int = clampi(int(p["age"]) - 20, 2, 30)
-	return _pick(DB.JOBS_METAL, rng) + " %d년" % rng.randi_range(min(3, most), most)
+	return "%s %d년" % [_pick(DB.JOBS_METAL, rng), rng.randi_range(min(3, most), most)]
 
 
 static func _exam(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
@@ -683,7 +683,7 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 	if imp.get("model", "") != "":
 		model = imp["model"] % rng.randi_range(1, 9) if "%d" in imp["model"] else imp["model"]
 	if stage >= DB.FAKE_STAGE and model != "":
-		line += " / 모델 " + model
+		line = "%s / 모델 %s" % [line, model]
 	p["history"].append(line)
 	var label := "MR Conditional" if rng.randf() < 0.82 else "MR Safe"
 	if trap != "":
@@ -758,7 +758,7 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 		elif invalid:
 			why = "카드 무효 (서류 불일치)"
 		elif has_card:
-			why = "카드 " + label
+			why = "카드 %s" % label
 		elif imp.get("refer", false):
 			why = "기록 없는 금속"
 		_add_reason(p, line, imp["anchor"], "projectile", why)

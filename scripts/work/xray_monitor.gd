@@ -194,7 +194,7 @@ func _draw() -> void:
 		var f := UI.small()
 		draw_rect(Rect2(scr.position, Vector2(scr.size.x, 22.0)), Color(0.0, 0.02, 0.03, 0.72))
 		draw_string(f, scr.position + Vector2(7, 16), "No. %05d" % (int(p.get("seed", 0)) % 100000), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, INFO)
-		draw_string(f, scr.position + Vector2(0, 16), str(DB.XRAY_LABEL.get(part, "")), HORIZONTAL_ALIGNMENT_RIGHT, scr.size.x - 7.0, 12, INFO)
+		draw_string(f, scr.position + Vector2(0, 16), Lang.t(str(DB.XRAY_LABEL.get(part, ""))), HORIZONTAL_ALIGNMENT_RIGHT, scr.size.x - 7.0, 12, INFO)
 	# 켜지는 순간: 위아래에서 열리는 검은 막 + 밝은 줄
 	if lit < 1.0:
 		var gap := scr.size.y * 0.5 * (1.0 - ease(lit, 0.4))
