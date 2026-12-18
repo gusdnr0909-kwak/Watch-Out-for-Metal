@@ -92,7 +92,7 @@ func _title(intro := false) -> void:
 		tl.position = Vector2(0, 330)
 		tl.size = Vector2(1280, 18)
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var v := UI.vbox(c, 12)
+	var v := UI.vbox(c, TITLE_GAP)
 	v.position = Vector2(470, 352)
 	v.custom_minimum_size = Vector2(340, 0)
 	var career_txt := "출근 모드"
@@ -140,7 +140,7 @@ func _title(intro := false) -> void:
 	b3.custom_minimum_size = Vector2(340, 46)
 	b3.pressed.connect(_ranking)
 	# 아래 줄: 엔딩 기록 · 도감 · 크레딧 · 설정 · 종료 (2026-12-11: 전체 화면 버튼은 설정 창 안으로)
-	var row := UI.hbox(v, 6)
+	var row := UI.hbox(v, 5)
 	var small := [["엔딩 기록", 82, "plain"], ["도감", 56, "plain"], ["크레딧", 66, "plain"], ["설정", 56, "plain"], ["종료", 56, "danger"]]
 	var acts := [_album, _dex.bind(0, 0), _credits.bind(""), func(): _open_settings(c), func(): get_tree().quit()]
 	for i in small.size():
@@ -155,8 +155,37 @@ func _title(intro := false) -> void:
 	disc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ver := UI.label(c, "v" + Ranking.VERSION, 12, UI.MUTED, UI.small())
 	ver.position = Vector2(16, 696)
+	_title_center(logo, kr, tl, v)
 	if intro:
 		_title_intro(c, head, logo, kr, v, [disc, ver, tl])
+
+
+# 타이틀 버튼 사이 간격 (2026-12-18 사용자: 일반·운영자 모드 모두 조금 좁게. 이전 12)
+const TITLE_GAP := 7
+# 로고~메뉴 한 덩어리가 들어갈 칸: 위 끝 ~ 면책 글 위 여백까지 (면책 글은 664 부터, 34px 띄움)
+const TITLE_AREA_TOP := 0.0
+const TITLE_AREA_BOTTOM := 630.0
+
+
+## 로고·한글 제목·(칭호)·메뉴를 한 덩어리로 보고 화면 세로 가운데에 놓음 (면책 글과는 늘 띄움)
+## (2026-12-18 사용자: 일반 화면은 로고·버튼이 위로 치우침, 운영자 화면은 버튼이 면책 글에 너무 붙음)
+func _title_center(logo: Control, kr: Label, tl: Label, v: Control) -> void:
+	var menu_h: float = v.get_combined_minimum_size().y
+	var logo_h: float = logo.size.y
+	var kr_gap := 3.0            # 로고 아래 ~ 한글 제목
+	var kr_h := 30.0
+	var tl_h := 22.0 if tl != null else 0.0
+	var menu_gap := 18.0         # 한글 제목(또는 칭호) ~ 첫 버튼
+	var total := logo_h + kr_gap + kr_h + tl_h + menu_gap + menu_h
+	# 화면(720) 세로 가운데가 기준. 메뉴가 길어 면책 글에 닿을 것 같으면(운영자 모드) 그만큼만 위로
+	var top := floorf(maxf(TITLE_AREA_TOP + 8.0, minf((720.0 - total) * 0.5, TITLE_AREA_BOTTOM - total)))
+	logo.position.y = top
+	kr.position.y = top + logo_h + kr_gap
+	var y := top + logo_h + kr_gap + kr_h
+	if tl != null:
+		tl.position.y = y + 2.0
+		y += tl_h
+	v.position.y = y + menu_gap
 
 
 const INTRO_LINE := "이건 내가 제대로 인정받는 방사선사가 되기까지의 이야기이다."      # 오프닝 마지막 문장 (확정 문장, 트레일러 표기대로)
@@ -174,7 +203,7 @@ const INTRO_MENU_DROP := 400.0      # 메뉴가 올라오기 전에 숨어 있�
 func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Control, fades: Array) -> void:
 	Sfx.music("")
 	Sfx.loop("mri_hum", true, -4.0)      # 검은 화면에 깔리는 낮은 MRI 소리. 로고가 나오며 끊기고 음악이 시작
-	head.position.y = INTRO_HEAD_DROP
+	head.position.y = INTRO_HEAD_DROP - (logo.position.y - 40.0)     # 로고가 어디 놓였든 인트로 중엔 같은 자리(예전 기준 위 40)
 	kr.modulate.a = 0.0
 	menu.position.y += INTRO_MENU_DROP
 	menu.modulate.a = 0.0
@@ -3417,6 +3446,16 @@ func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(shots_dir)
 	if OS.get_environment("SHOT_ONLY") == "lang":       # 설정의 언어 탭 (2026-12-18)
 		print("INPUT language list: ", await _shots_lang())
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "title":      # 타이틀 배치: 일반·운영자 (2026-12-18)
+		var op0: bool = Game.operator
+		for opm in [false, true]:
+			Game.operator = opm
+			_title()
+			await _wait(0.6)
+			await _snap("title_%s" % ("operator" if opm else "normal"))
+		Game.operator = op0
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "sched":      # 근무 18일 개편
