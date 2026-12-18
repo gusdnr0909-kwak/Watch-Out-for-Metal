@@ -27,6 +27,8 @@ var tab_buttons := {}
 var tab_order: Array = []       # 지금 환자의 서류 탭 순서 (Tab / Shift+Tab 으로 넘김)
 var stamp: Label
 var today_l: Label              # 보드판 오른쪽 위 쪽지: 오늘 날짜와 장비 세기 (단계 DB.TESLA_STAGE 부터)
+var today_sb: StyleBox
+var maint_sb: StyleBox
 
 
 const FONT_SIZES := [16, 18, 22, 24]      # 설정의 글씨 크기 4단계: 작게 / 보통 / 크게 / 아주 크게
@@ -82,6 +84,13 @@ func _ready() -> void:
 	today_l.add_theme_stylebox_override("normal", tsb)
 	today_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	today_l.visible = false
+	today_sb = tsb
+	# 장비 점검 날(출근 모드 16일차): 쪽지를 노랑·검정 경고 표지로 (2026-12-18 사용자 "어떤 디자인적으로도 확인될 수 있도록")
+	maint_sb = UI.box(Color("#ffcf2e"), Color("#1b1b1b"), 3, 2)
+	maint_sb.content_margin_left = 10
+	maint_sb.content_margin_right = 10
+	maint_sb.content_margin_top = 3
+	maint_sb.content_margin_bottom = 3
 	stamp = UI.label(sheet, "", 30, Color(0.85, 0.27, 0.23, 0.0), UI.bold())
 	stamp.position = Vector2(SHEET.size.x - 222.0, 360)
 	stamp.rotation = -0.2
@@ -295,6 +304,10 @@ func _show_today() -> void:
 		return
 	var t := float(p.get("tesla", 3.0))
 	today_l.text = "오늘 %s\n장비 %s" % [str(p.get("today", "")), "3T" if t >= 2.9 else "1.5T"]
+	var maint: bool = p.get("maint", false)
+	if maint:
+		today_l.text += " · 3T 점검 중"      # 출근 모드 16일차 장비 점검 날
+	today_l.add_theme_stylebox_override("normal", maint_sb if maint else today_sb)
 	today_l.size = Vector2.ZERO
 	today_l.reset_size()
 	today_l.position = Vector2(CLIPBOARD.end.x - 10.0 - today_l.size.x, 4.0)
@@ -444,7 +457,8 @@ func _cards() -> String:
 		]
 		# 단계 DB.TESLA_STAGE 부터: 조건부(MR Conditional) 카드에 장비 세기 조건, 일부 이식물은 시술 후 대기 기간
 		if c.has("field"):
-			lines.append(_row("조건", "%s 장비까지" % c["field"] + (("  ·  시술 %d주 뒤부터" % int(c["wait"])) if c.has("wait") else "")).strip_edges())
+			var fl := "3T 장비에서만" if str(c["field"]) == DB.FIELD_3T_ONLY else "%s 장비까지" % c["field"]
+			lines.append(_row("조건", fl + (("  ·  시술 %d주 뒤부터" % int(c["wait"])) if c.has("wait") else "")).strip_edges())
 		lines.append(_row("발급", c["issued"]).strip_edges())
 		lines.append(_row("사진", "(고양이)" if c.get("photo", "") == "cat" else "(본인)").strip_edges())
 		var block := "\n".join(lines)

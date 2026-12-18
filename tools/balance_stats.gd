@@ -45,7 +45,7 @@ func run(args: Array) -> void:
 		"combo": [DB.COMBO_MARKS, DB.COMBO_STREAK_FROM, DB.COMBO_BONUS_RATE], "cap_mult": DB.DAY_CAP_MULT,
 		"cast": DB.CAST_BY_WORKDAY, "refer_stage": DB.REFER_STAGE, "vendor_stage": DB.VENDOR_STAGE,
 		"edu": [DB.EDU_FEE, DB.EDU_EVERY], "vendor_call_sec": DB.VENDOR_CALL_SEC,
-		"last_day": DB.LAST_DAY, "pay": [DB.PAY_START, DB.PAY_STEP], "exam_stage": DB.EXAM_STAGE, "exam_mult": DB.EXAM_UNNEEDED_MULT,
+		"last_day": DB.LAST_DAY, "pay": [DB.PAY_START, DB.PAY_STEP], "exam_stage": DB.EXAM_STAGE, "exam_mult": DB.UNNEEDED_MULT,
 		"junk_days": DB.JUNK_CALL_DAYS, "rent_by_day": rent_by_day,
 	}
 	var f := FileAccess.open(out_path, FileAccess.WRITE)

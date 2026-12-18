@@ -297,6 +297,8 @@ func start_day() -> void:
 		s["weird_at"] = randi_range(1, 4)
 	# 오늘 검사실 장비 세기 (단계 DB.TESLA_STAGE 부터 날마다 1.5T 또는 3T, 그 전에는 따지지 않음)
 	s["tesla"] = (3.0 if randf() < DB.TESLA_3T_CHANCE else 1.5) if stage() >= DB.TESLA_STAGE else 3.0
+	if maint_day():
+		s["tesla"] = 1.5        # 장비 점검 날: 3T 가 점검 중이라 하루 종일 1.5T (2026-12-18 사용자)
 	save_career()
 
 
@@ -307,6 +309,8 @@ func next_patient() -> Dictionary:
 	var cast := DB.cast_size(int(s["day"]), mode == "radio")
 	var tag := "" if weird else draw_char(seed_value, cast)
 	PatientGen.machine_t = float(s.get("tesla", 3.0))
+	PatientGen.three_t_only = DB.three_t_only_on(mode, int(s["day"]))
+	PatientGen.maint = maint_day()
 	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird, tag, cast)
 	if not weird and tag != "":
 		# 단골 (2026-12-11 사용자): 몇 번째 방문인지. 출근 모드는 _draw_weighted 가 이미 세어 둠
@@ -563,9 +567,19 @@ func wrong_touch(p: Dictionary) -> Dictionary:
 	return {"delta": delta, "left": false, "stop": ""}
 
 
-## 불필요 이관 차감 배수: 평소 DB.UNNEEDED_MULT(1.1), 출근 모드 종합 시험(단계 DB.EXAM_STAGE)부터는 더 큼 (2026-12-14 사용자: 겁나서 다 이관하면 손해가 되게)
+## 불필요 이관 차감 배수. 2026-12-18 사용자 "불필요 이관 2배 차감은 없애고" → 종합 시험에서도 평소와 같음 (그 전: 종합 시험부터 1.8배)
 func unneeded_mult() -> float:
-	return DB.EXAM_UNNEEDED_MULT if mode == "career" and stage() >= DB.EXAM_STAGE else DB.UNNEEDED_MULT
+	return DB.UNNEEDED_MULT
+
+
+## 출근 모드 장비 점검 날(16일차)인지
+func maint_day() -> bool:
+	return mode == "career" and int(s.get("day", 0)) == DB.MAINT_DAY
+
+
+## 오늘 30초 넘게 붙잡으면 환자가 나가는 날인지 (출근 모드 17일차부터)
+func impatient_on() -> bool:
+	return DB.impatient_on(mode, int(s.get("day", 0)))
 
 
 func finish_patient(kind: String, p: Dictionary) -> Dictionary:
@@ -591,6 +605,12 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 			# 터치 1회분(-1.0P)은 이미 빠졌고, 퇴장으로 DB.LEFT_EXTRA_MULT 추가 (2026-12-15: 0.5 → 0.3, 총 1.3P). 패널티는 환자당 1회
 			delta = -int(round(unit * DB.LEFT_EXTRA_MULT))
 			s["discipline"] += 1
+		"impatient":
+			# 30초 넘게 붙잡아 환자가 화내며 나감 (2026-12-18 사용자, 출근 모드 17일차부터): 차감 + 패널티 + 징계
+			delta = -int(round(unit * DB.IMPATIENT_MULT))
+			s["penalties"] += 1
+			s["discipline"] += 1
+			entry["missed"] = [DB.IMPATIENT_WHY]
 		"destroyed":
 			delta = -unit * 2
 			s["penalties"] += 1
@@ -599,7 +619,7 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 		"timeout", "weird", "robot_boom":
 			# robot_boom: 로봇(103번)을 촬영해 폭발. 패널티·징계 없음, 수당도 없음, 콤보는 세지도 끊지도 않음 (2026-12-12 사용자)
 			delta = 0
-	if kind in ["ok", "refer_ok", "unneeded", "skip_check", "destroyed", "left", "forced"]:
+	if kind in ["ok", "refer_ok", "unneeded", "skip_check", "destroyed", "left", "forced", "impatient"]:
 		s["patients_total"] += 1
 		s["week_n"] = int(s.get("week_n", 0)) + 1
 	# 콤보 (2026-12-11 사용자, 12-13 강화): 실수 없이 연속 5·10·13명째와 15명째부터 매번 보너스(DB.combo_pays). 시간 종료·이상한 캐릭터는 세지도 끊지도 않음
@@ -611,9 +631,9 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 			s["total"] += bonus
 			s["day_bonus"] = int(s.get("day_bonus", 0)) + bonus
 			s["day_combo_n"] = int(s.get("day_combo_n", 0)) + 1
-	elif kind in ["ok", "refer_ok", "unneeded", "skip_check", "destroyed", "left", "forced"]:
+	elif kind in ["ok", "refer_ok", "unneeded", "skip_check", "destroyed", "left", "forced", "impatient"]:
 		s["combo"] = 0
-	if kind in ["unneeded", "skip_check", "destroyed", "left", "forced"]:
+	if kind in ["unneeded", "skip_check", "destroyed", "left", "forced", "impatient"]:
 		s["week_miss"] = int(s.get("week_miss", 0)) + 1
 	s["total"] += delta
 	if delta > 0:
