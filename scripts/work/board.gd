@@ -99,17 +99,9 @@ func _ready() -> void:
 	vendor_btn = UI.button(self, VENDOR_TEXT, "dark", 22)
 	vendor_btn.pressed.connect(func(): vendor_pressed.emit())
 	_layout_buttons()
-	# 키보드 단축키 표시 (2026-12-14 사용자: 촬영·이관·장비콜을 키보드로): 버튼 왼쪽 위 모서리에 작은 키 모양
-	for i in 3:
-		var b: Button = [scan_btn, refer_btn, vendor_btn][i]
+	# 단축키(1·2·3)는 키보드로만 받음. 버튼 위 숫자 표시는 뺌 (2026-12-18 사용자: 게임에 달린 숫자가 마음에 안 듦)
+	for b in [scan_btn, refer_btn, vendor_btn]:
 		b.focus_mode = Control.FOCUS_NONE       # Tab 은 서류 넘기기에 씀. 스페이스·엔터로 버튼이 눌리지도 않게
-		var key := UI.label(b, str(HOTKEYS[i]), 12, UI.INK, UI.bold())
-		var ksb := UI.box(Color(1, 1, 1, 0.88), Color(0.1, 0.14, 0.16, 0.55), 1, 2)
-		ksb.content_margin_left = 5
-		ksb.content_margin_right = 5
-		key.add_theme_stylebox_override("normal", ksb)
-		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		key.position = Vector2(-5, -9)          # 버튼 왼쪽 위 모서리에 걸쳐서: 긴 버튼 글자("진료과로 이관")와 안 겹치게
 	# 안경: 빛나는 버튼 둘레를 도는 빛줄기 (버튼 위에 그림)
 	btn_fx = Control.new()
 	btn_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
