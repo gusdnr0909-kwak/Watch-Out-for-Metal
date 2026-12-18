@@ -1424,6 +1424,80 @@ static func dex_items() -> Array:
 	out.append_array(DEX_EXTRA_ITEMS)
 	return out
 
+
+## 도감 상세 보기의 캐릭터 설명 (2026-12-18 사용자: "내가 직접 적는 설명"). 글은 사용자가 씀 → 여기서 지어내지 않음.
+## scripts/data/dex_notes.json: {"01": "설명", "115": "설명", "ex_kiki": "설명", "weird": "설명"} (번호, 예외 캐릭터는 태그).
+## 운영자 모드에서는 도감 상세 창에서 바로 써서 user://dex_notes.json 에 저장하고, 그 글이 게임에 든 글보다 먼저 보임.
+## 출시판에는 그 파일의 내용을 scripts/data/dex_notes.json 에 옮겨 넣어야 모두가 읽음 (사용자 2026-12-18: 쓰는 사람은 운영자뿐, 읽는 건 모두).
+const DEX_NOTES_PATH := "res://scripts/data/dex_notes.json"
+const DEX_NOTES_USER := "user://dex_notes.json"
+static var _dex_notes := {}
+static var _dex_notes_user := {}
+static var _dex_notes_loaded := false
+
+
+static func dex_note_key(tag: String) -> String:
+	return tag if EXCEPTION_NO.has(tag) else tag.get_slice("_", 0)
+
+
+static func _dex_notes_ensure() -> void:
+	if _dex_notes_loaded:
+		return
+	_dex_notes_loaded = true
+	var built = JSON.parse_string(FileAccess.get_file_as_string(DEX_NOTES_PATH)) if FileAccess.file_exists(DEX_NOTES_PATH) else null
+	# 운영자가 쓴 글은 저장 파일 안전장치(SaveFile)로 읽고 씀: 쓰다가 꺼져도 직전 글이 남음
+	var mine = SaveFile.read(DEX_NOTES_USER) if SaveFile.exists(DEX_NOTES_USER) else null
+	for pair in [[built, _dex_notes], [mine, _dex_notes_user]]:
+		if pair[0] is Dictionary:
+			for k in pair[0]:
+				if pair[0][k] is String:
+					pair[1][str(k)] = pair[0][k]
+
+
+static func dex_note(tag: String) -> String:
+	_dex_notes_ensure()
+	var k := dex_note_key(tag)
+	return str(_dex_notes_user.get(k, _dex_notes.get(k, "")))
+
+
+## 운영자 모드에서 쓴 설명을 저장. 게임에 든 글과 같아지면(또는 둘 다 비면) 따로 적어 두지 않음
+static func set_dex_note(tag: String, text: String) -> bool:
+	_dex_notes_ensure()
+	var k := dex_note_key(tag)
+	text = text.strip_edges()
+	if text == str(_dex_notes.get(k, "")):
+		_dex_notes_user.erase(k)
+	else:
+		_dex_notes_user[k] = text
+	return SaveFile.write(DEX_NOTES_USER, _dex_notes_user)
+
+
+## 글에서 찾는 말이 나오는 자리들 [[시작, 길이], …] (영문 대소문자 구분 없음, 겹치지 않게)
+static func find_all(text: String, query: String) -> Array:
+	var out := []
+	query = query.strip_edges()
+	if query == "":
+		return out
+	var from := 0
+	while true:
+		var i := text.findn(query, from)
+		if i < 0:
+			break
+		out.append([i, query.length()])
+		from = i + query.length()
+	return out
+
+
+## 찾은 자리를 파랗게 칠한 BBCode (RichTextLabel 용). 글 속의 [ 는 그대로 보이게 바꿈
+static func highlight_bbcode(text: String, query: String, color: Color) -> String:
+	var out := ""
+	var at := 0
+	for m in find_all(text, query):
+		out += text.substr(at, int(m[0]) - at).replace("[", "[lb]")
+		out += "[bgcolor=#%s][color=#ffffff]%s[/color][/bgcolor]" % [color.to_html(false), text.substr(int(m[0]), int(m[1])).replace("[", "[lb]")]
+		at = int(m[0]) + int(m[1])
+	return out + text.substr(at).replace("[", "[lb]")
+
 ## 키 안내 (설정 창)
 const KEY_GUIDE := [
 	["A / D  ·  ← / →", "환자 돌려 보기 (옆으로 끌어도 됨)"],
