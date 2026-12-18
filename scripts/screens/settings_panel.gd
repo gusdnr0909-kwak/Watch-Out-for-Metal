@@ -256,7 +256,12 @@ func _access_tab() -> void:
 		var good: bool = i == 0
 		var sw := UI.label(body, UI.mark(good) + ["좋은 일", "나쁜 일"][i], 15, Color.WHITE, UI.bold())
 		sw.add_theme_stylebox_override("normal", UI.box(UI.TEAL_D if good else UI.RED_D, UI.INK, 2))
-		sw.position = Vector2(350 + i * 94, y + 4)
+		# 기호(○ ✕)가 붙어도 상자 크기는 그대로 (2026-12-18 사용자): 크기 고정, 글자는 가운데
+		sw.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sw.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sw.custom_minimum_size = Vector2(98, 34)
+		sw.size = Vector2(98, 34)
+		sw.position = Vector2(350 + i * 106, y + 3)
 	_note("좋은 일은 파랑, 나쁜 일은 주황으로 바꾸고 알림 앞에 ○ ✕ 기호를 붙입니다.", y + 46.0)
 	y += 112.0
 	_sep(y - 14.0)
