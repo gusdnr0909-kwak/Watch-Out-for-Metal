@@ -1989,7 +1989,7 @@ func _selftest() -> void:
 	print("스토리 곡 12개 (오프닝 + 엔딩 11): 이야기마다 곡 · 다시 보기 · 파일 ", sb)
 	ok = sb and ok
 	var dv := _selftest_dex_detail()
-	print("도감 상세 보기: 전원 전신 · 두 번 눌러 환복 · 검색 칠하기 · 돋보기 · 설명 저장 ", dv)
+	print("도감 상세 보기: 전원 전신 · 정보 표 · 두 번 눌러 환복 · 걸어서 넘기기 · 검색 칠하기 · 돋보기 · 설명 저장 ", dv)
 	ok = dv and ok
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
@@ -2035,7 +2035,23 @@ func _selftest_dex_detail() -> bool:
 	cell.pressed.emit()
 	var d: Control = cur.get_meta("dex_detail")
 	var st: Control = d.stage
-	var opened: bool = d.tags.size() == _dex_order().size() and d.tag == first and st.shown and st.showcase and st.outfit() == "street" and d.edit_btn == null
+	var opened: bool = d.tags.size() == _dex_order().size() and d.tag == first and st.shown and st.showcase and st.outfit() == "street" and d.edit_btn == null \
+		and st.walk_dir > 0.0 and st.walk < 0.0      # 처음 열면 왼쪽에서 걸어 들어오는 중
+	st._process(3.0)
+	opened = opened and st.walk_dir == 0.0 and st.walk == 0.0
+	# 필수 정보 표: 인물 설정 직업, 키·몸무게, 등장, 자주 찍은 영상(기록이 있을 때만)
+	var keep_ex: Dictionary = Game.profile.get("dex_exams", {}).duplicate(true)
+	Game.profile["dex_exams"] = {}
+	d._show_char()
+	var facts_ok: bool = d.fact_values.get("직업", "") == DB.char_job(first) and d.fact_values.get("등장", "") == "출근 1일차부터" \
+		and str(d.fact_values.get("키", "")).ends_with("cm") and d.fact_values.get("자주 찍은 영상", "") == "아직 기록 없음" and d.fact_values.get("만난 횟수", "") == "1번"
+	Game.dex_exam(first, "무릎")
+	Game.dex_exam(first, "뇌")
+	Game.dex_exam(first, "무릎")
+	d._show_char()
+	facts_ok = facts_ok and d.fact_values.get("자주 찍은 영상", "") == "무릎 (2번)" and Game.dex_top_exam("없는_태그") == ["", 0] \
+		and DB.dex_appears(CharLib.tag_of("115")) == "방사선사 모드 희귀" and DB.dex_appears(CharLib.tag_of("61")) == "방사선사 모드 전용"
+	Game.profile["dex_exams"] = keep_ex
 	# 한 번 누른 것은 아무 일도 아니고, 두 번이면 검사복, 또 두 번이면 일상복
 	var got := []
 	st.touched.connect(func(kind: String, _i: int): got.append(kind))
@@ -2058,10 +2074,22 @@ func _selftest_dex_detail() -> bool:
 	d._on_mag_btn()
 	var in_ok: bool = not d.mag.visible and d.mag_icon.visible
 	# 다음·이전, 맨 끝에서 처음으로
+	# 이전: 왼쪽으로 걸어 나간 뒤 앞 칸이 오른쪽에서 걸어 들어옴. 다음은 반대. 걸어 나가는 중에 또 누르면 바로 넘어감
 	d._step(-1)
-	var wrap_ok: bool = d.at == d.tags.size() - 1
+	var wrap_ok: bool = d.stepping and d.at == 0 and st.walk_dir < 0.0
+	st._process(3.0)
+	wrap_ok = wrap_ok and not d.stepping and d.at == d.tags.size() - 1 and st.walk > 0.0 and st.walk_dir < 0.0
+	st._process(3.0)
+	wrap_ok = wrap_ok and st.walk == 0.0 and st.walk_dir == 0.0
 	d._step(1)
-	wrap_ok = wrap_ok and d.at == 0 and d.tag == first
+	wrap_ok = wrap_ok and d.stepping and st.walk_dir > 0.0
+	d._step(1)
+	wrap_ok = wrap_ok and not d.stepping and d.at == 1 and st.walk < 0.0 and st.walk_dir > 0.0
+	st._process(3.0)
+	d._step(-1)
+	st._process(3.0)
+	st._process(3.0)
+	wrap_ok = wrap_ok and d.at == 0 and d.tag == first and st.walk_dir == 0.0
 	# 예외 캐릭터(환자 아님)는 인형으로, 이상한 캐릭터는 옷을 안 갈아입음
 	d.at = d.tags.find("ex_kiki")
 	d._show_char()
@@ -2106,7 +2134,7 @@ func _selftest_dex_detail() -> bool:
 	var cells_op: Dictionary = (cur.get_meta("dex_box") as Control).get_meta("cells", {})
 	d = _dex_detail(str(_dex_order()[1]))
 	var all_ok: bool = cells_op.size() == DEX_PER_PAGE and d.tags.size() == _dex_order().size() and d.tag == str(_dex_order()[1]) \
-		and d.info_label.text.ends_with("만난 횟수 0번") and (Game.profile["dex_chars"] as Dictionary) == {first: 2}
+		and d.fact_values.get("만난 횟수", "") == "0번" and (Game.profile["dex_chars"] as Dictionary) == {first: 2}
 	drop.call(d)
 	Game.operator = false
 	_dex(0, 0)
@@ -2123,8 +2151,8 @@ func _selftest_dex_detail() -> bool:
 		SaveFile.remove(DB.DEX_NOTES_USER)
 	Game.operator = keep_op
 	Game.profile["dex_chars"] = keep_dc
-	if not (opened and single_ok and gown_ok and back_ok and out_ok and in_ok and wrap_ok and doll_ok and weird_ok and closed_ok and note_ok):
-		print("도감 상세 보기 점검: ", {"opened": opened, "single": single_ok, "gown": gown_ok, "back": back_ok, "mag_out": out_ok, "mag_in": in_ok,
+	if not (opened and facts_ok and single_ok and gown_ok and back_ok and out_ok and in_ok and wrap_ok and doll_ok and weird_ok and closed_ok and note_ok):
+		print("도감 상세 보기 점검: ", {"opened": opened, "facts": facts_ok, "single": single_ok, "gown": gown_ok, "back": back_ok, "mag_out": out_ok, "mag_in": in_ok,
 			"wrap": wrap_ok, "doll": doll_ok, "weird": weird_ok, "closed": closed_ok, "note": note_ok})
 		ok = false
 	return ok
@@ -3188,6 +3216,14 @@ func _shots_dexview() -> void:
 	d.search.text = ""
 	d._refresh_note(true)
 	d._mag_back()
+	# 다음 버튼: 걸어 나가고 걸어 들어옴
+	d._step(1)
+	await _wait(0.25)
+	await _snap("60r_step_walk_out")
+	await _wait(0.45)
+	await _snap("60s_step_walk_in")
+	await _wait(1.0)
+	await _snap("60t_step_arrived")
 	# 설명이 없는 캐릭터 · 고른 캐릭터들
 	for cid in OS.get_environment("SHOT_CAST").split(",", false):
 		var tg := CharLib.tag_of(cid.strip_edges()) if cid.strip_edges().is_valid_int() else cid.strip_edges()
@@ -3197,6 +3233,8 @@ func _shots_dexview() -> void:
 		d._show_char()
 		await _wait(0.6)
 		await _snap("60k_char_%s" % cid.strip_edges())
+	d.at = 0
+	d._show_char()
 	# 운영자 모드: 설명 쓰기
 	d.close()
 	Game.operator = true
