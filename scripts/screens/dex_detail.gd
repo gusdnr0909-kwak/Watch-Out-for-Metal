@@ -3,7 +3,8 @@ extends Control
 ## - 도감 환자 탭에서 이미 만난 캐릭터 칸을 누르면 열림. 왼쪽에 전신, 오른쪽에 이름과 설명.
 ## - 전신은 근무 화면의 환자와 같은 무대(character_stage.gd 의 showcase): A/D·끌기로 앞뒤, 휠로 확대,
 ##   몸을 두 번 누르면 일상복 <-> 검사복을 오감. 잘못된 터치·패널티 같은 것은 없음.
-## - 예외 캐릭터(곽키키·원장·곽소년·이상한 캐릭터)는 도감에 나오지 않음 (2026-12-18 사용자).
+## - 예외 캐릭터(곽키키·원장·곽소년)는 도감에 나오지 않음 (2026-12-18 사용자).
+##   이상한 캐릭터만 맨 끝에 "No.???" 로 있고, 정보는 전부 "???", 옷은 여기서도 안 갈아입음.
 ## - 이전·다음(◀ ▶)을 누르면 근무 화면에서 이관·등장할 때처럼 걸어 나가고 걸어 들어옴.
 ## - 이름 아래 필수 정보 표(나이·성별·키·몸무게·직업·등장·자주 찍은 영상·만난 횟수), 그 아래 설명.
 ## - 오른쪽 위: 검색 칸 · 돋보기 버튼 · X. 검색하면 설명에서 그 말이 파랗게 칠해짐.
@@ -248,17 +249,22 @@ func _show_char(enter := 0) -> void:
 			stage.walk = -1.0 * enter
 			stage.walk_dir = STEP_IN * enter
 		name_label.text = str(p.get("name", "?"))
-		var age := DB.age_label(p)
-		var sex := DB.sex_label(p)
-		var top: Array = Game.dex_top_exam(tag)
-		var job := str(p.get("job", ""))
-		rows = [["나이", age + "세" if age.is_valid_int() else age], ["성별", sex + "성" if sex in ["여", "남"] else sex],
-			["키", "%dcm" % int(p["height"])], ["몸무게", "%dkg" % int(p["weight"])],
-			["직업", job if job != "" else "-"], ["등장", DB.dex_appears(tag)],
-			["자주 찍은 영상", "%s (%d번)" % [top[0], top[1]] if int(top[1]) > 0 else "아직 기록 없음"]]
+		if p.get("weird", false):
+			# 이상한 캐릭터: 알려진 것이 없음
+			for k in ["나이", "성별", "키", "몸무게", "직업", "등장", "자주 찍은 영상"]:
+				rows.append([k, "???"])
+		else:
+			var age := DB.age_label(p)
+			var sex := DB.sex_label(p)
+			var top: Array = Game.dex_top_exam(tag)
+			var job := str(p.get("job", ""))
+			rows = [["나이", age + "세" if age.is_valid_int() else age], ["성별", sex + "성" if sex in ["여", "남"] else sex],
+				["키", "%dcm" % int(p["height"])], ["몸무게", "%dkg" % int(p["weight"])],
+				["직업", job if job != "" else "-"], ["등장", DB.dex_appears(tag)],
+				["자주 찍은 영상", "%s (%d번)" % [top[0], top[1]] if int(top[1]) > 0 else "아직 기록 없음"]]
 	rows.append(["만난 횟수", "%d번" % met])
 	_fill_facts(rows)
-	no_label.text = "No.%03d" % int(tag.get_slice("_", 0))
+	no_label.text = DB.WEIRD_DEX_NO if tag == CharLib.WEIRD_TAG else "No.%03d" % int(tag.get_slice("_", 0))
 	page_label.text = "%d / %d" % [at + 1, tags.size()]
 	prev_btn.disabled = tags.size() < 2
 	next_btn.disabled = tags.size() < 2
@@ -319,6 +325,15 @@ func _on_touched(kind: String, _index: int) -> void:
 		"change":
 			stage.toggle_clothes()
 			Sfx.play("change_gown")
+		"weird":
+			# 이상한 캐릭터: 한 번 누르면 말만 겁니다
+			Sfx.play("glitch")
+			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 2.4)
+		"weird_change":
+			# 옷은 여기서도 끝까지 안 갈아입음 (붉게 반짝)
+			Sfx.play("glitch")
+			Sfx.play("buzz")
+			stage.say(DB.WEIRD_REFUSE[randi() % DB.WEIRD_REFUSE.size()], 2.2)
 
 
 # ------------------------------------------------------------------ 돋보기 이스터에그

@@ -815,13 +815,17 @@ func _dex(tab := 0, page := 0) -> void:
 ## 도감 순서: 번호순(일반 1~100번, 특수 101번~). 특수 캐릭터는 칭호 조건에 안 들어감
 ## 2026-12-18 사용자 "도감에서 예외 캐릭터는 안나오게 해줘!" → 예외 캐릭터 1~4(곽키키·원장·곽소년·이상한 캐릭터)는 도감에 칸이 없음.
 ## 만난 기록(profile.dex_chars 의 ex_*·weird)은 예전처럼 계속 쌓이므로, 다시 보이게 하려면 여기에 DB.EXCEPTION_NO.keys() 를 덧붙이면 됨
+## 2026-12-18 사용자 "이상한 캐릭터는 no.???로 항상 맨 끝에 존재하게" → 이상한 캐릭터만 맨 끝 칸(번호 "No.???")으로 늘 있음.
+## 캐릭터가 더 늘어도 맨 끝. 칸이 열리는 조건은 다른 칸과 같음(만나야 얼굴이 보임), 칭호 조건 밖
 func _dex_order() -> Array:
 	var tags: Array = CharLib.tags().duplicate()
+	tags.erase(CharLib.WEIRD_TAG)
 	tags.sort_custom(func(a, b): return _dex_sort(str(a)) < _dex_sort(str(b)))
+	tags.append(CharLib.WEIRD_TAG)
 	return tags
 
 
-## 도감 번호: 폴더 이름 맨 앞 숫자. 예외 캐릭터는 예외 번호(칸에는 "예외 No.004")
+## 도감 번호: 폴더 이름 맨 앞 숫자. 예외 캐릭터는 예외 번호 (이상한 캐릭터 칸에는 번호 대신 "No.???")
 func _dex_no(tag: String) -> int:
 	return int(DB.EXCEPTION_NO.get(tag, 0)) if DB.EXCEPTION_NO.has(tag) else int(tag.get_slice("_", 0))
 
@@ -876,7 +880,7 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met_real: int, 
 	nl.size = Vector2(104, 18)
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nl.clip_text = true
-	var info := ("예외 No.%03d" if DB.EXCEPTION_NO.has(tag) else "No.%03d") % no
+	var info := DB.WEIRD_DEX_NO if weird else ("예외 No.%03d" if DB.EXCEPTION_NO.has(tag) else "No.%03d") % no
 	if met_real > 0:
 		info += "  ×%d" % met_real
 	var il := UI.label(box, info, 11, UI.MUTED, UI.small())
@@ -2166,8 +2170,17 @@ func _selftest_dex_detail() -> bool:
 	st._process(3.0)
 	st._process(3.0)
 	wrap_ok = wrap_ok and d.at == 0 and d.tag == first and st.walk_dir == 0.0
-	# 예외 캐릭터는 도감에 없음 (2026-12-18 사용자)
-	var no_ex_ok: bool = d.tags.find("ex_kiki") < 0 and d.tags.find(CharLib.WEIRD_TAG) < 0
+	# 예외 캐릭터 1~3은 도감에 없고, 이상한 캐릭터만 맨 끝 "No.???" (2026-12-18 사용자). 여기서도 옷은 안 갈아입음
+	var no_ex_ok: bool = d.tags.find("ex_kiki") < 0 and str(d.tags[-1]) == CharLib.WEIRD_TAG
+	d._step(-1)
+	st._process(3.0)
+	st._process(3.0)
+	got.clear()
+	body = st.px_to_screen("front", CharLib.landmark(st.cs, "front", "belly"))
+	st._click(body)
+	st._click(body)
+	var weird_ok: bool = d.tag == CharLib.WEIRD_TAG and st.visible and d.no_label.text == "No.???" and d.name_label.text == "???" \
+		and d.fact_values.get("직업", "") == "???" and d.fact_values.get("만난 횟수", "") == "1번" and got == ["weird_change"] and st.outfit() == "street"
 	d.close()
 	var closed_ok: bool = d.is_queued_for_deletion()
 	# 화면 없는 실행(headless)에서는 판 그림이 붙은 무대를 지울 때 엔진이 오류 줄을 쏟아냄 → 판을 먼저 떼고 바로 지움
@@ -2210,6 +2223,12 @@ func _selftest_dex_detail() -> bool:
 	all_ok = all_ok and cells_off.size() == 1 and cells_off.has(first) and d.tags == [first]
 	drop.call(d)
 	note_ok = note_ok and all_ok
+	# 맨 끝 쪽: 이상한 캐릭터 칸은 만나기 전엔 안 눌리고, 만나면 눌림
+	_dex(0, _dex_last_page())
+	weird_ok = weird_ok and not ((cur.get_meta("dex_box") as Control).get_meta("cells", {}) as Dictionary).has(CharLib.WEIRD_TAG)
+	Game.profile["dex_chars"] = {CharLib.WEIRD_TAG: 1}
+	_dex(0, _dex_last_page())
+	weird_ok = weird_ok and ((cur.get_meta("dex_box") as Control).get_meta("cells", {}) as Dictionary).has(CharLib.WEIRD_TAG)
 	# 되돌리기
 	DB._dex_notes_user = keep_user
 	if had_file:
@@ -2218,9 +2237,9 @@ func _selftest_dex_detail() -> bool:
 		SaveFile.remove(DB.DEX_NOTES_USER)
 	Game.operator = keep_op
 	Game.profile["dex_chars"] = keep_dc
-	if not (opened and facts_ok and single_ok and gown_ok and back_ok and out_ok and in_ok and wrap_ok and no_ex_ok and closed_ok and note_ok):
+	if not (opened and facts_ok and single_ok and gown_ok and back_ok and out_ok and in_ok and wrap_ok and no_ex_ok and weird_ok and closed_ok and note_ok):
 		print("도감 상세 보기 점검: ", {"opened": opened, "facts": facts_ok, "single": single_ok, "gown": gown_ok, "back": back_ok, "mag_out": out_ok, "mag_in": in_ok,
-			"wrap": wrap_ok, "no_exception": no_ex_ok, "closed": closed_ok, "note": note_ok})
+			"wrap": wrap_ok, "no_exception": no_ex_ok, "weird": weird_ok, "closed": closed_ok, "note": note_ok})
 		ok = false
 	return ok
 
@@ -3163,9 +3182,10 @@ func _selftest_polish() -> bool:
 	print("도감: 환자 %d명 + 특수 %d명, 금속 %d종" % [c1[1], c1[5], c1[3]])
 	# 예외 캐릭터 1~4 (2026-12-15 사용자: 곽예진·원장·곽소년·이상한 캐릭터): 도감 맨 끝에 번호순, 그림이 있어야 함
 	# 2026-12-18 사용자: 예외 캐릭터는 도감에 안 나옴 (그림·번호는 그대로 둠)
+	# 같은 날 사용자: 이상한 캐릭터만 "No.???" 로 늘 맨 끝에 있음
 	var ex_shown: Array = _dex_order().filter(func(t): return DB.EXCEPTION_NO.has(str(t)))
-	if not ex_shown.is_empty() or _dex_order().size() != CharLib.tags().size():
-		print("도감에 예외 캐릭터가 나옴 ", ex_shown)
+	if ex_shown != [CharLib.WEIRD_TAG] or str(_dex_order()[-1]) != CharLib.WEIRD_TAG or _dex_order().count(CharLib.WEIRD_TAG) != 1:
+		print("도감 맨 끝이 이상한 캐릭터가 아님 ", ex_shown, " ", _dex_order()[-1])
 		ok = false
 	for ex_tag in DB.EXCEPTION_PEOPLE:
 		if not ResourceLoader.exists(str(DB.EXCEPTION_PEOPLE[ex_tag]["front"])):
@@ -3356,6 +3376,11 @@ func _shots_dexview() -> void:
 	_dex(0, _dex_last_page())
 	await _wait(0.4)
 	await _snap("60q_player_locked")
+	# 맨 끝 칸: 이상한 캐릭터 "No.???" (만난 뒤)
+	Game.profile["dex_chars"] = dc
+	_dex(0, _dex_last_page())
+	await _wait(0.4)
+	await _snap("60u_last_page_weird")
 	DB._dex_notes_user = keep_user
 	Game.profile["dex_chars"] = keep_dc
 

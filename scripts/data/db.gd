@@ -96,6 +96,8 @@ const SPECIAL_RATE := 1.0 / 3.0
 ## 1~3번은 환자가 아니라 도감 칸만 있음. 그림은 크레딧·원장 그림(assets/credits), face = 도감 얼굴 칸으로 자를 자리.
 ## 도감에 오르는 때(Claude 판단): 1·3 크레딧 화면을 처음 볼 때, 2 원장이 처음 말 걸 때(출근 모드 마지막 주), 3 은 애인 전화를 끊을 때도.
 const EXCEPTION_NO := {"ex_kiki": 1, "ex_director": 2, "ex_sonyeon": 3, "weird": 4}
+## 도감에서 이상한 캐릭터의 번호 자리에 쓰는 글 (2026-12-18 사용자: "no.???로 항상 맨 끝에")
+const WEIRD_DEX_NO := "No.???"
 const EXCEPTION_PEOPLE := {
 	"ex_kiki": {"name": "곽키키", "front": "res://assets/credits/yejin_front.png", "face": Rect2(28, 32, 180, 180)},
 	"ex_director": {"name": "원장", "front": "res://assets/credits/director_front.png", "face": Rect2(46, 0, 150, 150)},
