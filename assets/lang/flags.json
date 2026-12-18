@@ -1,0 +1,185 @@
+{
+  "sheet": "flags_B3.png",
+  "width": 48,
+  "height": 32,
+  "columns": 4,
+  "rows": 4,
+  "languages": [
+    {
+      "country": "KR",
+      "name": "한국",
+      "label": "한국어",
+      "steam_api": "koreana",
+      "steam_web": "ko",
+      "locale": "ko",
+      "file": "PNG/KR_B3_48x32.png",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "country": "US",
+      "name": "미국",
+      "label": "English",
+      "steam_api": "english",
+      "steam_web": "en",
+      "locale": "en",
+      "file": "PNG/US_B3_48x32.png",
+      "x": 48,
+      "y": 0
+    },
+    {
+      "country": "JP",
+      "name": "일본",
+      "label": "日本語",
+      "steam_api": "japanese",
+      "steam_web": "ja",
+      "locale": "ja",
+      "file": "PNG/JP_B3_48x32.png",
+      "x": 96,
+      "y": 0
+    },
+    {
+      "country": "CN",
+      "name": "중국",
+      "label": "简体中文",
+      "steam_api": "schinese",
+      "steam_web": "zh-CN",
+      "locale": "zh-Hans",
+      "file": "PNG/CN_B3_48x32.png",
+      "x": 144,
+      "y": 0
+    },
+    {
+      "country": "RU",
+      "name": "러시아",
+      "label": "Русский",
+      "steam_api": "russian",
+      "steam_web": "ru",
+      "locale": "ru",
+      "file": "PNG/RU_B3_48x32.png",
+      "x": 0,
+      "y": 32
+    },
+    {
+      "country": "ES",
+      "name": "스페인",
+      "label": "Español",
+      "steam_api": "spanish",
+      "steam_web": "es",
+      "locale": "es-ES",
+      "file": "PNG/ES_B3_48x32.png",
+      "x": 48,
+      "y": 32
+    },
+    {
+      "country": "BR",
+      "name": "브라질",
+      "label": "Português (Brasil)",
+      "steam_api": "brazilian",
+      "steam_web": "pt-BR",
+      "locale": "pt-BR",
+      "file": "PNG/BR_B3_48x32.png",
+      "x": 96,
+      "y": 32
+    },
+    {
+      "country": "DE",
+      "name": "독일",
+      "label": "Deutsch",
+      "steam_api": "german",
+      "steam_web": "de",
+      "locale": "de",
+      "file": "PNG/DE_B3_48x32.png",
+      "x": 144,
+      "y": 32
+    },
+    {
+      "country": "FR",
+      "name": "프랑스",
+      "label": "Français",
+      "steam_api": "french",
+      "steam_web": "fr",
+      "locale": "fr",
+      "file": "PNG/FR_B3_48x32.png",
+      "x": 0,
+      "y": 64
+    },
+    {
+      "country": "TR",
+      "name": "튀르키예",
+      "label": "Türkçe",
+      "steam_api": "turkish",
+      "steam_web": "tr",
+      "locale": "tr",
+      "file": "PNG/TR_B3_48x32.png",
+      "x": 48,
+      "y": 64
+    },
+    {
+      "country": "PL",
+      "name": "폴란드",
+      "label": "Polski",
+      "steam_api": "polish",
+      "steam_web": "pl",
+      "locale": "pl",
+      "file": "PNG/PL_B3_48x32.png",
+      "x": 96,
+      "y": 64
+    },
+    {
+      "country": "TW",
+      "name": "대만",
+      "label": "繁體中文",
+      "steam_api": "tchinese",
+      "steam_web": "zh-TW",
+      "locale": "zh-Hant",
+      "file": "PNG/TW_B3_48x32.png",
+      "x": 144,
+      "y": 64
+    },
+    {
+      "country": "MX",
+      "name": "멕시코",
+      "label": "Español (Latinoamérica)",
+      "steam_api": "latam",
+      "steam_web": "es-419",
+      "locale": "es-419",
+      "file": "PNG/MX_B3_48x32.png",
+      "x": 0,
+      "y": 96
+    },
+    {
+      "country": "TH",
+      "name": "태국",
+      "label": "ไทย",
+      "steam_api": "thai",
+      "steam_web": "th",
+      "locale": "th",
+      "file": "PNG/TH_B3_48x32.png",
+      "x": 48,
+      "y": 96
+    },
+    {
+      "country": "UA",
+      "name": "우크라이나",
+      "label": "Українська",
+      "steam_api": "ukrainian",
+      "steam_web": "uk",
+      "locale": "uk",
+      "file": "PNG/UA_B3_48x32.png",
+      "x": 96,
+      "y": 96
+    },
+    {
+      "country": "IT",
+      "name": "이탈리아",
+      "label": "Italiano",
+      "steam_api": "italian",
+      "steam_web": "it",
+      "locale": "it",
+      "file": "PNG/IT_B3_48x32.png",
+      "x": 144,
+      "y": 96
+    }
+  ]
+}

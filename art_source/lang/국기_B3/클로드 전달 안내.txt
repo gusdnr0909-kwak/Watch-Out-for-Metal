@@ -1,0 +1,11 @@
+﻿금속을 조심해!  ·  언어 선택용 B3 국기 16종
+
+게임에 적용할 때
+flags.json의 languages 순서대로 국기와 label을 나란히 표시하세요. label은 해당 언어로 쓴 이름입니다. country는 이미지 구분용이며 번역을 고르는 키는 locale입니다. 게임에 이미 언어 키가 있다면 기존 키와 연결하세요.
+Steamworks API가 반환하는 언어 이름은 steam_api, Steam Web API의 코드는 steam_web과 대조합니다. 한국어는 koreana입니다. 중국어 간체와 번체는 각각 schinese와 tchinese, 브라질 포르투갈어는 brazilian, 스페인 본토의 스페인어는 spanish, 중남미 스페인어는 latam으로 구분합니다. 멕시코 국기는 중남미 스페인어 전체를 대표합니다. 태국어는 thai, 우크라이나어는 ukrainian, 이탈리아어는 italian입니다.
+개별 아이콘은 file에 적힌 PNG를 사용하세요. 통합 시트는 flags_B3.png 한 장(192 × 128, 4열 4행)이며 왼쪽 위에서부터 각 x, y 위치의 48 × 32 픽셀을 읽습니다. 타일 간격과 여백은 0입니다. 픽셀을 유지하려면 정수 배율과 최근접 필터를 사용하세요.
+국기 B3 비교.html은 외부 연결 없이 실행됩니다. 국기를 선택하면 확대와 개별 PNG 저장이 가능합니다.
+이 묶음에는 언어 선택용 리소스만 들어 있습니다. 게임 본문 번역은 별도로 진행합니다.
+
+Steam 언어 코드 참고
+https://partner.steamgames.com/doc/store/localization/languages?l=english

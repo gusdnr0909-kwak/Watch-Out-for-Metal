@@ -37,7 +37,9 @@ func _load_profile() -> void:
 	profile = {"seen": [], "glasses": false, "opening_seen": false, "volume": 0.8, "vol_bgm": 0.7, "vol_sfx": 1.0, "mute": false,
 		"fullscreen": false, "stains": true, "dex_chars": {}, "dex_items": {}, "dex_exams": {},
 		# 보기 편하게 (2026-12-13 사용자: 색약 모드 · 글씨 크기 · 화면 흔들림 끄기). font_size 0~3 = 작게/보통/크게/아주 크게
-		"cb": false, "shake": true, "font_size": 1}
+		"cb": false, "shake": true, "font_size": 1,
+		# 언어 (2026-12-18): assets/lang/flags.json 의 locale 값. 본문 번역은 아직 없음 → Lang
+		"lang": "ko"}
 	var d = _read_json(PROFILE_PATH)
 	if d is Dictionary:
 		for k in d:

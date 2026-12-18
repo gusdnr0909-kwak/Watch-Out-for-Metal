@@ -7,6 +7,7 @@ signal font_changed
 signal look_changed           # 색약 모드가 바뀜: 이미 만든 화면의 색을 다시 칠해야 함
 signal operator_on            # 운영자 모드가 방금 켜짐: 운영자용 버튼을 보여 줘야 함
 signal records_reset          # 기록 초기화를 함: 타이틀을 다시 그려야 함
+signal lang_changed           # 언어를 바꿈 (본문 번역이 들어오면 화면을 다시 그릴 때 씀)
 
 ## 기록 초기화 버튼을 누를 수 있는지. 근무 중(일시 정지)에는 막아 둠: 하던 판이 엉키지 않게 타이틀에서만
 var allow_reset := true
@@ -18,6 +19,11 @@ var ok_btn: Button
 var body: Control
 var tab_btns: Array = []
 var tab := 0
+## 탭 이름과 버튼 너비. 언어 탭은 한국어를 모르는 사람도 찾을 수 있게 영어를 같이 적음 (2026-12-18)
+const TABS := [["소리 · 화면", 122], ["보기 편하게", 122], ["키 안내", 104], ["언어 · Language", 160]]
+const TAB_LANG := 3
+var lang_btns: Array = []     # 언어 탭: 언어마다 버튼 하나 (국기 + 그 나라말 이름)
+var lang_names: Array = []    # 버튼 안의 언어 이름 글자
 
 
 func _init() -> void:
@@ -31,9 +37,9 @@ func _init() -> void:
 	title.position = Vector2(32, 20)
 	var tabs := UI.hbox(box, 8)
 	tabs.position = Vector2(32, 70)
-	for i in 3:
-		var tb := UI.button(tabs, ["소리 · 화면", "보기 편하게", "키 안내"][i], "plain", 17)
-		tb.custom_minimum_size = Vector2(130, 40)
+	for i in TABS.size():
+		var tb := UI.button(tabs, TABS[i][0], "plain", 17)
+		tb.custom_minimum_size = Vector2(TABS[i][1], 40)
 		var idx: int = i
 		tb.pressed.connect(func(): _tab_pressed(idx))
 		tab_btns.append(tb)
@@ -88,6 +94,8 @@ func _show_tab(i: int) -> void:
 		_sound_tab()
 	elif i == 1:
 		_access_tab()
+	elif i == TAB_LANG:
+		_lang_tab()
 	else:
 		_keys_tab()
 
@@ -298,3 +306,72 @@ func _keys_tab() -> void:
 		line.size = Vector2(536, 1)
 		body.add_child(line)
 		y += 44.0
+
+
+## 언어 (2026-12-18 사용자): 국기 버튼과 언어 이름이 나란히 있는 목록.
+## 이름은 게임 언어와 상관없이 늘 그 나라말 · 그 나라 글꼴로 적음 (영어판에서도 한국어는 "한국어").
+const LANG_COLS := 2
+const LANG_CELL := Vector2(264, 42)
+const LANG_STEP := Vector2(272, 44)
+const LANG_NAME_W := 188.0
+func _lang_tab() -> void:
+	lang_btns = []
+	lang_names = []
+	var rows: Array = Lang.list()
+	for i in rows.size():
+		var e: Dictionary = rows[i]
+		var code := str(e["locale"])
+		var b := UI.button(body, "", "plain", 17)
+		UI.place(b, Vector2((i % LANG_COLS) * LANG_STEP.x, (i / LANG_COLS) * LANG_STEP.y), LANG_CELL)
+		b.set_meta("locale", code)
+		var fl := TextureRect.new()
+		fl.texture = Lang.flag(e)
+		fl.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		fl.stretch_mode = TextureRect.STRETCH_KEEP
+		fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UI.place(fl, Vector2(8, 3), Vector2(48, 32))
+		b.add_child(fl)
+		# 이름이 칸보다 길면 (예: Español (Latinoamérica)) 들어갈 때까지 글씨를 줄임
+		var f := Lang.font_for(code)
+		var fsz := 18
+		while fsz > 12 and f.get_string_size(str(e["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, Lang.size_for(code, fsz)).x > LANG_NAME_W:
+			fsz -= 1
+		var nm := UI.label(b, str(e["label"]), Lang.size_for(code, fsz), UI.INK, f)
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		nm.clip_text = true
+		UI.place(nm, Vector2(66, 1), Vector2(LANG_NAME_W + 4.0, 36))
+		lang_btns.append(b)
+		lang_names.append(nm)
+		b.pressed.connect(func(): _pick_lang(code))
+	_mark_lang()
+	_lang_note()
+
+
+func _pick_lang(code: String) -> void:
+	if Lang.current() == code:
+		return
+	Lang.set_current(code)
+	_mark_lang()
+	_lang_note()
+	lang_changed.emit()
+
+
+func _mark_lang() -> void:
+	var cur := Lang.index_of(Lang.current())
+	_mark(lang_btns, cur)
+	for i in lang_names.size():
+		(lang_names[i] as Label).add_theme_color_override("font_color", Color.WHITE if i == cur else UI.INK)
+
+
+## 번역이 아직 없는 언어를 골랐을 때만 목록 아래에 한 줄 (번역이 들어오면 Lang.TRANSLATED 에 더해 없앰)
+func _lang_note() -> void:
+	var old := body.get_node_or_null("LangNote")
+	if old:
+		body.remove_child(old)
+		old.queue_free()
+	if Lang.translated(Lang.current()):
+		return
+	var n := UI.label(body, "번역 준비 중 · Translation in progress (지금은 한국어로 나옵니다)", 13, UI.MUTED, UI.small())
+	n.name = "LangNote"
+	n.position = Vector2(0, 354)

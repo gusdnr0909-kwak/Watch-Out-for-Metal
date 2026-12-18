@@ -1,0 +1,111 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>국기 도트 B3 16종 · 금속을 조심해!</title>
+<style>
+*{box-sizing:border-box}body{background:#101927;color:#f6f7fb;font:15px 'Malgun Gothic',sans-serif;margin:0;padding:16px}main{max-width:1440px;margin:auto}nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 0 14px}button,a{cursor:pointer;color:inherit;text-decoration:none;background:#22354b;border:1px solid #40546b;padding:8px 14px;font:inherit;border-radius:5px}button:hover,a:hover,button.on{border-color:#72e4ca;color:#72e4ca}nav span{margin-right:auto;color:#b5c8d9}#sheet{width:100%;display:block;cursor:zoom-in}dialog{width:min(700px,96%);border:1px solid #527186;background:#182739;color:inherit;padding:20px;border-radius:8px}dialog::backdrop{background:#080e1ccf}h2{margin:0 0 14px;font-size:20px}#stage{display:grid;gap:25px;justify-items:center;padding:25px 0;background:#30445c;margin-bottom:16px}#stage img{display:block;image-rendering:pixelated;max-width:96%}#stage.light{background:#f1ede3}dialog nav{padding:0}#save{margin-left:auto}
+</style><main><nav><span>국기를 누르면 원본과 확대본을 함께 볼 수 있습니다.</span><button id="big" class="on">확대 비교</button><button id="real">원본 크기</button><button id="bg">밝은 배경</button></nav><canvas id="sheet" width="1440" height="1318"></canvas></main>
+<dialog><h2></h2><div id="stage"></div><nav><button id="prev">←</button><button id="next">→</button><button id="toggle">배경 전환</button><a id="save">PNG 저장</a><button id="close">닫기</button></nav></dialog>
+<script>
+const $=s=>document.querySelector(s);
+const info=[["KR","한국","한국어","koreana","ko"],["US","미국","English","english","en"],["JP","일본","日本語","japanese","ja"],["CN","중국","简体中文","schinese","zh-CN"],["RU","러시아","Русский","russian","ru"],["ES","스페인","Español","spanish","es"],["BR","브라질","Português (Brasil)","brazilian","pt-BR"],["DE","독일","Deutsch","german","de"],["FR","프랑스","Français","french","fr"],["TR","튀르키예","Türkçe","turkish","tr"],["PL","폴란드","Polski","polish","pl"],["TW","대만","繁體中文","tchinese","zh-TW"],["MX","멕시코","Español (Latinoamérica)","latam","es-419"],["TH","태국","ไทย","thai","th"],["UA","우크라이나","Українська","ukrainian","uk"],["IT","이탈리아","Italiano","italian","it"]];
+const originals={"KR":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAACjklEQVR4AdSXPU4cQRCF23sJOzQRFnJq38CSc0u+AoiAwxAguAJXICRBkCIEEYSQEJED38BDpZqa7pphQBqkb7t+X1VpN2FVnv++fv/1uESeVy8rFse4vT4tS4Kd2b37Blj8/qGUJXGwt8sNpTugsyof6z82ClRKZk0xCzKizQOyQplhY2sys5sHaOjV5UVnIgqdM+MHmoCkZmG3qB7gBeW3RN+T1wyOgJbW4AFWyItImBrw+axPL1AvTewxhAdEoj4mPxp2/fNPiYhqiUlLR8gnB/iA7ekdEBUqpgFWxMa0tM1b2+dtr+oU00zFeaNY7wAKwQvJJychG2M5chlsLRpg++RHc2wddu8AmoGkBLCFYqohbhfCz5DtsfPsTM3oHaCEfdVoxWx+Lht9QE8zsWtUD0AEEJAwtmX9/751R9lD34JmMRtqotUDosaWYNRD7O/GvyLwI6Zopw9AHKLBtVi0NLGhHmbAUN7H0wf4RuvXFrJ11p7SY/tlpw/gdwlq9K9fCB98XctnBrTqlE8foIaaOAsL1Y95a9pDOtUDEASah36XV4dbpCexdn4U9mkWsyEseg1WD3iteftnxgorN+eLPqDZWpwa6B1AI5CUGHYpL5+KqYbolG8h22Pn2ZnMhd4BBEHFCAAxIV81xLML+Vo0gLiFGUAsyhOH3gFqIpnBinMEDPWRA+Vtr2K1N9qtdwACKvQD8MHWYHtYMsLXybfzpK8cL3nA9oQHUKSGSFAxaoD6KdAL9EoTewyDByDixeWT+yg0g4OgNad6gG2WGAPA5uaw0QS0NAu7RfMAibaEPiKfmd08gMUQAuzPgFmQmdUd8G3tdzk+PlkUm9s73X2ru5uzL1gElgQ7s/sTAAAA//8JHNbQAAAABklEQVQDABUc15mDM+7vAAAAAElFTkSuQmCC","FR":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAAA60lEQVR4AeySPQoCMRCFn0G2EKwsbD2DYGlp7TEEQQsPYuNJbPQAERQ9gI2gpT+ooPa6kxPEeYRlYRbeMkVm8uZ9cci/ZqvzLaNy63BiXIpufwSNzsctGB16bWgknsV7ICDGl+sbNHp8AEbP1R4aTesN2QFhgVCV9GcLFA3OCBgBMgF7QmSAdLsRoCMkBxgBMkC63QjQEZIDjAAZIN1uBOgIyQF/ECBvStRuCyQKNnqsEYiOKtFBI5Ao2OixRiA6qkQHAwE/nyHDSyXvN6BUrcErNHnfQyTuctpVpMquC2g0GI7BSIxoJJ7F+w8AAP//WzgfMQAAAAZJREFUAwBurIWK9mBJagAAAABJRU5ErkJggg==","US":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAABpUlEQVR4AexXsUoDQRAdrxD9AsHKQrTUxkIQxM5SsLXyA7QQIZ8QUAs7K78jlaIIBgXRMiKY6ki+IGVyb45s7nK3yWwumWPhQt4y2czczLzZl9wFFL3WNvb6PiIqnQIUDqPz/0Enp2eMWe2Xo33SAmpG7TwBFL51UKOnZsiY1Q5fW6SF69V19EDcAFvR8vtWj9b47WrHUfprqgEwPyzB1UbczneDtLB5V0PK0QRcGbf581UVFzMBV8bz/H92j0kLf1fxcTcNgDQbq5J9xJeBVAN5rKIoyT78yoBpQMLyNB8tASNPRsQSliU+2lMwE0DiaQxP8sF3WgJGnlwRSxi2+aCBMmAmUIT9ZKx2E6YBG7Mu+xCXFjIiBnNJJl1txJcBMwEkd2F73B+fIS4tZETsyrjNH41owkygCPvJWM3ikYsbeLi9oGajXhhaAkaeXBGjI9/AE2idXwpug/VulSU/BBkR+8b8sF6ewPbjvdqjIM7vPFBpQHJOF+lTaWAe57jINSoNLPJ8S66d0sDh8zt9La94hZteyH8FQbf9uQQLGz4BNaP2AQAAAP//EZXi9gAAAAZJREFUAwDc96G3iHKjnQAAAABJRU5ErkJggg==","BR":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAACM0lEQVR4AdSTvU0DQRCFFwuJDiDFEQ1ARmJqoAEKgIgyiKAAGiAmxAkZNICEZCQi6IAI/K140mo1+3d3G5yl55nZeTvz3tm3cNvPweHJ7xyxle4WCCc5vV25OQHNaPe/AMIfN+9uTvg5X+LBeQM+m+lXVwPfZ68O9Hw2XQwgGkg4OVA9ZZzUACJBSiA9kOoPOZ/MQIuwFm7J1GgDiAHWouXFpQNWjzvA6rWcjTJgCUCwICGqiTpTtGaoVxMHGWApiBdYAms4zAIxt6ZuMsASYA2uEa97KS6zgXg1sdpAbnBKUCjgbX0dlsl3A1JuF/0QRQMMA+GlOEechZB3tLoJy2LOTlAiZg3UDMgtCE3leLleSYNpgEsgN1g9/j483RTEkxnVRO4SS0ALsHimAYtYOkOgxZEx9eAB1WOjaWD/6diBmuGb+ztPQ6hP/r9ikfQFKPR1lzoHtACLYxoQMXVJfSsijHPEElWTD0FJQ9YACxkAyEtArITDtWrO4QDyFNgJUn2dFw2ImBumv0IsSjVGmKOaXHfIY+R2xdxqA845/16khucEhcIRkOIyG8CpRZMBDWUJUK1oCdPTz3GYBcRpiYMMaIG1FBMCPJ6+aiJnIawZYb+UjzLAcAQA8hgIBvE5NXcA+RiMNqDlLWJauJqfipMZYAHCALkFesDqDT2b1IBEIBKkap1PEbsYkDBMANU9YlcDPQTHM72B56u12/vcnRceNt7L4uvjZYdsb3swJ6AZ7X8AAAD//4G+iEkAAAAGSURBVAMAjOBBmdi+5+kAAAAASUVORK5CYII=","DE":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAAA0UlEQVR4AeySvQkCQRCFxwXdQBDEwB8MbOIqMLMRY1MrEMyswSYMLjYwMbAAEwNBDMzl7uY1cMEEe7O8hTcMuyy8N98Eac50VVQe1ViXoMa1WRdL8ST1rN5BQI1fyrt4kvwrzSAIgM5pYYDU4EiABIwT4AoZB2j+DgKnOJDrMLrSIfYRHgHQOS0MkBocCZCAcQJcIeMAzd/zIDDZf2R+frWoW+/j3Rf08iCAKE4LCaQGRwIkYJxAHis02/ykfCxcaXscgV14P2897fTCk9Szeq8BAAD//w49F1UAAAAGSURBVAMAgEKyivO7Iv8AAAAASUVORK5CYII=","PL":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAAAyklEQVR4AeySMQrCQBBFx+3EA9jmBHaewEN4BcEj2HoCC8ETCckhtIxBUqVP8qeeJgzsMuEHZhkGNvP/f5tk/vbVcYxYs3RJEI6m/dQSqaAZ2pUAhPeDSKR6PR/wIGpAu6AHDZQGRwIk4EyAT8gZoPs6CbgjdP6ABJwBuq+vg0B3vkpbnULV/3JXeusgoFaCHiRQGtwCAqWl2vtpwM4l35QE8mVtbyIBO5d8UxLIl7W9SQkc6kbeu22ouqVOHaXft9mgwyBSQTO0TwAAAP//NWA8owAAAAZJREFUAwB6SLSKQa32bAAAAABJRU5ErkJggg==","TR":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAABb0lEQVR4AeySMU4DMRBFzdIg0SAaytDQUKSCs3EGLkVHBRVIadIkZZqt00RJnqWNrC9n13bsjSxtpJ+MZ2zPf5405vh5en7f16ijddNgnGDx9mJqEp7xbieA8fbr39Skz90dDMYC2KjSrwng2oObJlDtBB7Xf0Z1DZjov1Bn2me2r+bbnyMXBYBBt2k7mxsVdd1HrpSCAdQUxn2myCOt6Xmtp66DALS5z2CIAb0n5MzQniCAoUtS6sCglLPumWiAlNd3jRIjTKTcxTlX0QDu4aEYo8i3L4d57i0KgElEI9U5MN03tC4K0DV3IYgRtRwQ0QA5mmIeCER8iaIBLmmWw7D2DwLQxilT0DvUSOo6CIDL29mcn5POQZBHp42Fg2AAfOgrYlTl20eulKIAMAEEIlaRR5ovuY4G6MxgVNXVxvxNBhjTZF+vCaDvdcaoTRMY45X7etgJvP4uzff9Q1X6uN1armaz+rkhIlGT8Iz3AwAAAP//7VGqJwAAAAZJREFUAwCQM72KcQlryAAAAABJRU5ErkJggg==","ES":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAAB0UlEQVR4AexVsUoDQRCdBIxEURQLxUKEoI1BmwTUQoKVYGMbrPUDFCKirU1AwVaxzhcExMIEiygkCIppTgSxCFgIIqh4TcwbGFhT7RnuNgsXePMms8Px3s5cEqXWZ3Qy3bQRLekUhXAkVwtJsgnQDO08AQhvlOpkE3KRQXggNsCZpSE0YHpw4QS6YgLTez+UKnxbhcSWy3fX0QqVs338EJPhXwaql+8E9G80mJGbMuHZAMR+no7TXO6FVEbdhAnPBtLLQ6yzMjX/h6XOxQCDtgH1hrE67RDNap/U/GRtA1gZCMGLi9URoA64qXsc82pxElDQNqDqyZyP8NfFxxvm4uous4mgZQC3DnHCyIHk2jGp4uVcGD1+Q8tApvDFOoTxZXMmC6KdnjEadkqEl1rOhbnB56BlQNWA9SmvvJFzeEEn9QIzampPkLlnAxAPwcIQixxsAloG8NOIfQdjPdxEkfACgwHkqONc+oIyo2VgvbJNRETCsdosAXf5CWbkECznwqj5DS0Dzv4ZCVRB7f++0gNW+/zMtQz4KaDTZ7MB56CXatm4VXg6irF3NsCZpSE0YHpw4QS6YgJL1w90Gx+wCvnmB99d9PW5GkGGgk2AZmj/BQAA//+gBIuJAAAABklEQVQDABI0npkJATVCAAAAAElFTkSuQmCC","RU":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAAA0UlEQVR4AeySMQrCQBBFx7W1t7WytPMklh7AQ2hrYyNYBDyAF9BGW5uAVp5AG0FBIoh9kvkXSDHFZpa/8Idhl4X/502Q+vQH49KjausS1Lg2r/tFPEk9q3cQUOPFX8STttlGMwgCoHNaGCA2OBIgAeMEuELGAZq/g8B0cZDhZOdKs1WO8AiAzmlhgNjgSIAEjBPgChkHaP6eBoH1Zy/nZ9agdr0viyPopUEAUZwWEogNjgRIwDiBNFZodLpJ3u250vz3Bbvwflw72umFJ6ln9V4BAAD//6cv8AEAAAAGSURBVAMAiQg9mcsboDkAAAAASUVORK5CYII=","TW":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAABc0lEQVR4AeyXvUpEMRCFxwuCdnaWiuAbaGshvocPYGPhYwhaWoovIVhYrKV2ViKIlmJjp40/+wUGUmzmppmJ170LZ2cyE5LvTLbZTqaf1fXtnyFqii4d4CQ7ewfioafdTfEQzLCnFwD88uZNanR2sl+1T896n9yLh06Xl/AgyUDKjK+Xu6OZ3VJ95manYpUB7lbYta1jlqLrtGj4ZRpQSKARnFaNfrRMA0ArMBEBSESas4+8hUwDAPXB9fU5w1NFA0wYcblG8lxaJ6K8F5UXDTBZBIhG8lxaJ6K8F5UXDShA32T7+nqOVzQNAKeTJSJAiEhz9pG3kGlAIQFEAFo1+tEyDeQwOTh1XZO3VJWBEmypHmmoykAO9Begc55k4Pz7Sh6+LlyUX+aRJwMeB0edORqImnTpnnl6gdIM2tbHF2g7f6n7U98a0rp//AlZ04nojS8QMWXrjv/xAhvXjzJZXBmUDj8+08N0r8+3C2QUhiSYYf8FAAD//wfEO2MAAAAGSURBVAMATTIFmQxXBdUAAAAASUVORK5CYII=","CN":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAABXUlEQVR4AexSMW4CMRB0LkqLlDRpI4WKnjdQ8hrEG3gOJT1UVDRUIGhpKGgpgLE00orz2Sf7jDnwSeuxd73emd0r1O37/etf2mg36qoAcWzWg3/VJgNncNcTAPHjfKV87Ge088rzqSVzJp0vaFBagN55LN1pR2cR9eHBi1OAjdxmeNJ0ifrw4MUpwMVHkreJdb3jG7cKICGirQjvEG13m4yVBIAATRaiDyj93HMSRPpjY0mAi4AtbovFElISgEJVRKr8yEllRgG+ZKp+L9/36uQZBUgisuvSf/84Y8T7eKyzUQCLkTyRfhPyDtF0J4bPKAAkYLIgzjDpw1523BTHnZhmFFC3IMkT6+Y1eS9IADtObJJY3beCBKBISvKoHywAj6S0LCBl91H7nSYAvc9neQKpZ5InkCcQ2IH8CwU2MDj9NSbQm23V4vO7VTY+nfX0isN++YEdHG0ycAb3KwAAAP//DqHfyQAAAAZJREFUAwB10saK9EPAaAAAAABJRU5ErkJggg==","JP":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAYAAABU1PscAAABLElEQVR4AeyRPQoCMRCF415CO/UGNtp5HsHCw1gInmcb0cYbqJ02Vva6LzCwrPubNyEEIjyTzSQz75vJTPEbz5bfGFVYNxmMY/O8nU1Mgmd4txOA8ffHmJh0POzBYCyA3UX6lwBCD87LBK7TtamTD1hVADHdZLQr3vSu7VwFYKixofe9AsBMW4G2GPNW8qpMQJKFWCkAjQ6yOSiAEB2v1nQGYDtXNsLkcgYoGwi5TwAhu4/aaQLoQkg5T2DxyNV8M7mcAdTck4kGAPxXYjon2dgcFICYCLnSAEwHmbfSNBoAiWAEwr6PcBfqc7frjgqAFIEpSL6rK2JQ9Zz5VgUQIzBZJ4lrrl4ANA125UoAXR3yHbcTmMxXJs9PUWmz3dneZK/7ZYQdDmISPMP7DwAA//+Im+/SAAAABklEQVQDAPrY64psxLk8AAAAAElFTkSuQmCC"};
+const white='#ffffff',ink='#141b29',navy='#172035',gold='#ffdc37';
+function icon(code){
+ const w=48,h=32,p=Array.from({length:h},()=>Array(w).fill(white)), put=(x,y,c)=>{if(x>=0&&y>=0&&x<w&&y<h)p[y][x]=c};
+ const mark=(x,y,rows,pal)=>rows.forEach((r,j)=>[...r].forEach((v,k)=>{if(pal[v])put(x+k,y+j,pal[v])}));
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(code==='MX')put(x,y,x<16?'#006847':x<32?white:'#ce1126');
+  if(code==='TH')put(x,y,y<6||y>=26?'#bd1e3e':y<11||y>=21?white:'#27335e');
+  if(code==='UA')put(x,y,y<16?'#0066c4':'#ffdb14');
+  if(code==='IT')put(x,y,x<16?'#009246':x<32?white:'#ce2b37');
+ }
+ if(code==='MX')mark(17,9,[
+  '.......bbbb...',
+  '....bb.bddbb..',
+  '...ydbbboddb..',
+  '..gy.bboooddb.',
+  '.g..gbboobddb.',
+  '..gg..bobb.db.',
+  '.g..y..bbby.b.',
+  'g..gg.yy..bb..',
+  '.g..gggggg..g.',
+  'gg...ggg....gg',
+  '.gg..rbr...gg.',
+  '..gg.tttt.gg..',
+  '....gg..gg....',
+  '......gr......'
+ ],{d:'#563322',b:'#88502a',o:'#b67a34',y:'#e1a826',r:'#ce2435',g:'#327446',t:'#379699'});
+ {
+   const tint=(s,c,m)=>'#'+[1,3,5].map(k=>Math.round(parseInt(s.slice(k,k+2),16)*(1-m)+parseInt(c.slice(k,k+2),16)*m).toString(16).padStart(2,'0')).join('');
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const dx=Math.min(x,w-1-x),dy=Math.min(y,h-1-y),z=p[y][x];
+   if(dx+dy===0)p[y][x]=null;
+   else if(!dx||!dy||(dx===1&&dy===1))p[y][x]=navy;
+
+   else if(y===h-2||x===w-2)p[y][x]=tint(z,'#243363',.36);
+   else if(y===1||x===1)p[y][x]=z===white?'#ffffff':tint(z,'#ffeccd',.31);
+   else if(z===white)p[y][x]='#edf3ff';
+   else p[y][x]=tint(z,'#452883',.065)
+  }
+ }
+ const el=document.createElement('canvas');el.width=w;el.height=h;const c=el.getContext('2d');
+ p.forEach((r,y)=>r.forEach((v,x)=>{if(v){c.fillStyle=v;c.fillRect(x,y,1,1)}}));
+ return el
+}
+const flags=[],sheet=$('#sheet'),ctx=sheet.getContext('2d');
+let real=false,light=false;
+function paint(){
+ sheet.width=1440;sheet.height=1318;ctx.imageSmoothingEnabled=false;
+  const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+ const txt=(v,x,y,size,color,align='center',font='Malgun Gothic',weight='bold')=>{ctx.font=weight+' '+size+'px "'+font+'"';ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color;ctx.fillText(v,x,y)};
+ let fg=light?'#152941':'#f5f7ff',muted=light?'#486072':'#afc4d6',base=light?'#e2e8ef':'#131f31',area=light?'#f8f6ee':'#31445c',line=light?'#c8d1dc':'#465c74',teal=light?'#087564':'#73ead3',amber=light?'#a34820':'#ffbc8b';
+
+ rect(0,0,1440,1318,base);
+ rect(40,46,56,20,teal);rect(58,28,20,56,teal);
+ txt('언어 선택  /  국기 16종',120,45,30,fg,'left');txt('WATCH OUT FOR METAL!',121,83,18,teal,'left','Consolas');
+ txt('B3',1046,60,30,amber,'left','Consolas');txt('레트로 버튼형',1104,57,22,fg,'left');
+ txt('48 × 32 px',1400,60,21,muted,'right','Consolas');
+ for(let {el,x,y,t,code,label,lang} of flags){
+  rect(x-164,y-107,328,278,area);
+  rect(x-164,y+88,328,83,light?'#fefeff':'#203148');
+  let m=real?1:5;
+  ctx.drawImage(el,x-24*m,y-16*m-9,48*m,32*m);
+  txt(code,x-136,y+130,23,teal,'left','Consolas');
+  txt(label,x-88,y+130,code==='UA'?20:22,fg,'left');
+  let fs=lang.length>12?17:20;
+  if(code==='MX'){
+   txt('Español',x+142,y+119,19,muted,'right','Segoe UI','normal');
+   txt('(Latinoamérica)',x+142,y+142,16,muted,'right','Segoe UI','normal');
+  }else txt(lang,x+142,y+130,fs,muted,'right',code==='TH'?'Tahoma':'Segoe UI', 'normal');
+ }
+}
+const d=$('dialog');let idx=0;
+function show(j){
+ idx=(j+16)%16;let {label,lang,el,name}=flags[idx];
+ $('h2').textContent=label+'　'+lang+'　'+el.width+' × '+el.height+' px';
+ const src=el.src||el.toDataURL();$('#save').href=src;$('#save').download=name;
+ $('#stage').replaceChildren(...[1,2,Math.max(4,Math.min(13,Math.floor((Math.min(innerWidth*.9,650)-12)/el.width)))].map(m=>{let im=new Image;im.src=src;im.width=m*el.width;im.alt=m+'배';return im}));
+ if(!d.open)d.showModal();
+}
+sheet.onclick=e=>{let r=sheet.getBoundingClientRect(),x=(e.clientX-r.left)*1440/r.width,y=(e.clientY-r.top)*1318/r.height;let j=flags.findIndex(f=>Math.abs(f.x-x)<164&&y-f.y>=-107&&y-f.y<171);if(j>=0)show(j)};
+$('#next').onclick=()=>show(idx+1);$('#prev').onclick=()=>show(idx-1);$('#close').onclick=()=>d.close();$('#toggle').onclick=()=>$('#stage').classList.toggle('light');
+document.onkeydown=e=>{if(d.open&&['ArrowRight','ArrowLeft'].includes(e.key))show(idx+(e.key==='ArrowRight'?1:-1))};
+function mode(v){real=v;sheet.style.width=v?'1440px':'100%';$('#real').classList.toggle('on',v);$('#big').classList.toggle('on',!v);paint()}
+$('#real').onclick=()=>mode(true);$('#big').onclick=()=>mode(false);$('#bg').onclick=()=>{light=!light;$('#bg').textContent=light?'어두운 배경':'밝은 배경';paint()};
+
+const ready=(async()=>{
+ for(let [t,[code,label,lang,api,tag]] of info.entries()){
+  let el;
+  if(originals[code]){el=new Image;el.src=originals[code];await el.decode()}else el=icon(code);
+  flags.push({el,t,code,label,lang,name:code+'_B3_48x32.png',x:204+t%4*344,y:231+Math.floor(t/4)*294})
+ }
+ paint()
+})();
+async function bundle(){
+ await ready;
+ let res=Object.fromEntries(flags.slice(12).map(f=>['PNG/'+f.name,f.el.toDataURL()]));
+ const cv=document.createElement('canvas');cv.width=192;cv.height=128;
+ for(let f of flags)cv.getContext('2d').drawImage(f.el,(f.t%4)*48,Math.floor(f.t/4)*32)
+ res['flags_B3.png']=cv.toDataURL();
+ for(let bg of [false,true]){light=bg;real=false;paint();res[bg?'국기 16종 밝은 배경.png':'국기 16종 비교.png']=sheet.toDataURL()}
+ light=false;paint();show(0);for(let k=0;k<16;k++){if(idx!==k||!d.open||!$('#save').href.startsWith('data:image/png'))throw Error();$('#next').click()}d.close();return res
+}
+</script></html>
