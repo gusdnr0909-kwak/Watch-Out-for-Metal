@@ -17,6 +17,30 @@ from fontTools.ttLib import TTFont, newTable
 KEEP = "U+0E00-0E7F,U+200B-200D,U+25CC"       # 태국 문자만. 숫자·문장 부호·빈칸은 게임 기본 글꼴 것을 씀
 
 
+# 뒤에 위·아래 부호가 붙지 않는 모음·기호: 칸을 글자 폭에 맞게 좁힘.
+# Unifont 는 모든 글자가 같은 폭(8칸)이라 "เ" 처럼 가는 글자 양옆이 비어 "เ ครื่อง" 처럼 벌어져 보임.
+# 자음은 그대로 둠: 위·아래 부호가 "앞 글자 칸이 8칸"이라고 보고 그려져 있어서, 자음 칸을 줄이면 부호가 어긋남
+TIGHT = [0x0E2F, 0x0E30, 0x0E32, 0x0E40, 0x0E41, 0x0E42, 0x0E43, 0x0E44, 0x0E45, 0x0E46]
+
+
+def tighten(font):
+    px = font["head"].unitsPerEm // 16
+    cmap = font.getBestCmap()
+    glyf = font["glyf"]
+    for cp in TIGHT:
+        name = cmap.get(cp)
+        if not name:
+            continue
+        g = glyf[name]
+        g.recalcBounds(glyf)
+        if g.numberOfContours <= 0:
+            continue
+        dx = px - g.xMin                    # 왼쪽 여백 1칸
+        g.coordinates.translate((dx, 0))
+        g.recalcBounds(glyf)
+        font["hmtx"][name] = (g.xMax + px, g.xMin)      # 오른쪽 여백 1칸
+
+
 def main(src, dst):
     font = TTFont(src)
     opt = Options()
@@ -55,6 +79,7 @@ def main(src, dst):
     font["post"].formatType = 3.0
     font["post"].extraNames = []
     font["post"].mapping = {}
+    tighten(font)
     font["head"].unitsPerEm = int(round(font["head"].unitsPerEm * 3 / 4))
     font["head"].indexToLocFormat = 0
     font.save(dst)

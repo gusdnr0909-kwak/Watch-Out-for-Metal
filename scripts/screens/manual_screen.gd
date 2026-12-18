@@ -85,15 +85,20 @@ func open(stage: int, new_stage := -1, today := -2) -> void:
 		var rows := [["어디", page["where"]], ["어떻게", page["how"]], ["놓치면", page["miss"]]]
 		# 글씨 크기 설정 반영: 긴 줄은 카드 안에서 줄바꿈하고 카드 높이를 그만큼 늘림
 		var y := 0.0
+		# 항목 이름 칸: 번역한 이름("Se escapar" 등)이 길면 그만큼 넓힘 (한국어는 그대로)
+		var kw: float = fs * 4.8
+		if Lang.cur() != Lang.DEFAULT:
+			for r in rows:
+				kw = maxf(kw, UI.small().get_string_size(Lang.t(str(r[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 16.0)
 		for i in rows.size():
 			var txt := _fill(str(rows[i][1]))
 			var k := UI.label(detail, rows[i][0], fs, UI.MUTED, UI.small())
 			k.position = Vector2(18, y + 2)
 			var v := UI.label(detail, txt, fs, UI.INK)
-			v.position = Vector2(18 + fs * 4.8, y)
+			v.position = Vector2(18 + kw, y)
 			v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			v.custom_minimum_size = Vector2(880.0 - fs * 4.8, 0)
-			v.size = Vector2(880.0 - fs * 4.8, 0)
+			v.custom_minimum_size = Vector2(880.0 - kw, 0)
+			v.size = Vector2(880.0 - kw, 0)
 			y += maxf(v.get_minimum_size().y, fs + 3.0)
 		var open_h := top + y + 12.0
 		var shut_h := top + 4.0
