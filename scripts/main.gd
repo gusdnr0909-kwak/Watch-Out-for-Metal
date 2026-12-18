@@ -6971,10 +6971,10 @@ func _selftest_xray() -> bool:
 	monitor.usable = true
 	monitor.set_locked(true)
 	monitor.open()
-	var locked_ok: bool = not monitor.on
+	var locked_ok: bool = not monitor.on and not monitor.visible
 	monitor.set_locked(false)
 	monitor.open()
-	var open_ok: bool = monitor.on and monitor.has_dots()
+	var open_ok: bool = monitor.on and monitor.has_dots() and monitor.visible
 	monitor.set_patient(some)
 	var swap_ok: bool = not monitor.on
 	monitor.open()
@@ -7229,14 +7229,14 @@ func _shots_xray() -> void:
 		w.board.set_patient(q, stage_n)
 		Game.s["in_patient"] = true
 		w.busy = false
-	# 1) 잠긴 날(11일차): 책상 위에 어둡게 놓여 있고 눌러도 안 켜짐
+	# 1) 잠긴 날(11일차): 책상 위에 아예 안 보이고(2026-12-18 사용자) 그 자리를 눌러도 안 켜짐
 	await _wait(1.6)
 	load_p.call(PatientGen.make(1101, 11, 4), 4)
 	await _wait(0.5)
 	var mc: Vector2 = w.xmon.get_global_rect().get_center()
 	await _drag(mc, mc)
 	await _wait(0.3)
-	var locked_ok: bool = not w.xmon.on
+	var locked_ok: bool = not w.xmon.on and not w.xmon.visible
 	await _snap("50a_xray_locked_day11")
 	# 2) 15일차: 파편 이력이 있는 환자. 책상 위 모니터(꺼짐) → 눌러서 켬
 	var shots := [["eyemetal", "50c_xray_eyes"], ["bullet", "50d_xray_thigh"], ["shrapnel", "50e_xray_forearm"], ["buckshot", "50f_xray_back"]]
