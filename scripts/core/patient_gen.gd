@@ -92,7 +92,7 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 
 
 ## 도감 상세 보기용 (2026-12-18 사용자): 그 캐릭터의 겉모습만. 물건·차트·기믹 없이 일상복 차림으로 서 있음.
-## 키는 그 캐릭터 범위의 한가운데 값이라 볼 때마다 같음. 없는 태그면 빈 Dictionary.
+## 키·몸무게는 그 캐릭터 범위의 한가운데 값이라 볼 때마다 같음. 없는 태그면 빈 Dictionary.
 static func showcase(char_tag: String) -> Dictionary:
 	var cs := CharLib.get_set(char_tag)
 	if cs.is_empty():
@@ -103,6 +103,11 @@ static func showcase(char_tag: String) -> Dictionary:
 	_appearance(p, rng, char_tag)
 	var hr: Array = cs.get("height_range", [155, 170] if str(cs.get("sex", "F")) == "F" else [165, 183])
 	p["height"] = int(round((float(hr[0]) + float(hr[1])) * 0.5))
+	p["weight"] = int(round(float(cs.get("bmi", 20.0)) * pow(float(p["height"]) / 100.0, 2)))
+	# 직업은 인물 설정 그대로 (차트에서는 가끔 미끼·금속 직업으로 바뀌어 적힘). 설정이 없는 어린이는 학교
+	p["job"] = DB.char_job(char_tag)
+	if p["job"] == "" and int(p["age"]) < 19:
+		p["job"] = DB.school_job(int(p["age"]))
 	if p["weird"]:
 		p["name"] = "???"
 		p["age"] = 0

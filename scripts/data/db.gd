@@ -1472,6 +1472,16 @@ static func set_dex_note(tag: String, text: String) -> bool:
 	return SaveFile.write(DEX_NOTES_USER, _dex_notes_user)
 
 
+## 도감 상세 보기의 "등장": 그 캐릭터를 언제부터 만날 수 있는지 (2026-12-18, 항목 구성은 Claude 판단)
+static func dex_appears(tag: String) -> String:
+	if is_special(tag):
+		return "방사선사 모드 희귀"
+	for wd in CAST_BY_WORKDAY.size():
+		if CharLib.cast_pool(int(CAST_BY_WORKDAY[wd])).has(tag):
+			return "출근 %d일차부터" % day_of_workday(wd + 1)
+	return "방사선사 모드 전용"
+
+
 ## 글에서 찾는 말이 나오는 자리들 [[시작, 길이], …] (영문 대소문자 구분 없음, 겹치지 않게)
 static func find_all(text: String, query: String) -> Array:
 	var out := []

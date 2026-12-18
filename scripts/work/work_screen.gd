@@ -665,6 +665,7 @@ func _on_disguise(kind: String) -> void:
 		"revealed":
 			# 차트의 인적 사항이 본인 것으로 바뀌었으니 보드판을 다시 그리고, 이제야 도감에 올림
 			board.refresh()
+			Game.dex_exam(str(p.get("char", "")), str(p.get("exam", "")))
 			Game.dex_char(str(p.get("char", "")))
 			Sfx.play("sparkle", 1.15, -4.0)
 			toast("변신이 풀렸습니다", UI.TEAL_D, 2.2)
