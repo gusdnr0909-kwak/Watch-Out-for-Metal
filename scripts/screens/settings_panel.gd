@@ -44,6 +44,21 @@ func _init() -> void:
 		var idx: int = i
 		tb.pressed.connect(func(): _tab_pressed(idx))
 		tab_btns.append(tb)
+	# 번역한 탭 이름이 길어 창 밖으로 나가면: 정해 둔 최소 폭을 풀고, 그래도 넘치면 글씨를 줄임
+	# (아직 화면에 붙기 전이라 버튼 크기를 물어볼 수 없어 글자 폭으로 직접 잼)
+	if Lang.cur() != Lang.DEFAULT:
+		var fs := 17
+		var need := func(n: int) -> float:
+			var w := 8.0 * (TABS.size() - 1)
+			for t in TABS:
+				w += UI.font().get_string_size(Lang.t(str(t[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, n).x + 26.0
+			return w
+		if need.call(fs) > 536.0 or tabs.get_combined_minimum_size().x > 536.0:
+			while fs > 11 and need.call(fs) > 536.0:
+				fs -= 1
+			for tb in tab_btns:
+				(tb as Button).custom_minimum_size.x = 0.0
+				(tb as Button).add_theme_font_size_override("font_size", fs)
 	body = Control.new()
 	body.position = Vector2(32, 128)
 	body.size = Vector2(536, 370)
@@ -257,7 +272,12 @@ func _access_tab() -> void:
 		var good: bool = i == 0
 		var sw := UI.label(body, UI.mark(good) + Lang.t(["좋은 일", "나쁜 일"][i]), 15, Color.WHITE, UI.bold())
 		sw.add_theme_stylebox_override("normal", UI.box(UI.TEAL_D if good else UI.RED_D, UI.INK, 2))
-		sw.position = Vector2(350 + i * 94, y + 4)
+		# 기호(○ ✕)가 붙어도 상자 크기는 그대로 (2026-12-18 사용자): 크기 고정, 글자는 가운데
+		sw.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sw.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sw.custom_minimum_size = Vector2(98, 34)
+		sw.size = Vector2(98, 34)
+		sw.position = Vector2(350 + i * 106, y + 3)
 	_note("좋은 일은 파랑, 나쁜 일은 주황으로 바꾸고 알림 앞에 ○ ✕ 기호를 붙입니다.", y + 46.0)
 	y += 112.0
 	_sep(y - 14.0)
@@ -301,6 +321,8 @@ func _keys_tab() -> void:
 		k.position = Vector2(0, y)
 		var v := UI.label(body, r[1], 16, UI.INK)
 		v.position = Vector2(220, y + 1)
+		UI.fit_label(k, 210.0, 11)
+		UI.fit_label(v, 316.0, 10)
 		var line := ColorRect.new()
 		line.color = Color(UI.INK, 0.1)
 		line.position = Vector2(0, y + 34)

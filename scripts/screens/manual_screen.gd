@@ -33,18 +33,33 @@ func _init() -> void:
 	ok.pressed.connect(func(): closed.emit())
 
 
-func open(stage: int, new_stage := -1) -> void:
+## today: 출근 모드의 오늘 일차. "day" 가 붙은 쪽(강화일이 아닌 날짜 이벤트, 2026-12-18 장비 점검 날·기다리다 지친 환자)은
+## 출근 모드에서 그날부터만 보이고 그날은 NEW. -2 면 Game 에서 읽고, 방사선사 모드는 -1 (날짜 쪽은 안 보임)
+func open(stage: int, new_stage := -1, today := -2) -> void:
 	for c in list.get_children():
 		c.queue_free()
-	# 새로 배운 것이 맨 위 (2026-12-13 사용자): 가장 최근에 열린 단계부터, 같은 단계 안에서는 원래 순서대로
+	if today == -2:
+		today = int(Game.s.get("day", 0)) if Game.mode == "career" else -1
+	# 새로 배운 것이 맨 위 (2026-12-13 사용자): 가장 최근에 열린 단계부터, 같은 단계 안에서는 원래 순서대로.
+	# 날짜 쪽은 그 단계 묶음 맨 앞에 늦은 날부터, 오늘 열린 쪽은 맨 위로
 	var pages := []
 	for st in range(stage, -1, -1):
+		var dated := []
 		for pg in DB.MANUAL:
-			if int(pg["stage"]) == st:
+			# 방사선사 모드(today -1)는 "radio" 가 붙은 날짜 쪽만 (30초 퇴장은 방사선사 모드에서 늘 켜짐)
+			if int(pg["stage"]) == st and pg.has("day") and (today >= int(pg["day"]) or (today == -1 and pg.get("radio", false))):
+				dated.append(pg)
+		dated.sort_custom(func(a, b): return int(a["day"]) > int(b["day"]))
+		pages.append_array(dated)
+		for pg in DB.MANUAL:
+			if int(pg["stage"]) == st and not pg.has("day"):
 				pages.append(pg)
+	var today_pages := pages.filter(func(pg): return pg.has("day") and int(pg["day"]) == today)
+	if not today_pages.is_empty():
+		pages = today_pages + pages.filter(func(pg): return not today_pages.has(pg))
 	scroll.set_deferred("scroll_vertical", 0)
 	for page in pages:
-		var fresh: bool = int(page["stage"]) == new_stage
+		var fresh: bool = (int(page["stage"]) == new_stage and not page.has("day")) or (page.has("day") and int(page["day"]) == today)
 		var card := UI.panel(null, Rect2(), Color.WHITE, UI.INK, 2)
 		list.add_child(card)
 		var head := UI.label(card, page["title"], 20, UI.INK, UI.bold())

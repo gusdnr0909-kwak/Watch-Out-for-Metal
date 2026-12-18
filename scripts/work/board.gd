@@ -27,6 +27,8 @@ var tab_buttons := {}
 var tab_order: Array = []       # 지금 환자의 서류 탭 순서 (Tab / Shift+Tab 으로 넘김)
 var stamp: Label
 var today_l: Label              # 보드판 오른쪽 위 쪽지: 오늘 날짜와 장비 세기 (단계 DB.TESLA_STAGE 부터)
+var today_sb: StyleBox
+var maint_sb: StyleBox
 
 
 const FONT_SIZES := [16, 18, 22, 24]      # 설정의 글씨 크기 4단계: 작게 / 보통 / 크게 / 아주 크게
@@ -83,6 +85,13 @@ func _ready() -> void:
 	today_l.add_theme_stylebox_override("normal", tsb)
 	today_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	today_l.visible = false
+	today_sb = tsb
+	# 장비 점검 날(출근 모드 16일차): 쪽지를 노랑·검정 경고 표지로 (2026-12-18 사용자 "어떤 디자인적으로도 확인될 수 있도록")
+	maint_sb = UI.box(Color("#ffcf2e"), Color("#1b1b1b"), 3, 2)
+	maint_sb.content_margin_left = 10
+	maint_sb.content_margin_right = 10
+	maint_sb.content_margin_top = 3
+	maint_sb.content_margin_bottom = 3
 	stamp = UI.label(sheet, "", 30, Color(0.85, 0.27, 0.23, 0.0), UI.bold())
 	stamp.position = Vector2(SHEET.size.x - 222.0, 360)
 	stamp.rotation = -0.2
@@ -100,17 +109,9 @@ func _ready() -> void:
 	vendor_btn = UI.button(self, VENDOR_TEXT, "dark", 22)
 	vendor_btn.pressed.connect(func(): vendor_pressed.emit())
 	_layout_buttons()
-	# 키보드 단축키 표시 (2026-12-14 사용자: 촬영·이관·장비콜을 키보드로): 버튼 왼쪽 위 모서리에 작은 키 모양
-	for i in 3:
-		var b: Button = [scan_btn, refer_btn, vendor_btn][i]
+	# 단축키(1·2·3)는 키보드로만 받음. 버튼 위 숫자 표시는 뺌 (2026-12-18 사용자: 게임에 달린 숫자가 마음에 안 듦)
+	for b in [scan_btn, refer_btn, vendor_btn]:
 		b.focus_mode = Control.FOCUS_NONE       # Tab 은 서류 넘기기에 씀. 스페이스·엔터로 버튼이 눌리지도 않게
-		var key := UI.label(b, str(HOTKEYS[i]), 12, UI.INK, UI.bold())
-		var ksb := UI.box(Color(1, 1, 1, 0.88), Color(0.1, 0.14, 0.16, 0.55), 1, 2)
-		ksb.content_margin_left = 5
-		ksb.content_margin_right = 5
-		key.add_theme_stylebox_override("normal", ksb)
-		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		key.position = Vector2(-5, -9)          # 버튼 왼쪽 위 모서리에 걸쳐서: 긴 버튼 글자("진료과로 이관")와 안 겹치게
 	# 안경: 빛나는 버튼 둘레를 도는 빛줄기 (버튼 위에 그림)
 	btn_fx = Control.new()
 	btn_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -303,7 +304,11 @@ func _show_today() -> void:
 	if not today_l.visible:
 		return
 	var t := float(p.get("tesla", 3.0))
-	today_l.text = "오늘 %s\n장비 %s" % [str(p.get("today", "")), "3T" if t >= 2.9 else "1.5T"]
+	today_l.text = Lang.f("오늘 %s\n장비 %s", [str(p.get("today", "")), "3T" if t >= 2.9 else "1.5T"])
+	var maint: bool = p.get("maint", false)
+	if maint:
+		today_l.text += Lang.t(" · 3T 점검 중")      # 출근 모드 16일차 장비 점검 날
+	today_l.add_theme_stylebox_override("normal", maint_sb if maint else today_sb)
 	today_l.size = Vector2.ZERO
 	today_l.reset_size()
 	today_l.position = Vector2(CLIPBOARD.end.x - 10.0 - today_l.size.x, 4.0)
@@ -403,13 +408,20 @@ func _chart() -> String:
 		sex = "?"
 	# 글씨 크기가 바뀌어도 줄이 어긋나지 않게 표로 맞춤 (큰 글씨는 두 칸, 나머지는 네 칸)
 	var big: bool = int(Game.profile.get("font_size", 1)) >= 2
+	var nm := _esc(Lang.person(str(p["name"])))
+	var cells: Array = [Lang.t("이름"), nm, Lang.t("성별/나이"), "%s / %s" % [_t(sex), _t(DB.age_label(p))],
+		Lang.t("생년월일"), _t(str(p["birth"])), Lang.t("키/몸무게"), "%dcm / %dkg" % [p["height"], p["weight"]]]
+	# 번역한 항목 이름이 길어 네 칸에 안 들어가면 두 칸으로 (예: 독일어 "Geburtsdatum")
+	if not big and Lang.cur() != Lang.DEFAULT:
+		var w := 0.0
+		for col in 4:
+			w += maxf(Lang.width_of(str(cells[col])), Lang.width_of(str(cells[col + 4])))
+		big = w > 21.0
 	o += "[table=%d]" % (2 if big else 4)
 	# 긴 외국 이름은 성·이름을 두 줄로 (칸이 넓어져 오른쪽 글자가 잘리지 않게)
-	var nm := _esc(Lang.person(str(p["name"])))
-	if Lang.width_of(nm) > 6.0 and " " in nm:
-		nm = nm.replace(" ", "\n")
-	for cell in [Lang.t("이름"), nm, Lang.t("성별/나이"), "%s / %s" % [_t(sex), _t(DB.age_label(p))],
-			Lang.t("생년월일"), _t(str(p["birth"])), Lang.t("키/몸무게"), "%dcm / %dkg" % [p["height"], p["weight"]]]:
+	if not big and Lang.width_of(nm) > 6.0 and " " in nm:
+		cells[1] = nm.replace(" ", "\n")
+	for cell in cells:
 		o += "[cell padding=0,0,14,5]%s[/cell]" % cell
 	o += "[/table]\n"
 	var job := str(p.get("job", ""))
@@ -484,7 +496,7 @@ func _cards() -> String:
 		]
 		# 단계 DB.TESLA_STAGE 부터: 조건부(MR Conditional) 카드에 장비 세기 조건, 일부 이식물은 시술 후 대기 기간
 		if c.has("field"):
-			var cond := Lang.f("%s 장비까지", [str(c["field"])])
+			var cond := Lang.t("3T 장비에서만") if str(c["field"]) == DB.FIELD_3T_ONLY else Lang.f("%s 장비까지", [str(c["field"])])
 			if c.has("wait"):
 				cond += "  ·  " + Lang.f("시술 %d주 뒤부터", [int(c["wait"])])
 			lines.append(_row("조건", cond).strip_edges())

@@ -494,6 +494,8 @@ const _CHO := ["g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j
 const _JUNG := ["a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe", "yo", "u", "wo", "we", "wi", "yu", "eu", "ui", "i"]
 const _JONG := ["", "k", "k", "k", "n", "n", "n", "t", "l", "k", "m", "l", "l", "l", "p", "l", "m", "p", "p", "t", "t", "ng", "t", "t", "k", "t", "p", "t"]
 
+const _SURNAME := {"김": "Kim", "이": "Lee", "박": "Park", "최": "Choi", "강": "Kang"}
+
 ## 한글을 로마자로 (국어의 로마자 표기법을 글자 단위로만 적용한 간단한 것). 세 글자 이름은 "성 이름" 으로 띄움
 static func romanize(s: String) -> String:
 	var parts := []
@@ -505,10 +507,14 @@ static func romanize(s: String) -> String:
 		var n := c - 0xAC00
 		parts.append(_CHO[n / 588] + _JUNG[(n % 588) / 28] + _JONG[n % 28])
 	if parts.size() >= 2 and parts.size() <= 4 and not s.contains(" "):
+		# 번역한 이름과 같은 꼴로: 흔한 성은 익숙한 철자(Kim, Lee…), 두 글자 이름은 "Ha-yun" 처럼 이음
+		var family: String = _SURNAME.get(s[0], str(parts[0]).capitalize())
+		if parts.size() == 3:
+			return family + " " + str(parts[1]).capitalize() + "-" + str(parts[2])
 		var given := ""
 		for i in range(1, parts.size()):
 			given += str(parts[i])
-		return str(parts[0]).capitalize() + " " + given.capitalize()
+		return family + " " + given.capitalize()
 	return "".join(parts)
 
 

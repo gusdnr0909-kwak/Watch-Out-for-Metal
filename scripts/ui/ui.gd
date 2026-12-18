@@ -269,6 +269,37 @@ static func fit_button(b: Button, w: float) -> void:
 	b.clip_text = true
 
 
+## 번역한 글이 한 줄 폭(w)에 들어갈 때까지 글씨를 줄임 (한국어에서는 아무것도 안 함). 그래도 넘치면 잘라 보여 줌
+static func fit_label(l: Label, w: float, min_fs := 9) -> void:
+	if Lang.cur() == Lang.DEFAULT or l.text == "":
+		return
+	var f: Font = l.get_theme_font("font") if l.has_theme_font_override("font") else font()
+	var size0: int = l.get_theme_font_size("font_size")
+	var n := size0
+	var text := Lang.t(l.text)
+	l.clip_text = true      # 먼저 켜야 함: 꺼져 있으면 글자 폭보다 칸을 좁힐 수 없음
+	while n > min_fs and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x > w:
+		n -= 1
+	if n != size0:
+		l.add_theme_font_size_override("font_size", n)
+		l.position.y += floorf((size0 - n) * 0.5)      # 줄어든 만큼 아래로: 옆 글과 밑줄이 맞게
+	l.size.x = w
+
+
+## 여러 줄로 접히는 글: 번역한 글이 칸(w × h)에 들어갈 때까지 글씨를 줄임 (한국어에서는 아무것도 안 함)
+static func fit_wrapped(l: Label, w: float, h: float, min_fs := 8) -> void:
+	if Lang.cur() == Lang.DEFAULT or l.text == "":
+		return
+	var f: Font = l.get_theme_font("font") if l.has_theme_font_override("font") else font()
+	var n: int = l.get_theme_font_size("font_size")
+	var text := Lang.t(l.text)
+	l.size.x = w
+	# 글꼴로 잰 높이와 글자 칸이 스스로 잰 높이 가운데 큰 쪽이 들어갈 때까지 (둘이 줄을 나누는 자리가 조금 다름)
+	while n > min_fs and maxf(f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, w, n).y, l.get_minimum_size().y) > h:
+		n -= 1
+		l.add_theme_font_size_override("font_size", n)
+
+
 static func full(c: Control) -> Control:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return c

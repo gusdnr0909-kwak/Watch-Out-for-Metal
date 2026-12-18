@@ -8,6 +8,10 @@ const SIDES := {"r": "우", "l": "좌"}
 ## 오늘 검사실 장비의 세기 (T). 단계 DB.TESLA_STAGE 부터 날마다 1.5T 또는 3T (Game.start_day 가 정하고 next_patient 가 여기에 넣음).
 ## 이식물 카드의 "조건(몇 T 이하)"과 견주어 정답이 갈림. 점검·도구가 make 를 바로 부를 때는 3T.
 static var machine_t := 3.0
+## "3T 장비에서만" 카드가 섞이는지 (출근 모드 16일차 장비 점검 날부터, 방사선사 모드는 늘). Game.next_patient 가 넣음. 점검·도구 기본은 꺼짐
+static var three_t_only := false
+## 출근 모드 장비 점검 날(16일차): 3T 가 점검 중이라 1.5T 만. 이관 환자 중 세기 함정이 더 자주 나옴
+static var maint := false
 
 
 ## char_tag 를 주면 그 캐릭터로 고정 (점검·스크린샷용)
@@ -21,7 +25,7 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		"cards": [], "card_note": "", "labs": {}, "quest": [], "history": [],
 		"contrast": false, "changed": false, "touches": 0,
 		"vendor": {"need": false, "ok": false, "called": false, "say": ""},
-		"tesla": machine_t, "today": DB.date_of(day),
+		"tesla": machine_t, "maint": maint, "today": DB.date_of(day),
 	}
 	# 이상한 캐릭터는 사용자가 준 후드 쓴 그림(특별 세트)으로만 나옵니다.
 	_appearance(p, rng, CharLib.WEIRD_TAG if weird else char_tag, cast)
@@ -111,6 +115,9 @@ static func showcase(char_tag: String) -> Dictionary:
 	if p["weird"]:
 		p["name"] = "???"
 		p["age"] = 0
+	# 112번: 도감에서도 등 지퍼를 내려 거죽을 벗길 수 있음 (2026-12-18 사용자: "도감에서는 나인간 옷벗기기도 가능하게"). 처음엔 늘 사람 모습
+	if DB.special(char_tag).get("zipper", false):
+		p["zipper"] = true
 	return p
 
 
@@ -583,9 +590,12 @@ static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> voi
 			cats.append_array(["fake", "fake"])
 		if stage >= DB.TESLA_STAGE:
 			cats.append_array(["tesla", "tesla", "recent", "recent"])
+			if maint:
+				cats.append_array(["tesla", "tesla", "tesla", "tesla"])     # 장비 점검 날은 "3T 장비에서만" 카드가 주인공
 		var cat: String = _pick(cats, rng)
 		if cat == "tesla" and machine_t < 2.9:
-			cat = "recent"          # 1.5T 장비인 날은 세기 때문에 못 찍는 카드가 없음
+			# 1.5T 장비인 날: "1.5T 까지" 카드는 괜찮음. "3T 장비에서만" 카드가 나오는 날이면 그게 함정, 아니면 대기 기간 함정
+			cat = "tesla_low" if three_t_only else "recent"
 		if not _has_kind(p, cat):
 			cat = "passive"
 		match cat:
@@ -599,7 +609,7 @@ static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> voi
 				_add_condition(p, rng, true)
 			"fake":
 				_add_passive(p, rng, stage, false, true)
-			"tesla", "recent":
+			"tesla", "tesla_low", "recent":
 				_add_passive(p, rng, stage, false, false, cat)
 	# 무해한 이식물 (정상 카드) 미끼. 과잉 거절 함정(단계 TESLA_STAGE~)과 종합 시험(EXAM_STAGE~)에서는 더 자주:
 	# 금속이지만 찍어도 되는 환자가 많아야 "겁나면 다 이관"이 손해가 됨 (2026-12-14 사용자)
@@ -717,7 +727,11 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 		if stage >= DB.TESLA_STAGE and label == "MR Conditional":
 			# 카드 조건: 몇 T 장비까지 되는지. 오늘 장비보다 낮으면 못 찍음 (trap "tesla" 만 일부러 낮게)
 			var ok_fields: Array = ["3T"] if machine_t >= 2.9 else ["1.5T", "3T"]
+			if three_t_only and machine_t >= 2.9:
+				ok_fields = ["3T", "3T", DB.FIELD_3T_ONLY]      # 3T 인 날 "3T 장비에서만" 카드는 찍어도 됨 (미끼)
 			card["field"] = "1.5T" if trap == "tesla" else str(_pick(ok_fields, rng))
+			if trap == "tesla_low":
+				card["field"] = DB.FIELD_3T_ONLY
 			if imp.get("wait", false):
 				card["wait"] = DB.WAIT_WEEKS
 			if trap != "":
@@ -753,6 +767,8 @@ static func _add_passive(p: Dictionary, rng: RandomNumberGenerator, stage: int, 
 		var why := "카드 없음"
 		if trap == "tesla":
 			why = DB.TESLA_WHY
+		elif trap == "tesla_low":
+			why = DB.TESLA_LOW_WHY
 		elif trap == "recent":
 			why = DB.RECENT_WHY
 		elif invalid:

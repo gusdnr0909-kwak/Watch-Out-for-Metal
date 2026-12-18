@@ -908,11 +908,12 @@ func _draw() -> void:
 	foot.y += rig.position.y * ppc
 	# 눈금 자리: 그림 왼쪽 바깥. 아주 작은 환자(요정)라도 보통 환자 때 자리에서 너무 안쪽으로 들어오지 않게
 	var rx: float = size.x * 0.5 - (center.x * ppc) - (max(img_size.x * k_cm * 0.5, 34.0 if fairy else 0.0) + 10.0) * ppc
-	draw_rect(Rect2(rx - 6, foot.y - 200 * ppc, 12, 200 * ppc), Color("#eef3f4"))
-	for i in 21:
-		var yy := foot.y - i * 10 * ppc
-		var wlen := 12.0 if i % 5 == 0 else 6.0
-		draw_rect(Rect2(rx - 6, yy - 1, wlen, 2), Color("#6b7c84"))
+	if not showcase:      # 도감 상세 보기에는 줄자 없음 (2026-12-18 사용자: "도감에서 줄자 없애버려")
+		draw_rect(Rect2(rx - 6, foot.y - 200 * ppc, 12, 200 * ppc), Color("#eef3f4"))
+		for i in 21:
+			var yy := foot.y - i * 10 * ppc
+			var wlen := 12.0 if i % 5 == 0 else 6.0
+			draw_rect(Rect2(rx - 6, yy - 1, wlen, 2), Color("#6b7c84"))
 	# 바닥 그림자
 	var w: float = img_size.x * k_cm * ppc * 0.36 * max(0.78 if poly else 0.25, abs(cos(yaw))) * (1.0 - min(0.3, air * 0.02))      # 뛰어오르면 그림자가 작아짐
 	draw_set_transform(Vector2(foot.x, foot.y - 2.0), 0, Vector2(1, 0.16))
@@ -1173,9 +1174,11 @@ func _click(at: Vector2) -> void:
 		else:
 			pending_click = 0.0
 			pending_pos = at
+			if showcase:
+				touched.emit("weird", -1)      # 도감: 누르자마자 한마디
 		return
 	if showcase:
-		# 도감: 몸(가장자리 조금 바깥 포함)을 곧바로 두 번 누르면 옷을 바꿔 입음
+		# 도감: 몸(가장자리 조금 바깥 포함)을 누를 때마다 한마디("talk"), 곧바로 두 번 누르면 옷을 바꿔 입음
 		if not _opaque_near(facing + "_show", px, (TOL_TOUCH if _is_touch() else TOL_MOUSE * 2.0) / (_px_per_cm() * k_cm)):
 			return
 		if pending_click >= 0.0 and at.distance_to(pending_pos) < 60.0:
@@ -1184,6 +1187,7 @@ func _click(at: Vector2) -> void:
 		else:
 			pending_click = 0.0
 			pending_pos = at
+			touched.emit("talk", -1)
 		return
 	if disguised:
 		# 114번: 변신해 있는 동안은 몸 어디를 눌러도 연기가 터지며 본모습이 나옴 (2026-12-14 사용자). 잘못된 터치로 안 침
@@ -1368,7 +1372,9 @@ func _process(delta: float) -> void:
 		pending_click += delta
 		if pending_click > DOUBLE_SEC:
 			pending_click = -1.0
-			if enabled and p.get("weird", false):
+			if showcase:
+				pass      # 도감에서는 누른 순간 이미 말을 함
+			elif enabled and p.get("weird", false):
 				touched.emit("weird", -1)
 			elif enabled and not p.get("changed", false) and not showcase:
 				if pending_safe:

@@ -72,6 +72,41 @@ var glasses_on := false
 var t := 0.0
 var idle_t := 0.0     # 환자가 기다린 시간: 오래 아무것도 안 하면 한마디 (대사용)
 const IDLE_SEC := 25.0
+# 기다리다 지친 환자 (2026-12-18 사용자: 출근 모드 17일차부터 한 명을 30초 넘게 붙잡으면 화내며 나감 + 징계)
+var wait_t := 0.0          # 이 환자가 걸어 들어온 뒤 흐른 시간 (일시 정지 중엔 멈춤)
+var wait_on := false       # 지금 세는 중 (걸어 들어온 뒤 ~ 촬영·이관·퇴장 전)
+var wait_warned := false
+var wait_l: Label          # 20초부터 환자 머리 위에 뜨는 남은 초
+var maint_tape: Control    # 장비 점검 날 경고 테이프
+
+
+## 노랑·검정 빗금 경고 테이프 + 가운데 글자판 (장비 점검 날)
+class HazardTape extends Control:
+	var text := ""
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+	func _draw() -> void:
+		var yel := Color("#ffcf2e")
+		var blk := Color("#1b1b1b")
+		draw_rect(Rect2(Vector2.ZERO, size), yel)
+		var w := 18.0
+		var x := -size.y
+		while x < size.x + size.y:
+			draw_colored_polygon(PackedVector2Array([Vector2(x, size.y), Vector2(x + w, size.y), Vector2(x + w + size.y, 0), Vector2(x + size.y, 0)]), blk)
+			x += w * 2.0
+		draw_rect(Rect2(0, 0, size.x, 2), blk)
+		draw_rect(Rect2(0, size.y - 2, size.x, 2), blk)
+		var f: Font = UI.bold()
+		var fs := UI.fs(16)
+		var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		while fs > 10 and tw > size.x - 40.0:      # 번역한 글이 길면 띠 안에 들어갈 때까지 줄임
+			fs -= 1
+			tw = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var plate := Rect2((size.x - tw) * 0.5 - 12.0, 3.0, tw + 24.0, size.y - 6.0)
+		draw_rect(plate, yel)
+		draw_rect(plate, blk, false, 2.0)
+		draw_string(f, Vector2(plate.position.x + 12.0, size.y * 0.5 + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, blk)
 var _save_tick := 0.0
 var scan_clock: Label          # 촬영 중 그늘 위에 띄우는 근무 시계 (2026-12-14 사용자: 촬영 중에도 시간이 흐름)
 # 간이 튜토리얼 (2026-12-14 사용자: 출근 모드 최초에 팝업 → 수락하면 1일차 수준 1분 플레이). Game.begin_tutorial() 로 격리된 판에서 돎
@@ -166,6 +201,22 @@ func _ready() -> void:
 	boss_bubble.visible = false
 	add_child(boss_bubble)
 	_build_hud()
+	wait_l = UI.label(self, "", 30, Color.WHITE, UI.bold())
+	var wsb := UI.box(UI.RED_D, UI.INK, 2, 3)
+	wsb.content_margin_left = 10
+	wsb.content_margin_right = 10
+	wsb.content_margin_top = 2
+	wsb.content_margin_bottom = 2
+	wait_l.add_theme_stylebox_override("normal", wsb)
+	wait_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wait_l.visible = false
+	# 장비 점검 날 띠 (출근 모드 16일차): 캐릭터 무대 맨 위를 가로지르는 노랑·검정 경고 테이프. 촬영 중에도 보임
+	maint_tape = HazardTape.new()
+	maint_tape.position = Vector2(0, HUD_H)
+	maint_tape.size = Vector2(STAGE_W, 30)
+	maint_tape.text = Lang.t("3T 장비 점검 중 · 오늘은 1.5T 만")
+	maint_tape.visible = false
+	add_child(maint_tape)
 	# 촬영 중에는 보드판과 정보창이 그늘져 어두워짐 (2026-12-09 사용자)
 	dim = Control.new()
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -349,6 +400,7 @@ func begin(fresh: bool) -> void:
 	running = true
 	paused = false
 	pause_layer.visible = false
+	maint_tape.visible = Game.maint_day() and not tutorial
 	_refresh_hud()
 	rush_on = false
 	Sfx.music(Sfx.work_track(int(Game.s["day"]), Game.mode == "radio"))
@@ -421,6 +473,9 @@ func _next() -> void:
 		return
 	p = Game.next_patient()
 	idle_t = 0.0
+	wait_t = 0.0
+	wait_on = false
+	wait_warned = false
 	save_flash = 1.0
 	Sfx.play("save", 1.0, -8.0)
 	stage.set_patient(p)
@@ -441,6 +496,7 @@ func _next() -> void:
 		Sfx.play("steps")       # 요정(102번)은 날아 들어와서 발소리가 없음
 	stage.walk_in(func():
 		busy = false
+		wait_on = Game.impatient_on() and not tutorial and not p.get("weird", false)
 		Sfx.voice(float(p.get("voice", 1.0)), 5)
 		if p.get("weird", false):
 			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 3.0)
@@ -629,6 +685,7 @@ func _on_touched(kind: String, index: int) -> void:
 			juice.jolt(0.34)
 			if r.get("left", false):
 				busy = true
+				wait_on = false
 				stage.say(DB.line_for("angry", p), 2.2)
 				toast("%s  환자 퇴장 · 징계" % Game.won(-int(round(Game.pay_unit() * 0.5))), UI.RED_D, 2.5)
 				_refresh_hud()
@@ -728,6 +785,7 @@ func _on_scan() -> void:
 	if busy or paused or not running or p.get("weird", false) or junk_on or stage.peel_t >= 0.0 or stage.poof_t >= 0.0:
 		return
 	busy = true
+	wait_on = false
 	mag.dock()
 	_set_dim(true)
 	_boss_leave()
@@ -1045,6 +1103,7 @@ func _on_refer() -> void:
 	if Game.stage() < DB.REFER_STAGE:
 		return          # 아직 잠긴 버튼
 	busy = true
+	wait_on = false
 	var kind := "refer_ok" if p["refer"] else "unneeded"
 	if _skipped_check():
 		kind = "skip_check"
@@ -1098,6 +1157,7 @@ func _end_day(wait: float = 1.4, note := "근무 종료!") -> void:
 	_phone_down()
 	running = false
 	busy = true
+	wait_on = false
 	if skip_btn:
 		skip_btn.disabled = true
 	if Game.s.get("in_patient", false) and not p.is_empty():
@@ -1156,6 +1216,14 @@ func toast(text: String, col: Color, sec := 2.0) -> void:
 		fs -= 1
 		l.add_theme_font_size_override("font_size", fs)
 	toasts.position = Vector2(left, (HUD_H - l.get_combined_minimum_size().y) * 0.5)
+	if l.get_combined_minimum_size().x > right - left:
+		# 번역한 상단 글이 길어 알림이 들어갈 틈이 없으면: 상단 바 바로 아래 가운데에 제 크기로 띄움
+		fs = mini(UI.fs(17), 21)
+		l.add_theme_font_size_override("font_size", fs)
+		while fs > 11 and l.get_combined_minimum_size().x > 1240.0:
+			fs -= 1
+			l.add_theme_font_size_override("font_size", fs)
+		toasts.position = Vector2(floorf((1280.0 - l.get_combined_minimum_size().x) * 0.5), HUD_H + 6.0)
 	l.modulate.a = 0.0
 	var tw := l.create_tween()
 	tw.tween_property(l, "modulate:a", 1.0, 0.1)
@@ -1171,6 +1239,8 @@ func _refresh_hud() -> void:
 		l_day.text = "튜토리얼"
 	elif Game.nosave:
 		l_day.text = "%s 비저장" % Lang.t(l_day.text)
+	if Game.maint_day() and not tutorial:
+		l_day.text = "%s 3T 점검" % Lang.t(l_day.text)
 	var sec := int(ceil(max(0.0, time_left)))
 	l_time.text = "%d:%02d" % [sec / 60, sec % 60]
 	scan_clock.text = l_time.text
@@ -1302,6 +1372,7 @@ func _process(delta: float) -> void:
 		if idle_t > IDLE_SEC:
 			idle_t = 0.0
 			stage.say(DB.line_for("idle", p), 1.8)
+	_tick_wait(delta)
 	stage.frozen = paused and Game.mode != "radio"     # 출근 모드는 일시 정지 중 촬영 연출도 멈춤
 	if not paused and not busy and not stage.scan.active:
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
@@ -1322,6 +1393,58 @@ func _process(delta: float) -> void:
 		elif time_left <= 0 and busy and not stage.scan.active:
 			# 걸어 나가는 중이면 그 환자가 끝난 뒤 _next 에서 하루를 마칩니다
 			pass
+
+
+## 기다리다 지친 환자: 걸어 들어온 뒤 DB.IMPATIENT_SEC 가 지나면 화내며 나감 (장비회사 통화 중이면 통화가 끝나자마자)
+func _tick_wait(delta: float) -> void:
+	if not wait_on or p.is_empty():
+		wait_l.visible = false
+		return
+	var radio := Game.mode == "radio"
+	if not paused or radio:
+		wait_t += delta          # 방사선사 모드는 일시 정지 중에도 흐름 (근무 시계와 같음)
+	var left := DB.IMPATIENT_SEC - wait_t
+	if wait_t >= DB.IMPATIENT_WARN_SEC:
+		if not wait_warned:
+			wait_warned = true
+			var kid := DB.age_group(int(p.get("age", 30))) == "kid"
+			var wl: Array = DB.IMPATIENT_WARN_LINES_CHILD if kid else DB.IMPATIENT_WARN_LINES
+			stage.say(str(wl[randi() % wl.size()]), 1.8)
+			Sfx.voice(float(p.get("voice", 1.0)) * 1.1, 3)
+			Sfx.play("tick", 1.0, -6.0)
+		wait_l.visible = true
+		wait_l.text = "%d" % ceili(maxf(left, 0.0))
+		wait_l.reset_size()
+		# 말풍선은 머리 바로 위라 남은 초는 머리 오른쪽 옆에
+		var hp: Vector2 = stage.position + stage.head_screen() + Vector2(64.0, -wait_l.size.y * 0.5)
+		hp.x = clampf(hp.x, 8.0, stage.size.x - wait_l.size.x - 8.0)
+		hp.y = clampf(hp.y, stage.position.y + 8.0, stage.position.y + stage.size.y - 60.0)
+		wait_l.position = hp.round()
+		var pulse := 1.0 + 0.12 * absf(sin(t * (9.0 if left < 5.0 else 5.0)))
+		wait_l.pivot_offset = wait_l.size * 0.5
+		wait_l.scale = Vector2(pulse, pulse)
+	else:
+		wait_l.visible = false
+	if left <= 0.0 and not busy and (not paused or radio) and running and not stage.scan.active:
+		_impatient_leave()
+
+
+func _impatient_leave() -> void:
+	wait_on = false
+	wait_l.visible = false
+	busy = true
+	mag.dock()
+	var r: Dictionary = Game.finish_patient("impatient", p)
+	var kid := DB.age_group(int(p.get("age", 30))) == "kid"
+	var ll: Array = DB.IMPATIENT_LEAVE_LINES_CHILD if kid else DB.IMPATIENT_LEAVE_LINES
+	stage.say(str(ll[randi() % ll.size()]), 2.2)
+	Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 4)
+	Sfx.play("buzz", 1.0, -4.0)
+	Sfx.play("coin_down")
+	juice.jolt(0.34)
+	toast("%s  너무 오래 기다려 환자 퇴장 · 징계" % Game.won(int(r["delta"])), UI.RED_D, 2.6)
+	_refresh_hud()
+	stage.walk_out(true, func(): _after(r))
 
 
 ## 돋보기 위치를 캐릭터 무대의 렌즈로 전달 (렌즈 중심이 무대 위에 있을 때만 검사복 속이 보임)

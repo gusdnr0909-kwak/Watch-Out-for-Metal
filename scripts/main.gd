@@ -28,6 +28,10 @@ func _ready() -> void:
 		if a.begins_with("--shots="):
 			shots_dir = a.substr(8)
 		elif a == "--selftest":
+			# 점검은 한국어 글을 기준으로 봄: 저장된 설정이 다른 언어여도 한국어로 (언어 점검은 맨 끝에서 따로 바꿔 가며 봄)
+			Lang.force = Lang.DEFAULT
+			Lang.apply()
+			theme = UI.theme()
 			_selftest.call_deferred()
 			return
 		elif a.begins_with("--tool="):
@@ -101,7 +105,7 @@ func _title(intro := false) -> void:
 		tl.position = Vector2(0, 330)
 		tl.size = Vector2(1280, 18)
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var v := UI.vbox(c, 12)
+	var v := UI.vbox(c, TITLE_GAP)
 	v.position = Vector2(470, 352)
 	v.custom_minimum_size = Vector2(340, 0)
 	var career_txt := "출근 모드"
@@ -120,12 +124,14 @@ func _title(intro := false) -> void:
 	if Game.has_career():
 		var nb := UI.button(sub_row, "출근 모드 처음부터", "plain", 13)
 		nb.custom_minimum_size = Vector2(sub_w, 28)
+		nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nb.pressed.connect(func(): _confirm("저장된 출근 기록을 지우고 1일차부터 시작할까요?", func():
 			Game.delete_career()
 			_go(_start_career)))
 	if Game.operator:
 		var pb := UI.button(sub_row, "저장 없이 출근", "plain", 13)
 		pb.custom_minimum_size = Vector2(sub_w, 28)
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pb.tooltip_text = "운영자용: 1일차부터, 아무것도 저장하지 않음. 지금 저장은 그대로"
 		pb.pressed.connect(func(): _go(_start_career_nosave))
 	if sub_n == 0:
@@ -149,12 +155,14 @@ func _title(intro := false) -> void:
 	b3.custom_minimum_size = Vector2(340, 46)
 	b3.pressed.connect(_ranking)
 	# 아래 줄: 엔딩 기록 · 도감 · 크레딧 · 설정 · 종료 (2026-12-11: 전체 화면 버튼은 설정 창 안으로)
-	var row := UI.hbox(v, 6)
+	var row := UI.hbox(v, 5)
 	var small := [["엔딩 기록", 82, "plain"], ["도감", 56, "plain"], ["크레딧", 66, "plain"], ["설정", 56, "plain"], ["종료", 56, "danger"]]
 	var acts := [_album, _dex.bind(0, 0), _credits.bind(""), func(): _open_settings(c), func(): get_tree().quit()]
 	for i in small.size():
 		var sb := UI.button(row, small[i][0], small[i][2], 14)
 		sb.custom_minimum_size = Vector2(small[i][1], 38)
+		if Lang.cur() != Lang.DEFAULT:      # 번역한 글로 메뉴가 넓어지면 아래 줄도 같은 폭으로
+			sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sb.pressed.connect(acts[i])
 	var disc := UI.label(c, DB.DISCLAIMER, 13, UI.MUTED, UI.small())
 	disc.position = Vector2(140, 664)
@@ -164,8 +172,39 @@ func _title(intro := false) -> void:
 	disc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ver := UI.label(c, "v" + Ranking.VERSION, 12, UI.MUTED, UI.small())
 	ver.position = Vector2(16, 696)
+	_title_center(logo, kr, tl, v)
 	if intro:
 		_title_intro(c, head, logo, kr, v, [disc, ver, tl])
+
+
+# 타이틀 버튼 사이 간격 (2026-12-18 사용자: 일반·운영자 모드 모두 조금 좁게. 이전 12)
+const TITLE_GAP := 7
+# 로고~메뉴 한 덩어리가 들어갈 칸: 위 끝 ~ 면책 글 위 여백까지 (면책 글은 664 부터, 34px 띄움)
+const TITLE_AREA_TOP := 0.0
+const TITLE_AREA_BOTTOM := 630.0
+
+
+## 로고·한글 제목·(칭호)·메뉴를 한 덩어리로 보고 화면 세로 가운데에 놓음 (면책 글과는 늘 띄움)
+## (2026-12-18 사용자: 일반 화면은 로고·버튼이 위로 치우침, 운영자 화면은 버튼이 면책 글에 너무 붙음)
+func _title_center(logo: Control, kr: Label, tl: Label, v: Control) -> void:
+	var menu_h: float = v.get_combined_minimum_size().y
+	var logo_h: float = logo.size.y
+	var kr_gap := 3.0            # 로고 아래 ~ 한글 제목
+	var kr_h := 30.0
+	var tl_h := 22.0 if tl != null else 0.0
+	var menu_gap := 18.0         # 한글 제목(또는 칭호) ~ 첫 버튼
+	var total := logo_h + kr_gap + kr_h + tl_h + menu_gap + menu_h
+	# 화면(720) 세로 가운데가 기준. 메뉴가 길어 면책 글에 닿을 것 같으면(운영자 모드) 그만큼만 위로
+	var top := floorf(maxf(TITLE_AREA_TOP + 8.0, minf((720.0 - total) * 0.5, TITLE_AREA_BOTTOM - total)))
+	logo.position.y = top
+	kr.position.y = top + logo_h + kr_gap
+	var y := top + logo_h + kr_gap + kr_h
+	if tl != null:
+		tl.position.y = y + 2.0
+		y += tl_h
+	v.position.y = y + menu_gap
+	# 번역한 글이 길어 메뉴가 넓어져도 가로 가운데 (한국어는 340 그대로라 470)
+	v.position.x = floorf((1280.0 - maxf(340.0, v.get_combined_minimum_size().x)) * 0.5)
 
 
 const INTRO_LINE := "이건 내가 제대로 인정받는 방사선사가 되기까지의 이야기이다."      # 오프닝 마지막 문장 (확정 문장, 트레일러 표기대로)
@@ -183,7 +222,7 @@ const INTRO_MENU_DROP := 400.0      # 메뉴가 올라오기 전에 숨어 있�
 func _title_intro(c: Control, head: Control, logo: Control, kr: Label, menu: Control, fades: Array) -> void:
 	Sfx.music("")
 	Sfx.loop("mri_hum", true, -4.0)      # 검은 화면에 깔리는 낮은 MRI 소리. 로고가 나오며 끊기고 음악이 시작
-	head.position.y = INTRO_HEAD_DROP
+	head.position.y = INTRO_HEAD_DROP - (logo.position.y - 40.0)     # 로고가 어디 놓였든 인트로 중엔 같은 자리(예전 기준 위 40)
 	kr.modulate.a = 0.0
 	menu.position.y += INTRO_MENU_DROP
 	menu.modulate.a = 0.0
@@ -563,13 +602,16 @@ func _briefing(day: int) -> void:
 			return
 		var st := DB.stage_of(day)
 		var has_new := false
+		var dated_new := false      # 날짜 이벤트 쪽이 오늘 열림 (16일차 장비 점검, 17일차 기다리다 지친 환자): 그 쪽만 NEW
 		for page in DB.MANUAL:
-			if int(page["stage"]) == st:
+			if page.has("day"):
+				dated_new = dated_new or int(page["day"]) == day
+			elif int(page["stage"]) == st:
 				has_new = true
-		if has_new:
+		if has_new or dated_new:
 			var m := ManualScreen.new()
 			c.add_child(m)
-			m.open(st, st)
+			m.open(st, -1 if dated_new else st, day)
 			m.closed.connect(func(): _work(true))
 		else:
 			_work(true))
@@ -644,7 +686,7 @@ func _payslip(quiet := false) -> void:
 	var rfs := 19 if step == 32 else 18
 	var vx := 300.0
 	for r in rows:
-		vx = maxf(vx, 48.0 + UI.font().get_string_size(str(r[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 24.0)
+		vx = maxf(vx, 48.0 + UI.font().get_string_size(Lang.t(str(r[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 24.0)
 	for r in rows:
 		var k := UI.label(box, r[0], rfs, UI.MUTED)
 		k.position = Vector2(48, y)
@@ -652,7 +694,8 @@ func _payslip(quiet := false) -> void:
 		v.position = Vector2(vx, y)
 		if r.size() > 2 and str(r[2]) != "":
 			var note := UI.label(box, str(r[2]), 14, UI.TEAL_D, UI.small())
-			note.position = Vector2(vx + UI.bold().get_string_size(str(r[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 14.0, y + 4)
+			note.position = Vector2(vx + UI.bold().get_string_size(Lang.t(str(r[1])), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 14.0, y + 4)
+			UI.fit_label(note, 680.0 - 28.0 - note.position.x, 10)
 		y += step
 	if Game.mode == "career":
 		# 출근 모드만 놓친 리스크 표시 (확정)
@@ -660,7 +703,7 @@ func _payslip(quiet := false) -> void:
 		h.position = Vector2(48, y + 10)
 		# 오답 노트 (2026-12-11 사용자): 줄을 누르면 왜 위험한지 실제 MRI 안전 지식이 펼쳐짐
 		var hh := UI.label(box, "줄을 누르면 오답 노트", 13, UI.MUTED, UI.small())
-		hh.position = Vector2(170, y + 15)
+		hh.position = Vector2(maxf(170.0, 48.0 + h.get_minimum_size().x + 14.0), y + 15)      # 번역한 제목이 길면 그 뒤로
 		var sc := ScrollContainer.new()
 		sc.position = Vector2(48, y + 40)
 		sc.size = Vector2(590, 556 - (y + 40))
@@ -703,6 +746,7 @@ func _payslip(quiet := false) -> void:
 		var bl := UI.label(box, why, 13, UI.MUTED, UI.small())
 		bl.name = "BribeNote"
 		bl.position = Vector2(40, 566)          # 창 왼쪽 여백에 맞춰 한 줄 (버튼 위에서 시작하면 창 밖으로 나감)
+		UI.fit_label(bl, 600.0, 9)
 		var bribe := UI.button(box, "뇌물 완료" if used else "징계 1회 지우기  -%s" % Game.won(DB.BRIBE_COST), "danger", 17)
 		bribe.name = "BribeButton"
 		UI.place(bribe, Vector2(182, 594), Vector2(276, 44))
@@ -793,7 +837,8 @@ func _dex(tab := 0, page := 0) -> void:
 	var done: bool = Game.dex_complete()
 	var sub := UI.label(box, "환자 %d / %d (특수 %d / %d)   ·   금속 %d / %d   ·   히든 칭호: %s" % [cnt[0], cnt[1], cnt[4], cnt[5], cnt[2], cnt[3], DB.DEX_TITLE if done else "???"],
 		15, UI.TEAL_D if done else UI.MUTED, UI.small())
-	sub.position = Vector2(120, 34)
+	sub.position = Vector2(maxf(120.0, 36.0 + t.get_minimum_size().x + 14.0), 34)      # 번역한 제목이 길면 그 뒤로
+	UI.fit_label(sub, 1000.0 - 36.0 - sub.position.x, 10)
 	var tabs := UI.hbox(box, 8)
 	tabs.position = Vector2(36, 68)
 	for i in 2:
@@ -837,21 +882,25 @@ func _dex(tab := 0, page := 0) -> void:
 	nxt.pressed.connect(_dex.bind(0, page + 1))
 
 
-## 도감 순서: 번호순(일반 1~100번, 특수 101번~), 맨 끝에 예외 캐릭터 (특수·예외는 칭호 조건에 안 들어감)
-## 2026-12-15 사용자: 이상한 캐릭터는 100번 자리를 새 캐릭터(곽영욱)에게 주고 "예외 캐릭터 4번"으로 (DB.EXCEPTION_NO)
+## 도감 순서: 번호순(일반 1~100번, 특수 101번~). 특수 캐릭터는 칭호 조건에 안 들어감
+## 2026-12-18 사용자 "도감에서 예외 캐릭터는 안나오게 해줘!" → 예외 캐릭터 1~4(곽키키·원장·곽소년·이상한 캐릭터)는 도감에 칸이 없음.
+## 만난 기록(profile.dex_chars 의 ex_*·weird)은 예전처럼 계속 쌓이므로, 다시 보이게 하려면 여기에 DB.EXCEPTION_NO.keys() 를 덧붙이면 됨
+## 2026-12-18 사용자 "이상한 캐릭터는 no.???로 항상 맨 끝에 존재하게" → 이상한 캐릭터만 맨 끝 칸(번호 "No.???")으로 늘 있음.
+## 캐릭터가 더 늘어도 맨 끝. 칸이 열리는 조건은 다른 칸과 같음(만나야 얼굴이 보임), 칭호 조건 밖
 func _dex_order() -> Array:
 	var tags: Array = CharLib.tags().duplicate()
-	tags.append_array(DB.EXCEPTION_NO.keys())     # 예외 캐릭터 1~4 (이상한 캐릭터 포함)
+	tags.erase(CharLib.WEIRD_TAG)
 	tags.sort_custom(func(a, b): return _dex_sort(str(a)) < _dex_sort(str(b)))
+	tags.append(CharLib.WEIRD_TAG)
 	return tags
 
 
-## 도감 번호: 폴더 이름 맨 앞 숫자. 예외 캐릭터는 예외 번호(칸에는 "예외 No.004")
+## 도감 번호: 폴더 이름 맨 앞 숫자. 예외 캐릭터는 예외 번호 (이상한 캐릭터 칸에는 번호 대신 "No.???")
 func _dex_no(tag: String) -> int:
 	return int(DB.EXCEPTION_NO.get(tag, 0)) if DB.EXCEPTION_NO.has(tag) else int(tag.get_slice("_", 0))
 
 
-## 도감 환자 탭 마지막 쪽 (스크린샷용: 특수·예외 캐릭터 칸이 있는 쪽)
+## 도감 환자 탭 마지막 쪽 (스크린샷용: 특수 캐릭터 칸이 있는 쪽)
 func _dex_last_page() -> int:
 	return int(ceil(float(_dex_order().size()) / DEX_PER_PAGE)) - 1
 
@@ -901,7 +950,8 @@ func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met_real: int, 
 	nl.size = Vector2(104, 18)
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nl.clip_text = true
-	var info: String = Lang.t(("예외 No.%03d" if DB.EXCEPTION_NO.has(tag) else "No.%03d") % no)
+	UI.fit_label(nl, 104.0)
+	var info: String = DB.WEIRD_DEX_NO if weird else Lang.t(("예외 No.%03d" if DB.EXCEPTION_NO.has(tag) else "No.%03d") % no)
 	if met_real > 0:
 		info += "  ×%d" % met_real
 	var il := UI.label(box, info, 11, UI.MUTED, UI.small())
@@ -983,6 +1033,7 @@ func _dex_items(box: Control) -> void:
 		l.position = Vector2(x, y)
 		l.size = Vector2(250, 20)
 		l.clip_text = true
+		UI.fit_label(l, 250.0, 10)
 		if n_real > 0:
 			var nl := UI.label(box, "×%d" % n_real, 13, UI.TEAL_D, UI.small())
 			nl.position = Vector2(x + 254, y + 2)
@@ -1051,6 +1102,7 @@ func _ranking() -> void:
 	t.position = Vector2(40, 26)
 	var sub := UI.label(box, "방사선사 모드 총 소득 기준  ·  %s  ·  온라인 랭킹은 준비 중" % Ranking.backend.label(), 15, UI.MUTED, UI.small())
 	sub.position = Vector2(42, 74)
+	UI.fit_label(sub, 716.0, 10)
 	var v := UI.vbox(box, 6)
 	v.position = Vector2(40, 110)
 	Ranking.fetch_top(15, func(entries):
@@ -1141,12 +1193,14 @@ func _credits(id: String) -> void:
 		nm.position = Vector2(cx - 120, 308)
 		nm.size = Vector2(240, 24)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UI.fit_label(nm, 240.0, 11)
 		var ds := UI.label(box, cp["desc"], 12, UI.MUTED, UI.small())
 		ds.position = Vector2(cx - 116, 340)
 		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ds.custom_minimum_size = Vector2(232, 0)
 		ds.size = Vector2(232, 96)
+		UI.fit_wrapped(ds, 232.0, 104.0, 8)
 	credit_dolls = dolls
 	var sep := ColorRect.new()
 	sep.color = Color(UI.INK, 0.12)
@@ -1163,11 +1217,13 @@ func _credits(id: String) -> void:
 	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sl.custom_minimum_size = Vector2(W - 56, 0)
 	sl.size = Vector2(W - 56, 60)
+	UI.fit_wrapped(sl, W - 56.0, 70.0, 8)
 	var disc := UI.label(box, DB.DISCLAIMER, 10, UI.MUTED, UI.small())
 	disc.position = Vector2(28, 540)
 	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	disc.custom_minimum_size = Vector2(360, 0)
 	disc.size = Vector2(360, 60)
+	UI.fit_wrapped(disc, 360.0, 62.0, 7)
 	var ok := UI.button(box, "타이틀로" if id != "" else "돌아가기", "primary", 16)
 	UI.place(ok, Vector2(W - 124, 568), Vector2(96, 36))
 	ok.pressed.connect(_title)
@@ -1529,8 +1585,11 @@ func _selftest() -> void:
 			radio_ok = false
 	print("radio deck ", radio_ok, "  특수 캐릭터 한 바퀴 등장 비율 %.2f (목표 %.2f)" % [sp_rate, DB.SPECIAL_RATE])
 	ok = ok and radio_ok
-	# 보수교육비 (방사선사 모드): 5일마다 50만 원, 내고 0원 이하면 종료
-	for row in [[4, 600000, 600000, false], [5, 600000, 100000, false], [10, 500000, 0, true], [15, 300000, -200000, true]]:
+	# 보수교육비 (방사선사 모드): 5일마다 DB.EDU_FEE(2026-12-18 사용자: 10만 원), 내고 0원 이하면 종료
+	if DB.EDU_FEE != 100000:
+		print("보수교육비 금액 오류 ", DB.EDU_FEE)
+		ok = false
+	for row in [[4, 600000, 600000, false], [5, 600000, 500000, false], [10, 100000, 0, true], [15, 50000, -50000, true]]:
 		Game.s = Game._blank()
 		Game.s["day"] = row[0]
 		Game.s["total"] = row[1]
@@ -2186,8 +2245,6 @@ func _selftest_dex_detail() -> bool:
 	# 모든 칸: 겉모습 환자가 만들어지고 옷 그림이 있음
 	for t in _dex_order():
 		var tag := str(t)
-		if DB.EXCEPTION_PEOPLE.has(tag):
-			continue
 		var sp := PatientGen.showcase(tag)
 		if sp.is_empty() or str(sp.get("char", "")) != str(CharLib.get_set(tag).get("tag", "")) or not (sp["items"] as Array).is_empty() or int(sp["height"]) <= 0:
 			print("도감 전신을 만들지 못함 ", tag)
@@ -2229,20 +2286,32 @@ func _selftest_dex_detail() -> bool:
 	facts_ok = facts_ok and d.fact_values.get("자주 찍은 영상", "") == "무릎 (2번)" and Game.dex_top_exam("없는_태그") == ["", 0] \
 		and DB.dex_appears(CharLib.tag_of("115")) == "방사선사 모드 희귀" and DB.dex_appears(CharLib.tag_of("61")) == "방사선사 모드 전용"
 	Game.profile["dex_exams"] = keep_ex
-	# 한 번 누른 것은 아무 일도 아니고, 두 번이면 검사복, 또 두 번이면 일상복
+	# 한 번 누르면 그 캐릭터의 전용 대사 말풍선(옷은 그대로), 두 번이면 검사복, 또 두 번이면 일상복
+	# 2026-12-18 사용자: "터치할 때마다, 그 캐릭터들이 하던 특유의 대사들도 도감에서 말풍선" → 21줄을 다 듣기 전엔 같은 말이 또 안 나옴
 	var got := []
 	st.touched.connect(func(kind: String, _i: int): got.append(kind))
 	var body: Vector2 = st.px_to_screen("front", CharLib.landmark(st.cs, "front", "belly"))
+	var own_lines: Array = DB.dex_talk_lines(first)
+	var heard := {}
+	var single_ok: bool = own_lines.size() == 21
+	for i in own_lines.size():
+		st._click(body)
+		single_ok = single_ok and st.bubble.visible and st.bubble_label.text in own_lines and not heard.has(st.bubble_label.text)
+		heard[st.bubble_label.text] = true
+		st._process(st.DOUBLE_SEC + 0.1)
+	var last_line: String = st.bubble_label.text
 	st._click(body)
+	single_ok = single_ok and st.bubble_label.text in own_lines and st.bubble_label.text != last_line
 	st._process(st.DOUBLE_SEC + 0.1)
-	var single_ok: bool = got.is_empty() and st.outfit() == "street"
+	single_ok = single_ok and got.count("talk") == own_lines.size() + 1 and got.size() == got.count("talk") and st.outfit() == "street"
+	got.clear()
 	st._click(body)
 	st._click(body)
-	var gown_ok: bool = got == ["change"] and st.outfit() == "gown"
+	var gown_ok: bool = got == ["talk", "change"] and st.outfit() == "gown" and st.bubble_label.text in DB.char_lines(first, "change")
 	st._tick_change(1.0)
 	st._click(body)
 	st._click(body)
-	var back_ok: bool = got == ["change", "change"] and st.outfit() == "street"
+	var back_ok: bool = got == ["talk", "change", "talk", "change"] and st.outfit() == "street"
 	# 돋보기: 버튼을 누르면 나오고, 다시 누르면 들어감
 	d._on_mag_btn()
 	var out_ok: bool = d.mag.visible and not d.mag.docked and not d.mag_icon.visible
@@ -2267,17 +2336,54 @@ func _selftest_dex_detail() -> bool:
 	st._process(3.0)
 	st._process(3.0)
 	wrap_ok = wrap_ok and d.at == 0 and d.tag == first and st.walk_dir == 0.0
-	# 예외 캐릭터(환자 아님)는 인형으로, 이상한 캐릭터는 옷을 안 갈아입음
-	d.at = d.tags.find("ex_kiki")
-	d._show_char()
-	var doll_ok: bool = d.doll != null and not st.visible and d.name_label.text == "곽키키"
-	d.at = d.tags.find(CharLib.WEIRD_TAG)
-	d._show_char()
+	# 예외 캐릭터 1~3은 도감에 없고, 이상한 캐릭터만 맨 끝 "No.???" (2026-12-18 사용자). 여기서도 옷은 안 갈아입음
+	var no_ex_ok: bool = d.tags.find("ex_kiki") < 0 and str(d.tags[-1]) == CharLib.WEIRD_TAG
+	d._step(-1)
+	st._process(3.0)
+	st._process(3.0)
 	got.clear()
 	body = st.px_to_screen("front", CharLib.landmark(st.cs, "front", "belly"))
 	st._click(body)
+	var weird_said: bool = st.bubble_label.text in DB.WEIRD_LINES
 	st._click(body)
-	var weird_ok: bool = st.visible and d.doll == null and d.name_label.text == "???" and got == ["weird_change"] and st.outfit() == "street"
+	var weird_ok: bool = weird_said and st.bubble_label.text in DB.WEIRD_REFUSE and d.tag == CharLib.WEIRD_TAG and st.visible and d.no_label.text == "No.???" and d.name_label.text == "???" \
+		and d.fact_values.get("직업", "") == "???" and d.fact_values.get("만난 횟수", "") == "1번" and got == ["weird", "weird_change"] and st.outfit() == "street"
+	# 112번(나인간): 도감에서도 검사복 차림에서 지퍼를 끝까지 내리면 거죽이 벗겨짐. 기록은 안 바뀌고, 다시 보면 사람 모습 (2026-12-18 사용자)
+	var seen_before: bool = Game.profile.get("alien_seen", false)
+	d.at = d.tags.find(CharLib.tag_of("112"))
+	d._show_char()
+	var alien_ok: bool = d.name_label.text == "나인간" and not st.p.get("alien", false)
+	d._on_touched("change", -1)
+	st._tick_change(1.0)
+	alien_ok = alien_ok and st.zip_on and st.outfit() == "gown"
+	st._zip_set(1.0)
+	st._process(0.7)
+	st._process(0.7)
+	alien_ok = alien_ok and st.p.get("alien", false) and not st.zip_on and d.name_label.text == DB.ALIEN_NAME \
+		and str(st.cs.get("tag", "")).ends_with("외계인") and Game.profile.get("alien_seen", false) == seen_before
+	st._click(st.px_to_screen("front", CharLib.landmark(st.cs, "front", "belly")))
+	alien_ok = alien_ok and st.bubble_label.text in (DB.ALIEN_ENTER_LINES + DB.ALIEN_REVEAL_LINES)
+	d._show_char()
+	alien_ok = alien_ok and d.name_label.text == "나인간" and not st.p.get("alien", false)
+	# 긴 이름은 글씨를 줄여 검색 칸에 안 닿게 (2026-12-18 사용자)
+	var name_ok := true
+	for t in d.tags:
+		var nm := "???" if str(t) == CharLib.WEIRD_TAG else str(CharLib.get_set(str(t)).get("name", ""))
+		d._set_name(nm)
+		var nfs: int = d.name_label.get_theme_font_size("font_size")
+		if UI.bold().get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > d.NAME_W or d.name_label.position.x + d.NAME_W > d.search.position.x:
+			print("도감 이름이 검색 칸에 닿음 ", nm, " ", nfs)
+			name_ok = false
+	d._set_name("서하윤")
+	name_ok = name_ok and d.name_label.get_theme_font_size("font_size") == d.NAME_SIZE
+	# 직업 바꿈 · 43번은 일본 사람 사토 유키 (2026-12-18 사용자). 옛 태그로 된 기록도 읽힘
+	var jobs_ok := true
+	for jc in [["107", "배우 지망생"], ["106", "도축업자"], ["102", "사무직"], ["104", "백수"], ["111", "유튜버"]]:
+		if DB.char_job(CharLib.tag_of(str(jc[0]))) != str(jc[1]):
+			print("직업이 다름 ", jc, " ", DB.char_job(CharLib.tag_of(str(jc[0]))))
+			jobs_ok = false
+	jobs_ok = jobs_ok and str(CharLib.get_set(CharLib.tag_of("43")).get("name", "")) == "사토 유키" \
+		and str(CharLib.get_set("43_박유진_25").get("tag", "")) == CharLib.tag_of("43") and CharLib.migrate({"43_박유진_25": 3}) == {CharLib.tag_of("43"): 3}
 	d.close()
 	var closed_ok: bool = d.is_queued_for_deletion()
 	# 화면 없는 실행(headless)에서는 판 그림이 붙은 무대를 지울 때 엔진이 오류 줄을 쏟아냄 → 판을 먼저 떼고 바로 지움
@@ -2320,6 +2426,12 @@ func _selftest_dex_detail() -> bool:
 	all_ok = all_ok and cells_off.size() == 1 and cells_off.has(first) and d.tags == [first]
 	drop.call(d)
 	note_ok = note_ok and all_ok
+	# 맨 끝 쪽: 이상한 캐릭터 칸은 만나기 전엔 안 눌리고, 만나면 눌림
+	_dex(0, _dex_last_page())
+	weird_ok = weird_ok and not ((cur.get_meta("dex_box") as Control).get_meta("cells", {}) as Dictionary).has(CharLib.WEIRD_TAG)
+	Game.profile["dex_chars"] = {CharLib.WEIRD_TAG: 1}
+	_dex(0, _dex_last_page())
+	weird_ok = weird_ok and ((cur.get_meta("dex_box") as Control).get_meta("cells", {}) as Dictionary).has(CharLib.WEIRD_TAG)
 	# 되돌리기
 	DB._dex_notes_user = keep_user
 	if had_file:
@@ -2328,9 +2440,9 @@ func _selftest_dex_detail() -> bool:
 		SaveFile.remove(DB.DEX_NOTES_USER)
 	Game.operator = keep_op
 	Game.profile["dex_chars"] = keep_dc
-	if not (opened and facts_ok and single_ok and gown_ok and back_ok and out_ok and in_ok and wrap_ok and doll_ok and weird_ok and closed_ok and note_ok):
+	if not (opened and facts_ok and single_ok and gown_ok and back_ok and out_ok and in_ok and wrap_ok and no_ex_ok and weird_ok and alien_ok and name_ok and jobs_ok and closed_ok and note_ok):
 		print("도감 상세 보기 점검: ", {"opened": opened, "facts": facts_ok, "single": single_ok, "gown": gown_ok, "back": back_ok, "mag_out": out_ok, "mag_in": in_ok,
-			"wrap": wrap_ok, "doll": doll_ok, "weird": weird_ok, "closed": closed_ok, "note": note_ok})
+			"wrap": wrap_ok, "no_exception": no_ex_ok, "weird": weird_ok, "alien": alien_ok, "name": name_ok, "jobs": jobs_ok, "closed": closed_ok, "note": note_ok})
 		ok = false
 	return ok
 
@@ -2463,8 +2575,8 @@ func _selftest_schedule() -> bool:
 	var keep_mode: String = Game.mode
 	var keep_s: Dictionary = Game.s
 	var day_t := DB.day_of_workday(13)
-	var day_x := DB.day_of_workday(15)
-	if DB.stage_of(day_t) != DB.TESLA_STAGE or DB.stage_of(day_x) != DB.EXAM_STAGE or DB.stage_of(DB.day_of_workday(17)) != DB.BOSS_STAGE \
+	var day_x := DB.day_of_workday(16)      # 2026-12-18 사용자: 종합 시험은 18일차(D16)부터
+	if day_x != 18 or DB.stage_of(17) != DB.TESLA_STAGE or DB.stage_of(day_t) != DB.TESLA_STAGE or DB.stage_of(day_x) != DB.EXAM_STAGE or DB.stage_of(DB.day_of_workday(17)) != DB.BOSS_STAGE \
 			or DB.stage_of(DB.LAST_DAY) != DB.MAX_STAGE or DB.stage_of(DB.day_of_workday(4)) != DB.REFER_STAGE \
 			or DB.stage_of(DB.day_of_workday(5)) != DB.VENDOR_STAGE or DB.stage_of(DB.day_of_workday(7)) != DB.XRAY_STAGE:
 		print("개편: 단계가 열리는 날이 다름")
@@ -2576,7 +2688,7 @@ func _selftest_schedule() -> bool:
 	if scan_rate < 0.5 or scan_rate > 0.75 or scary_rate < 0.5 or kinds.size() < 8 or not kinds.has(DB.TESLA_WHY) or not kinds.has(DB.RECENT_WHY):
 		ok = false
 	PatientGen.machine_t = keep_t
-	# 불필요 이관: 종합 시험부터 1.8배, 그 전과 방사선사 모드는 1.1배 (2026-12-15). 장비 세기는 단계가 열린 날부터 날마다 정해짐
+	# 불필요 이관: 2026-12-18 사용자 "2배 차감은 없애고" → 종합 시험·방사선사 모드 모두 1.1배
 	Game.mode = "career"
 	Game.s = Game._blank()
 	Game.s["day"] = DB.day_of_workday(14)
@@ -2585,7 +2697,7 @@ func _selftest_schedule() -> bool:
 	var m_exam := Game.unneeded_mult()
 	Game.mode = "radio"
 	var m_radio := Game.unneeded_mult()
-	if not is_equal_approx(m_before, DB.UNNEEDED_MULT) or not is_equal_approx(m_exam, DB.EXAM_UNNEEDED_MULT) or not is_equal_approx(m_radio, DB.UNNEEDED_MULT) or DB.EXAM_UNNEEDED_MULT <= DB.UNNEEDED_MULT:
+	if not is_equal_approx(m_before, DB.UNNEEDED_MULT) or not is_equal_approx(m_exam, DB.UNNEEDED_MULT) or not is_equal_approx(m_radio, DB.UNNEEDED_MULT):
 		print("개편: 불필요 이관 배수 오류 ", [m_before, m_exam, m_radio])
 		ok = false
 	# 튜토리얼: 하던 판·기록을 떠 뒀다가 그대로 되돌림. 저장 파일도 안 건드림
@@ -2667,7 +2779,7 @@ func _selftest_schedule() -> bool:
 			print("개편: 브리핑 없는 강화일 ", sd)
 			ok = false
 	for bd in DB.BRIEFINGS:
-		if not (int(bd) in DB.STAGE_DAYS) and int(bd) != DB.LAST_DAY:
+		if not (int(bd) in DB.STAGE_DAYS) and not (int(bd) in [DB.LAST_DAY, DB.MAINT_DAY, DB.IMPATIENT_FROM_DAY]):
 			print("개편: 강화일이 아닌 날의 브리핑 ", bd)
 			ok = false
 	if not ("환복" in str(DB.BRIEFINGS[1]["line"]) or "환복" in str(DB.BRIEFINGS[1]["points"][0])):
@@ -2682,9 +2794,114 @@ func _selftest_schedule() -> bool:
 	if staged.size() != DB.MAX_STAGE + 1:
 		print("개편: 매뉴얼에 빠진 단계가 있음 ", staged.keys())
 		ok = false
+	ok = _selftest_day16_17() and ok
 	Game.mode = keep_mode
 	Game.s = keep_s
 	print("근무 18일 개편 ", ok)
+	return ok
+
+
+## 2026-12-18 사용자: 16일차 장비 점검 날("3T 장비에서만" 카드), 17일차부터 30초 넘으면 환자 퇴장 + 징계, 종합 시험 18일차
+func _selftest_day16_17() -> bool:
+	var ok := true
+	var keep := [PatientGen.machine_t, PatientGen.three_t_only, PatientGen.maint]
+	# 1.5T 인 날 + "3T 장비에서만" 이 섞이는 날: 그 카드가 이관 사유가 됨. 1.5T 까지 카드 때문에 이관하는 일은 없음
+	PatientGen.machine_t = 1.5
+	PatientGen.three_t_only = true
+	PatientGen.maint = true
+	var n_low := 0
+	for i in 400:
+		var q := PatientGen.make(600000 + i * 13, DB.MAINT_DAY, DB.TESLA_STAGE)
+		for r in q["reasons"]:
+			if str(r["why"]) == DB.TESLA_WHY:
+				print("16일차: 1.5T 인 날에 '1.5T 까지' 카드로 이관 ", q["seed"])
+				ok = false
+			if str(r["why"]) == DB.TESLA_LOW_WHY:
+				n_low += 1
+				var has3 := false
+				for c in q["cards"]:
+					has3 = has3 or str(c.get("field", "")) == DB.FIELD_3T_ONLY
+				if not has3 and not q["cards"].is_empty():
+					print("16일차: 3T 전용 이관 사유인데 카드가 3T 전용이 아님 ", q["seed"])
+					ok = false
+		if not q.get("maint", false):
+			ok = false
+	# 3T 인 날: "3T 장비에서만" 카드는 미끼(찍어도 됨)
+	PatientGen.machine_t = 3.0
+	PatientGen.maint = false
+	var n_bait := 0
+	for i in 400:
+		var q := PatientGen.make(610000 + i * 13, 18, DB.TESLA_STAGE)
+		var low_reason := false
+		for r in q["reasons"]:
+			low_reason = low_reason or str(r["why"]) == DB.TESLA_LOW_WHY
+		for c in q["cards"]:
+			if str(c.get("field", "")) == DB.FIELD_3T_ONLY and not c.get("cond_fail", false):
+				n_bait += 1
+		if low_reason:
+			print("3T 인 날에 3T 전용 카드로 이관 ", q["seed"])
+			ok = false
+	PatientGen.machine_t = keep[0]
+	PatientGen.three_t_only = keep[1]
+	PatientGen.maint = keep[2]
+	if n_low < 25 or n_bait < 20:
+		print("16일차: 3T 전용 카드가 너무 적음 ", [n_low, n_bait])
+		ok = false
+	if DB.three_t_only_on("career", 15) or not DB.three_t_only_on("career", 16) or not DB.three_t_only_on("radio", 1):
+		print("3T 전용 카드가 섞이는 날 오류")
+		ok = false
+	# 장비 점검 날은 출근 모드에서 하루 종일 1.5T, 쪽지에 점검 표시
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = DB.MAINT_DAY
+	for k in 6:
+		Game.start_day()
+		if float(Game.s["tesla"]) != 1.5:
+			print("장비 점검 날인데 3T")
+			ok = false
+	var mp := Game.next_patient()
+	if not mp.get("maint", false) or float(mp["tesla"]) != 1.5:
+		print("장비 점검 날 환자에 표시 없음")
+		ok = false
+	var tb: Control = preload("res://scripts/work/board.gd").new()
+	add_child(tb)
+	tb.set_patient(mp, Game.stage())
+	if not mp.get("weird", false) and not ("3T 점검 중" in tb.today_l.text):
+		print("장비 점검 쪽지 없음 ", tb.today_l.text)
+		ok = false
+	tb.queue_free()
+	# 기다리다 지친 환자: 17일차부터 출근 모드만. 차감 1.3배 + 패널티 + 징계
+	if DB.impatient_on("career", 16) or not DB.impatient_on("career", 17) or not DB.impatient_on("career", DB.LAST_DAY) or not DB.impatient_on("radio", 1):
+		print("기다리다 지친 환자: 날짜 오류")
+		ok = false
+	Game.s["day"] = 17
+	Game.start_day()
+	var ip := Game.next_patient()
+	var d0 := int(Game.s["discipline"])
+	var p0 := int(Game.s["penalties"])
+	var t0 := int(Game.s["total"])
+	var ir := Game.finish_patient("impatient", ip)
+	if int(Game.s["discipline"]) != d0 + 1 or int(Game.s["penalties"]) != p0 + 1 or int(ir["delta"]) != -int(round(Game.pay_unit() * DB.IMPATIENT_MULT)) \
+			or int(Game.s["total"]) != t0 + int(ir["delta"]) or str(Game.s["log"][-1]["missed"][0]) != DB.IMPATIENT_WHY or DB.why_for(DB.IMPATIENT_WHY) == "" \
+			or DB.why_for(DB.TESLA_LOW_WHY) == "":
+		print("기다리다 지친 환자: 차감·징계 오류 ", ir, " ", Game.s["discipline"])
+		ok = false
+	# 매뉴얼: 날짜 쪽은 그날부터 보이고 그날은 맨 위
+	var man: Control = ManualScreen.new()
+	for case in [[15, ""], [16, "장비 점검 날"], [17, "기다리다 지친 환자"], [18, "종합 시험"], [-1, ""]]:
+		man.open(DB.stage_of(maxi(int(case[0]), 1)) if int(case[0]) > 0 else DB.MAX_STAGE, -1, int(case[0]))
+		var heads := []
+		for card in man.list.get_children():
+			if not card.is_queued_for_deletion():
+				heads.append(str((card.get_child(0) as Label).text))
+		var has16 := heads.has("장비 점검 날")
+		var has17 := heads.has("기다리다 지친 환자")
+		var day := int(case[0])
+		if has16 != (day >= 16) or has17 != (day >= 17 or day == -1) or (str(case[1]) != "" and heads[0] != str(case[1])):
+			print("매뉴얼 날짜 쪽 오류 ", case, " ", heads.slice(0, 4))
+			ok = false
+	man.free()
+	print("16·17일차 ", ok)
 	return ok
 
 
@@ -3272,9 +3489,11 @@ func _selftest_polish() -> bool:
 		ok = false
 	print("도감: 환자 %d명 + 특수 %d명, 금속 %d종" % [c1[1], c1[5], c1[3]])
 	# 예외 캐릭터 1~4 (2026-12-15 사용자: 곽예진·원장·곽소년·이상한 캐릭터): 도감 맨 끝에 번호순, 그림이 있어야 함
-	var ex_tail: Array = _dex_order().slice(-DB.EXCEPTION_NO.size())
-	if ex_tail != ["ex_kiki", "ex_director", "ex_sonyeon", CharLib.WEIRD_TAG]:
-		print("도감 예외 캐릭터 순서 오류 ", ex_tail)
+	# 2026-12-18 사용자: 예외 캐릭터는 도감에 안 나옴 (그림·번호는 그대로 둠)
+	# 같은 날 사용자: 이상한 캐릭터만 "No.???" 로 늘 맨 끝에 있음
+	var ex_shown: Array = _dex_order().filter(func(t): return DB.EXCEPTION_NO.has(str(t)))
+	if ex_shown != [CharLib.WEIRD_TAG] or str(_dex_order()[-1]) != CharLib.WEIRD_TAG or _dex_order().count(CharLib.WEIRD_TAG) != 1:
+		print("도감 맨 끝이 이상한 캐릭터가 아님 ", ex_shown, " ", _dex_order()[-1])
 		ok = false
 	for ex_tag in DB.EXCEPTION_PEOPLE:
 		if not ResourceLoader.exists(str(DB.EXCEPTION_PEOPLE[ex_tag]["front"])):
@@ -3388,8 +3607,10 @@ func _snap(name: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(shots_dir.path_join(name + ".png"))
 	print("shot ", name)
-	if Lang.cur() != Lang.DEFAULT:
+	if Lang.cur() != Lang.DEFAULT or OS.get_environment("SHOT_SCAN") != "":      # SHOT_SCAN=1: 한국어로도 겹침을 봄 (비교 기준)
+		_scan_items.clear()
 		_leak_scan(self, name)
+		_overlap_scan(name)
 
 
 ## 다른 언어로 찍을 때: 화면에 보이는 글 가운데 한글이 남은 것(번역이 새는 곳)과 화면 밖으로 나간 글을 알려 줌
@@ -3404,7 +3625,7 @@ func _leak_scan(n: Node, shot: String) -> void:
 		var shown: String = n.atr(raw)      # 자동 번역을 끈 글자는 atr 이 받은 그대로 돌려줌
 		if n is RichTextLabel:
 			shown = (n as RichTextLabel).get_parsed_text()
-		if Lang.has_ko(shown) and not n.has_meta("own_lang"):
+		if Lang.cur() != Lang.DEFAULT and Lang.has_ko(shown) and not n.has_meta("own_lang"):
 			for ln in shown.split("\n"):      # 한글이 남은 줄만
 				if Lang.has_ko(ln) and not _leaks.has(ln):
 					_leaks[ln] = true
@@ -3413,8 +3634,42 @@ func _leak_scan(n: Node, shot: String) -> void:
 		if shown != "" and (n as Control).get_global_transform().get_rotation() == 0.0 and (r.position.x < -2 or r.end.x > 1282) and r.size.x < 1280 and not _leaks.has("off:" + shown):
 			_leaks["off:" + shown] = true
 			print("OFFSCREEN ", shot, " ", n.get_class(), " x=", int(r.position.x), "..", int(r.end.x), " ", shown.replace("\n", "⏎").left(60))
+		if shown.strip_edges() != "" and (n is Label or n is Button) and (n as Control).get_global_transform().get_rotation() == 0.0 \
+				and (n as Control).get_global_transform().get_scale().is_equal_approx(Vector2.ONE) and (n as Control).modulate.a > 0.5:
+			# 글이 실제로 차지하는 칸: 글자 크기로 다시 잼 (칸보다 글이 길어 넘친 것도 잡히게)
+			var want: Vector2 = (n as Control).get_combined_minimum_size()
+			var clip: bool = bool(n.get("clip_text")) or (n is Label and (n as Label).autowrap_mode != TextServer.AUTOWRAP_OFF)
+			_scan_items.append({"n": n, "r": r, "t": shown.replace("\n", "⏎").left(40), "clip": clip, "want": want})
 	for c in n.get_children():
 		_leak_scan(c, shot)
+
+
+## 번역한 글 때문에 생긴 겹침 찾기: 같은 부모 아래의 글자·버튼끼리 칸이 겹치면 OVERLAP, 버튼이 글보다 좁아 글이 잘리면 CLIP.
+## 한국어로 찍어도 나오는 줄은 원래 그런 것이니(일부러 겹친 장식 등) 번역판에서 새로 생긴 줄만 보면 됨
+var _scan_items: Array = []
+func _overlap_scan(shot: String) -> void:
+	for i in _scan_items.size():
+		var a: Dictionary = _scan_items[i]
+		if a["n"] is Button and a["clip"] and a["want"].x > a["r"].size.x + 1.0 and not _leaks.has("clip:" + a["t"]):
+			_leaks["clip:" + a["t"]] = true
+			print("CLIP ", shot, " ", a["t"])
+		# 글이 자기가 놓인 창(패널) 밖으로 삐져나감
+		var host: Node = a["n"].get_parent()
+		while host != null and not (host is Panel or host is PanelContainer):
+			host = host.get_parent()
+		if host != null and not _leaks.has("out:" + a["t"]):
+			var pr: Rect2 = (host as Control).get_global_rect()
+			if a["r"].position.x < pr.position.x - 2.0 or a["r"].end.x > pr.end.x + 2.0:
+				_leaks["out:" + a["t"]] = true
+				print("OUT ", shot, " ", a["t"])
+		for j in range(i + 1, _scan_items.size()):
+			var b: Dictionary = _scan_items[j]
+			if a["n"].get_parent() != b["n"].get_parent():
+				continue
+			var x: Rect2 = (a["r"] as Rect2).intersection(b["r"])
+			if x.size.x > 3.0 and x.size.y > 3.0 and not _leaks.has("ov:" + a["t"] + b["t"]):
+				_leaks["ov:" + a["t"] + b["t"]] = true
+				print("OVERLAP ", shot, " ", a["t"], " | ", b["t"])
 
 
 func _wait(sec: float) -> void:
@@ -3442,6 +3697,11 @@ func _shots_dexview() -> void:
 	d._refresh_note(true)
 	await _wait(0.3)
 	await _snap("60c_search_blue")
+	# 누르면 그 캐릭터의 대사 말풍선
+	d._on_touched("talk", -1)
+	await _wait(0.3)
+	await _snap("60v_talk_bubble")
+	await _wait(2.6)
 	d.stage.rotate_step(1)
 	await _wait(0.12)
 	await _snap("60d_turning")
@@ -3484,6 +3744,43 @@ func _shots_dexview() -> void:
 		d._show_char()
 		await _wait(0.6)
 		await _snap("60k_char_%s" % cid.strip_edges())
+		d._on_touched("weird" if tg == CharLib.WEIRD_TAG else "talk", -1)
+		await _wait(0.3)
+		await _snap("60w_talk_%s" % cid.strip_edges())
+	# 112번: 검사복 뒷모습에 돋보기를 대고 지퍼를 내리면 거죽이 벗겨짐
+	d.at = d.tags.find(CharLib.tag_of("112"))
+	d._show_char()
+	await _wait(0.5)
+	d._on_touched("change", -1)
+	await _wait(0.8)
+	d.stage.rotate_step(1)
+	await _wait(0.7)
+	d._on_mag_btn()
+	await _wait(1.2)
+	var zst: Control = d.stage
+	var zsp: Vector2 = d.BOX.position + d.STAGE_RECT.position + zst.position
+	var tabr: Rect2 = zst._zip_tab_rect()
+	var tab_at: Vector2 = zst.px_to_screen("back", tabr.get_center())
+	d.mag.place_lens_at(zsp + tab_at + Vector2(0, 50))
+	await _wait(0.3)
+	await _snap("62a_zip_lens")
+	var grabbed: bool = zst._zip_grab_at(tab_at)
+	zst._zip_move(tab_at + Vector2(0, 60))
+	await _wait(0.2)
+	await _snap("62b_zip_half")
+	print("DEX zipper: grab=", grabbed, " k=", snappedf(zst.zip_k, 0.01))
+	zst._zip_set(1.0)
+	await _wait(0.5)
+	await _snap("62c_peeling")
+	await _wait(1.6)
+	await _snap("62d_alien")
+	d._mag_back()
+	zst.rotate_step(1)
+	await _wait(0.8)
+	d._on_touched("talk", -1)
+	await _wait(0.3)
+	await _snap("62e_alien_front")
+	print("DEX zipper: alien=", zst.p.get("alien", false), " name=", d.name_label.text)
 	d.at = 0
 	d._show_char()
 	# 운영자 모드: 설명 쓰기
@@ -3506,6 +3803,11 @@ func _shots_dexview() -> void:
 	_dex(0, _dex_last_page())
 	await _wait(0.4)
 	await _snap("60q_player_locked")
+	# 맨 끝 칸: 이상한 캐릭터 "No.???" (만난 뒤)
+	Game.profile["dex_chars"] = dc
+	_dex(0, _dex_last_page())
+	await _wait(0.4)
+	await _snap("60u_last_page_weird")
 	DB._dex_notes_user = keep_user
 	Game.profile["dex_chars"] = keep_dc
 
@@ -3557,6 +3859,20 @@ func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(shots_dir)
 	if OS.get_environment("SHOT_ONLY") == "lang":       # 설정의 언어 탭 (2026-12-18)
 		print("INPUT language list: ", await _shots_lang())
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "text":       # 글이 많은 창만 (번역한 글이 넘치는지 언어마다 빨리 보기)
+		await _shots_text()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "title":      # 타이틀 배치: 일반·운영자 (2026-12-18)
+		var op0: bool = Game.operator
+		for opm in [false, true]:
+			Game.operator = opm
+			_title()
+			await _wait(0.6)
+			await _snap("title_%s" % ("operator" if opm else "normal"))
+		Game.operator = op0
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "sched":      # 근무 18일 개편
@@ -4428,6 +4744,68 @@ func _shots() -> void:
 
 
 ## 다듬기 묶음 화면 (2026-12-11): 설정 · 도감 · 오답 노트 · 주말 요약 · 마지막 주 · 콤보 · 접수 마감
+## 글이 많은 창만 찍음: 급여명세서(출근·방사선사·토요일) · 크레딧 · 랭킹 · 엔딩 기록 · 타이틀.
+## SHOT_ONLY=text SHOT_LANG=de 처럼 언어마다 돌려 OVERLAP · OUT · OFFSCREEN 줄을 봄
+func _shots_text() -> void:
+	var keep_s: Dictionary = Game.s
+	var keep_mode: String = Game.mode
+	var keep_tut: bool = Game.tutorial
+	Game.tutorial = true            # 켜 두면 저장 파일에 쓰지 않음
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["log"] = [{"name": "서하윤", "kind": "destroyed", "missed": ["검사복 환복 안 함", "손목시계"], "delta": -18000},
+		{"name": "강도현", "kind": "unneeded", "missed": ["불필요 이관"], "delta": -9900}]
+	Game.s["day_income"] = 54000
+	Game.s["day_deduct"] = 27900
+	Game.s["day"] = 9
+	Game.s["total"] = 812000 + DB.rent(9)
+	Game.s["discipline"] = 3
+	Game._charge_day()
+	_payslip()
+	await _wait(0.5)
+	await _snap("70a_text_payslip")
+	Game.mode = "radio"
+	Game.s = Game._blank()
+	Game.s["day"] = 5
+	Game.s["day_income"] = 396000
+	Game.s["day_deduct"] = 19800
+	Game.s["total"] = 1650000
+	Game._charge_day()
+	_payslip()
+	await _wait(0.4)
+	await _snap("70b_text_radio_fee")
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 13
+	Game.s["total"] = 300000
+	Game.s["discipline"] = 6
+	Game._charge_day()
+	_payslip(true)
+	await _wait(0.4)
+	await _snap("70c_text_payslip_saturday")
+	_credits("promo")
+	await _wait(0.5)
+	await _snap("70d_text_credits_ending")
+	_credits("")
+	await _wait(0.5)
+	await _snap("70e_text_credits")
+	_ranking()
+	await _wait(0.5)
+	await _snap("70f_text_ranking")
+	_album()
+	await _wait(0.5)
+	await _snap("70g_text_endings")
+	_briefing(16)
+	await _wait(0.4)
+	await _snap("70h_text_briefing16")
+	Game.s = keep_s
+	Game.mode = keep_mode
+	Game.tutorial = keep_tut
+	_title()
+	await _wait(0.5)
+	await _snap("70i_text_title")
+
+
 func _shots_polish() -> void:
 	var keep_pf: Dictionary = Game.profile.duplicate(true)
 	var tags: Array = CharLib.tags().duplicate()
@@ -6928,10 +7306,10 @@ func _selftest_xray() -> bool:
 	monitor.usable = true
 	monitor.set_locked(true)
 	monitor.open()
-	var locked_ok: bool = not monitor.on
+	var locked_ok: bool = not monitor.on and not monitor.visible
 	monitor.set_locked(false)
 	monitor.open()
-	var open_ok: bool = monitor.on and monitor.has_dots()
+	var open_ok: bool = monitor.on and monitor.has_dots() and monitor.visible
 	monitor.set_patient(some)
 	var swap_ok: bool = not monitor.on
 	monitor.open()
@@ -7186,14 +7564,14 @@ func _shots_xray() -> void:
 		w.board.set_patient(q, stage_n)
 		Game.s["in_patient"] = true
 		w.busy = false
-	# 1) 잠긴 날(11일차): 책상 위에 어둡게 놓여 있고 눌러도 안 켜짐
+	# 1) 잠긴 날(11일차): 책상 위에 아예 안 보이고(2026-12-18 사용자) 그 자리를 눌러도 안 켜짐
 	await _wait(1.6)
 	load_p.call(PatientGen.make(1101, 11, 4), 4)
 	await _wait(0.5)
 	var mc: Vector2 = w.xmon.get_global_rect().get_center()
 	await _drag(mc, mc)
 	await _wait(0.3)
-	var locked_ok: bool = not w.xmon.on
+	var locked_ok: bool = not w.xmon.on and not w.xmon.visible
 	await _snap("50a_xray_locked_day11")
 	# 2) 15일차: 파편 이력이 있는 환자. 책상 위 모니터(꺼짐) → 눌러서 켬
 	var shots := [["eyemetal", "50c_xray_eyes"], ["bullet", "50d_xray_thigh"], ["shrapnel", "50e_xray_forearm"], ["buckshot", "50f_xray_back"]]
