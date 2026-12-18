@@ -6,6 +6,8 @@ extends Control
 ## - 몸을 누를 때마다 그 캐릭터의 전용 대사가 말풍선으로 나옴 (2026-12-18 사용자). 한 바퀴 다 듣기 전엔 같은 말을 또 하지 않음.
 ## - 예외 캐릭터(곽키키·원장·곽소년)는 도감에 나오지 않음 (2026-12-18 사용자).
 ##   이상한 캐릭터만 맨 끝에 "No.???" 로 있고, 정보는 전부 "???", 옷은 여기서도 안 갈아입음.
+## - 112번(나인간)은 근무 화면과 같은 방법으로 거죽을 벗길 수 있음: 검사복 차림의 뒷모습에 돋보기를 대고 지퍼를 끌어내림.
+##   벗기면 이름이 읽을 수 없는 글자로 바뀜. 다른 캐릭터로 넘겼다 오면 다시 사람 모습. 기록(alien_seen)은 건드리지 않음.
 ## - 이전·다음(◀ ▶)을 누르면 근무 화면에서 이관·등장할 때처럼 걸어 나가고 걸어 들어옴.
 ## - 이름 아래 필수 정보 표(나이·성별·키·몸무게·직업·등장·자주 찍은 영상·만난 횟수), 그 아래 설명.
 ## - 오른쪽 위: 검색 칸 · 돋보기 버튼 · X. 검색하면 설명에서 그 말이 파랗게 칠해짐.
@@ -23,6 +25,9 @@ const STAGE_RECT := Rect2(28, 28, 392, 616)      # 창 안, 전신이 서는 칸
 const COL_X := 444.0                             # 오른쪽 글 칸의 왼쪽 끝
 const COL_W := 528.0
 ## 설명 칸: 2026-12-18 사용자 "설명창 너무 커. 2/3 로 줄이고 필수 정보를 더 위에" → 높이 430 의 2/3, 위는 정보 표
+const NAME_SIZE := 30                              # 이름 글씨. 긴 이름은 검색 칸에 안 닿게 줄임 (2026-12-18 사용자: "이름이 길면 … 겹치더라")
+const NAME_MIN := 16
+const NAME_W := COL_W - 296.0 - 14.0               # 이름이 쓸 수 있는 너비 (검색 칸 왼쪽까지)
 const NOTE_RECT := Rect2(COL_X, 295, COL_W, 287)
 const FACTS_Y := 106.0                           # 정보 표의 위 끝
 const FACT_H := 42.0                             # 표 한 줄 높이
@@ -39,6 +44,7 @@ var tag := ""
 var p := {}
 var talk_deck: Array = []      # 아직 안 한 말 (다 떨어지면 다시 섞음)
 var talk_last := ""
+var zip_say_ms := 0
 
 var box: Panel
 var frame: Panel
@@ -92,11 +98,13 @@ func _build() -> void:
 	stage.size = STAGE_RECT.size - Vector2(4, 4)
 	frame.add_child(stage)
 	stage.touched.connect(_on_touched)
+	stage.zipper.connect(_on_zipper)
 	# 오른쪽 위: 번호 · 이름 · 한 줄 정보
 	no_label = UI.label(box, "", 14, UI.MUTED, UI.small())
 	no_label.position = Vector2(COL_X + 2, 30)
-	name_label = UI.label(box, "", 30, UI.INK, UI.bold())
+	name_label = UI.label(box, "", NAME_SIZE, UI.INK, UI.bold())
 	name_label.position = Vector2(COL_X, 56)
+	name_label.clip_text = true
 	facts = Control.new()
 	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.place(facts, Vector2(COL_X, FACTS_Y), Vector2(COL_W, FACT_H * 4))
@@ -239,7 +247,7 @@ func _show_char(enter := 0) -> void:
 	stage.visible = not p.is_empty()
 	if p.is_empty():
 		stage.clear()
-		name_label.text = "?"
+		_set_name("?")
 	else:
 		stage.set_patient(p)
 		if stage.height_cm < 80.0:
@@ -253,7 +261,7 @@ func _show_char(enter := 0) -> void:
 			stage.walk_in(Callable())
 			stage.walk = -1.0 * enter
 			stage.walk_dir = STEP_IN * enter
-		name_label.text = str(p.get("name", "?"))
+		_set_name(str(p.get("name", "?")))
 		if p.get("weird", false):
 			# 이상한 캐릭터: 알려진 것이 없음
 			for k in ["나이", "성별", "키", "몸무게", "직업", "등장", "자주 찍은 영상"]:
@@ -274,6 +282,20 @@ func _show_char(enter := 0) -> void:
 	prev_btn.disabled = tags.size() < 2
 	next_btn.disabled = tags.size() < 2
 	_refresh_note(true)
+
+
+## 이름: 너비에 안 들어가면 글씨를 줄여서 검색 칸과 겹치지 않게 함 (아래 끝은 같은 높이)
+func _set_name(text: String) -> void:
+	var f := UI.bold()
+	var fs := NAME_SIZE
+	while fs > NAME_MIN and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > NAME_W:
+		fs -= 1
+	name_label.text = text
+	name_label.add_theme_font_size_override("font_size", fs)
+	name_label.position = Vector2(COL_X, 56 + (NAME_SIZE - fs))
+	name_label.size = Vector2(NAME_W, 0)
+	name_label.reset_size()
+	name_label.size.x = NAME_W
 
 
 ## 필수 정보 표: 두 칸씩, 차트처럼 항목 이름(옅은 바탕) + 값
@@ -328,7 +350,8 @@ func _scroll_note(ch: int) -> void:
 ## 다음에 할 말: 전용 대사를 섞어 두고 하나씩 꺼냄. 새로 섞었을 때 방금 한 말이 바로 또 나오지 않게 함
 func _next_talk() -> String:
 	if talk_deck.is_empty():
-		talk_deck = DB.dex_talk_lines(tag)
+		# 거죽을 벗은 112번은 본모습일 때 하던 말
+		talk_deck = (DB.ALIEN_ENTER_LINES + DB.ALIEN_REVEAL_LINES) if p.get("alien", false) else DB.dex_talk_lines(tag)
 		talk_deck.shuffle()
 		if talk_deck.size() > 1 and str(talk_deck[-1]) == talk_last:
 			talk_deck.push_front(talk_deck.pop_back())
@@ -362,6 +385,30 @@ func _on_touched(kind: String, _index: int) -> void:
 			Sfx.play("glitch")
 			Sfx.play("buzz")
 			stage.say(DB.WEIRD_REFUSE[randi() % DB.WEIRD_REFUSE.size()], 2.2)
+
+
+## 112번 지퍼 (근무 화면과 같은 소리·말). 여기서는 기록에 남기지 않음
+func _on_zipper(kind: String) -> void:
+	match kind:
+		"pull":
+			if Time.get_ticks_msec() - zip_say_ms > 2600:
+				zip_say_ms = Time.get_ticks_msec()
+				stage.say(DB.ZIP_TOUCH_LINES[randi() % DB.ZIP_TOUCH_LINES.size()], 1.6)
+		"open":
+			Sfx.play("change_gown", 0.8)
+			Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 4)
+		"revealed":
+			p["name"] = DB.ALIEN_NAME
+			p["voice"] = 1.85
+			_set_name(DB.ALIEN_NAME)
+			talk_deck.clear()
+			Sfx.play("glitch", 1.3, -6.0)
+			Sfx.play("sparkle", 0.8, -3.0)
+			var who := p
+			get_tree().create_timer(0.7).timeout.connect(func():
+				if is_instance_valid(stage) and is_same(who, p):
+					stage.say(DB.ALIEN_REVEAL_LINES[randi() % DB.ALIEN_REVEAL_LINES.size()], 2.4)
+					Sfx.voice(1.85, 5))
 
 
 # ------------------------------------------------------------------ 돋보기 이스터에그

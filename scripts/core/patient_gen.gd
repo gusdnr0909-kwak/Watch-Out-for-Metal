@@ -111,6 +111,9 @@ static func showcase(char_tag: String) -> Dictionary:
 	if p["weird"]:
 		p["name"] = "???"
 		p["age"] = 0
+	# 112번: 도감에서도 등 지퍼를 내려 거죽을 벗길 수 있음 (2026-12-18 사용자: "도감에서는 나인간 옷벗기기도 가능하게"). 처음엔 늘 사람 모습
+	if DB.special(char_tag).get("zipper", false):
+		p["zipper"] = true
 	return p
 
 
