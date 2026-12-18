@@ -2223,6 +2223,42 @@ func _selftest_dex_detail() -> bool:
 	st._click(body)
 	var weird_ok: bool = weird_said and st.bubble_label.text in DB.WEIRD_REFUSE and d.tag == CharLib.WEIRD_TAG and st.visible and d.no_label.text == "No.???" and d.name_label.text == "???" \
 		and d.fact_values.get("직업", "") == "???" and d.fact_values.get("만난 횟수", "") == "1번" and got == ["weird", "weird_change"] and st.outfit() == "street"
+	# 112번(나인간): 도감에서도 검사복 차림에서 지퍼를 끝까지 내리면 거죽이 벗겨짐. 기록은 안 바뀌고, 다시 보면 사람 모습 (2026-12-18 사용자)
+	var seen_before: bool = Game.profile.get("alien_seen", false)
+	d.at = d.tags.find(CharLib.tag_of("112"))
+	d._show_char()
+	var alien_ok: bool = d.name_label.text == "나인간" and not st.p.get("alien", false)
+	d._on_touched("change", -1)
+	st._tick_change(1.0)
+	alien_ok = alien_ok and st.zip_on and st.outfit() == "gown"
+	st._zip_set(1.0)
+	st._process(0.7)
+	st._process(0.7)
+	alien_ok = alien_ok and st.p.get("alien", false) and not st.zip_on and d.name_label.text == DB.ALIEN_NAME \
+		and str(st.cs.get("tag", "")).ends_with("외계인") and Game.profile.get("alien_seen", false) == seen_before
+	st._click(st.px_to_screen("front", CharLib.landmark(st.cs, "front", "belly")))
+	alien_ok = alien_ok and st.bubble_label.text in (DB.ALIEN_ENTER_LINES + DB.ALIEN_REVEAL_LINES)
+	d._show_char()
+	alien_ok = alien_ok and d.name_label.text == "나인간" and not st.p.get("alien", false)
+	# 긴 이름은 글씨를 줄여 검색 칸에 안 닿게 (2026-12-18 사용자)
+	var name_ok := true
+	for t in d.tags:
+		var nm := "???" if str(t) == CharLib.WEIRD_TAG else str(CharLib.get_set(str(t)).get("name", ""))
+		d._set_name(nm)
+		var nfs: int = d.name_label.get_theme_font_size("font_size")
+		if UI.bold().get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > d.NAME_W or d.name_label.position.x + d.NAME_W > d.search.position.x:
+			print("도감 이름이 검색 칸에 닿음 ", nm, " ", nfs)
+			name_ok = false
+	d._set_name("서하윤")
+	name_ok = name_ok and d.name_label.get_theme_font_size("font_size") == d.NAME_SIZE
+	# 직업 바꿈 · 43번은 일본 사람 사토 유키 (2026-12-18 사용자). 옛 태그로 된 기록도 읽힘
+	var jobs_ok := true
+	for jc in [["107", "배우 지망생"], ["106", "도축업자"], ["102", "사무직"], ["104", "백수"], ["111", "유튜버"]]:
+		if DB.char_job(CharLib.tag_of(str(jc[0]))) != str(jc[1]):
+			print("직업이 다름 ", jc, " ", DB.char_job(CharLib.tag_of(str(jc[0]))))
+			jobs_ok = false
+	jobs_ok = jobs_ok and str(CharLib.get_set(CharLib.tag_of("43")).get("name", "")) == "사토 유키" \
+		and str(CharLib.get_set("43_박유진_25").get("tag", "")) == CharLib.tag_of("43") and CharLib.migrate({"43_박유진_25": 3}) == {CharLib.tag_of("43"): 3}
 	d.close()
 	var closed_ok: bool = d.is_queued_for_deletion()
 	# 화면 없는 실행(headless)에서는 판 그림이 붙은 무대를 지울 때 엔진이 오류 줄을 쏟아냄 → 판을 먼저 떼고 바로 지움
@@ -2279,9 +2315,9 @@ func _selftest_dex_detail() -> bool:
 		SaveFile.remove(DB.DEX_NOTES_USER)
 	Game.operator = keep_op
 	Game.profile["dex_chars"] = keep_dc
-	if not (opened and facts_ok and single_ok and gown_ok and back_ok and out_ok and in_ok and wrap_ok and no_ex_ok and weird_ok and closed_ok and note_ok):
+	if not (opened and facts_ok and single_ok and gown_ok and back_ok and out_ok and in_ok and wrap_ok and no_ex_ok and weird_ok and alien_ok and name_ok and jobs_ok and closed_ok and note_ok):
 		print("도감 상세 보기 점검: ", {"opened": opened, "facts": facts_ok, "single": single_ok, "gown": gown_ok, "back": back_ok, "mag_out": out_ok, "mag_in": in_ok,
-			"wrap": wrap_ok, "no_exception": no_ex_ok, "weird": weird_ok, "closed": closed_ok, "note": note_ok})
+			"wrap": wrap_ok, "no_exception": no_ex_ok, "weird": weird_ok, "alien": alien_ok, "name": name_ok, "jobs": jobs_ok, "closed": closed_ok, "note": note_ok})
 		ok = false
 	return ok
 
@@ -3404,6 +3440,40 @@ func _shots_dexview() -> void:
 		d._on_touched("weird" if tg == CharLib.WEIRD_TAG else "talk", -1)
 		await _wait(0.3)
 		await _snap("60w_talk_%s" % cid.strip_edges())
+	# 112번: 검사복 뒷모습에 돋보기를 대고 지퍼를 내리면 거죽이 벗겨짐
+	d.at = d.tags.find(CharLib.tag_of("112"))
+	d._show_char()
+	await _wait(0.5)
+	d._on_touched("change", -1)
+	await _wait(0.8)
+	d.stage.rotate_step(1)
+	await _wait(0.7)
+	d._on_mag_btn()
+	await _wait(1.2)
+	var zst: Control = d.stage
+	var zsp: Vector2 = d.BOX.position + d.STAGE_RECT.position + zst.position
+	var tabr: Rect2 = zst._zip_tab_rect()
+	var tab_at: Vector2 = zst.px_to_screen("back", tabr.get_center())
+	d.mag.place_lens_at(zsp + tab_at + Vector2(0, 50))
+	await _wait(0.3)
+	await _snap("62a_zip_lens")
+	var grabbed: bool = zst._zip_grab_at(tab_at)
+	zst._zip_move(tab_at + Vector2(0, 60))
+	await _wait(0.2)
+	await _snap("62b_zip_half")
+	print("DEX zipper: grab=", grabbed, " k=", snappedf(zst.zip_k, 0.01))
+	zst._zip_set(1.0)
+	await _wait(0.5)
+	await _snap("62c_peeling")
+	await _wait(1.6)
+	await _snap("62d_alien")
+	d._mag_back()
+	zst.rotate_step(1)
+	await _wait(0.8)
+	d._on_touched("talk", -1)
+	await _wait(0.3)
+	await _snap("62e_alien_front")
+	print("DEX zipper: alien=", zst.p.get("alien", false), " name=", d.name_label.text)
 	d.at = 0
 	d._show_char()
 	# 운영자 모드: 설명 쓰기
