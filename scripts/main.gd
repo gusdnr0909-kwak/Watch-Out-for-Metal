@@ -1948,8 +1948,86 @@ func _selftest() -> void:
 	var sb := _selftest_story_bgm()
 	print("스토리 곡 12개 (오프닝 + 엔딩 11): 이야기마다 곡 · 다시 보기 · 파일 ", sb)
 	ok = sb and ok
+	var lg := _selftest_lang()
+	print("언어 목록 16개: 국기 · 자기 나라말 이름 · 언어별 글꼴 · 설정의 언어 탭 ", lg)
+	ok = lg and ok
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+## 언어 목록 점검 (2026-12-18): 사용자가 준 16개 언어가 다 있고, 국기 그림이 48×32 이고,
+## 언어 이름이 그 언어의 주 글꼴에 정말 들어 있는 글자로만 되어 있는지 (빈 네모로 나오지 않게).
+## 설정의 언어 탭은 버튼이 언어 수만큼 생기고, 누르면 저장 값만 바뀌는지
+func _selftest_lang() -> bool:
+	var ok := true
+	var rows: Array = Lang.list()
+	if rows.size() != 16:
+		print("언어 수가 16 이 아님: ", rows.size())
+		ok = false
+	var seen := {}
+	for e in rows:
+		var code := str(e["locale"])
+		if seen.has(code):
+			print("같은 언어가 두 번: ", code)
+			ok = false
+		seen[code] = true
+		var t := Lang.flag(e)
+		if t == null or t.get_width() != 48 or t.get_height() != 32:
+			print("국기 그림이 없거나 48×32 가 아님: ", code, " ", e.get("file"))
+			ok = false
+		var pf := Lang.primary_font(code)
+		var label := str(e["label"])
+		for i in label.length():
+			if label[i] != " " and not pf.has_char(label.unicode_at(i)):
+				print("언어 이름 글자가 주 글꼴에 없음: ", code, " '", label[i], "'")
+				ok = false
+		for k in ["steam_api", "steam_web", "country"]:
+			if str(e.get(k, "")) == "":
+				print("언어 정보 빠짐: ", code, " ", k)
+				ok = false
+	for code in Lang.FONTS:
+		if Lang.index_of(code) < 0:
+			print("글꼴만 있고 목록에 없는 언어: ", code)
+			ok = false
+	if Lang.index_of("ko") != 0 or Lang.font_for("ko") != UI.font() or Lang.font_for("ru") != UI.font():
+		print("한국어가 첫 줄이 아니거나, 기본 글꼴을 쓸 언어가 다른 글꼴을 씀")
+		ok = false
+	# 설정의 언어 탭
+	var keep_pf: Dictionary = Game.profile.duplicate(true)
+	var keep_tut: bool = Game.tutorial
+	Game.tutorial = true            # 이 값이 켜져 있으면 설정 파일에 쓰지 않음: 점검이 진짜 설정을 바꾸지 않게
+	Game.profile["lang"] = "xx"      # 목록에 없는 값이 저장돼 있으면 한국어로
+	if Lang.current() != "ko":
+		print("모르는 언어 값인데 한국어로 돌아가지 않음")
+		ok = false
+	var sp: Control = SettingsPanel.new()
+	sp.open()
+	sp._tab_pressed(sp.TAB_LANG)
+	if sp.lang_btns.size() != rows.size() or sp.lang_names.size() != rows.size():
+		print("언어 탭 버튼 수가 언어 수와 다름: ", sp.lang_btns.size())
+		ok = false
+	else:
+		for i in rows.size():
+			if (sp.lang_names[i] as Label).text != str(rows[i]["label"]):
+				print("언어 이름이 자기 나라말 그대로가 아님: ", rows[i]["locale"])
+				ok = false
+		if sp.body.get_node_or_null("LangNote") != null:
+			print("한국어인데 번역 준비 중 안내가 보임")
+			ok = false
+		var changed := [0]
+		sp.lang_changed.connect(func(): changed[0] += 1)
+		(sp.lang_btns[Lang.index_of("ja")] as Button).pressed.emit()
+		if Lang.current() != "ja" or changed[0] != 1 or sp.body.get_node_or_null("LangNote") == null:
+			print("일본어를 눌렀는데 저장 값 · 알림 · 준비 중 안내가 맞지 않음")
+			ok = false
+		(sp.lang_btns[0] as Button).pressed.emit()
+		if Lang.current() != "ko" or changed[0] != 2:
+			print("한국어로 되돌리기가 안 됨")
+			ok = false
+	sp.free()
+	Game.profile = keep_pf
+	Game.tutorial = keep_tut
+	return ok
 
 
 ## 저장 파일 안전장치 점검 (2026-12-17): 임시 파일에 쓰고 바꿔치기, 직전 저장은 백업으로, 깨진 파일은 백업에서 되살림.
@@ -2953,6 +3031,39 @@ func _shot_cast() -> Array:
 	return CharLib.cast_pool(DB.cast_size(1))
 
 
+## 설정 > 언어 탭 (2026-12-18): 국기 버튼 + 자기 나라말 이름 16개. 눌러서 고르고 한국어로 되돌림
+func _shots_lang() -> bool:
+	var keep_lang := Lang.current()
+	Game.profile["lang"] = "ko"
+	_title()
+	await _wait(0.5)
+	_open_settings(cur)
+	await _wait(0.3)
+	var sp: Control = null
+	for ch in cur.get_children():
+		if ch is SettingsPanel:
+			sp = ch
+	var tabb: Button = sp.tab_btns[sp.TAB_LANG]
+	await _tap(tabb.global_position + tabb.size * 0.5)
+	await _wait(0.3)
+	await _snap("60a_lang_list_korean")
+	var ok: bool = sp.tab == sp.TAB_LANG and sp.lang_btns.size() == Lang.list().size()
+	for code in ["th", "es-419", "ja"]:
+		var b: Button = sp.lang_btns[Lang.index_of(code)]
+		await _tap(b.global_position + b.size * 0.5)
+		await _wait(0.2)
+		ok = ok and Lang.current() == code
+		await _snap("60b_lang_picked_" + code.replace("-", "_"))
+	var kb: Button = sp.lang_btns[0]
+	await _tap(kb.global_position + kb.size * 0.5)
+	await _wait(0.2)
+	ok = ok and Lang.current() == "ko"
+	sp.closed.emit()
+	await _wait(0.3)
+	Lang.set_current(keep_lang)
+	return ok
+
+
 func _snap(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
@@ -3009,6 +3120,10 @@ func _shot_patient(seed_value: int, day: int, ids: Array, exam := "", char_tag :
 
 func _shots() -> void:
 	DirAccess.make_dir_recursive_absolute(shots_dir)
+	if OS.get_environment("SHOT_ONLY") == "lang":       # 설정의 언어 탭 (2026-12-18)
+		print("INPUT language list: ", await _shots_lang())
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") == "sched":      # 근무 18일 개편
 		await _shots_sched()
 		get_tree().quit()

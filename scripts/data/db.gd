@@ -1359,7 +1359,7 @@ const CREDITS := [
 	"ACR·NKF 조영제와 신장 기능 합의",
 	"대한자기공명기술학회 레벨 1 MRI 안전교육 (2025)",
 	"",
-	"폰트: Galmuri (SIL OFL 1.1)",
+	"폰트: Galmuri · Ark Pixel · Cubic 11 · GNU Unifont (SIL OFL 1.1) · PixelMplus (M+ FONTS LICENSE)",
 ]
 
 ## 만든 사람 (크레딧 이스터에그, 2026-12-10 사용자 문구 그대로)
