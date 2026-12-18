@@ -1540,8 +1540,11 @@ func _selftest() -> void:
 			radio_ok = false
 	print("radio deck ", radio_ok, "  특수 캐릭터 한 바퀴 등장 비율 %.2f (목표 %.2f)" % [sp_rate, DB.SPECIAL_RATE])
 	ok = ok and radio_ok
-	# 보수교육비 (방사선사 모드): 5일마다 50만 원, 내고 0원 이하면 종료
-	for row in [[4, 600000, 600000, false], [5, 600000, 100000, false], [10, 500000, 0, true], [15, 300000, -200000, true]]:
+	# 보수교육비 (방사선사 모드): 5일마다 DB.EDU_FEE(2026-12-18 사용자: 10만 원), 내고 0원 이하면 종료
+	if DB.EDU_FEE != 100000:
+		print("보수교육비 금액 오류 ", DB.EDU_FEE)
+		ok = false
+	for row in [[4, 600000, 600000, false], [5, 600000, 500000, false], [10, 100000, 0, true], [15, 50000, -50000, true]]:
 		Game.s = Game._blank()
 		Game.s["day"] = row[0]
 		Game.s["total"] = row[1]
