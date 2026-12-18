@@ -3,6 +3,7 @@ extends Control
 ## - 도감 환자 탭에서 이미 만난 캐릭터 칸을 누르면 열림. 왼쪽에 전신, 오른쪽에 이름과 설명.
 ## - 전신은 근무 화면의 환자와 같은 무대(character_stage.gd 의 showcase): A/D·끌기로 앞뒤, 휠로 확대,
 ##   몸을 두 번 누르면 일상복 <-> 검사복을 오감. 잘못된 터치·패널티 같은 것은 없음.
+## - 예외 캐릭터(곽키키·원장·곽소년·이상한 캐릭터)는 도감에 나오지 않음 (2026-12-18 사용자).
 ## - 이전·다음(◀ ▶)을 누르면 근무 화면에서 이관·등장할 때처럼 걸어 나가고 걸어 들어옴.
 ## - 이름 아래 필수 정보 표(나이·성별·키·몸무게·직업·등장·자주 찍은 영상·만난 횟수), 그 아래 설명.
 ## - 오른쪽 위: 검색 칸 · 돋보기 버튼 · X. 검색하면 설명에서 그 말이 파랗게 칠해짐.
@@ -14,7 +15,6 @@ signal closed
 
 const Stage := preload("res://scripts/work/character_stage.gd")
 const Magnifier := preload("res://scripts/work/magnifier.gd")
-const CreditDoll := preload("res://scripts/ui/credit_doll.gd")
 
 const BOX := Rect2(140, 24, 1000, 672)           # 도감 창과 같은 자리·크기
 const STAGE_RECT := Rect2(28, 28, 392, 616)      # 창 안, 전신이 서는 칸
@@ -39,7 +39,6 @@ var p := {}
 var box: Panel
 var frame: Panel
 var stage: Control
-var doll: Control = null
 var no_label: Label
 var name_label: Label
 var facts: Control             # 필수 정보 표 (캐릭터가 바뀔 때마다 다시 채움)
@@ -80,7 +79,7 @@ func _build() -> void:
 	add_child(dim)
 	UI.full(dim)
 	box = UI.panel(self, BOX, Color.WHITE)
-	# 왼쪽: 전신 (근무 화면과 같은 바탕·키 눈금)
+	# 왼쪽: 전신 (근무 화면과 같은 바탕, 키 재는 줄자는 없음)
 	frame = UI.panel(box, STAGE_RECT, Stage.BG, UI.INK, 0)
 	frame.clip_contents = true
 	stage = Stage.new()
@@ -229,60 +228,37 @@ func _step_arrive() -> void:
 func _show_char(enter := 0) -> void:
 	tag = str(tags[at]) if at < tags.size() else ""
 	var met := int(Game.profile.get("dex_chars", {}).get(tag, 0))
-	var ex: Dictionary = DB.EXCEPTION_PEOPLE.get(tag, {})
-	if doll and is_instance_valid(doll):
-		doll.queue_free()
-	doll = null
-	p = {}
 	var rows := []          # [[항목, 값], …]
-	if not ex.is_empty():
-		# 예외 캐릭터 1~3 (환자가 아님): 크레딧의 인형처럼 앞뒤로만 돎
+	p = PatientGen.showcase(tag)
+	stage.visible = not p.is_empty()
+	if p.is_empty():
 		stage.clear()
-		stage.visible = false
-		var front := str(ex["front"])
-		var back := front.replace("_front", "_back")
-		doll = CreditDoll.new()
-		doll.setup(front, back if ResourceLoader.exists(back) else front)
-		var ds := Vector2(310, 450)
-		doll.position = Vector2((STAGE_RECT.size.x - ds.x) * 0.5, STAGE_RECT.size.y - ds.y - 70.0)
-		doll.size = ds
-		frame.add_child(doll)
-		name_label.text = str(ex.get("name", "?"))
+		name_label.text = "?"
 	else:
-		p = PatientGen.showcase(tag)
-		stage.visible = not p.is_empty()
-		if p.is_empty():
-			stage.clear()
-			name_label.text = "?"
-		else:
-			stage.set_patient(p)
-			if stage.height_cm < 80.0:
-				# 아주 작은 캐릭터(요정)는 처음부터 가까이서
-				stage.zoom = 3.0
-				stage.zoom_target = 3.0
-				stage.center = stage._clamp_center(Vector2(0.0, stage.lift + stage.height_cm * 0.5), 3.0)
-				stage.center_target = stage.center
-				stage._apply_camera()
-			if enter != 0:
-				stage.walk_in(Callable())
-				stage.walk = -1.0 * enter
-				stage.walk_dir = STEP_IN * enter
-			name_label.text = str(p.get("name", "?"))
-			if p.get("weird", false):
-				for k in ["나이", "성별", "키", "몸무게", "직업", "등장", "자주 찍은 영상"]:
-					rows.append([k, "???"])
-			else:
-				var age := DB.age_label(p)
-				var sex := DB.sex_label(p)
-				var top: Array = Game.dex_top_exam(tag)
-				var job := str(p.get("job", ""))
-				rows = [["나이", age + "세" if age.is_valid_int() else age], ["성별", sex + "성" if sex in ["여", "남"] else sex],
-					["키", "%dcm" % int(p["height"])], ["몸무게", "%dkg" % int(p["weight"])],
-					["직업", job if job != "" else "-"], ["등장", DB.dex_appears(tag)],
-					["자주 찍은 영상", "%s (%d번)" % [top[0], top[1]] if int(top[1]) > 0 else "아직 기록 없음"]]
+		stage.set_patient(p)
+		if stage.height_cm < 80.0:
+			# 아주 작은 캐릭터(요정)는 처음부터 가까이서
+			stage.zoom = 3.0
+			stage.zoom_target = 3.0
+			stage.center = stage._clamp_center(Vector2(0.0, stage.lift + stage.height_cm * 0.5), 3.0)
+			stage.center_target = stage.center
+			stage._apply_camera()
+		if enter != 0:
+			stage.walk_in(Callable())
+			stage.walk = -1.0 * enter
+			stage.walk_dir = STEP_IN * enter
+		name_label.text = str(p.get("name", "?"))
+		var age := DB.age_label(p)
+		var sex := DB.sex_label(p)
+		var top: Array = Game.dex_top_exam(tag)
+		var job := str(p.get("job", ""))
+		rows = [["나이", age + "세" if age.is_valid_int() else age], ["성별", sex + "성" if sex in ["여", "남"] else sex],
+			["키", "%dcm" % int(p["height"])], ["몸무게", "%dkg" % int(p["weight"])],
+			["직업", job if job != "" else "-"], ["등장", DB.dex_appears(tag)],
+			["자주 찍은 영상", "%s (%d번)" % [top[0], top[1]] if int(top[1]) > 0 else "아직 기록 없음"]]
 	rows.append(["만난 횟수", "%d번" % met])
 	_fill_facts(rows)
-	no_label.text = ("예외 No.%03d" % int(DB.EXCEPTION_NO[tag])) if DB.EXCEPTION_NO.has(tag) else ("No.%03d" % int(tag.get_slice("_", 0)))
+	no_label.text = "No.%03d" % int(tag.get_slice("_", 0))
 	page_label.text = "%d / %d" % [at + 1, tags.size()]
 	prev_btn.disabled = tags.size() < 2
 	next_btn.disabled = tags.size() < 2
@@ -343,15 +319,6 @@ func _on_touched(kind: String, _index: int) -> void:
 		"change":
 			stage.toggle_clothes()
 			Sfx.play("change_gown")
-		"weird":
-			# 예외 4번: 한 번 누르면 말만 겁니다
-			Sfx.play("glitch")
-			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 2.4)
-		"weird_change":
-			# 옷은 여기서도 끝까지 안 갈아입음 (붉게 반짝)
-			Sfx.play("glitch")
-			Sfx.play("buzz")
-			stage.say(DB.WEIRD_REFUSE[randi() % DB.WEIRD_REFUSE.size()], 2.2)
 
 
 # ------------------------------------------------------------------ 돋보기 이스터에그
