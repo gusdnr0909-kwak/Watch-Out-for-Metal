@@ -19,7 +19,7 @@ const FILMS := {
 }
 const SCREEN := Rect2(23, 40, 244, 319)     # 그림 안 검은 화면 칸 (prep_monitor.py 출력)
 const CELL := 3.0                            # 엑스레이 한 칸 = 화면 3픽셀 (80x104 칸 → 240x312)
-const DOCK_SCALE := 0.34
+const DOCK_SCALE := 0.24      # 2026-12-19 찬 물수건이 들어오며 0.34 → 0.24 (안경은 늘 맨 아래, 전화기 바로 위)
 const OPEN_SEC := 0.16
 const SPARK := Color("#ffffff")              # 파편: 뼈(가장 밝아도 회백색)보다 밝은 순백
 const INFO := Color("#4fb8ad")               # 화면 글자: 파편과 헷갈리지 않게 어두운 청록

@@ -8,6 +8,7 @@ extends Control
 signal touched(kind: String, index: int)   # item / change / wrong / weird
 signal scan_finished(judge: Dictionary)
 signal item_popped(at: Vector2)            # 물건이 떨어져 나온 자리 (무대 좌표): 반짝이 연출용
+signal cooled_fx(at: Vector2)              # 찬 물수건으로 닦은 문신 자리 (무대 좌표): 물방울 반짝이 연출용
 signal impact(power: float)                # 촬영 사고의 세기 0~1: 화면 흔들림용
 signal quirk_fx(kind: String, at: Vector2)  # 귀여운 버릇에 곁들이는 반짝이·음표 (무대 좌표)
 signal disguise(kind: String)              # 114번 변신: poof(눌러서 연기가 터짐) / revealed(본모습으로 바뀜)
@@ -52,6 +53,7 @@ var frozen := false             # 일시 정지: 촬영 연출을 멈춤
 ## 도감 상세 보기 (2026-12-18 사용자): 몸을 두 번 누르면 일상복 <-> 검사복을 오가고, 한 번 누른 것은 아무 일도 아님 (잘못된 터치 없음)
 var showcase := false
 var glasses := false
+var towel_tool := false     # 찬 물수건이 책상에 있는 날: 문신을 손으로 누르면 물수건을 쓰라고만 알려 줌
 var height_cm := 165.0
 var k_cm := 0.1                 # 그림 1px = 몇 cm
 var img_size := Vector2i.ZERO
@@ -725,6 +727,19 @@ func _compose() -> void:
 				continue
 			var a: Dictionary = pair[v]
 			var pos := Vector2i(int(a["pos"][0]), int(a["pos"][1]))
+			if it.get("cooled", false):
+				# 찬 물수건으로 닦은 문신 (2026-12-19 사용자): 그대로 남고, 젖어서 반질반질 빛남. 다시 눌러도 잘못된 터치가 아님
+				var gfull := _glossy(CharLib.acc_image(cs, a, "body"))
+				var gmode: String = a["shows"].get(o, "full")
+				if gmode != "none":
+					var gai := _glossy(CharLib.acc_image(cs, a, o))
+					var gpos := _acc_pos(a, o)
+					show.blend_rect(gai, Rect2i(Vector2i.ZERO, gai.get_size()), gpos)
+					hs.append({"index": i, "rect": Rect2i(gpos, gai.get_size()), "image": gai, "cooled": true})
+				if lens != null:
+					lens.blend_rect(gfull, Rect2i(Vector2i.ZERO, gfull.get_size()), pos)
+					hl.append({"index": i, "rect": Rect2i(pos, gfull.get_size()), "image": gfull, "cooled": true})
+				continue
 			if it.get("removed", false):
 				# 109번: 털 위에 붙어 있던 패치를 뗀 자리는 맨살이 남음 (tools/accessories.py 의 *_after.png)
 				if a.has("after"):
@@ -793,6 +808,124 @@ func toggle_clothes() -> void:
 	change_t = 0.0
 	last_change_ms = Time.get_ticks_msec()
 	pending_click = -1.0
+
+
+## 찬 물수건으로 문신을 닦음 (2026-12-19 사용자): 판정에선 치운 것과 같고(removed), 그림은 그대로 남아 젖은 광이 남 (cooled)
+func cool_item(index: int) -> void:
+	var it: Dictionary = p["items"][index]
+	it["removed"] = true
+	it["cooled"] = true
+	var pair := CharLib.acc(cs, str(it["id"]), str(it["anchor"]))
+	_compose()
+	if pair.has(facing):
+		cooled_fx.emit(_item_screen_rect(pair[facing], facing).get_center())
+
+
+## 젖은 광: 문신 그림 위에 비스듬한 빛줄기 두 겹과 작은 하이라이트 점, 전체를 살짝 차갑고 밝게. 알파(모양)는 그대로
+var _gloss_cache := {}
+func _glossy(src: Image) -> Image:
+	var key := src.get_instance_id()
+	if _gloss_cache.has(key):
+		return _gloss_cache[key]
+	var im: Image = src.duplicate()
+	if im.is_compressed():
+		im.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	var w := im.get_width()
+	var h := im.get_height()
+	# 빛은 도트 한 칸 단위로: 그림 속 도트 한 칸이 몇 픽셀인지(같은 색이 이어지는 길이의 최빈값) 어림
+	var px := _dot_size(im)
+	var nb := float(w + h) / float(px)          # 대각선 방향 칸 수
+	var wet := Color("#eef9ff")
+	for y in h:
+		for x in w:
+			var c := im.get_pixel(x, y)
+			if c.a <= 0.02:
+				continue
+			var bx := x / px
+			var by := y / px
+			# 왼쪽 위에서 오른쪽 아래로 비스듬한 빛줄기 두 개 (젖은 면에 비친 형광등)
+			var u := float(bx + by) / nb
+			var k := 0.2                                     # 전체가 젖어 살짝 밝고 차가움
+			if u > 0.30 and u < 0.40:
+				k = 0.66                                     # 굵은 빛줄기
+			elif u > 0.47 and u < 0.51:
+				k = 0.48                                     # 가는 빛줄기
+			var g := c.lerp(wet, k)
+			g.a = c.a
+			im.set_pixel(x, y, g)
+	# 반짝 점 세 개 (도트 한 칸 크기, 십자 모양)
+	for sp in [Vector2(0.28, 0.22), Vector2(0.7, 0.45), Vector2(0.45, 0.78)]:
+		var cx := int(sp.x * w / px)
+		var cy := int(sp.y * h / px)
+		for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var k2 := 0.95 if d == Vector2i.ZERO else 0.6
+			for yy in px:
+				for xx in px:
+					var X: int = (cx + d.x) * px + xx
+					var Y: int = (cy + d.y) * px + yy
+					if X < 0 or Y < 0 or X >= w or Y >= h:
+						continue
+					var c2 := im.get_pixel(X, Y)
+					if c2.a <= 0.02:
+						continue
+					var g2 := c2.lerp(Color.WHITE, k2)
+					g2.a = c2.a
+					im.set_pixel(X, Y, g2)
+	if _gloss_cache.size() > 64:
+		_gloss_cache.clear()
+	_gloss_cache[key] = im
+	return im
+
+
+## 그림 속 도트 한 칸의 픽셀 수: 가로로 같은 색이 이어지는 길이 가운데 가장 흔한 값 (1~8)
+func _dot_size(im: Image) -> int:
+	var count := {}
+	var step := maxi(1, im.get_height() / 24)
+	for y in range(0, im.get_height(), step):
+		var run := 0
+		var prev := Color(0, 0, 0, 0)
+		for x in im.get_width():
+			var c := im.get_pixel(x, y)
+			if c.a > 0.5 and run > 0 and c.is_equal_approx(prev):
+				run += 1
+			else:
+				if run > 0 and prev.a > 0.5:
+					count[run] = int(count.get(run, 0)) + 1
+				run = 1 if c.a > 0.5 else 0
+			prev = c
+	var best := 1
+	var best_n := 0
+	for r in count:
+		if int(r) <= 8 and int(count[r]) > best_n:
+			best = int(r)
+			best_n = int(count[r])
+	return best
+
+
+## 물수건을 놓은 자리(무대 좌표)에 아직 닦지 않은 문신이 있으면 그 물건 번호, 없으면 -1.
+## 검사복 속 문신은 돋보기 렌즈 안에 놓았을 때만. 물수건은 손끝보다 넓어서 판정 테두리를 넉넉하게 봄
+func towel_hit(at: Vector2) -> int:
+	if not shown or walk_dir != 0.0 or scan.active or disguised:
+		return -1
+	var px := _to_pixel(at)
+	if px.x < 0:
+		return -1
+	var key := facing + ("_lens" if _in_lens(at) else "_show")
+	var tol_px: float = TOL_TOUCH * 1.6 / (_px_per_cm() * k_cm)
+	var best := -1
+	var best_d := INF
+	for h in hits.get(key, []):
+		if h.get("cooled", false):
+			continue
+		var it: Dictionary = p["items"][int(h["index"])]
+		if str(it.get("action", "")) != "cool" or it.get("removed", false):
+			continue
+		var d := _dist_to_image(h, px, tol_px)
+		if d <= tol_px and d < best_d:
+			best_d = d
+			best = int(h["index"])
+	return best
 
 
 func remove_item(index: int, at := Vector2(-1, -1)) -> void:
@@ -1225,7 +1358,13 @@ func _click(at: Vector2) -> void:
 		best = _denture_hit(px, tol_px)
 	if best >= 0:
 		pending_click = -1.0
-		touched.emit("item", best)
+		var bit: Dictionary = p["items"][best]
+		if bit.get("cooled", false):
+			touched.emit("cooled", best)        # 이미 닦은 문신: 아무 일 없음
+		elif str(bit.get("action", "")) == "cool" and towel_tool:
+			touched.emit("towel_hint", best)    # 문신은 손가락이 아니라 찬 물수건으로 (패널티 없음)
+		else:
+			touched.emit("item", best)
 		return
 	if not p.get("changed", false):
 		# 환복 전 첫 터치는 몸 가장자리 조금 바깥(팔 사이 틈 등)도 몸으로 봄
