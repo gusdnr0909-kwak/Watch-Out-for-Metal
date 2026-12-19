@@ -23,6 +23,8 @@ BASE_ERR = dict(mv=0.01, mu=0.05, md=0.15, tc=0.04, mr=0.08, un=0.02, sv=0.08)
 WALK = 2.2          # 환자가 걸어 들어오고 나가는 시간
 JUNK_SEC = 4.0      # 쓸데없는 전화 한 통에 뺏기는 시간
 SCAN_SEC = 5.0      # 촬영 연출 한 번 (2026-12-14 부터 근무 시계가 같이 흐름. 베드가 들어가는 깊이에 따라 3.5~6.5초, 평균값 가정)
+XRAY_SEC = 1.8      # 엑스레이 모니터를 켜서 사진 보고 끄는 시간 (확인 대상 환자만)
+TOWEL_SEC = 1.2     # 찬 물수건을 트레이에서 끌어다 문신에 대는 데 더 드는 시간 (2026-12-19, 예전엔 문신을 누르기만 함)
 
 
 def ty(speed, err):
@@ -69,6 +71,10 @@ class Rules:
         self.pay0, self.pay_step = meta.get("pay", [9000, 1350])
         self.exam_stage = meta.get("exam_stage", 99)      # 이 단계부터 불필요 이관 차감이 exam_mult 배
         self.exam_mult = meta.get("exam_mult", 1.2)
+        self.un_mult = meta.get("unneeded_mult", 1.2)     # 불필요 이관 배수 (2026-12-18 부터 언제나 1.1)
+        self.left_extra = meta.get("left_extra", 0.5)     # 두 번 만져 나갈 때 터치 1회분에 더 빠지는 몫
+        # 30초 퇴장: [시작 일차, 초, 배수]. 환자가 걸어 들어온 뒤 촬영·이관 버튼을 누를 때까지 (촬영 연출은 안 셈)
+        self.impatient = meta.get("impatient", [99, 30.0, 1.3])
         self.junk = meta.get("junk_days", [22, 24])
         self.rent_by_day = meta.get("rent_by_day")
         self.rent_scale = 1.0      # 조정안용: 임대료 전체 배율
@@ -110,13 +116,15 @@ def play_patient(t, rng, row, sp, R, refer_all=False):
     """환자 한 명. 돌려주는 값: (걸린 시간, 결과, 잘못 만짐 여부)"""
     outer, under, dent, refer, vneed, vok, _kind = row[:7]
     scary = row[7] if len(row) > 7 else (refer or vneed)
-    T = WALK + sp * (t["R"] + t["D"])
+    xneed = row[8] if len(row) > 8 else 0
+    cool = row[9] if len(row) > 9 else 0
+    T = WALK + sp * (t["R"] + t["D"] + xneed * XRAY_SEC)
     if refer_all and scary:
         # 겁나 보이면 읽다 말고 바로 이관: 빠르지만, 찍어도 되는 환자였다면 불필요 이관
         T = WALK + sp * (t["R"] * 0.5 + t["D"])
         right = refer or (vneed and not vok)
         return T, ("refer" if right else "unneeded"), False
-    work = sp * (t["C"] + outer * t["I"] + under * t["U"] + dent * t["H"]) + getattr(R, "scan_sec", 0.0)
+    work = sp * (t["C"] + outer * t["I"] + under * t["U"] + dent * t["H"] + cool * TOWEL_SEC) + getattr(R, "scan_sec", 0.0)
     miss = (any(rng.random() < t["mv"] for _ in range(outer)) or any(rng.random() < t["mu"] for _ in range(under))
             or (dent and rng.random() < t["md"]))
     touch = rng.random() < t["tc"]
@@ -138,6 +146,16 @@ def play_patient(t, rng, row, sp, R, refer_all=False):
     return T + work, ("destroyed" if miss else "ok"), touch
 
 
+def impatient(R, d, out, T, always=False):
+    """30초 넘게 붙잡으면 환자가 나감. 붙잡은 시간 = 걸린 시간 - 걸어 들고 나는 시간 - 촬영 연출"""
+    if not always and d < R.impatient[0]:
+        return out, T
+    held = T - WALK - (R.scan_sec if out in ("ok", "destroyed", "skip") else 0.0)
+    if out != "left" and held > R.impatient[1]:
+        return "impatient", WALK + R.impatient[1]
+    return out, T
+
+
 def career(t, rng, R, data):
     tot = pen = disc = combo = bribes = n_all = 0
     for idx, d in enumerate(R.days):
@@ -150,7 +168,7 @@ def career(t, rng, R, data):
         u = R.pay(d)
         exam = R.stage(d) >= R.exam_stage
         refer_all = R.strategy == "refer" or (R.strategy == "refer_exam" and exam)
-        un_mult = R.exam_mult if exam else 1.2
+        un_mult = R.un_mult
         k = 0.5 if idx < R.trainee else 1.0
         cap = R.cap_mult * R.cast[min(idx, len(R.cast) - 1)]
         seen = 0
@@ -158,6 +176,7 @@ def career(t, rng, R, data):
         while seen < cap:
             row = rng.choice(rows)
             T, out, touch = play_patient(t, rng, row, rng.lognormvariate(0, 0.3) * learn, R, refer_all)
+            out, T = impatient(R, d, out, T)
             if T > time:
                 break
             time -= T
@@ -183,7 +202,9 @@ def career(t, rng, R, data):
                 elif out == "skip":
                     tot -= round(u * k); pen += 1
                 elif out == "left":
-                    tot -= round(0.5 * u * k); disc += 1
+                    tot -= round(R.left_extra * u * k); disc += 1
+                elif out == "impatient":
+                    tot -= round(R.impatient[2] * u * k); pen += 1; disc += 1
             if disc >= R.jail_at:
                 return dict(end="jail", tot=tot, day=d, pen=pen, bribes=bribes, n=n_all)
         if R.heal and disc == disc0 and disc > 0:
@@ -262,6 +283,7 @@ def radio(t, rng, data, meta, days=40):
                 T, out, touch = WALK + t["R"] + t["D"], ("destroyed" if rng.random() < t["mr"] * 2 else "refer"), False
             else:
                 T, out, touch = play_patient(t, rng, row, rng.lognormvariate(0, 0.3), R)
+            out, T = impatient(RR, d, out, T, True)
             if T > time:
                 break
             time -= T
@@ -278,10 +300,10 @@ def radio(t, rng, data, meta, days=40):
                     combo = 0
             else:
                 combo = 0
-                if out in ("destroyed", "left"):
-                    return tot - (2 * u if out == "destroyed" else u // 2), d
+                if out in ("destroyed", "left", "impatient"):
+                    return tot - round(u * {"destroyed": 2.0, "left": RR.left_extra, "impatient": RR.impatient[2]}[out]), d
                 if out == "unneeded":
-                    tot -= round(1.2 * u); unneeded += 1
+                    tot -= round(RR.un_mult * u); unneeded += 1
                     if unneeded >= 3:
                         return tot, d
                 elif out == "skip":
@@ -302,7 +324,7 @@ def main():
         "→".join(str(r // 10000) + "만" for r in meta["rent"]), meta["bribe"] / 1e4))
     print()
     print("---- 종합 시험: 겁나 보이면 다 이관하는 사람과 비교 (같은 손 빠르기·실수율) ----")
-    table(Rules(meta, strategy="refer_exam"), data, "종합 시험(근무 15일차)부터 겁나 보이면 다 이관")
+    table(Rules(meta, strategy="refer_exam"), data, "종합 시험(18일차)부터 겁나 보이면 다 이관")
     table(Rules(meta, strategy="refer"), data, "처음부터 겁나 보이면 다 이관")
     if "--more" in sys.argv:
         print()

@@ -32,6 +32,7 @@ var hud_row: HBoxContainer
 var pause_layer: Control
 var manual_layer: Control
 var mag: Control   # 돋보기 도구 (트레이에서 끌어 씀)
+var towel: Control  # 찬 물수건 (2026-12-19 사용자, cold_towel.gd): 끌어다 문신에 대면 닦임
 var xmon: Control  # 엑스레이 열람 모니터 (2026-12-14 사용자, xray_monitor.gd): 돋보기 바로 아래 책상 위. 누르면 켜지며 크게 올라옴
 var phone: TextureRect     # 장비회사 콜: 사용자가 준 스마트폰(통화 중) 그림이 아래에서 올라옴
 var phone_ring := -1.0     # 신호가 가는 동안(초). 이 동안 폰이 진동
@@ -128,6 +129,7 @@ func _ready() -> void:
 		last_pop = stage.position + at
 		juice.pop(last_pop))
 	stage.impact.connect(func(power: float): juice.impact(power))
+	stage.cooled_fx.connect(func(at: Vector2): juice.pop(stage.position + at, 10, false))
 	stage.quirk_fx.connect(func(kind: String, at: Vector2): juice.quirk(kind, stage.position + at))
 	stage.scan_finished.connect(_on_scan_done)
 	stage.zipper.connect(_on_zipper)
@@ -149,13 +151,14 @@ func _ready() -> void:
 	desk_glasses = preload("res://scripts/work/desk_glasses.gd").new()
 	add_child(desk_glasses)
 	# 2026-12-14 사용자: 엑스레이 모니터와 자리를 바꿈 → 돋보기 아래가 모니터, 그 아래가 안경
-	var xdock: Vector2 = Vector2(preload("res://scripts/work/xray_monitor.gd").OFF.get_size()) * preload("res://scripts/work/xray_monitor.gd").DOCK_SCALE
-	desk_glasses.position = (Vector2(mag.tray_rect.get_center().x - desk_glasses.size.x * 0.5, mag.tray_rect.end.y + 14.0 + xdock.y + 12.0)).round()
 	desk_glasses.visible = false
 	desk_glasses.toggled.connect(func(on: bool):
 		if on != glasses_on:
 			_toggle_glasses())
 	add_child(mag)
+	towel = preload("res://scripts/work/cold_towel.gd").new()
+	add_child(towel)
+	towel.dropped.connect(_on_towel_drop)
 	phone = TextureRect.new()
 	phone.texture = PHONE_TEX
 	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -172,7 +175,6 @@ func _ready() -> void:
 	# 엑스레이 열람 모니터: 가운데 칸, 돋보기 바로 아래 (안경은 그 아래)
 	xmon = preload("res://scripts/work/xray_monitor.gd").new()
 	var xsz: Vector2 = Vector2(xmon.OFF.get_size())
-	xmon.dock_pos = Vector2(mag.tray_rect.get_center().x - xsz.x * xmon.DOCK_SCALE * 0.5, mag.tray_rect.end.y + 14.0).round()
 	# 켜면 캐릭터와 보드판 사이로: 차트 글씨는 가리지 않게 보드판 왼쪽 끝에 맞추고, 돋보기 자리 아래로 (켠 채로도 돋보기를 집을 수 있게)
 	xmon.open_pos = Vector2(board.position.x + board.CLIPBOARD.position.x - 8.0 - xsz.x, mag.tray_rect.end.y + 6.0)
 	add_child(xmon)
@@ -394,7 +396,11 @@ func begin(fresh: bool) -> void:
 	stage.glasses = false
 	board.set_glasses(false)
 	mag.dock()
+	mag.visible = Game.stage() >= DB.MAGNIFIER_STAGE
 	xmon.set_locked(Game.stage() < DB.XRAY_STAGE)
+	towel.set_locked(Game.stage() < DB.TOWEL_STAGE)
+	stage.towel_tool = towel.visible
+	_layout_tools()
 	xmon.glasses = false
 	xmon.set_patient({})
 	running = true
@@ -646,7 +652,10 @@ func _on_touched(kind: String, index: int) -> void:
 				return
 			var wax: bool = p.get("fur", false) and str(it.get("action", "")) == "peel" and stage.leaves_mark(index)
 			last_pop = Vector2(-1, -1)
-			stage.remove_item(index)
+			if str(it.get("action", "")) == "cool":
+				stage.cool_item(index)      # 문신은 떼지 않고 그대로, 닦여서 반질반질 (2026-12-19 사용자)
+			else:
+				stage.remove_item(index)
 			Game.dex_item(str(it.get("id", "")))
 			basket += 1
 			board.set_basket(basket)
@@ -678,6 +687,13 @@ func _on_touched(kind: String, index: int) -> void:
 				stage.say(DB.FUSSY_GIVE_LINES[randi() % DB.FUSSY_GIVE_LINES.size()], 2.0)
 			elif randf() < (0.7 if cool else 0.45):
 				stage.say(DB.line_for("cool" if cool else "item", p), 1.6)
+		"towel_hint":
+			# 문신을 손으로 누름: 패널티 없이 찬 물수건을 쓰라고 알려 줌 (2026-12-19)
+			Sfx.play("tick", 1.2, -4.0)
+			toast("찬 물수건을 끌어다 문신에 대세요", UI.MUTED, 1.8)
+			towel.nudge()
+		"cooled":
+			Sfx.play("tick", 1.4, -8.0)      # 이미 닦은 문신: 아무 일 없음
 		"wrong":
 			var r: Dictionary = Game.wrong_touch(p)
 			Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 3)
@@ -968,6 +984,36 @@ func _junk_hangup() -> void:
 
 
 ## 폰 자리: 캐릭터와 보드판 사이(돋보기 아래) 가운데 칸의 아래쪽. 숨을 때는 화면 밖 아래
+## 찬 물수건을 놓음 (근무 화면 좌표). 닦지 않은 문신 위면 닦고, 아니면 아무 일 없이 제자리로 (패널티 없음)
+func _on_towel_drop(at: Vector2) -> void:
+	if busy or paused or not running or p.is_empty():
+		return
+	var local := at - stage.position
+	var idx: int = stage.towel_hit(local)
+	if idx >= 0:
+		_on_touched("item", idx)
+	elif Rect2(Vector2.ZERO, stage.size).has_point(local):
+		toast("문신 위에 놓아야 닦여요", UI.MUTED, 1.4)
+
+
+## 가운데 칸 도구 자리 (2026-12-19 사용자): 위에서부터 돋보기(트레이) → 엑스레이 모니터 → 찬 물수건, 그날 나오는 것만 빈틈없이 쌓음.
+## 안경은 늘 맨 아래, 전화기가 올라오는 자리 바로 위 ("도구 탭에서 안경을 항상 맨 아래 (전화기 위)").
+func _layout_tools() -> void:
+	var tray: Rect2 = mag.tray_rect
+	var cx: float = tray.get_center().x
+	var gap := 8.0
+	var y: float = tray.end.y + gap if mag.visible else tray.position.y
+	var xsz: Vector2 = Vector2(xmon.OFF.get_size()) * xmon.DOCK_SCALE
+	xmon.dock_pos = Vector2(cx - xsz.x * 0.5, y).round()
+	xmon._place()
+	if xmon.visible:
+		y += xsz.y + gap
+	towel.dock_pos = Vector2(cx - towel.size.x * 0.5, y).round()
+	towel.dock(true)
+	var phone_top: float = _phone_pos(true).y
+	desk_glasses.position = Vector2(cx - desk_glasses.size.x * 0.5, phone_top - 8.0 - desk_glasses.size.y).round()
+
+
 func _phone_pos(shown: bool) -> Vector2:
 	var left := float(STAGE_W)
 	var right: float = board.position.x + board.CLIPBOARD.position.x
@@ -1345,6 +1391,7 @@ func _process(delta: float) -> void:
 		phone.rotation = sin(phone_ring * 70.0) * 0.045 if buzz else 0.0
 	if not running:
 		xmon.usable = false
+		towel.usable = false
 		return
 	# 근무 시간이 1분 남으면 배경음이 '마감 1분 전' 으로 바뀜 (2026-12-13 사용자 제공 곡)
 	if not rush_on and time_left <= Sfx.RUSH_SEC:
@@ -1367,6 +1414,7 @@ func _process(delta: float) -> void:
 		nt.enabled = not paused and not stage.scan.active
 	# 엑스레이 모니터: 환자가 있는 동안 언제든 (걸어 들어오는 중·통화 중에도). 촬영이 시작되면 꺼짐
 	xmon.usable = not paused and not stage.scan.active and not p.is_empty() and bool(Game.s.get("in_patient", false))
+	towel.usable = not paused and not busy and not stage.scan.active and not p.is_empty() and bool(Game.s.get("in_patient", false))
 	if not paused and not busy and not stage.scan.active and not p.is_empty() and not p.get("weird", false):
 		idle_t += delta
 		if idle_t > IDLE_SEC:

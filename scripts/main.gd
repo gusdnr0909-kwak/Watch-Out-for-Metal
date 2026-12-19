@@ -3897,6 +3897,10 @@ func _shots() -> void:
 		await _shots_junk()
 		get_tree().quit()
 		return
+	if OS.get_environment("SHOT_ONLY") == "towel":       # 찬 물수건·도구 칸 순서 (2026-12-19)
+		print("INPUT cold towel: ", await _shots_towel())
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") == "note":
 		await _shots_note()
 		get_tree().quit()
@@ -4228,7 +4232,7 @@ func _shots() -> void:
 			w.mag.place_lens_at(st.position + r2.get_center())
 		await _wait(0.3)
 		await _snap("25_tattoo_%s_front" % str(tag).substr(0, 2))
-		# 장미(목, 검사복 밖)는 바로 눌러 찬 물수건
+		# 장미(목, 검사복 밖)는 찬 물수건을 끌어다 놓음 (2026-12-19: 손으로 누르면 안내만)
 		var ri := -1
 		for i in p["items"].size():
 			if p["items"][i]["id"] == "tattoo_rose":
@@ -4238,9 +4242,9 @@ func _shots() -> void:
 			w.mag.dock()
 			await _wait(0.2)
 			var rr: Rect2 = st._item_screen_rect(rose_acc["front"], "front")
-			await _tap(st.position + rr.get_center())
+			w._on_towel_drop(st.position + rr.get_center())
 			await _wait(0.4)
-			if not p["items"][ri]["removed"]:
+			if not p["items"][ri]["removed"] or not p["items"][ri].get("cooled", false):
 				print("장미 문신이 안 눌림 ", tag)
 				tat_ok = false
 		st.rotate_step(1)
@@ -4950,6 +4954,112 @@ func _shots_polish() -> void:
 
 
 ## 보드판 포스트잇 (2026-12-14): 15~18일. 출근 때 붙어 있거나 촬영 뒤에 붙고, 이관 뒤에는 안 붙음. 눌러 떼면 사라짐
+## 찬 물수건 (2026-12-19 사용자): 문신은 손으로 누르면 안내만, 물수건을 끌어다 놓으면 닦여서 그대로 남고 반짝임.
+## 검사복 속 문신은 돋보기를 대 둔 채 렌즈 안에. 도구는 필요한 날부터만, 안경은 늘 맨 아래(전화기 바로 위).
+func _shots_towel() -> bool:
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	var keep_tut: bool = Game.tutorial
+	Game.tutorial = true            # 켜 두면 저장 파일에 쓰지 않음
+	Game.mode = "career"
+	Game.s = Game._blank()
+	var w: Control = WorkScreen.new()
+	_show(w)
+	# 1) 날짜별 도구: 1일차 없음 / 2일차 돋보기 / 3일차 + 물수건 / 8일차 + 모니터 (위에서부터 돋보기 → 모니터 → 물수건)
+	var vis := {}
+	for d in [1, 2, 3, 8]:
+		Game.s["day"] = d
+		w.begin(true)
+		await _wait(0.3)
+		vis[d] = [w.mag.visible, w.towel.visible, w.xmon.visible]
+		if d == 1:
+			await _snap("70a_tools_day1")
+	var days_ok: bool = vis[1] == [false, false, false] and vis[2] == [true, false, false] and vis[3] == [true, true, false] and vis[8] == [true, true, true]
+	var order_ok: bool = w.xmon.position.y + w.xmon.size.y <= w.towel.position.y
+	# 안경: 늘 맨 아래, 전화기가 올라오는 자리 바로 위
+	w.desk_glasses.visible = true
+	var phone_top: float = w._phone_pos(true).y
+	var g_bottom: float = w.desk_glasses.position.y + w.desk_glasses.size.y
+	var glasses_ok: bool = g_bottom <= phone_top and g_bottom >= phone_top - 16.0 and w.towel.position.y + w.towel.size.y <= w.desk_glasses.position.y
+	await _snap("70b_tools_day8_glasses")
+	w._phone_up()
+	await _wait(0.6)
+	await _snap("70c_tools_phone_up")
+	var g_rect: Rect2 = w.desk_glasses.get_global_rect()
+	glasses_ok = glasses_ok and not g_rect.intersects(w.phone.get_global_rect())
+	w._phone_down()
+	await _wait(0.4)
+	w.desk_glasses.visible = false
+	# 2) 3일차 환자: 팔 문신(겉) + 가슴 제비 문신(검사복 속)
+	Game.s["day"] = 3
+	w.begin(true)
+	await _wait(0.3)
+	var st = w.stage
+	var p := {}
+	for tag in _shot_cast():
+		var cs_t := CharLib.get_set(str(tag))
+		if int(cs_t.get("age", 30)) >= 19 and CharLib.has_acc(cs_t, "tattoo_rose", "neck_side_r") and CharLib.has_acc(cs_t, "tattoo_swallow", "chest"):
+			p = _shot_patient(5003, 3, [["tattoo_rose", "neck_side_r"], ["tattoo_swallow", "chest"]], "knee", tag)
+			break
+	if p.is_empty():
+		print("물수건 점검: 문신 두 개가 다 붙는 캐릭터가 없음")
+		return false
+	p["changed"] = true
+	w.p = p
+	w.busy = false
+	Game.s["in_patient"] = true
+	st.set_patient(p)
+	w.board.set_patient(p, DB.stage_of(3))
+	await _wait(0.6)
+	var arm: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "tattoo_rose", "neck_side_r")["front"], "front")
+	var arm_at: Vector2 = st.position + arm.get_center()
+	# 손으로 누르면: 패널티 없이 안내만
+	var pen0 := int(Game.s["penalties"])
+	await _tap(arm_at)
+	await _wait(0.5)
+	await _snap("70d_tattoo_tap_hint")
+	var tap_ok: bool = not p["items"][0]["removed"] and int(Game.s["penalties"]) == pen0
+	# 물수건을 끌어다 문신 위에
+	var from: Vector2 = w.towel.get_global_rect().get_center()
+	await _drag(from, arm_at)
+	await _wait(0.5)
+	var cool_ok: bool = p["items"][0]["removed"] and p["items"][0].get("cooled", false) and w.towel.position == w.towel.dock_pos
+	# 닦은 문신은 그림에 그대로 남음 (반짝이는 그림으로 판정 칸에 있음) + 다시 눌러도 잘못된 터치가 아님
+	var still := false
+	for h in st.hits["front_show"]:
+		if int(h["index"]) == 0 and h.get("cooled", false):
+			still = true
+	await _tap(arm_at)
+	await _wait(0.3)
+	var retap_ok: bool = int(Game.s["penalties"]) == pen0
+	st._zoom_to(2.6, arm_at - st.position)
+	await _wait(1.0)
+	arm = st._item_screen_rect(CharLib.acc(st.cs, "tattoo_rose", "neck_side_r")["front"], "front")
+	await _snap("70e_tattoo_glossy_zoom")
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(1.0)
+	# 검사복 속(가슴): 렌즈 없이 놓으면 아무 일 없음 → 돋보기를 대 둔 채 렌즈 안에 놓으면 닦임
+	var chest: Rect2 = st._item_screen_rect(CharLib.acc(st.cs, "tattoo_swallow", "chest")["front"], "front")
+	var chest_at: Vector2 = st.position + chest.get_center()
+	await _drag(w.towel.get_global_rect().get_center(), chest_at)
+	await _wait(0.4)
+	var blind_ok: bool = not p["items"][1]["removed"]
+	w.mag.place_lens_at(chest_at)
+	await _wait(0.3)
+	await _snap("70f_chest_lens_before")
+	await _drag(w.towel.get_global_rect().get_center(), chest_at)
+	await _wait(0.5)
+	await _snap("70g_chest_lens_after")
+	var lens_ok: bool = p["items"][1].get("cooled", false)
+	w.mag.dock()
+	print("  towel: days=%s order=%s glasses=%s tap=%s cool=%s still=%s retap=%s blind=%s lens=%s" % [days_ok, order_ok, glasses_ok, tap_ok, cool_ok, still, retap_ok, blind_ok, lens_ok])
+	w.queue_free()
+	Game.mode = keep_mode
+	Game.s = keep_s
+	Game.tutorial = keep_tut
+	return days_ok and order_ok and glasses_ok and tap_ok and cool_ok and still and retap_ok and blind_ok and lens_ok
+
+
 func _shots_note() -> void:
 	var keep_mode: String = Game.mode
 	var keep_s: Dictionary = Game.s
