@@ -5318,7 +5318,7 @@ func _shots_towel() -> bool:
 	Game.s = Game._blank()
 	var w: Control = WorkScreen.new()
 	_show(w)
-	# 1) 날짜별 도구: 1일차 없음 / 2일차 돋보기 / 3일차 + 물수건 / 9일차 + 모니터 (위에서부터 돋보기 → 모니터 → 물수건)
+	# 1) 날짜별 도구: 1일차부터 돋보기 (2026-12-21 사용자) / 3일차 + 물수건 / 9일차 + 모니터 (위에서부터 돋보기 → 모니터 → 물수건)
 	var vis := {}
 	for d in [1, 2, 3, 9]:
 		Game.s["day"] = d
@@ -5327,7 +5327,7 @@ func _shots_towel() -> bool:
 		vis[d] = [w.mag.visible, w.towel.visible, w.xmon.visible]
 		if d == 1:
 			await _snap("70a_tools_day1")
-	var days_ok: bool = vis[1] == [false, false, false] and vis[2] == [true, false, false] and vis[3] == [true, true, false] and vis[9] == [true, true, true]
+	var days_ok: bool = vis[1] == [true, false, false] and vis[2] == [true, false, false] and vis[3] == [true, true, false] and vis[9] == [true, true, true]
 	var order_ok: bool = w.xmon.position.y + w.xmon.size.y <= w.towel.position.y
 	# 안경: 늘 맨 아래, 전화기가 올라오는 자리 바로 위
 	w.desk_glasses.visible = true
