@@ -1882,7 +1882,7 @@ func _selftest() -> void:
 			lines_ok = false
 			break
 	print("char lines ", own_n, " own share ", own_hit, "/400")
-	# 방사선사 모드까지 (2026-12-12): 물건은 많아야 5개. 쓸데없는 전화는 근무 12~15일차(2월 16~19일)만 하루 1~3번
+	# 방사선사 모드까지 (2026-12-12): 물건은 많아야 5개. 쓸데없는 전화는 근무 12~14일차(2월 16~18일)만 하루 1~3번
 	var max7 := 0
 	for i in 400:
 		var ip := PatientGen.make(71000 + i, 15 if i % 2 == 0 else DB.LAST_DAY, DB.stage_of(15) if i % 2 == 0 else DB.MAX_STAGE)
@@ -1901,7 +1901,7 @@ func _selftest() -> void:
 	var jw: Control = WorkScreen.new()
 	add_child(jw)
 	var junk_ok := true
-	for row in [["career", 15, 0, 0], ["career", 16, 1, 3], ["career", 17, 1, 3], ["career", 19, 1, 3], ["career", 22, 0, 0], ["radio", 17, 0, 0]]:
+	for row in [["career", 15, 0, 0], ["career", 16, 1, 3], ["career", 17, 1, 3], ["career", 18, 1, 3], ["career", 19, 0, 0], ["career", 22, 0, 0], ["radio", 17, 0, 0]]:
 		Game.mode = str(row[0])
 		Game.s = Game._blank()
 		Game.s["day"] = int(row[1])
@@ -5558,7 +5558,7 @@ func _shots_junk() -> void:
 	Game.mode = "radio"            # 저장 파일을 건드리지 않도록 만든 뒤 출근 모드 값으로
 	Game.s = Game._blank()
 	Game.mode = "career"
-	Game.s["day"] = int(DB.JUNK_CALL_DAYS[0])      # 쓸데없는 전화가 오는 첫날 (근무 18일 개편 뒤 13일차)
+	Game.s["day"] = int(DB.JUNK_CALL_DAYS[0])      # 쓸데없는 전화가 오는 첫날 (16일차)
 	var w: Control = WorkScreen.new()
 	_show(w)
 	w.begin(true)
