@@ -19,6 +19,7 @@ signal closed
 
 const Stage := preload("res://scripts/work/character_stage.gd")
 const Magnifier := preload("res://scripts/work/magnifier.gd")
+const MAG_ICON := preload("res://assets/tools/magnifier_icon_px.png")
 
 const BOX := Rect2(140, 24, 1000, 672)           # 도감 창과 같은 자리·크기
 const STAGE_RECT := Rect2(28, 28, 392, 616)      # 창 안, 전신이 서는 칸
@@ -117,13 +118,14 @@ func _build() -> void:
 	UI.place(mag_btn, Vector2(COL_X + COL_W - 88, 24), Vector2(40, 40))
 	mag_btn.pressed.connect(_on_mag_btn)
 	mag_icon = TextureRect.new()
-	mag_icon.texture = Magnifier.TEX
+	# 버튼 속 그림은 아주 단순한 12x12 도트 (2배로 또렷하게). 눌러서 떨어지는 진짜 돋보기는 그대로
+	mag_icon.texture = MAG_ICON
 	mag_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mag_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mag_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	mag_icon.stretch_mode = TextureRect.STRETCH_SCALE
+	mag_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mag_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mag_icon.position = Vector2(6, 5)
-	mag_icon.size = Vector2(28, 26)
+	mag_icon.position = Vector2(8, 8)
+	mag_icon.size = Vector2(24, 24)
 	mag_btn.add_child(mag_icon)
 	search = LineEdit.new()
 	search.placeholder_text = "설명에서 찾기"
