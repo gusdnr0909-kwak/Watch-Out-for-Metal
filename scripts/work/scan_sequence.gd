@@ -58,6 +58,15 @@ var knock_t := 0.0
 var fx: Array = []                               # 2D 효과 (섬광, 연기)
 var triggered := false
 var k_scale := 1.0
+# 딸려 온 장비 (2026-12-20 사용자): 촬영 장면에서는 베드 옆으로 비켜 서 있고, 철제면 자석에 끌려 보어로 날아가 박힘
+const MISSILE_SHIVER := 0.32                     # 날아가기 전에 부르르 떠는 시간
+const MISSILE_SEC := 0.4                         # 날아가는 시간 (점점 빨라짐)
+var prop_from := 0.0                             # 장비가 서 있던 자리 (x, cm)
+var prop_side := 0.0                             # 베드 옆으로 비켜 선 자리
+var missile_t := -100.0                          # -100 = 안 날아감. 음수면 떠는 중, 0 부터 날아가는 중
+var missile_hit := false
+var missile_from := Vector3.ZERO
+var missile_to := Vector3.ZERO
 
 
 func setup(stage: Control) -> void:
@@ -74,6 +83,8 @@ func reset() -> void:
 	phase = ""
 	alarm = false
 	triggered = false
+	missile_t = -100.0
+	missile_hit = false
 	events.clear()
 	fx.clear()
 	for n in [machine, bed_base, bed_top, frag_root]:
@@ -161,6 +172,11 @@ func run(j: Dictionary) -> void:
 	view_to = top_view - bottom_view
 	cam_goal = cam_to
 	view_goal = view_to
+	# 딸려 온 장비는 베드 옆으로 비켜 세움 (베드가 지나갈 길을 막지 않게)
+	if st.prop:
+		prop_from = st.prop.position.x
+		prop_side = maxf(prop_from, top_w * 0.5 + st.prop_size.x * 0.5 + 8.0)
+		st.prop.scale = Vector3.ONE
 	# 뒤를 보고 있었어도 정면으로 돌아 눕습니다 (2026-12-10 사용자)
 	st.yaw_target = round(st.yaw / TAU) * TAU
 	st.yaw_vel = 0.0
@@ -214,6 +230,8 @@ func _process(delta: float) -> void:
 			st.view_override = lerp(view_from, view_to, e)
 			for m in mats:
 				m.set_shader_parameter("alpha", clamp(ph_t / 0.35, 0.0, 1.0))
+			if st.prop:
+				st.prop.position.x = lerpf(prop_from, prop_side, e)
 			var mk: float = clamp((ph_t - 0.25) / 0.5, 0.0, 1.0)
 			var me := 1.0 - pow(1.0 - mk, 3.0)
 			machine.position.y = float(machine.get_meta("rest_y")) + 420.0 * (1.0 - me)
@@ -236,6 +254,7 @@ func _process(delta: float) -> void:
 				Sfx.play("knock", 1.0, -4.0)
 				shake = max(shake, 0.08)
 	_update_frags(delta)
+	_update_missile(delta)
 	if alarm:
 		alarm_beat -= delta
 		if alarm_beat <= 0:
@@ -292,6 +311,8 @@ func _should_trigger(k: float) -> bool:
 	var h: Dictionary = judge["hits"][0]
 	if h["destroy"] == "medical":
 		return k >= 1.0
+	if h["destroy"] == "missile":
+		return k >= 0.18        # 베드가 움직이기 시작하자마자: 철제 장비는 문턱에서부터 끌림
 	var y: float = st.height_cm * (0.72 if h["destroy"] in ["whole", "robot", "alien"] else CharLib.anchor_height(st.cs, str(h["anchor"])))
 	# 그 부위가 보어 입구에 다다르면 (끝까지 못 미치는 부위는 다 들어간 뒤에)
 	return y + slide >= arc_top - 62.0 or k >= 1.0
@@ -329,6 +350,14 @@ func _trigger() -> void:
 	var hits: Array = judge["hits"]
 	_to_fragments()
 	var first: Dictionary = hits[0]
+	if first["destroy"] == "missile":
+		# 장비가 날아가 박히면 그걸로 끝: 다른 놓친 것은 따질 것도 없이 통째로 박살
+		_destroy(first)
+		_at(0.45, func():
+			alarm = true
+			alarm_beat = 0.0)
+		_at(MISSILE_SHIVER + MISSILE_SEC + 2.7, _finish)
+		return
 	if not first["destroy"] in ["whole", "medical", "robot", "alien"]:
 		# 그 부위가 잘 보이게 다가감
 		var lp := _anchor_local(str(first["anchor"]))
@@ -358,6 +387,9 @@ func _anchor_local(anchor: String) -> Vector2:
 
 func _destroy(h: Dictionary) -> void:
 	var kind: String = h["destroy"]
+	if kind == "missile":
+		_missile_start()
+		return
 	shake = 1.0
 	# 손맛: 사고의 세기만큼 화면 전체가 흔들리고(근무 화면이 받음), 큰 폭발은 아주 잠깐 멈췄다 터짐
 	st.impact.emit(float({"whole": 1.0, "robot": 1.0, "alien": 1.0, "explode": 0.9, "projectile": 0.55, "burn": 0.35, "medical": 0.3}.get(kind, 0.5)))
@@ -434,6 +466,67 @@ func _destroy(h: Dictionary) -> void:
 			Sfx.play("sizzle")
 			_flash(c, 14.0 * maxf(ks, 0.5), Color(1.0, 0.6, 0.3))
 			_smoke(c, 7)
+
+
+# ------------------------------------------------------------------ 날아가는 장비 (미사일 효과)
+
+func _missile_start() -> void:
+	if st.prop == null or not is_instance_valid(st.prop):
+		_missile_impact()       # 그림이 없으면 연출 없이 결과만
+		return
+	missile_t = -MISSILE_SHIVER
+	missile_hit = false
+	missile_from = st.prop.position
+	# 보어 입구 한가운데 조금 아래에 가서 박힘 (환자 조각보다 앞에 보이게 z 를 앞으로)
+	missile_to = Vector3(arc.x + 4.0, arc.y - arc.w * 0.55, 8.0)
+	shake = max(shake, 0.3)
+	Sfx.play("clink", 0.55, -3.0)
+	Sfx.play("whine", 1.3, -5.0)
+
+
+func _update_missile(delta: float) -> void:
+	if missile_t <= -99.0 or missile_hit or st.prop == null or not is_instance_valid(st.prop):
+		return
+	missile_t += delta
+	var pr: MeshInstance3D = st.prop
+	if missile_t < 0.0:
+		# 자석에 끌려 부르르 떨며 기계 쪽으로 기울어짐
+		var k0: float = 1.0 + missile_t / MISSILE_SHIVER
+		pr.position = missile_from + Vector3(sin(t * 95.0) * 1.6 * k0, 3.0 * k0 * k0, 0.0)
+		pr.rotation.z = sin(t * 70.0) * 0.05 * k0 + 0.1 * k0
+		return
+	var k: float = clampf(missile_t / MISSILE_SEC, 0.0, 1.0)
+	var e := k * k * k                        # 갈수록 빨라짐
+	pr.position = missile_from.lerp(missile_to, e)
+	pr.rotation.z = 0.1 + e * 5.2
+	if k >= 1.0:
+		missile_hit = true
+		pr.rotation.z = 0.85
+		_missile_impact()
+
+
+## 장비가 보어에 박히는 순간: 환자째 통째로 박살
+func _missile_impact() -> void:
+	missile_hit = true
+	shake = 1.0
+	hitstop = 0.09
+	st.impact.emit(1.0)
+	var c := Vector2(0, st.height_cm * 0.6)
+	_break(c, 1.0e6, "blast", 1.25)
+	Sfx.play("thud", 0.9, -1.0)
+	Sfx.play("clink", 0.45, 0.0)
+	Sfx.play("pixel_break")
+	Sfx.play("boom", 0.9, -5.0)
+	# 불꽃은 박힌 자리(보어 입구)에. 효과 좌표는 환자 판 기준이라 베드가 들어간 만큼 빼 줌
+	var at := Vector2(missile_to.x, missile_to.y - slide)
+	_flash(at, 70.0, Color(1, 1, 1))
+	_flash(at, 44.0, Color(1.0, 0.8, 0.4))
+	_smoke(at, 9)
+	for i in 3:
+		_at(0.12 + i * 0.14, func():
+			Sfx.play("clink", randf_range(0.6, 0.9), -5.0)
+			_flash(at + Vector2(randf_range(-26, 26), randf_range(-18, 18)), 22.0, Color(1.0, 0.85, 0.5))
+			shake = max(shake, 0.5))
 
 
 func _flash(local: Vector2, r_cm: float, col: Color) -> void:
@@ -536,7 +629,7 @@ func _build_fragments() -> void:
 	var focus: Array = []
 	for i in min(hits.size(), 4):
 		var h: Dictionary = hits[i]
-		if h["destroy"] in ["whole", "robot", "alien"]:
+		if h["destroy"] in ["whole", "robot", "alien", "missile"]:
 			whole = true
 		elif h["destroy"] != "medical":
 			focus.append(_anchor_local(str(h["anchor"])))

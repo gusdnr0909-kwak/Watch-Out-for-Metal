@@ -162,6 +162,18 @@ var puffs: Array = []           # 연기 덩이·나뭇잎 (화면 좌표)
 
 var scan: Node = null
 
+# 딸려 오는 장비 (2026-12-20 사용자): 산소통 카트·휠체어·링거 폴대가 환자 오른쪽 뒤에 같이 서 있음. 철제면 눌러서 MRI용으로 바꿈.
+# 환자 판과 따로 world 에 서 있어서 돌려도 같이 돌지 않고, 걸어 들어오고 나갈 때만 같이 움직임. 촬영 장면에서는 scan_sequence 가 맡음
+const PROP_Z := -2.2            # 환자 판 바로 뒤 (베드 -3 보다는 앞)
+const PROP_POP_SEC := 0.28
+var prop: MeshInstance3D = null
+var prop_mat: ShaderMaterial
+var prop_img: Image             # 지금 보이는 그림 (누르기 판정용)
+var prop_path := ""
+var prop_size := Vector2.ZERO   # 화면 속 크기 (cm)
+var prop_x := 0.0               # 환자 가운데에서 오른쪽으로 떨어진 거리 (cm)
+var prop_pop := -1.0            # 바꿔 끼운 직후 통 튀는 연출 (경과 초)
+
 # 115번 집주인: 혼자만 진짜 3D 모델 (scripts/work/poly_figure.gd). 서 있을 때는 판 그림, 도는 동안만 모델
 const POLY_KEY := 12.0          # A/D: 한 번에 매끈하게 넘어가는 빠르기 (스프링 세기, 출렁임 없음)
 const POLY_FOLLOW := 22.0       # 커서: 끄는 손을 따라붙는 빠르기 (살짝 묵직하게)
@@ -292,6 +304,7 @@ func set_patient(patient: Dictionary) -> void:
 	flyers.clear()
 	_build_board()
 	_compose()
+	_build_prop()
 	shown = true
 	_apply_camera()
 
@@ -344,6 +357,7 @@ func clear() -> void:
 	peel_t = -1.0
 	peel_swapped = false
 	_skin_free()
+	_prop_free()
 	lift = 0.0
 	quirk = ""
 	quirk_t = -1.0
@@ -377,6 +391,100 @@ func clear() -> void:
 	pivot.rotation = Vector3.ZERO
 	pivot.scale = Vector3.ONE
 	queue_redraw()
+	overlay.queue_redraw()
+
+
+# ------------------------------------------------------------------ 딸려 오는 장비
+
+func _prop_free() -> void:
+	if prop and is_instance_valid(prop):
+		prop.queue_free()
+	prop = null
+	prop_mat = null
+	prop_img = null
+	prop_path = ""
+	prop_pop = -1.0
+
+
+## 환자가 끌고 온 장비를 세움 (p["equip"] 이 없으면 아무것도 안 함). 도감 상세 보기에는 없음
+func _build_prop() -> void:
+	_prop_free()
+	var e: Dictionary = p.get("equip", {})
+	if e.is_empty() or showcase or not DB.EQUIP.has(str(e.get("id", ""))):
+		return
+	var info: Dictionary = DB.EQUIP[str(e["id"])]
+	prop = MeshInstance3D.new()
+	prop.mesh = QuadMesh.new()
+	prop_mat = BoardShaders.material(BoardShaders.SPRITE)
+	prop.material_override = prop_mat
+	prop_x = float(info["x"])
+	_prop_look(e.get("safe", false) or e.get("swapped", false))
+	world.add_child(prop)
+	_place_prop()
+
+
+## 철제 / MRI용 그림을 끼움. 짝끼리 같은 틀이라 크기와 자리는 그대로
+func _prop_look(safe: bool) -> void:
+	var e: Dictionary = p["equip"]
+	prop_path = DB.equip_tex(str(e["id"]), safe)
+	var tx: Texture2D = load(prop_path)
+	prop_img = CharLib.image(prop_path)
+	var h := float(DB.EQUIP[str(e["id"])]["h"])
+	prop_size = Vector2(h * tx.get_width() / float(tx.get_height()), h)
+	(prop.mesh as QuadMesh).size = prop_size
+	prop_mat.set_shader_parameter("tex", tx)
+
+
+## 서 있는 자리: 환자를 따라 좌우로만 움직임 (걸음의 들썩임은 따라 하지 않음). 촬영 장면에서는 건드리지 않음
+func _place_prop() -> void:
+	if prop == null or scan.active:
+		return
+	var k := 1.0
+	if prop_pop >= 0.0:
+		k = 1.0 + 0.16 * sin(clampf(prop_pop / PROP_POP_SEC, 0.0, 1.0) * PI)
+	prop.scale = Vector3(k, k, 1.0)
+	prop.position = Vector3(rig.position.x + prop_x, prop_size.y * 0.5 * k - 1.0, PROP_Z)
+
+
+## 장비 그림이 화면에서 차지하는 네모 (무대 좌표)
+func prop_screen_rect() -> Rect2:
+	if prop == null:
+		return Rect2()
+	var ppc := _px_per_cm()
+	var c := size * 0.5 + Vector2(prop.position.x - center.x, -(prop.position.y - center.y)) * ppc
+	var sz := prop_size * ppc * prop.scale.x
+	return Rect2(c - sz * 0.5, sz)
+
+
+## 그 화면 자리가 장비 그림 위인지 (가는 폴대도 눌리게 둘레를 조금 봐줌)
+func prop_hit(at: Vector2) -> bool:
+	if prop == null or prop_img == null or scan.active:
+		return false
+	var r := prop_screen_rect()
+	var tol := TOL_TOUCH if _is_touch() else TOL_MOUSE * 2.0
+	if not r.grow(tol).has_point(at):
+		return false
+	var isz := Vector2(prop_img.get_size())
+	var k := isz.x / maxf(1.0, r.size.x)            # 화면 px → 그림 px
+	var c := (at - r.position) * k
+	for o in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2(0.7, -0.7), Vector2(-0.7, -0.7)]:
+		for f in [1.0, 0.5]:
+			var q := Vector2i((c + (o as Vector2) * tol * k * f).floor())
+			if q.x >= 0 and q.y >= 0 and q.x < int(isz.x) and q.y < int(isz.y) and prop_img.get_pixel(q.x, q.y).a > 0.5:
+				return true
+			if o == Vector2.ZERO:
+				break
+	return false
+
+
+## 철제 장비를 MRI용으로 바꿈 (누른 뒤 work_screen 이 부름): 그 자리에서 통 튀며 바뀌고 반짝임
+func swap_equip() -> void:
+	if prop == null:
+		return
+	p["equip"]["swapped"] = true
+	_prop_look(true)
+	prop_pop = 0.0
+	item_popped.emit(prop_screen_rect().get_center())
 	overlay.queue_redraw()
 
 
@@ -1295,6 +1403,10 @@ func _dist_to_image(h: Dictionary, px: Vector2, limit: float) -> float:
 func _click(at: Vector2) -> void:
 	var px := _to_pixel(at)
 	if px.x < 0:
+		# 몸 그림 밖(또는 돌아서는 중)이어도 옆에 선 장비는 눌림
+		if prop and prop_hit(at):
+			pending_click = -1.0
+			touched.emit("equip", -1)
 		return
 	if p.get("weird", false):
 		# 이상한 캐릭터: 두 번 눌러 환복하려 하면 붉게 반짝이며 거부 (옷은 절대 안 바뀜). 한 번은 말만 겁니다.
@@ -1365,6 +1477,11 @@ func _click(at: Vector2) -> void:
 			touched.emit("towel_hint", best)    # 문신은 손가락이 아니라 찬 물수건으로 (패널티 없음)
 		else:
 			touched.emit("item", best)
+		return
+	# 딸려 온 장비: 환자 뒤에 서 있으므로 몸에 가리지 않은 곳만 (2026-12-20 사용자)
+	if prop and prop_hit(at) and not _opaque(key, px):
+		pending_click = -1.0
+		touched.emit("equip", -1)
 		return
 	if not p.get("changed", false):
 		# 환복 전 첫 터치는 몸 가장자리 조금 바깥(팔 사이 틈 등)도 몸으로 봄
@@ -1598,6 +1715,12 @@ func _process(delta: float) -> void:
 			rig.rotation.z = q_lean
 			rig.rotation.x = q_tilt * (1.0 if facing == "front" else -1.0)      # 등을 보이고 있으면 반대쪽이 '앞'
 			rig.scale = Vector3(2.0 - q_squash, q_squash, 1.0)
+	if prop:
+		if prop_pop >= 0.0:
+			prop_pop += delta
+			if prop_pop >= PROP_POP_SEC:
+				prop_pop = -1.0
+		_place_prop()
 	if fairy:
 		_tick_fairy(delta)
 	_tick_zip(delta)
@@ -2343,6 +2466,8 @@ func _glow_targets() -> Array:
 			if e.has("pos_" + outfit()):
 				path2 = str(cs["dir"]) + str(e.get("file_" + outfit(), e["file"]))
 			out.append({"key": path2, "img": CharLib.image(path2), "rect": _item_screen_rect(e, facing)})
+	if prop and prop_img and PatientGen.equip_risk(p):
+		out.append({"key": prop_path, "img": prop_img, "rect": prop_screen_rect()})      # 아직 철제인 딸려 온 장비
 	return out
 
 
