@@ -232,9 +232,9 @@ func load_career() -> String:
 		return ""
 	var recovered := "저장 파일이 손상되어 직전 저장에서 되살렸습니다." if src in ["tmp", "bak"] else ""
 	if int(d.get("sched", 1)) < DB.SCHEDULE_VER:
-		# 옛 일정(31일·주 5일)의 저장: 날짜와 강화 단계가 서로 달라 이어 갈 수 없음 → 1일차부터 새로 (2026-12-14 근무 18일 개편)
+		# 옛 일정(31일, 주 6일·18일)의 저장: 날짜와 강화 단계가 서로 달라 이어 갈 수 없음 → 1일차부터 새로 (2026-12-20 주 5일·근무 20일 개편)
 		new_career()
-		forced_quit_note = "근무 일정이 18일로 개편되어 1일차부터 다시 시작합니다."
+		forced_quit_note = "근무 일정이 주 5일·20일로 개편되어 1일차부터 다시 시작합니다."
 		return ""
 	s = _blank()
 	for k in d:
@@ -312,6 +312,8 @@ func next_patient() -> Dictionary:
 	PatientGen.machine_t = float(s.get("tesla", 3.0))
 	PatientGen.three_t_only = DB.three_t_only_on(mode, int(s["day"]))
 	PatientGen.maint = maint_day()
+	PatientGen.equip_on = DB.equip_on(mode, int(s["day"])) and not tutorial
+	PatientGen.vip_on = boss_day() and not tutorial
 	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird, tag, cast)
 	if not weird and tag != "":
 		# 단골 (2026-12-11 사용자): 몇 번째 방문인지. 출근 모드는 _draw_weighted 가 이미 세어 둠
@@ -576,6 +578,11 @@ func unneeded_mult() -> float:
 ## 출근 모드 장비 점검 날(16일차)인지
 func maint_day() -> bool:
 	return mode == "career" and int(s.get("day", 0)) == DB.MAINT_DAY
+
+
+## 출근 모드 원장 등장일(25·26일차)인지: 원장의 VIP 환자와 갑질 쪽지가 나옴 (2026-12-20 사용자)
+func boss_day() -> bool:
+	return mode == "career" and DB.stage_of(int(s.get("day", 0))) >= DB.BOSS_STAGE
 
 
 ## 오늘 30초 넘게 붙잡으면 환자가 나가는 날인지 (출근 모드 17일차부터)

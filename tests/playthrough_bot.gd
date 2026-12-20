@@ -224,6 +224,8 @@ func _work_tick(w: Control) -> void:
 		"poof":
 			if DB.disguised(p):
 				w.stage._poof_start()
+		"equip":
+			w._on_touched("equip", -1)      # 딸려 온 철제 장비를 MRI용으로 (2026-12-20)
 		"vendor":
 			w._on_vendor()
 		"xray":
@@ -257,6 +259,9 @@ func _plan(p: Dictionary) -> Array:
 			q.append(["wait", 0.3])
 			q.append(["item", i])   # 버티는 물건은 두 번
 			q.append(["wait", 0.3])
+	if PatientGen.equip_risk(p) and (good or rng.randf() < 0.75):
+		q.append(["equip"])
+		q.append(["wait", 0.3])
 	var v: Dictionary = p.get("vendor", {})
 	if Game.stage() >= DB.VENDOR_STAGE and (v.get("need", false) and (good or rng.randf() < 0.5)):
 		q.append(["vendor"])

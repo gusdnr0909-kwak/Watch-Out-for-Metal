@@ -12,6 +12,10 @@ static var machine_t := 3.0
 static var three_t_only := false
 ## 출근 모드 장비 점검 날(16일차): 3T 가 점검 중이라 1.5T 만. 이관 환자 중 세기 함정이 더 자주 나옴
 static var maint := false
+## 딸려 오는 장비(산소통·휠체어·링거 폴대)가 나오는지 (출근 모드 17일차부터, 방사선사 모드는 늘). Game.next_patient 가 넣음. 점검·도구 기본은 꺼짐
+static var equip_on := false
+## 원장의 VIP 환자가 섞이는지 (출근 모드 원장 등장일만). Game.next_patient 가 넣음
+static var vip_on := false
 
 
 ## char_tag 를 주면 그 캐릭터로 고정 (점검·스크린샷용)
@@ -45,6 +49,11 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 	clean_rng.seed = hash(str(seed_value) + ":clean")
 	p["clean"] = clean_rng.randf() < DB.CLEAN_CHANCE
 	var sp := DB.special(str(p.get("char", "")))
+	# 원장의 VIP (2026-12-20 사용자): 따로 굴린 주사위. 이관이 정답일 확률만 높아짐 (_risks)
+	if vip_on and not DB.is_special(str(p.get("char", ""))):
+		var vr := RandomNumberGenerator.new()
+		vr.seed = hash(str(seed_value) + ":vip")
+		p["vip"] = vr.randf() < DB.VIP_CHANCE
 	if sp.get("bone", false):
 		_bone(p, rng)
 	if sp.get("redeye", false):
@@ -90,9 +99,29 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		p["quest"][0][1] = "아니오 (속이 다 보임)"
 	_shuffle(p["history"], rng)
 	p["refer"] = not p["reasons"].is_empty()
+	_equip(p, seed_value)
 	if sp.get("shift", false):
 		_disguise(p, seed_value, cast)
 	return p
+
+
+## 딸려 오는 장비 (2026-12-20 사용자): 산소통 카트·휠체어·링거 폴대 가운데 하나를 끌고 옴. 철제면 눌러서 MRI용으로 바꿔야 함.
+## 따로 굴린 주사위라 다른 뽑기 순서는 그대로. 특수 캐릭터(요정·로봇·변신 등)와 깨끗한 환자는 장비 없이 옴.
+static func _equip(p: Dictionary, seed_value: int) -> void:
+	if not equip_on or p.get("clean", false) or DB.is_special(str(p.get("char", ""))):
+		return
+	var er := RandomNumberGenerator.new()
+	er.seed = hash(str(seed_value) + ":equip")
+	if er.randf() >= DB.EQUIP_CHANCE:
+		return
+	var id := str(DB.EQUIP_IDS[er.randi_range(0, DB.EQUIP_IDS.size() - 1)])
+	p["equip"] = {"id": id, "safe": er.randf() < DB.EQUIP_SAFE_CHANCE, "swapped": false}
+
+
+## 철제 장비를 그대로 끌고 들어가게 되는지
+static func equip_risk(p: Dictionary) -> bool:
+	var e: Dictionary = p.get("equip", {})
+	return not e.is_empty() and not e.get("safe", false) and not e.get("swapped", false)
 
 
 ## 도감 상세 보기용 (2026-12-18 사용자): 그 캐릭터의 겉모습만. 물건·차트·기믹 없이 일상복 차림으로 서 있음.
@@ -577,6 +606,8 @@ static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> voi
 		_add_microchip(p, rng)
 		return
 	var refer_chance: float = DB.REFER_CHANCE[clampi(stage, 0, DB.REFER_CHANCE.size() - 1)]
+	if p.get("vip", false):
+		refer_chance = DB.VIP_REFER_CHANCE      # 원장의 VIP: 찍으라고 재촉받지만 이관이 정답인 경우가 많음
 	var wants_refer := rng.randf() < refer_chance
 	if wants_refer:
 		var cats := ["passive"]
@@ -1109,6 +1140,9 @@ static func judge_scan(p: Dictionary) -> Dictionary:
 	if DB.disguised(p):
 		# 114번: 변신한 채(남의 일상복 차림) 촬영하면 일상복 그대로 촬영한 것과 같음. 본인 몸의 물건 자리는 이 그림에 없으므로 따지지 않음
 		return {"ok": false, "hits": [{"anchor": "body", "destroy": "whole", "name": "검사복 환복 안 함"}], "medical": false}
+	if equip_risk(p):
+		# 철제 장비가 먼저 날아듦 (자석은 문턱을 넘는 순간부터 당김)
+		hits.append({"anchor": "body", "destroy": "missile", "name": str(DB.EQUIP[str(p["equip"]["id"])]["why"])})
 	if not p.get("changed", false):
 		hits.append({"anchor": "body", "destroy": "whole", "name": "검사복 환복 안 함"})
 	if p["refer"]:
@@ -1125,6 +1159,8 @@ static func missed_names(p: Dictionary) -> Array:
 	var out := []
 	if p.get("zipper", false) and not p.get("peeled", false):
 		out.append(DB.ALIEN_WHY)
+	if equip_risk(p):
+		out.append(str(DB.EQUIP[str(p["equip"]["id"])]["why"]))
 	if not p.get("changed", false) and not p.get("weird", false):
 		out.append("검사복 환복 안 함")
 	if p["refer"]:

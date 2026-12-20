@@ -4,7 +4,7 @@ extends RefCounted
 ## 지금 코드의 PatientGen 으로 근무일마다(출근 모드) 그리고 방사선사 모드 환자를 만들어,
 ## 환자 한 명을 [겉 물건 수, 돋보기가 필요한 물건 수, 틀니(0/1), 이관 대상(0/1), 장비회사 확인 필요(0/1), 촬영 가능 답(0/1), 특수(이름),
 ## 겁나 보임(0/1: 카드·카드 없음 쪽지·엑스레이 확인 대상·조영 검사·장비회사 확인 가운데 하나라도),
-## 엑스레이 확인 대상(0/1), 찬 물수건을 대야 하는 문신 수] 로 적습니다.
+## 엑스레이 확인 대상(0/1), 찬 물수건을 대야 하는 문신 수, 바꿔 줘야 하는 철제 장비(0/1)] 로 적습니다.
 ## 이 표본을 tools/balance_sim.py 가 읽어 엔딩 분포를 계산합니다.
 
 func run(args: Array) -> void:
@@ -14,10 +14,13 @@ func run(args: Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261213
 	var keep_t: float = PatientGen.machine_t
+	var keep_gen := [PatientGen.equip_on, PatientGen.vip_on]
 	for day in range(1, DB.LAST_DAY + 1):
 		if DB.is_weekend(day):
 			continue
 		var cast := DB.cast_size(day, false)
+		PatientGen.equip_on = DB.equip_on("career", day)      # 딸려 오는 장비·원장 VIP 는 그날 규칙대로 (2026-12-20)
+		PatientGen.vip_on = DB.stage_of(day) >= DB.BOSS_STAGE
 		var pool: Array = CharLib.cast_pool(cast)
 		var rows := []
 		for i in n:
@@ -27,6 +30,8 @@ func run(args: Array) -> void:
 			rows.append(_row(PatientGen.make(rng.randi(), day, DB.stage_of(day), false, tag, cast)))
 		out["career"][str(day)] = rows
 	# 방사선사 모드: 일반 99명은 한 바퀴에 한 번, 특수 캐릭터는 바퀴마다 DB.SPECIAL_RATE 확률
+	PatientGen.equip_on = true
+	PatientGen.vip_on = false
 	var all: Array = CharLib.cast_pool(DB.cast_size(1, true))
 	var weighted := []
 	for t in all:
@@ -37,6 +42,8 @@ func run(args: Array) -> void:
 		PatientGen.machine_t = 3.0 if rng.randf() < DB.TESLA_3T_CHANCE else 1.5
 		out["radio"].append(_row(PatientGen.make(rng.randi(), DB.LAST_DAY, DB.MAX_STAGE, false, tag2, all.size())))
 	PatientGen.machine_t = keep_t
+	PatientGen.equip_on = keep_gen[0]
+	PatientGen.vip_on = keep_gen[1]
 	var rent_by_day := {}
 	for day in range(1, DB.LAST_DAY + 1):
 		rent_by_day[str(day)] = DB.rent(day)
@@ -50,6 +57,7 @@ func run(args: Array) -> void:
 		"junk_days": DB.JUNK_CALL_DAYS, "rent_by_day": rent_by_day,
 		"unneeded_mult": DB.UNNEEDED_MULT, "left_extra": DB.LEFT_EXTRA_MULT,
 		"impatient": [DB.IMPATIENT_FROM_DAY, DB.IMPATIENT_SEC, DB.IMPATIENT_MULT],
+		"work_week": 5, "workdays": DB.WORKDAYS,
 	}
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
@@ -81,4 +89,4 @@ func _row(p: Dictionary) -> Array:
 	var scary: bool = not p["cards"].is_empty() or str(p.get("card_note", "")) != "" or p.get("xray_need", false) or p.get("contrast", false) \
 			or v.get("need", false) or p["refer"]
 	return [outer, under, dent, 1 if p["refer"] else 0, 1 if v.get("need", false) else 0, 1 if v.get("ok", false) else 0, kind, 1 if scary else 0,
-			1 if p.get("xray_need", false) else 0, cool]
+			1 if p.get("xray_need", false) else 0, cool, 1 if PatientGen.equip_risk(p) else 0]

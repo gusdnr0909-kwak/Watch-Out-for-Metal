@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""출근 모드 돈·엔딩 밸런스 시뮬레이션 (2026-12-15 판: 주 6일·근무 18일, 촬영 중에도 시계가 흐름).
+"""출근 모드 돈·엔딩 밸런스 시뮬레이션 (2026-12-20 판: 주 5일·근무 20일(그 전 표본은 주 6일·18일), 촬영 중에도 시계가 흐름).
 
 쓰는 법:
   1) godot --headless -- --tool=res://tools/balance_stats.gd stats.json 600    (지금 코드로 환자 표본 뽑기)
@@ -81,8 +81,9 @@ class Rules:
         self.strategy = "judge"    # "judge" 제대로 판단 / "refer" 겁나 보이면 다 이관 / "refer_exam" 종합 시험부터만 다 이관
         for k, v in over.items():
             setattr(self, k, v)
-        if self.rent_by_day:        # 일요일만 쉼 (2026-12-15 개편)
-            self.days = [d for d in range(1, self.last + 1) if (d - 1) % 7 != 6]
+        if self.rent_by_day:        # 2026-12-20 부터 토·일 휴일(work_week 5). 그 전 표본은 일요일만 쉼
+            week = meta.get("work_week", 6)
+            self.days = [d for d in range(1, self.last + 1) if (d - 1) % 7 < week]
         else:
             self.days = [d for d in range(1, 32) if (d - 1) % 7 < 5]
 
@@ -118,14 +119,15 @@ def play_patient(t, rng, row, sp, R, refer_all=False):
     scary = row[7] if len(row) > 7 else (refer or vneed)
     xneed = row[8] if len(row) > 8 else 0
     cool = row[9] if len(row) > 9 else 0
+    equip = row[10] if len(row) > 10 else 0      # 바꿔 줘야 하는 철제 장비 (2026-12-20): 한 번 누르면 되지만 놓치면 통째로 사고
     T = WALK + sp * (t["R"] + t["D"] + xneed * XRAY_SEC)
     if refer_all and scary:
         # 겁나 보이면 읽다 말고 바로 이관: 빠르지만, 찍어도 되는 환자였다면 불필요 이관
         T = WALK + sp * (t["R"] * 0.5 + t["D"])
         right = refer or (vneed and not vok)
         return T, ("refer" if right else "unneeded"), False
-    work = sp * (t["C"] + outer * t["I"] + under * t["U"] + dent * t["H"] + cool * TOWEL_SEC) + getattr(R, "scan_sec", 0.0)
-    miss = (any(rng.random() < t["mv"] for _ in range(outer)) or any(rng.random() < t["mu"] for _ in range(under))
+    work = sp * (t["C"] + (outer + equip) * t["I"] + under * t["U"] + dent * t["H"] + cool * TOWEL_SEC) + getattr(R, "scan_sec", 0.0)
+    miss = (any(rng.random() < t["mv"] for _ in range(outer + equip)) or any(rng.random() < t["mu"] for _ in range(under))
             or (dent and rng.random() < t["md"]))
     touch = rng.random() < t["tc"]
     if touch and rng.random() < min(0.5, t["tc"] * 3):
@@ -324,7 +326,7 @@ def main():
         "→".join(str(r // 10000) + "만" for r in meta["rent"]), meta["bribe"] / 1e4))
     print()
     print("---- 종합 시험: 겁나 보이면 다 이관하는 사람과 비교 (같은 손 빠르기·실수율) ----")
-    table(Rules(meta, strategy="refer_exam"), data, "종합 시험(18일차)부터 겁나 보이면 다 이관")
+    table(Rules(meta, strategy="refer_exam"), data, "종합 시험(24일차)부터 겁나 보이면 다 이관")
     table(Rules(meta, strategy="refer"), data, "처음부터 겁나 보이면 다 이관")
     if "--more" in sys.argv:
         print()

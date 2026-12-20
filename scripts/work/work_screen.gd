@@ -54,6 +54,11 @@ var boss_bubble: Label    # 마지막 주: 원장이 지나가며 한마디 (202
 var boss: TextureRect     # 원장 그림 (2026-12-12 사용자 승인: 보관해 둔 원장 그림 사용). 왼쪽 아래로 들어와 말하고 돌아서 나감
 var boss_tw: Tween
 var boss_walk := false    # 걷는 동안 위아래로 살짝 흔들림
+# 원장의 VIP 환자·갑질 쪽지 (2026-12-20 사용자: 출근 모드 원장 등장일 25·26일차)
+var vip_l: Label                  # VIP 환자가 있는 동안 무대 왼쪽 위에 뜨는 금빛 표
+var boss_note_times: Array = []   # 남은 근무 시간이 이 값 아래로 내려간 뒤 들어오는 환자에게 쪽지가 붙음 (큰 값부터)
+var boss_note_id := ""            # 지금 환자에게 붙은 쪽지의 지시 ("" = 없음)
+var boss_note_i := -1             # 그 쪽지가 붙은 notes 칸
 const BOSS_FRONT := preload("res://assets/credits/director_front.png")
 const BOSS_BACK := preload("res://assets/credits/director_back.png")
 const BOSS_Y := 404.0     # 정수리 높이. 허리 아래는 화면 밖 (환자보다 앞에 선 느낌으로 크게)
@@ -212,6 +217,16 @@ func _ready() -> void:
 	wait_l.add_theme_stylebox_override("normal", wsb)
 	wait_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wait_l.visible = false
+	vip_l = UI.label(self, DB.VIP_TAG, 18, Color("#3a2a00"), UI.bold())
+	var vsb := UI.box(Color("#f2c744"), UI.INK, 2, 3)
+	vsb.content_margin_left = 10
+	vsb.content_margin_right = 10
+	vsb.content_margin_top = 3
+	vsb.content_margin_bottom = 3
+	vip_l.add_theme_stylebox_override("normal", vsb)
+	vip_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vip_l.position = Vector2(12, HUD_H + 10)
+	vip_l.visible = false
 	# 장비 점검 날 띠 (출근 모드 16일차): 캐릭터 무대 맨 위를 가로지르는 노랑·검정 경고 테이프. 촬영 중에도 보임
 	maint_tape = HazardTape.new()
 	maint_tape.position = Vector2(0, HUD_H)
@@ -413,6 +428,7 @@ func begin(fresh: bool) -> void:
 	Sfx.duck(false)
 	_plan_junk_calls()
 	_plan_notes(fresh)
+	_plan_boss_notes()
 	if note_at_start:
 		note_at_start = false
 		_stick_notes(false)         # 출근해 보니 이미 붙어 있음
@@ -469,6 +485,7 @@ func _coach_update() -> void:
 
 func _next() -> void:
 	stage.clear()
+	vip_l.visible = false
 	if not junk_on:
 		_phone_down()
 	if time_left <= 0:
@@ -497,6 +514,8 @@ func _next() -> void:
 		board.set_scan_enabled(false)   # 이상한 캐릭터는 진료과로 이관만 가능 (2026-12-10 사용자)
 	if junk_on:
 		board.set_scan_enabled(false)   # 전화가 울리는 동안은 촬영 잠김
+	vip_l.visible = p.get("vip", false)
+	_boss_note_enter()
 	busy = true
 	if not stage.fairy:
 		Sfx.play("steps")       # 요정(102번)은 날아 들어와서 발소리가 없음
@@ -537,6 +556,13 @@ func _boss_pass() -> void:
 	var day := int(Game.s["day"])
 	if DB.workdays_until(day) < DB.FINAL_WEEK_D:
 		return
+	if p.get("vip", false):
+		# 원장의 VIP: 따라 들어와 서류 볼 것 없이 찍으라고 재촉 (2026-12-20 사용자)
+		boss_say(str(DB.VIP_LINES[randi() % DB.VIP_LINES.size()]))
+		Game.dex_char("ex_director")
+		return
+	if boss.visible:
+		return          # 방금 환자 결과에 한마디 하는 중
 	if int(Game.s["patient_index"]) % DB.DIRECTOR_EVERY != 1:
 		return
 	var pool: Array = DB.DIRECTOR_LINES.duplicate()
@@ -579,6 +605,72 @@ func boss_say(text: String) -> void:
 	boss_tw.tween_callback(func():
 		boss_walk = false
 		boss.visible = false)
+
+
+## 원장 쪽지가 붙을 때를 정함 (출근 모드 원장 등장일만): 하루 1장은 꼭, 많으면 DB.BOSS_NOTE_MAX 장. 환자가 들어올 때 한 장씩
+func _plan_boss_notes() -> void:
+	boss_note_times.clear()
+	boss_note_id = ""
+	boss_note_i = -1
+	if not Game.boss_day() or tutorial or time_left < 40.0:
+		return
+	var at := time_left * randf_range(0.7, 0.92)
+	boss_note_times.append(at)
+	for i in DB.BOSS_NOTE_MAX - 1:
+		if randf() > DB.BOSS_NOTE_MORE:
+			break
+		at -= randf_range(55.0, 100.0)
+		if at < 25.0:
+			break
+		boss_note_times.append(at)
+
+
+## 환자가 들어올 때: 붙일 때가 됐으면 붉은 원장 쪽지 한 장. 지시는 환자 사정과 상관없이 고름 (쪽지가 정답을 알려 주지 않게)
+func _boss_note_enter() -> void:
+	boss_note_id = ""
+	boss_note_i = -1
+	if boss_note_times.is_empty() or p.get("weird", false) or time_left > float(boss_note_times[0]) or _notes_on():
+		return
+	boss_note_times.pop_front()
+	var pick: Dictionary = DB.BOSS_NOTES[randi() % DB.BOSS_NOTES.size()]
+	boss_note_id = str(pick["id"])
+	boss_note_i = 0
+	var sh: Rect2 = board.SHEET
+	var sz: Vector2 = notes[0].SIZE
+	var at := Vector2(randf_range(sh.position.x + 30.0, sh.end.x - sz.x - 30.0), randf_range(sh.position.y + 40.0, sh.position.y + sh.size.y * 0.5 - 20.0)).round()
+	notes[0].stick(str(pick["text"]), at, randf_range(0.06, 0.2) * (1.0 if randf() < 0.5 else -1.0), Color(DB.BOSS_NOTE_COLOR), true, 0.25)
+	Sfx.play("page", 0.7, -5.0)
+
+
+## 환자 한 명이 끝났을 때: 원장 쪽지·VIP 에 대한 원장의 한마디 (돈·패널티는 이미 평소 규칙대로 끝남)
+func _boss_react(kind: String) -> void:
+	var line := ""
+	if boss_note_id != "":
+		var res := DB.boss_note_result(boss_note_id, kind, p)
+		if res == "deny":
+			line = str(DB.BOSS_NOTE_DENY_LINES[randi() % DB.BOSS_NOTE_DENY_LINES.size()])
+		elif res == "defy":
+			line = str(DB.BOSS_NOTE_DEFY_LINES[randi() % DB.BOSS_NOTE_DEFY_LINES.size()])
+		if boss_note_i >= 0 and notes[boss_note_i].on:
+			notes[boss_note_i].peel()      # 안 뗀 쪽지는 환자와 함께 치움
+		boss_note_id = ""
+		boss_note_i = -1
+	if p.get("vip", false):
+		var pool: Array = []
+		match kind:
+			"refer_ok":
+				pool = DB.VIP_REFER_OK_LINES
+			"destroyed":
+				pool = DB.VIP_BOOM_LINES
+			"ok":
+				pool = DB.VIP_SCAN_OK_LINES
+			"unneeded":
+				pool = DB.VIP_WASTE_LINES
+		if not pool.is_empty():
+			line = str(pool[randi() % pool.size()])      # VIP 결과가 쪽지보다 먼저
+	vip_l.visible = false
+	if line != "" and running:
+		boss_say(line)
 
 
 ## 촬영이 시작되거나 하루가 끝나면 원장은 바로 비켜남
@@ -687,6 +779,24 @@ func _on_touched(kind: String, index: int) -> void:
 				stage.say(DB.FUSSY_GIVE_LINES[randi() % DB.FUSSY_GIVE_LINES.size()], 2.0)
 			elif randf() < (0.7 if cool else 0.45):
 				stage.say(DB.line_for("cool" if cool else "item", p), 1.6)
+		"equip":
+			# 딸려 온 장비 (2026-12-20 사용자): 철제면 MRI용으로 바꿔 줌. 이미 MRI용이면 아무 일 없음 (패널티 없음)
+			var eq: Dictionary = p.get("equip", {})
+			if eq.is_empty():
+				return
+			if eq.get("safe", false) or eq.get("swapped", false):
+				Sfx.play("tick", 1.3, -6.0)
+				toast(DB.EQUIP_SAFE_NOTE, UI.MUTED, 1.4)
+				return
+			stage.swap_equip()
+			Sfx.play("change_gown", 1.25, -3.0)
+			Sfx.play("sparkle", 1.1, -5.0)
+			toast(str(DB.EQUIP[str(eq["id"])]["swap"]), UI.TEAL_D, 1.8)
+			var who2 := p
+			get_tree().create_timer(0.35).timeout.connect(func():
+				if who2 == p and running and randf() < 0.7:
+					var el: Array = DB.EQUIP_SWAP_LINES[str(eq["id"])]
+					stage.say(str(el[randi() % el.size()]), 1.8))
 		"towel_hint":
 			# 문신을 손으로 누름: 패널티 없이 찬 물수건을 쓰라고 알려 줌 (2026-12-19)
 			Sfx.play("tick", 1.2, -4.0)
@@ -704,6 +814,7 @@ func _on_touched(kind: String, index: int) -> void:
 				wait_on = false
 				stage.say(DB.line_for("angry", p), 2.2)
 				toast("%s  환자 퇴장 · 징계" % Game.won(-int(round(Game.pay_unit() * 0.5))), UI.RED_D, 2.5)
+				_boss_react("left")
 				_refresh_hud()
 				stage.walk_out(true, func(): _after(r))
 			else:
@@ -1118,7 +1229,9 @@ func _on_scan_done(judge: Dictionary) -> void:
 		toast("로봇 폭발 · 패널티 없음", UI.MUTED, 2.6)
 	elif kind == "destroyed":
 		var what := "신체 파괴"
-		if not judge["hits"].is_empty() and judge["hits"][0]["destroy"] == "whole":
+		if not judge["hits"].is_empty() and judge["hits"][0]["destroy"] == "missile":
+			what = "철제 장비가 자석으로 날아듦"
+		elif not judge["hits"].is_empty() and judge["hits"][0]["destroy"] == "whole":
 			what = "일상복 그대로 촬영 · 전신 파괴"
 		elif judge.get("alien", false):
 			what = "정체 모를 보랏빛 폭발"
@@ -1140,6 +1253,7 @@ func _on_scan_done(judge: Dictionary) -> void:
 	_set_dim(false)
 	Sfx.duck(false)
 	_combo_toast(r)
+	_boss_react(kind)
 	_after(r)
 
 
@@ -1170,6 +1284,7 @@ func _on_refer() -> void:
 		Sfx.play("coin_down")
 	_refresh_hud()
 	_combo_toast(r)
+	_boss_react(kind)
 	stage.walk_out(false, func(): _after(r))
 
 
@@ -1199,6 +1314,9 @@ func _end_day(wait: float = 1.4, note := "근무 종료!") -> void:
 	junk_on = false
 	junk_times.clear()
 	note_times.clear()
+	boss_note_times.clear()
+	boss_note_id = ""
+	vip_l.visible = false
 	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_phone_down()
 	running = false
@@ -1491,6 +1609,7 @@ func _impatient_leave() -> void:
 	Sfx.play("coin_down")
 	juice.jolt(0.34)
 	toast("%s  너무 오래 기다려 환자 퇴장 · 징계" % Game.won(int(r["delta"])), UI.RED_D, 2.6)
+	_boss_react("impatient")
 	_refresh_hud()
 	stage.walk_out(true, func(): _after(r))
 
