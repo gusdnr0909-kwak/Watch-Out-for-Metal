@@ -314,7 +314,7 @@ func next_patient() -> Dictionary:
 	PatientGen.maint = maint_day()
 	PatientGen.equip_on = DB.equip_on(mode, int(s["day"])) and not tutorial
 	PatientGen.vip_on = boss_day() and not tutorial
-	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird, tag, cast)
+	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird, tag, cast, DB.debut_day(mode, int(s["day"])) and not tutorial)
 	if not weird and tag != "":
 		# 단골 (2026-12-11 사용자): 몇 번째 방문인지. 출근 모드는 _draw_weighted 가 이미 세어 둠
 		if mode != "career":

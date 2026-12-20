@@ -435,6 +435,19 @@ const CLEAN_CHANCE := 0.02
 ## 단계별 "이관이 정답인 환자" 비율 (이식물 카드가 열리는 단계 3부터). 전기 이식기기는 장비회사가 된다고 하면 촬영이라 실제 이관 비율은 조금 낮음.
 ## 2026-12-14: 단계가 11개로 늘며 표를 상수로 꺼냄. 단계 3은 0.2 → 0.22 (테스터: 초반에 이관이 잘 안 나옴), 종합 시험부터 0.36
 const REFER_CHANCE := [0.0, 0.0, 0.0, 0.22, 0.25, 0.3, 0.3, 0.32, 0.34, 0.36, 0.36]
+## 새 기믹이 열린 첫날 (2026-12-20 사용자 "출근 모드에서 새 기믹이 생길 때에는 새 기믹이 확률적으로 더 많이 나오는지 봐줘"):
+## 출근 모드에서 그 단계가 열린 당일(DB.debut_day)에만, 그날 새로 열린 것이 평소보다 훨씬 자주 나옴. 다음 날부터는 평소 비율.
+## 물건(2·3일차): 새 물건이 뽑기 통에 DEBUT_ITEM_BOOST 배, 검사복 속 물건은 거기에 DEBUT_UNDER_BOOST 배 더. 2일차 틀니는 DEBUT_DENTURE_CHANCE.
+## 이관 사유(5·9·11·15·19일차): 새 종류(DEBUT_CATS)를 지금 목록 길이 × DEBUT_REFER_SHARE 만큼 더 넣어 이관 환자의 절반 남짓이 새 사유.
+## 배수는 Claude 판단 (사용자 확인 전). 방사선사 모드·종합 시험은 모든 기믹이 평소 비율로 섞임.
+const DEBUT_ITEM_BOOST := 3
+const DEBUT_UNDER_BOOST := 2
+const DEBUT_DENTURE_CHANCE := 0.5
+const DEBUT_REFER_SHARE := 1.0
+const DEBUT_CATS := {4: ["active"], 5: ["foreign"], 6: ["condition"], 7: ["fake"], 8: ["tesla", "recent"]}
+
+static func debut_day(mode: String, day: int) -> bool:
+	return mode == "career" and day in STAGE_DAYS
 ## 과잉 거절 함정 (단계 TESLA_STAGE~): 금속이지만 찍어도 되는 이식물(정상 카드)이 섞일 확률. 그 전 단계는 0.3
 const TRAP_BAIT := 0.5
 ## 종합 시험 (단계 EXAM_STAGE~, 2026-12-14 사용자: "다 겹쳐서 결국 이관만 하면 되는 쉬운 문제가 되지 않게"):
@@ -675,7 +688,7 @@ const WEIRD_DAY_CHANCE := 0.4
 ## 쓸데없는 전화 (2026-12-12 사용자: "22일~24일 사이에는 쓸데없는 전화가 가끔 와서 꺼야하는 이벤트… 하루에 한번 이상… 애인인 곽소년한테서도 가끔")
 ## 출근 모드 22~24일에만. 근무 중 폰이 울리며 올라오고, 폰을 눌러 끊을 때까지 촬영 버튼이 잠김. 하루 1번은 꼭, 많으면 JUNK_CALL_MAX 번.
 ## 횟수·확률·발신자·문자 문장은 Claude 판단.
-const JUNK_CALL_DAYS := [16, 19]        # 첫날, 마지막 날 = 근무일 D12~D15, 2월 16~19일 화~금 (2026-12-20 근무 20일 배치안. 그 전: 13~16일차)
+const JUNK_CALL_DAYS := [16, 18]        # 첫날, 마지막 날 = 근무일 D12~D14, 2월 16~18일 화~목 (2026-12-20 사용자 "쓸데없는 전화가 너무 많아 … 16일 17일 18일만. 19일 없애". 그 전: 16~19일)
 const JUNK_CALL_MAX := 3
 const JUNK_CALL_MORE := 0.5             # 한 번 온 뒤 또 올 확률
 const JUNK_LOVER_CHANCE := 0.3          # 전화가 애인(곽소년)일 확률
