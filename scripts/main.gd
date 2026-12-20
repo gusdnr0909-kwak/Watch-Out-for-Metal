@@ -2813,6 +2813,7 @@ func _selftest_schedule() -> bool:
 		ok = false
 	ok = _selftest_day16_17() and ok
 	ok = _selftest_equip_boss() and ok
+	ok = _selftest_debut() and ok
 	Game.mode = keep_mode
 	Game.s = keep_s
 	print("근무 일정 개편(단계·새 기믹·브리핑·매뉴얼) ", ok)
@@ -3159,6 +3160,99 @@ func _selftest_equip_boss() -> bool:
 	Game.mode = keep_mode
 	Game.s = keep_s
 	print("딸려 오는 장비 %d/%d (MRI용 %.0f%%) · 원장 VIP %d명 중 이관 %d · 갑질 쪽지 " % [eq_n, n, 100.0 * safe_rate, vip_n, vip_refer], ok)
+	return ok
+
+
+## 2026-12-20 사용자: 방사선사 모드·종합 시험에는 모든 기믹이 확률로 섞여 있고(깨끗한 환자 포함), 새 기믹이 열린 첫날엔 그 기믹이 더 자주 나옴
+func _selftest_debut() -> bool:
+	var ok := true
+	var keep := [PatientGen.machine_t, PatientGen.three_t_only, PatientGen.maint, PatientGen.equip_on, PatientGen.vip_on]
+	var keep_mode := Game.mode
+	var keep_s: Dictionary = Game.s
+	var stats = load("res://tools/gimmick_stats.gd")
+	# 1) 모든 기믹이 나오는지: 방사선사 모드, 종합 시험 첫날(24일차)
+	var skip := ["원장 VIP", "의수"]        # VIP 는 원장 등장일 전용, 의수는 한 캐릭터만
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2412
+	for mode in ["radio", "exam"]:
+		var day: int = DB.LAST_DAY if mode == "radio" else int(DB.STAGE_DAYS[DB.EXAM_STAGE])
+		var st: int = DB.MAX_STAGE if mode == "radio" else DB.EXAM_STAGE
+		var cast := DB.cast_size(day, mode == "radio")
+		var pool: Array = CharLib.cast_pool(cast)
+		PatientGen.three_t_only = true
+		PatientGen.maint = false
+		PatientGen.equip_on = true
+		PatientGen.vip_on = false
+		var cnt := {}
+		var n := 3000
+		for i in n:
+			PatientGen.machine_t = 3.0 if rng.randf() < DB.TESLA_3T_CHANCE else 1.5
+			var f: Dictionary = stats.flags(PatientGen.make(rng.randi(), day, st, false, str(pool[rng.randi_range(0, pool.size() - 1)]), cast))
+			for k in f:
+				cnt[k] = int(cnt.get(k, 0)) + (1 if f[k] else 0)
+		var missing := []
+		for k in cnt:
+			if int(cnt[k]) == 0 and not (k in skip):
+				missing.append(k)
+		var clean_rate := float(cnt.get("물건 0개·바로 촬영(깨끗한 환자)", 0)) / n
+		if not missing.is_empty() or clean_rate < 0.008 or clean_rate > 0.04 or cnt.size() < 20:
+			print("기믹 분포: ", mode, " 에 안 나오는 기믹 ", missing, " 깨끗한 환자 ", clean_rate)
+			ok = false
+	# 2) 새 기믹이 열린 첫날: 그 기믹이 평소(같은 단계의 다른 날)보다 뚜렷하게 많음
+	PatientGen.three_t_only = false
+	PatientGen.machine_t = 3.0
+	var rows := [[2, "숨은 금속(돋보기)", 2.0], [2, "틀니", 1.3], [3, "패드·패치·센서", 1.3], [3, "큰 문신(찬 물수건)", 1.2],
+		[5, "전기 이식기기(장비회사 콜 또는 이관)", 1.1], [9, "이관: 몸속 금속 파편", 1.25], [11, "이관: 조영·신장·알레르기·임신·폐소공포", 1.5],
+		[15, "이관: 위조·불일치 카드", 2.0], [19, "이관: 1.5T 까지 카드(오늘 3T)", 1.6], [19, "이관: 시술 후 6주 안 됨", 1.5]]
+	var by_day := {}
+	for row in rows:
+		var day := int(row[0])
+		if not by_day.has(day):
+			var st := DB.stage_of(day)
+			var cast := DB.cast_size(day, false)
+			var pool: Array = CharLib.cast_pool(cast)
+			var pair := [{}, {}]
+			for i in 1600:
+				var seed_v := 310000 + day * 5000 + i * 3
+				var tag := str(pool[i % pool.size()])
+				for d in 2:
+					var f: Dictionary = stats.flags(PatientGen.make(seed_v, day, st, false, tag, cast, d == 1))
+					for k in f:
+						pair[d][k] = int(pair[d].get(k, 0)) + (1 if f[k] else 0)
+			by_day[day] = pair
+		var plain := int(by_day[day][0].get(str(row[1]), 0))
+		var boosted := int(by_day[day][1].get(str(row[1]), 0))
+		if boosted < 40 or float(boosted) < float(row[2]) * maxf(1.0, plain):
+			print("새 기믹 첫날: 더 자주 나오지 않음 ", row, " 평소 ", plain, " 첫날 ", boosted)
+			ok = false
+	# 3) 게임이 켜는 날: 출근 모드에서 단계가 열린 당일만. 방사선사 모드·튜토리얼·다른 날은 아님
+	var days_ok: bool = DB.debut_day("career", 15) and not DB.debut_day("career", 16) and not DB.debut_day("radio", 15) and not DB.debut_day("career", DB.EQUIP_DAY)
+	for sd in DB.STAGE_DAYS:
+		days_ok = days_ok and DB.debut_day("career", int(sd))
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 15
+	Game.start_day()
+	var on15: bool = Game.next_patient().get("debut", false)
+	Game.s["day"] = 16
+	Game.start_day()
+	var on16: bool = Game.next_patient().get("debut", false)
+	Game.mode = "radio"
+	Game.s = Game._blank()
+	Game.s["day"] = 15
+	Game.start_day()
+	var on_radio: bool = Game.next_patient().get("debut", false)
+	if not days_ok or not on15 or on16 or on_radio:
+		print("새 기믹 첫날: 켜지는 날 오류 ", [days_ok, on15, on16, on_radio])
+		ok = false
+	PatientGen.machine_t = keep[0]
+	PatientGen.three_t_only = keep[1]
+	PatientGen.maint = keep[2]
+	PatientGen.equip_on = keep[3]
+	PatientGen.vip_on = keep[4]
+	Game.mode = keep_mode
+	Game.s = keep_s
+	print("기믹 분포(방사선사·종합 시험에 전부 등장) · 새 기믹 첫날 강화 ", ok)
 	return ok
 
 

@@ -20,11 +20,13 @@ static var vip_on := false
 
 ## char_tag 를 주면 그 캐릭터로 고정 (점검·스크린샷용)
 ## cast: 그날 나올 수 있는 캐릭터 수 (DB.cast_size). -1 이면 전부
-static func make(seed_value: int, day: int, stage: int, weird := false, char_tag := "", cast := -1) -> Dictionary:
+## debut = 출근 모드에서 그 단계가 처음 열린 날 (2026-12-20 사용자: 새 기믹이 생기는 날엔 그 기믹이 더 자주 나오게).
+## 켜면 그날 새로 열린 물건·이관 사유가 평소보다 훨씬 자주 뽑힘 (DB.DEBUT_*). 방사선사 모드·다른 날은 늘 false
+static func make(seed_value: int, day: int, stage: int, weird := false, char_tag := "", cast := -1, debut := false) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var p := {
-		"seed": seed_value, "day": day, "stage": stage, "weird": weird,
+		"seed": seed_value, "day": day, "stage": stage, "weird": weird, "debut": debut,
 		"items": [], "reasons": [], "refer": false, "important": [],
 		"cards": [], "card_note": "", "labs": {}, "quest": [], "history": [],
 		"contrast": false, "changed": false, "touches": 0,
@@ -426,7 +428,8 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 	if twin:
 		n = rng.randi_range(int(DB.TWIN_ITEMS[0]), int(DB.TWIN_ITEMS[1]))      # 두 사람 몫 (2026-12-12 사용자: 발찌 여러 개, 목걸이 2개 이상)
 	# 틀니: 50대 이상만. 그림에도 차트에도 없고, 입이 3초마다 꾸물거립니다 (2026-12-09 사용자)
-	if stage >= DB.DENTURE_STAGE and int(p["age"]) >= DB.DENTURE_MIN_AGE and not sp.get("bone", false) and rng.randf() < DB.DENTURE_CHANCE:
+	var denture_chance: float = DB.DEBUT_DENTURE_CHANCE if p.get("debut", false) and stage == DB.DENTURE_STAGE else DB.DENTURE_CHANCE
+	if stage >= DB.DENTURE_STAGE and int(p["age"]) >= DB.DENTURE_MIN_AGE and not sp.get("bone", false) and rng.randf() < denture_chance:
 		p["items"].append({"kind": "item", "id": "denture", "name": "틀니", "anchor": "lip", "layer": "outer",
 			"destroy": "projectile", "action": "remove", "removed": false, "hidden": true})
 		used["lip"] = true
@@ -514,6 +517,10 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 	for it in DB.ITEMS:
 		if int(it["stage"]) <= stage and int(p["age"]) >= int(it.get("min_age", 0)):
 			pool.append(it)
+			# 그 단계가 열린 첫날: 오늘 새로 열린 물건이 더 자주 (검사복 속 물건은 한 번 더: 돋보기를 써 볼 일이 생기게)
+			if p.get("debut", false) and int(it["stage"]) == stage and stage > 0:
+				for k in DB.DEBUT_ITEM_BOOST * (DB.DEBUT_UNDER_BOOST if str(it["layer"]) == "under" else 1) - 1:
+					pool.append(it)
 			if p["sex"] == "F":
 				for k in int(it.get("female_boost", 1)) - 1:
 					pool.append(it)
@@ -623,6 +630,12 @@ static func _risks(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> voi
 			cats.append_array(["tesla", "tesla", "recent", "recent"])
 			if maint:
 				cats.append_array(["tesla", "tesla", "tesla", "tesla"])     # 장비 점검 날은 "3T 장비에서만" 카드가 주인공
+		# 그 단계가 열린 첫날: 오늘 새로 배운 이관 사유가 절반 넘게 나오도록 그 종류를 지금 목록 길이만큼 더 넣음
+		if p.get("debut", false) and DB.DEBUT_CATS.has(stage):
+			var fresh: Array = DB.DEBUT_CATS[stage]
+			var base_n := cats.size()
+			for k in int(ceil(float(base_n) * DB.DEBUT_REFER_SHARE / fresh.size())):
+				cats.append_array(fresh)
 		var cat: String = _pick(cats, rng)
 		if cat == "tesla" and machine_t < 2.9:
 			# 1.5T 장비인 날: "1.5T 까지" 카드는 괜찮음. "3T 장비에서만" 카드가 나오는 날이면 그게 함정, 아니면 대기 기간 함정

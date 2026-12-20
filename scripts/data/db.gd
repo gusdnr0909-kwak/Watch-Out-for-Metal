@@ -435,6 +435,19 @@ const CLEAN_CHANCE := 0.02
 ## 단계별 "이관이 정답인 환자" 비율 (이식물 카드가 열리는 단계 3부터). 전기 이식기기는 장비회사가 된다고 하면 촬영이라 실제 이관 비율은 조금 낮음.
 ## 2026-12-14: 단계가 11개로 늘며 표를 상수로 꺼냄. 단계 3은 0.2 → 0.22 (테스터: 초반에 이관이 잘 안 나옴), 종합 시험부터 0.36
 const REFER_CHANCE := [0.0, 0.0, 0.0, 0.22, 0.25, 0.3, 0.3, 0.32, 0.34, 0.36, 0.36]
+## 새 기믹이 열린 첫날 (2026-12-20 사용자 "출근 모드에서 새 기믹이 생길 때에는 새 기믹이 확률적으로 더 많이 나오는지 봐줘"):
+## 출근 모드에서 그 단계가 열린 당일(DB.debut_day)에만, 그날 새로 열린 것이 평소보다 훨씬 자주 나옴. 다음 날부터는 평소 비율.
+## 물건(2·3일차): 새 물건이 뽑기 통에 DEBUT_ITEM_BOOST 배, 검사복 속 물건은 거기에 DEBUT_UNDER_BOOST 배 더. 2일차 틀니는 DEBUT_DENTURE_CHANCE.
+## 이관 사유(5·9·11·15·19일차): 새 종류(DEBUT_CATS)를 지금 목록 길이 × DEBUT_REFER_SHARE 만큼 더 넣어 이관 환자의 절반 남짓이 새 사유.
+## 배수는 Claude 판단 (사용자 확인 전). 방사선사 모드·종합 시험은 모든 기믹이 평소 비율로 섞임.
+const DEBUT_ITEM_BOOST := 3
+const DEBUT_UNDER_BOOST := 2
+const DEBUT_DENTURE_CHANCE := 0.5
+const DEBUT_REFER_SHARE := 1.0
+const DEBUT_CATS := {4: ["active"], 5: ["foreign"], 6: ["condition"], 7: ["fake"], 8: ["tesla", "recent"]}
+
+static func debut_day(mode: String, day: int) -> bool:
+	return mode == "career" and day in STAGE_DAYS
 ## 과잉 거절 함정 (단계 TESLA_STAGE~): 금속이지만 찍어도 되는 이식물(정상 카드)이 섞일 확률. 그 전 단계는 0.3
 const TRAP_BAIT := 0.5
 ## 종합 시험 (단계 EXAM_STAGE~, 2026-12-14 사용자: "다 겹쳐서 결국 이관만 하면 되는 쉬운 문제가 되지 않게"):

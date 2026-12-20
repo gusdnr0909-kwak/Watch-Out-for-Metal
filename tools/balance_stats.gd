@@ -27,7 +27,7 @@ func run(args: Array) -> void:
 			var tag := str(pool[rng.randi_range(0, pool.size() - 1)])
 			# 장비 세기는 게임에선 날마다 하나. 표본은 여러 판의 평균이라 환자마다 같은 확률로 섞음
 			PatientGen.machine_t = 3.0 if DB.stage_of(day) < DB.TESLA_STAGE or rng.randf() < DB.TESLA_3T_CHANCE else 1.5
-			rows.append(_row(PatientGen.make(rng.randi(), day, DB.stage_of(day), false, tag, cast)))
+			rows.append(_row(PatientGen.make(rng.randi(), day, DB.stage_of(day), false, tag, cast, DB.debut_day("career", day))))
 		out["career"][str(day)] = rows
 	# 방사선사 모드: 일반 99명은 한 바퀴에 한 번, 특수 캐릭터는 바퀴마다 DB.SPECIAL_RATE 확률
 	PatientGen.equip_on = true
