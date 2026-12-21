@@ -3675,15 +3675,23 @@ func _selftest_karma() -> bool:
 	var pn := PatientGen.make(6002, 20, 9, false, CharLib.tag_of("01"))
 	st.set_patient(pn)
 	st._process(dt)
+	var core_up: bool = st.core_front != null and st.core_front.visible
 	st.start_scan({"ok": true, "hits": [], "medical": false})
 	for i in 40:
 		sc._process(dt)
+	# 촬영대에 누워 있는 동안은 판의 하얀 속을 그리지 않음 (2026-12-21 사용자: "누울때는 아예 안보이게"). 끝나면 다시 보임
+	st._process(dt)
+	var core_flat: bool = sc.lying() and st.core_front != null and not st.core_front.visible and not st.core_back.visible
 	var shown: bool = sc.pile_on
 	for batch in sc.pile:
 		for n in batch:
 			if not (n as Node3D).visible:
 				shown = false
 	sc.reset()
+	st._process(dt)
+	if not core_up or not core_flat or sc.lying() or not st.core_front.visible:
+		print("누운 모습: 판의 하얀 속 숨김 오류 ", core_up, " ", core_flat, " ", sc.lying(), " ", st.core_front.visible)
+		ok = false
 	if not shown or sc.pile_on or sc.pile_count() != kept:
 		print("120번: 다음 촬영에서 바닥 잔해가 안 보임 ", shown, " ", sc.pile_count(), "/", kept)
 		ok = false
@@ -4945,6 +4953,17 @@ func _shots() -> void:
 		await _wait(1.0)
 		print("INPUT special characters 111-112: ", await _shots_special4(s4w))
 		print("INPUT operator mode: ", await _shots_operator())
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "lying":      # 촬영대에 누운 모습: 윤곽선 밖으로 하얀 점이 안 보이는지 (2026-12-21)
+		Game.new_career_nosave()
+		Game.s["day"] = 20
+		var lw: Control = WorkScreen.new()
+		_show(lw)
+		lw.begin(true)
+		await _wait(1.0)
+		print("INPUT lying flat: ", await _shots_lying(lw))
+		Game.end_nosave()
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "special7":      # 119 못 알아듣는 할아버지 · 120 업보
@@ -8437,6 +8456,65 @@ func _shots_special7(w: Control) -> bool:
 		if not st.scan.active:
 			break
 		await _wait(0.25)
+	return ok
+
+
+## 촬영대에 누운 모습 (SHOT_ONLY=lying, SHOT_CAST=번호들, SHOT_MODES=street,gown,watch): 캐릭터마다 일상복·검사복으로 눕힌 컷, 시계를 놓쳐 손목만 부서지는 컷.
+## 누워 있는 동안은 판의 하얀 속이 꺼져 있고, 부서진 뒤에는 떨어진 조각에만 두께가 보여야 함
+func _shots_lying(w: Control) -> bool:
+	var ok := true
+	var st: Control = w.stage
+	w.running = true
+	w.mag.dock()
+	var nums := Array(OS.get_environment("SHOT_CAST").split(",", false))
+	if nums.is_empty():
+		nums = ["02", "01", "05", "14", "32", "80"]
+	# SHOT_MODES=street,gown 처럼 고를 수 있음. street = 일상복 그대로(전신 파괴 직전까지), gown = 검사복(무사 촬영), watch = 시계를 놓침(손목만 부서짐)
+	var modes := Array(OS.get_environment("SHOT_MODES").split(",", false))
+	if modes.is_empty():
+		modes = ["street", "gown", "watch"]
+	for num in nums:
+		var tag := CharLib.tag_of(str(num))
+		if tag == "":
+			continue
+		for mode in modes:
+			var q := _shot_patient(5100 + int(num), 9, [["smartwatch", "wrist_l"]] if mode == "watch" else [], "wrist", tag)
+			q["changed"] = mode != "street"
+			q.erase("equip")
+			w.p = q
+			w.busy = false
+			st.set_patient(q)
+			w.board.set_patient(q, 9)
+			st._zoom_to(1.0, st.size * 0.5)
+			await _wait(0.5)
+			if st.core_front == null or not st.core_front.visible:
+				print("누운 모습: 서 있을 때 판의 속이 안 보임 ", num)
+				ok = false
+			Game.s["in_patient"] = true
+			Game.s["discipline"] = 0
+			Game.s["penalties"] = 0
+			w._on_scan()
+			await _wait(1.0)
+			if not st.scan.lying() or (st.core_front != null and st.core_front.visible):
+				print("누운 모습: 누웠는데 판의 속이 보임 ", num, " ", mode)
+				ok = false
+			await _snap("70_lying_%s_%s_a" % [num, mode])
+			await _wait(1.2)
+			await _snap("70_lying_%s_%s_b" % [num, mode])
+			if mode == "watch":
+				for i in 60:
+					if st.scan.triggered:
+						break
+					await _wait(0.05)
+				await _wait(0.12)
+				await _snap("70_lying_%s_%s_c" % [num, mode])
+				await _wait(0.5)
+				await _snap("70_lying_%s_%s_d" % [num, mode])
+			for i in 80:
+				if not st.scan.active:
+					break
+				await _wait(0.25)
+			await _wait(0.3)
 	return ok
 
 

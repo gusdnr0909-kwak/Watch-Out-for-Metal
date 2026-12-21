@@ -1705,8 +1705,11 @@ func _process(delta: float) -> void:
 		overlay.queue_redraw()
 	pivot.rotation.y = yaw
 	if core_front:
-		core_front.visible = facing == "front"
-		core_back.visible = facing == "back"
+		# 촬영대에 반듯이 누워 있는 동안은 판의 하얀 속·옆면을 그리지 않음 (2026-12-21 사용자: "누울때는 아예 안보이게").
+		# 멀리서 내려다보면 원근 때문에 하얀 속이 윤곽선 밖으로 한두 점씩 삐져나와 누끼 찌꺼기처럼 보였음
+		var flat: bool = scan.lying()
+		core_front.visible = facing == "front" and not flat
+		core_back.visible = facing == "back" and not flat
 	if poly:
 		_tick_poly()
 	# 확대: 커서 아래 지점을 붙잡은 채 부드럽게
