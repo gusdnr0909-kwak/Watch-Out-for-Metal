@@ -76,7 +76,10 @@ static func _read_json(path: String) -> Variant:
 	if f == null:
 		return null
 	var txt := f.get_as_text()
-	if txt.begins_with("\ufeff"):      # 메모장으로 저장한 파일은 맨 앞에 보이지 않는 표시(BOM)가 붙어 있음
+	# 메모장으로 저장한 파일은 맨 앞에 보이지 않는 표시(BOM)가 붙어 있음.
+	# 글자 코드로 비교함: "\ufeff" 처럼 글에 넣어 두면 내보낸 게임(스크립트를 압축해 넣음)에서 빈 글이 되어,
+	# 모든 파일의 첫 글자 "{" 를 지워 버림 → 언어 목록을 못 읽어 한국어만 나왔음 (0.4.5~0.6.9, 2026-12-21 고침)
+	if txt.length() > 0 and txt.unicode_at(0) == 0xFEFF:
 		txt = txt.substr(1)
 	return JSON.parse_string(txt)
 

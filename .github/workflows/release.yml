@@ -154,6 +154,14 @@ jobs:
           echo "exe size: $size"
           test "$size" -gt 100000000
 
+      # 자체 점검은 저장소 파일로 돌아서, 내보낼 때만 생기는 문제(스크립트 압축으로 글이 바뀜, 빠진 파일)는 못 잡음.
+      # 리눅스용 godot 으로 방금 만든 exe 안의 데이터를 그대로 열어 언어 목록·번역 적용을 확인 (tools/export_check.gd)
+      - name: 내보낸 게임 점검
+        run: |
+          set -euo pipefail
+          timeout 5m godot --headless --main-pack build/windows/WatchOutForMetal.exe -- --tool="$PWD/tools/export_check.gd" 2>&1 | tee "$RUNNER_TEMP/export_check.log" | grep -E "EXPORT CHECK|SCRIPT ERROR" || true
+          grep -q "^EXPORT CHECK OK" "$RUNNER_TEMP/export_check.log"
+
       - name: 실행 파일 아이콘 넣기
         run: |
           set -euo pipefail
