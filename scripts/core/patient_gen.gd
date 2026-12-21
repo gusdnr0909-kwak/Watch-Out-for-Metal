@@ -419,7 +419,8 @@ const CLASH := {"face": ["eyes", "brow"], "eyes": ["face"], "brow": ["face"]}
 static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: int) -> void:
 	var cs := CharLib.get_set(str(p.get("char", "")))
 	# 2026-12-12 사용자: 22일부터는 "무조건 3~6개" 대신 많으면 5개까지(2~5개). 25일 이후·방사선사 모드(단계 8)도 같음("당연하지").
-	var counts := [[1, 3], [1, 3], [2, 4], [2, 4], [2, 5]]
+	# 2026-12-21 사용자: 1일차(단계 0)는 "2일차에 비해 물건 개수가 적게" → 1~2개
+	var counts := [[1, 2], [1, 3], [2, 4], [2, 4], [2, 5]]
 	var c: Array = counts[mini(stage, counts.size() - 1)]
 	var n := rng.randi_range(c[0], c[1])
 	var used := {}
@@ -527,7 +528,7 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 			if twin and str(it["id"]) in DB.TWIN_BOOST:
 				for k in DB.TWIN_BOOST_N - 1:
 					pool.append(it)
-	# 1일차 맛보기: 검사복 속 물건이 가끔 하나 (DB.DAY1_HIDDEN_CHANCE). 물건 수 n 은 그대로라 보이는 물건 한 자리를 대신함
+	# 1일차: 검사복 속 물건이 하나 (DB.DAY1_HIDDEN_CHANCE). 물건 수 n 은 그대로라 보이는 물건 한 자리를 대신함
 	if stage == 0 and p.get("debut", false) and rng.randf() < DB.DAY1_HIDDEN_CHANCE:
 		var hid := []
 		for it in DB.ITEMS:
