@@ -3225,6 +3225,33 @@ func _selftest_debut() -> bool:
 		if boosted < 40 or float(boosted) < float(row[2]) * maxf(1.0, plain):
 			print("새 기믹 첫날: 더 자주 나오지 않음 ", row, " 평소 ", plain, " 첫날 ", boosted)
 			ok = false
+	# 2-1) 1일차 맛보기 (2026-12-21 사용자 "첫날부터 숨은 물건도 나오게 하고, 개수가 적게 하자"):
+	#      출근 1일차엔 검사복 속 물건이 가끔, 환자마다 많아야 하나, 2일차보다 적게. 튜토리얼(debut 아님)엔 없음
+	var d1_pool: Array = CharLib.cast_pool(DB.cast_size(1, false))
+	var d1_hid := 0
+	var d1_many := 0
+	var d1_plain := 0
+	var d1_same_n := true
+	for i in 1600:
+		var seed1 := 77000 + i * 7
+		var tag1 := str(d1_pool[i % d1_pool.size()])
+		var p_on: Dictionary = PatientGen.make(seed1, 1, 0, false, tag1, d1_pool.size(), true)
+		var p_off: Dictionary = PatientGen.make(seed1, 1, 0, false, tag1, d1_pool.size(), false)
+		var under_n := 0
+		for it in p_on["items"]:
+			if str(it.get("layer", "")) == "under":
+				under_n += 1
+		d1_hid += 1 if under_n > 0 else 0
+		d1_many += 1 if under_n > 1 else 0
+		for it in p_off["items"]:
+			if str(it.get("layer", "")) == "under":
+				d1_plain += 1
+		if under_n == 0 and (p_on["items"] as Array).size() != (p_off["items"] as Array).size():
+			d1_same_n = false
+	var d2_hid := int(by_day[2][1].get("숨은 금속(돋보기)", 0))
+	if d1_hid < 64 or d1_hid >= d2_hid or d1_many > 0 or d1_plain > 0 or not d1_same_n:
+		print("1일차 맛보기 숨은 물건: 1일차 ", d1_hid, " 2일차 ", d2_hid, " 둘 이상 ", d1_many, " 튜토리얼 ", d1_plain, " 물건 수 그대로 ", d1_same_n)
+		ok = false
 	# 3) 게임이 켜는 날: 출근 모드에서 단계가 열린 당일만. 방사선사 모드·튜토리얼·다른 날은 아님
 	var days_ok: bool = DB.debut_day("career", 15) and not DB.debut_day("career", 16) and not DB.debut_day("radio", 15) and not DB.debut_day("career", DB.EQUIP_DAY)
 	for sd in DB.STAGE_DAYS:

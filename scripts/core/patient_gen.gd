@@ -527,6 +527,27 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 			if twin and str(it["id"]) in DB.TWIN_BOOST:
 				for k in DB.TWIN_BOOST_N - 1:
 					pool.append(it)
+	# 1일차 맛보기: 검사복 속 물건이 가끔 하나 (DB.DAY1_HIDDEN_CHANCE). 물건 수 n 은 그대로라 보이는 물건 한 자리를 대신함
+	if stage == 0 and p.get("debut", false) and rng.randf() < DB.DAY1_HIDDEN_CHANCE:
+		var hid := []
+		for it in DB.ITEMS:
+			if str(it["layer"]) != "under" or int(it["stage"]) > DB.DAY1_HIDDEN_STAGE or int(p["age"]) < int(it.get("min_age", 0)):
+				continue
+			if used.has("id_" + str(it["id"])):
+				continue
+			for an in it["anchors"]:
+				if not used.has(an) and CharLib.has_acc(cs, it["id"], an) and (cane_ok.is_empty() or cane_ok.has("%s:%s" % [it["id"], an])):
+					hid.append([it, an])
+		if not hid.is_empty():
+			var h: Array = _pick(hid, rng)
+			var hit: Dictionary = h[0]
+			used[h[1]] = true
+			for other in CLASH.get(str(h[1]), []):
+				used[other] = true
+			used["id_" + str(hit["id"])] = true
+			p["items"].append({"kind": "item", "id": hit["id"], "name": hit["name"], "anchor": h[1],
+				"layer": hit["layer"], "destroy": hit["destroy"], "action": hit["action"], "removed": false,
+				"gown_only": hit.get("gown_only", false)})
 	var tries := 0
 	while p["items"].size() < n and tries < (240 if twin else 80):
 		tries += 1
