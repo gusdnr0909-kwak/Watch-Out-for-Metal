@@ -144,6 +144,7 @@ func _ready() -> void:
 	stage.ninja.connect(_on_ninja)
 	stage.deaf.connect(_on_deaf)
 	stage.poked.connect(_on_poked)
+	stage.gore.connect(_on_gore)
 	board = preload("res://scripts/work/board.gd").new()
 	board.position = Vector2(STAGE_W, HUD_H)
 	board.size = Vector2(1280 - STAGE_W, 720 - HUD_H)
@@ -907,6 +908,12 @@ func _on_poked(at: Vector2) -> void:
 		return
 	slime.splat(stage.position + at)
 	Sfx.play("squish", randf_range(0.85, 1.2), -2.0)
+
+
+## 120번 업보를 처치 (2026-12-21 사용자: "피 사방으로 터지게끔"): 검사실에서 터진 피가 화면에도 튀어 붙어 흘러내림
+func _on_gore(power: float) -> void:
+	var n := int(round(randi_range(int(DB.KARMA_SPLAT_N[0]), int(DB.KARMA_SPLAT_N[1])) * power))
+	slime.splat(stage.position + stage.size * Vector2(0.5, 0.45), n, DB.KARMA_BLOOD)
 
 
 ## 114번 변신 (2026-12-14 사용자): 변신한 몸을 누르면 연기가 펑 터지고, 일상복 차림의 본모습이 "사실 나였어, 자기" 하며 나옴. 패널티 없음.

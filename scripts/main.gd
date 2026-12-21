@@ -2076,7 +2076,7 @@ func _selftest() -> void:
 	print("119 못 알아듣는 할아버지: 환복 3~7번째 · 돌리기 절반은 못 알아듣고 다음엔 됨 ", s7)
 	ok = s7 and ok
 	var s8 := _selftest_karma()
-	print("120 업보: 출근 모드 징계 9번일 때만 약 30% · 촬영으로 처치(패널티·징계 없음) · 붉은 말풍선 · 음악 끊김 ", s8)
+	print("120 업보: 출근 모드 징계 9번일 때만 약 30% · 한 판에 한 번 · 촬영으로 처치(패널티·징계 없음) · 피 · 바닥 잔해 · 붉은 말풍선 · 음악 끊김 ", s8)
 	ok = s8 and ok
 	var s115 := _selftest_poly()
 	print("115 집주인 (로우 폴리 3D): 모델 · A/D · 커서 · 옆모습에 못 세움 ", s115)
@@ -3569,27 +3569,22 @@ func _selftest_karma() -> bool:
 		Game.s["discipline"] = DB.KARMA_AT
 		Game.s["today_day"] = 0
 		Game.s["recent_chars"] = []
+		Game.s["karma_seen"] = false
 		if Game.draw_char(880000 + i * 3, cast) == tk:
 			hit += 1
 	if absf(hit / 600.0 - DB.KARMA_CHANCE) > 0.07 or DB.KARMA_CHANCE < 0.1 or DB.KARMA_CHANCE > 0.6:
 		print("120번: 징계 9번일 때 등장 %d/600 (목표 %.2f)" % [hit, DB.KARMA_CHANCE])
 		ok = false
-	# 하루 안에서는 연속으로 안 오고 최대 SAME_FACE_PER_DAY 번
+	# 한 번 나오면 그 출근 모드 판에서는 다시 안 나옴 (2026-12-21 사용자). 날이 바뀌어도, 새 판을 시작하면 다시 나올 수 있음
 	Game.s = Game._blank()
 	Game.s["discipline"] = DB.KARMA_AT
-	Game.s["day"] = 20
-	var last := ""
-	var today_n := 0
-	for i in 60:
-		var t := Game.draw_char(990000 + i * 11, cast)
-		if t == tk:
-			today_n += 1
-			if last == tk:
-				print("120번: 연속 등장")
-				ok = false
-		last = t
-	if today_n != DB.SAME_FACE_PER_DAY:
-		print("120번: 하루 등장 %d번 (60명 가운데, 최대 %d번이어야 함)" % [today_n, DB.SAME_FACE_PER_DAY])
+	var run_n := 0
+	for i in 120:
+		Game.s["day"] = 18 + i / 40
+		if Game.draw_char(990000 + i * 11, cast) == tk:
+			run_n += 1
+	if run_n != 1 or not Game.s.get("karma_seen", false) or Game._blank().get("karma_seen", false):
+		print("120번: 한 판에 %d번 등장 (딱 한 번이어야 함)" % run_n)
 		ok = false
 	# 방사선사 모드에는 (징계 수와 상관없이) 안 나옴
 	Game.mode = "radio"
@@ -3644,6 +3639,59 @@ func _selftest_karma() -> bool:
 	if st.bubble_red or panel.bg_color != Color.WHITE:
 		print("120번이 아닌데 붉은 말풍선")
 		ok = false
+	# ---- 촬영: 피가 사방으로 터지고 화면에도 튐. 부서진 조각·핏자국은 그날 검사실 바닥에 남아 다음 촬영 때도 보임
+	p = PatientGen.make(120779, 20, 9, false, tk)
+	w.p = p
+	st.set_patient(p)
+	st._process(dt)
+	var gore_n := [0]
+	st.gore.connect(func(_pw: float): gore_n[0] += 1)
+	var sc = st.scan
+	st.start_scan(PatientGen.judge_scan(p))
+	var goo_max := 0
+	for i in 900:
+		sc._process(dt)
+		var g := 0
+		for f in sc.fx:
+			if f["kind"] == "goo":
+				g += 1
+		goo_max = maxi(goo_max, g)
+		if sc.phase == "stopped" and sc.ph_t > 2.2:
+			break
+	if not sc.triggered or goo_max < 600 or gore_n[0] < 4 or w.slime.blobs.size() < int(DB.KARMA_SPLAT_N[0]):
+		print("120번: 피가 덜 터짐 방울 %d · 화면 %d번 · 화면 덩이 %d" % [goo_max, gore_n[0], w.slime.blobs.size()])
+		ok = false
+	sc.reset()
+	var kept: int = sc.pile_count()
+	var hidden := true
+	for batch in sc.pile:
+		for n in batch:
+			if (n as Node3D).visible or (n as Node).get_parent() != st.world:
+				hidden = false
+	if kept < 30 or kept > sc.PILE_PER or sc.stains.size() < 80 or not hidden or sc.heap.is_empty():
+		print("120번: 바닥 잔해가 안 남음 조각 %d · 얼룩 %d · 숨김 %s" % [kept, sc.stains.size(), hidden])
+		ok = false
+	# 다음 환자(사고 없는 촬영): 검사실 장면에서만 잔해가 보이고, 끝나면 다시 숨음. 조각 수는 그대로
+	var pn := PatientGen.make(6002, 20, 9, false, CharLib.tag_of("01"))
+	st.set_patient(pn)
+	st._process(dt)
+	st.start_scan({"ok": true, "hits": [], "medical": false})
+	for i in 40:
+		sc._process(dt)
+	var shown: bool = sc.pile_on
+	for batch in sc.pile:
+		for n in batch:
+			if not (n as Node3D).visible:
+				shown = false
+	sc.reset()
+	if not shown or sc.pile_on or sc.pile_count() != kept:
+		print("120번: 다음 촬영에서 바닥 잔해가 안 보임 ", shown, " ", sc.pile_count(), "/", kept)
+		ok = false
+	sc.clear_pile()
+	if sc.pile_count() != 0 or not sc.stains.is_empty():
+		print("120번: 잔해 치우기 오류")
+		ok = false
+	w.slime.clear()
 	Sfx.hush(true)
 	Sfx.duck(true)
 	var hushed_ok: bool = Sfx.hushed
@@ -8367,6 +8415,28 @@ func _shots_special7(w: Control) -> bool:
 	if int(Game.s["penalties"]) != pen0 or int(Game.s["discipline"]) != DB.KARMA_AT or int(Game.s["total"]) != total0 + Game.pay_unit() or not w.running:
 		print("120번: 처치 결과 오류 ", Game.s["penalties"], " ", Game.s["discipline"], " ", Game.s["total"] - total0)
 		ok = false
+	# ---- 그날의 잔해: 다음 환자를 촬영할 때 검사실 바닥에 조각과 핏자국이 그대로 있음. 그 환자도 사고가 나면 그 위에 더 쌓임
+	await _wait(2.6)
+	if st.scan.pile_count() < 30 or st.scan.stains.size() < 80:
+		print("120번: 바닥 잔해가 안 남음 ", st.scan.pile_count(), " ", st.scan.stains.size())
+		ok = false
+	var q := _shot_patient(4243, 9, [["smartwatch", "wrist_l"]], "wrist", CharLib.tag_of("02"))
+	w.p = q
+	w.busy = false
+	st.set_patient(q)
+	w.board.set_patient(q, 9)
+	await _wait(0.4)
+	Game.s["in_patient"] = true
+	Game.s["discipline"] = 3          # 감옥으로 끝나지 않게 (잔해 확인용)
+	w._on_scan()
+	await _wait(1.3)
+	await _snap("53l_next_scan_floor")
+	await _wait(2.6)
+	await _snap("53m_next_scan_more_debris")
+	for i in 80:
+		if not st.scan.active:
+			break
+		await _wait(0.25)
 	return ok
 
 
