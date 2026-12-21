@@ -69,6 +69,24 @@ var missile_from := Vector3.ZERO
 var missile_to := Vector3.ZERO
 
 
+# ---- 그날 바닥에 남는 잔해 (2026-12-21 사용자: "하루 동안은 부서진 파편이 MRI 실 바닥에 쌓이도록 부탁")
+# 사고로 떨어져 나간 조각과 바닥에 튄 액체(피·점액)는 그 환자가 나간 뒤에도 MRI실 바닥에 남아, 다음 촬영 때마다 그대로 보임.
+# 근무 화면은 날마다 새로 만들어지므로 다음 날이면 깨끗함 (2026-12-03 사용자: "다음 날 청소되어 깔끔해짐"). 수치는 Claude 판단.
+const PILE_PER := 90             # 사고 한 번에 남기는 조각 수 (나머지는 치움: 그리는 양을 줄이려고)
+const PILE_BATCH := 8            # 남겨 두는 사고 수 (넘으면 가장 오래된 사고의 조각부터 치움)
+const PILE_BIN := 14.0           # 쌓인 높이를 재는 칸 너비 (cm)
+const PILE_STEP := 1.3           # 조각 하나가 얹힐 때마다 그 칸이 높아지는 만큼 (cm)
+const PILE_MAX_H := 40.0
+const PILE_X := 150.0            # 화면 밖으로 날아간 조각은 이 안쪽으로 들여놓음 (cm)
+const STAIN_KEEP := 0.22         # 바닥에 튄 방울 가운데 얼룩으로 남는 비율 (다 남기면 조각이 안 보일 만큼 바닥을 덮음)
+const STAIN_MAX := 260
+const FLOOR_DEPTH := 24.0        # 방울이 떨어지는 바닥의 앞뒤 폭 (cm): 한 줄로 떨어지지 않고 조각이 쌓이는 앞쪽 바닥까지 퍼짐
+var pile: Array = []             # [[MeshInstance3D, …], …] 사고마다 한 묶음
+var heap := {}                   # x 칸 -> 쌓인 높이 (cm)
+var stains: Array = []           # 바닥에 남은 얼룩 {"x": cm, "z": 앞으로 나온 정도 cm, "r": cm, "col": Color}
+var pile_on := false
+
+
 func setup(stage: Control) -> void:
 	st = stage
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -77,6 +95,9 @@ func setup(stage: Control) -> void:
 
 
 func reset() -> void:
+	if triggered:
+		_keep_debris()
+	_pile_show(false)
 	active = false
 	Sfx.loop("mri_scan", false)
 	hitstop = 0.0
@@ -91,8 +112,8 @@ func reset() -> void:
 		if n and is_instance_valid(n):
 			n.queue_free()
 	for f in frags:
-		# 떨어져 나간 조각은 무대에 따로 붙어 있음
-		if is_instance_valid(f["node"]):
+		# 떨어져 나간 조각은 무대에 따로 붙어 있음 (그날의 잔해로 넘긴 조각은 node 가 비어 있음)
+		if f["node"] != null and is_instance_valid(f["node"]):
 			(f["node"] as Node).queue_free()
 	machine = null
 	bed_base = null
@@ -105,6 +126,85 @@ func reset() -> void:
 		st.view_override = 0.0
 	Engine.time_scale = 1.0
 	queue_redraw()
+
+
+## 사고가 난 촬영을 정리할 때: 떨어져 나간 조각과 바닥에 튄 액체를 그날의 잔해로 넘겨 둠 (다음 촬영부터 바닥에 보임)
+func _keep_debris() -> void:
+	if st == null or not is_instance_valid(st.world):
+		return
+	var loose: Array = []
+	for f in frags:
+		var node = f["node"]
+		if is_instance_valid(node) and f["mode"] != "static" and (node as Node).get_parent() == st.world:
+			loose.append(f)
+	loose.shuffle()
+	var batch: Array = []
+	for i in loose.size():
+		var f: Dictionary = loose[i]
+		var node: MeshInstance3D = f["node"]
+		f["node"] = null           # 아래 정리에서 지워지지 않게
+		if i >= PILE_PER:
+			node.queue_free()
+			continue
+		var x: float = node.position.x
+		if absf(x) > PILE_X:
+			x = signf(x) * randf_range(PILE_X * 0.5, PILE_X)
+		var bin := int(floor(x / PILE_BIN))
+		var hgt := float(heap.get(bin, 0.0))
+		heap[bin] = minf(PILE_MAX_H, hgt + PILE_STEP)
+		node.position = Vector3(x, floor_y + 5.0 + hgt, node.position.z)
+		if f["mode"] != "rest":
+			# 아직 날아가던 조각은 바닥에 누운 모양으로
+			node.quaternion = f["to"] if f.has("to") else Quaternion(Vector3.RIGHT, randf_range(-1.25, 1.25)) * Quaternion(Vector3.FORWARD, randf_range(-PI, PI))
+		node.visible = false
+		batch.append(node)
+	if not batch.is_empty():
+		pile.append(batch)
+	while pile.size() > PILE_BATCH:
+		for n in pile.pop_front():
+			if is_instance_valid(n):
+				(n as Node).queue_free()
+	# 바닥에 튄 액체: 떨어진 자리에 얼룩으로 남음
+	for f in fx:
+		if f["kind"] != "goo" or randf() >= STAIN_KEEP:
+			continue
+		var lx: float = _goo_land(f)[0]
+		if st.facing == "back":
+			lx = -lx
+		stains.append({"x": clampf(lx, -PILE_X - 25.0, PILE_X + 25.0), "z": float(f.get("fz", 0.0)), "r": float(f["r"]), "col": f["col"]})
+	if stains.size() > STAIN_MAX:
+		stains = stains.slice(stains.size() - STAIN_MAX)
+
+
+## 바닥에 쌓인 그날의 잔해를 보이거나 숨김 (검사실 장면에서만 보임)
+func _pile_show(on: bool) -> void:
+	if pile_on == on:
+		return
+	pile_on = on
+	for batch in pile:
+		for n in batch:
+			if is_instance_valid(n):
+				(n as Node3D).visible = on
+
+
+## 그날 쌓인 잔해를 모두 치움 (새 날)
+func clear_pile() -> void:
+	for batch in pile:
+		for n in batch:
+			if is_instance_valid(n):
+				(n as Node).queue_free()
+	pile.clear()
+	heap.clear()
+	stains.clear()
+	pile_on = false
+
+
+## 남아 있는 조각 수 (점검용)
+func pile_count() -> int:
+	var n := 0
+	for batch in pile:
+		n += (batch as Array).size()
+	return n
 
 
 func _sprite(tex: Texture2D, w_cm: float, z: float) -> MeshInstance3D:
@@ -235,6 +335,8 @@ func _process(delta: float) -> void:
 			var mk: float = clamp((ph_t - 0.25) / 0.5, 0.0, 1.0)
 			var me := 1.0 - pow(1.0 - mk, 3.0)
 			machine.position.y = float(machine.get_meta("rest_y")) + 420.0 * (1.0 - me)
+			if ph_t >= 0.3:
+				_pile_show(true)       # 카메라가 물러난 뒤에 바닥의 잔해가 보임
 			if mk >= 1.0 and shake < 0.01 and ph_t < 0.8:
 				shake = 0.35
 			if ph_t >= 0.95:
@@ -404,6 +506,8 @@ func _destroy(h: Dictionary) -> void:
 		_flash(Vector2(0, st.height_cm * 0.6), 60.0, Color(1, 1, 1))
 		if st.p.get("slime", false):
 			_goo(Vector2(0, st.height_cm * 0.55), 150, 1.0, DB.SLIME_COLORS)      # 118번: 통째로 터지면 살구색 점액이 쏟아짐
+		if st.p.get("karma", false):
+			_blood_burst()
 		return
 	if kind == "alien":
 		# 112번 (2026-12-13 사용자): 사람 거죽을 쓴 채 찍으면 통째로 터지며 조금 밝은 보랏빛 액체가 뿜어져 나옴
@@ -470,6 +574,27 @@ func _destroy(h: Dictionary) -> void:
 			_smoke(c, 7)
 	if st.p.get("slime", false):
 		_goo(c, 54, 0.75, DB.SLIME_COLORS)      # 118번: 다친 자리에서 살구색 점액이 튐
+
+
+## 120번 업보 (2026-12-21 사용자: "120번은 피 사방으로 터지게끔"): 통째로 터지며 피가 사방으로 뿜어지고, 몸 여기저기서 몇 번 더 터짐.
+## 화면에도 튀어 붙음 (근무 화면이 gore 신호를 받아 slime_splat 층에 붉게 뿌림). 양·횟수는 Claude 판단
+func _blood_burst() -> void:
+	var c := Vector2(0, st.height_cm * 0.55)
+	_flash(c, 95.0, Color(DB.KARMA_BLOOD[2]))
+	_flash(c, 40.0, Color(1, 1, 1))
+	_goo(c, 300, 1.75, DB.KARMA_BLOOD)
+	_goo(Vector2(0, st.height_cm * 0.85), 110, 1.3, DB.KARMA_BLOOD)        # 머리(입) 쪽
+	Sfx.play("squish", 0.6, 2.0)
+	st.gore.emit(1.0)
+	for i in 5:
+		_at(0.12 + i * 0.14, func():
+			var at := c + Vector2(randf_range(-30, 30), randf_range(-70, 70))
+			Sfx.play("squish", randf_range(0.5, 0.8), -2.0)
+			Sfx.play("pixel_break", randf_range(1.2, 1.5), -7.0)
+			_flash(at, 34.0, Color(DB.KARMA_BLOOD[0]))
+			_goo(at, 100, 1.35, DB.KARMA_BLOOD)
+			shake = max(shake, 0.6)
+			st.gore.emit(0.5))
 
 
 # ------------------------------------------------------------------ 날아가는 장비 (미사일 효과)
@@ -553,17 +678,34 @@ func _goo(local: Vector2, n: int, power: float, colors: Array = DB.ALIEN_COLORS)
 		var big := randf() < 0.2
 		fx.append({"kind": "goo", "at": local + Vector2(randf_range(-8, 8), randf_range(-14, 14)), "vel": vel * (0.7 if big else 1.0),
 			"r": randf_range(6.5, 10.5) if big else randf_range(2.4, 5.6), "col": Color(colors[randi() % colors.size()]),
-			"t": -randf_range(0.0, 0.12), "life": randf_range(3.0, 3.8)})
+			"t": -randf_range(0.0, 0.12), "life": randf_range(3.0, 3.8), "fz": randf_range(0.0, FLOOR_DEPTH)})
+
+
+## 방울이 바닥에 닿는 곳과 때: [x (판 좌표), 닿는 시각]
+func _goo_land(f: Dictionary) -> Array:
+	var a: Vector2 = f["at"]
+	var v: Vector2 = f["vel"]
+	var fl: float = floor_y - st.rig.position.y - st.pivot.position.y + 1.0 - float(f.get("fz", 0.0))      # 바닥 (판 좌표)
+	# 바닥에 닿는 때: a.y + v.y t - GRAV/2 t² = fl
+	var disc: float = v.y * v.y + 2.0 * GRAV * maxf(0.0, a.y - fl)
+	var t_hit: float = (v.y + sqrt(disc)) / GRAV
+	return [a.x + v.x * t_hit, t_hit]
+
+
+## 바닥에 납작하게 퍼진 얼룩 한 점 (sp = 화면 자리, r = 화면 px)
+func _draw_splat(sp: Vector2, r: float, grow: float, col: Color) -> void:
+	var w: float = r * (1.4 + 2.6 * grow)
+	var hgt: float = maxf(3.0, r * 0.5)
+	draw_rect(Rect2(sp - Vector2(w * 0.5, hgt), Vector2(w, hgt)), col)
+	draw_rect(Rect2(sp - Vector2(w * 0.3, hgt * 1.5), Vector2(w * 0.6, hgt * 0.5)), col)
 
 
 func _draw_goo(f: Dictionary, ppc: float) -> void:
 	var tt: float = f["t"]
 	var a: Vector2 = f["at"]
 	var v: Vector2 = f["vel"]
-	var fl: float = floor_y - st.rig.position.y - st.pivot.position.y + 1.0      # 바닥 (판 좌표)
-	# 바닥에 닿는 때: a.y + v.y t - GRAV/2 t² = fl
-	var disc: float = v.y * v.y + 2.0 * GRAV * maxf(0.0, a.y - fl)
-	var t_hit: float = (v.y + sqrt(disc)) / GRAV
+	var fl: float = floor_y - st.rig.position.y - st.pivot.position.y + 1.0 - float(f.get("fz", 0.0))      # 바닥 (판 좌표)
+	var t_hit: float = _goo_land(f)[1]
 	var fade: float = 1.0 - smoothstep(0.82, 1.0, tt / float(f["life"]))
 	var r: float = float(f["r"]) * ppc
 	if tt < t_hit:
@@ -582,17 +724,19 @@ func _draw_goo(f: Dictionary, ppc: float) -> void:
 		if st.facing == "back":
 			lx = -lx
 		var sp2: Vector2 = st._world_to_screen(Vector2(lx, fl))
-		var grow: float = clampf((tt - t_hit) / 0.12, 0.0, 1.0)
-		var w: float = r * (1.4 + 2.6 * grow)
-		var hgt: float = maxf(3.0, r * 0.5)
-		draw_rect(Rect2(sp2 - Vector2(w * 0.5, hgt), Vector2(w, hgt)), Color(f["col"], fade))
-		draw_rect(Rect2(sp2 - Vector2(w * 0.3, hgt * 1.5), Vector2(w * 0.6, hgt * 0.5)), Color(f["col"], fade))
+		# 사고 장면이 끝나면 그날의 얼룩으로 남으므로(_keep_debris) 바닥에 닿은 뒤에는 흐려지지 않음
+		_draw_splat(sp2, r, clampf((tt - t_hit) / 0.12, 0.0, 1.0), Color(f["col"], 1.0))
 
 
 func _draw() -> void:
 	if not active:
 		return
 	var ppc: float = st._px_per_cm()
+	if pile_on:
+		# 그날 먼저 난 사고의 얼룩
+		var fl: float = floor_y - st.rig.position.y - st.pivot.position.y + 1.0
+		for sn in stains:
+			_draw_splat(st._world_to_screen(Vector2(float(sn["x"]), fl - float(sn["z"]))), float(sn["r"]) * ppc, 1.0, sn["col"])
 	for f in fx:
 		var k: float = clamp(f["t"] / f["life"], 0.0, 1.0)
 		if f["t"] < 0.0:

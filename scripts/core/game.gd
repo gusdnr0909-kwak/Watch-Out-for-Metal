@@ -500,11 +500,12 @@ func draw_char(seed_value: int, cast: int) -> String:
 
 
 ## 120번 업보 (2026-12-21 사용자): 출근 모드에서 징계가 DB.KARMA_AT 번 쌓여 있는 동안만, 환자마다 DB.KARMA_CHANCE 확률로 덱을 건너뛰고 들어옴.
-## "다른 캐릭터들보다 확률이 많이 높아지는 거야. 무조건 나오는 게 아니라." 연속으로는 안 오고, 하루 최대 횟수는 다른 얼굴과 같음.
+## "다른 캐릭터들보다 확률이 많이 높아지는 거야. 무조건 나오는 게 아니라." / "환자마다 30%로 나오고, 다시는 그 출근 모드에서는 나오지 말아야 해."
+## → 한 판에 딱 한 번 (s.karma_seen, 출근 저장에 같이 들어감).
 ## 안 나올 때는 "" (그러면 평소 뽑기). 따로 굴린 주사위라 평소 뽑기 순서는 그대로.
 func _draw_karma(seed_value: int) -> String:
-	if mode != "career" or tutorial or int(s.get("discipline", 0)) != DB.KARMA_AT:
-		return ""
+	if mode != "career" or tutorial or int(s.get("discipline", 0)) != DB.KARMA_AT or s.get("karma_seen", false):
+		return ""          # 한 번 나왔으면 그 출근 모드 판에서는 다시 안 나옴 (2026-12-21 사용자)
 	var tag := CharLib.tag_of(str(DB.KARMA_CAST[0]))
 	if tag == "":
 		return ""
@@ -514,12 +515,11 @@ func _draw_karma(seed_value: int) -> String:
 		s["today_chars"] = {}
 		s["today_day"] = day
 	var today: Dictionary = s["today_chars"]
-	if (not recent.is_empty() and str(recent[-1]) == tag) or int(today.get(tag, 0)) >= DB.SAME_FACE_PER_DAY:
-		return ""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(seed_value) + ":karma")
 	if rng.randf() >= DB.KARMA_CHANCE:
 		return ""
+	s["karma_seen"] = true
 	var seen: Dictionary = s.get("seen_chars", {})
 	seen[tag] = int(seen.get(tag, 0)) + 1
 	today[tag] = int(today.get(tag, 0)) + 1

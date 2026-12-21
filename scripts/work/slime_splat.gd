@@ -20,8 +20,10 @@ func _init() -> void:
 
 
 ## at = 이 층의 좌표. 누를 때마다 DB.SLIME_SPLAT_N 개: 두 덩이는 누른 자리 가까이, 나머지는 화면 아무 데나
-func splat(at: Vector2) -> void:
-	var n := randi_range(int(DB.SLIME_SPLAT_N[0]), int(DB.SLIME_SPLAT_N[1]))
+## n·colors 를 주면 그 수·그 색으로 (120번 업보를 처치할 때 화면에 튀는 피: colors = [몸, 밝은 곳, 반짝임, 테두리])
+func splat(at: Vector2, n := -1, colors: Array = DB.SLIME_COLORS) -> void:
+	if n < 0:
+		n = randi_range(int(DB.SLIME_SPLAT_N[0]), int(DB.SLIME_SPLAT_N[1]))
 	for i in n:
 		var near := i < 2
 		var to := at + Vector2.from_angle(randf() * TAU) * randf_range(36.0, 120.0)
@@ -40,7 +42,7 @@ func splat(at: Vector2) -> void:
 		for k in randi_range(1, 2):
 			drips.append([randf_range(-0.5, 0.5) * r, randf_range(0.9, 3.4) * r, randf_range(0.16, 0.26) * r + 3.0, randf_range(0.0, 0.5)])
 		blobs.append({"from": at, "to": to, "t": -0.02 * i, "fly": clampf(at.distance_to(to) / 2600.0, 0.08, 0.26),
-			"r": r, "lobes": lobes, "dots": dots, "drips": drips, "life": float(DB.SLIME_SPLAT_SEC) * randf_range(0.8, 1.15), "hit": false})
+			"r": r, "lobes": lobes, "dots": dots, "drips": drips, "life": float(DB.SLIME_SPLAT_SEC) * randf_range(0.8, 1.15), "hit": false, "colors": colors})
 	while blobs.size() > int(DB.SLIME_SPLAT_MAX):
 		blobs.pop_front()
 	set_process(true)
@@ -76,11 +78,12 @@ func _disc(c: Vector2, r: float, col: Color) -> void:
 
 
 func _draw() -> void:
-	var rim := Color(DB.SLIME_COLORS[3])
-	var body := Color(DB.SLIME_COLORS[0])
-	var light := Color(DB.SLIME_COLORS[1])
-	var shine := Color(DB.SLIME_COLORS[2])
 	for b in blobs:
+		var cols: Array = b.get("colors", DB.SLIME_COLORS)
+		var rim := Color(cols[3])
+		var body := Color(cols[0])
+		var light := Color(cols[1])
+		var shine := Color(cols[2])
 		var x: float = b["t"]
 		if x < 0.0:
 			continue

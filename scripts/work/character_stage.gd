@@ -14,6 +14,7 @@ signal quirk_fx(kind: String, at: Vector2)  # 귀여운 버릇에 곁들이는 �
 signal disguise(kind: String)              # 114번 변신: poof(눌러서 연기가 터짐) / revealed(본모습으로 바뀜)
 signal ninja(kind: String)                 # 116번 닌자: log(환복 대신 통나무와 바꿔치기) / back · back_angry(나갈 때 닌자가 돌아옴)
 signal deaf(kind: String)                  # 119번: turn(돌리려는데 못 알아들음: 붉게 움찔, 안 돎)
+signal gore(power: float)                  # 120번 업보를 처치: 화면에 피가 튐 (1 = 첫 폭발, 0.5 = 잇따르는 폭발)
 signal poked(at: Vector2)                  # 118번 슬라임: 몸을 누른 자리 (무대 좌표). 누를 때마다 화면에 점액이 튐
 signal zipper(kind: String)                # 112번 지퍼: touch(지퍼 근처를 누름) / pull(손잡이를 잡음) / open(끝까지 내려감) / revealed(외계인으로 바뀜)
 
