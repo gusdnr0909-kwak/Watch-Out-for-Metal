@@ -72,6 +72,7 @@ var missile_to := Vector3.ZERO
 # ---- 그날 바닥에 남는 잔해 (2026-12-21 사용자: "하루 동안은 부서진 파편이 MRI 실 바닥에 쌓이도록 부탁")
 # 사고로 떨어져 나간 조각과 바닥에 튄 액체(피·점액)는 그 환자가 나간 뒤에도 MRI실 바닥에 남아, 다음 촬영 때마다 그대로 보임.
 # 근무 화면은 날마다 새로 만들어지므로 다음 날이면 깨끗함 (2026-12-03 사용자: "다음 날 청소되어 깔끔해짐"). 수치는 Claude 판단.
+const LIE_AT := 0.2              # 촬영 시작 뒤 이만큼 지나면(베드가 반쯤 나타남) 누운 것으로 봄: 하얀 속을 숨김
 const PILE_PER := 90             # 사고 한 번에 남기는 조각 수 (나머지는 치움: 그리는 양을 줄이려고)
 const PILE_BATCH := 8            # 남겨 두는 사고 수 (넘으면 가장 오래된 사고의 조각부터 치움)
 const PILE_BIN := 14.0           # 쌓인 높이를 재는 칸 너비 (cm)
@@ -290,6 +291,16 @@ func run(j: Dictionary) -> void:
 	else:
 		_at(0.8, func(): Sfx.play("mri_start"))
 	_build_fragments()
+
+
+## 촬영대에 반듯이 누워 있는 중인가: 베드가 나타난 뒤부터 (뒤를 보고 있었다면 다 돌아누운 뒤부터) 사고 전까지.
+## 이 동안은 판의 하얀 속·옆면을 그리지 않음 (character_stage). 부서질 때는 조각마다 두께가 그대로 보임
+func lying() -> bool:
+	if not active or triggered or st == null:
+		return false
+	if phase == "setup" and ph_t < LIE_AT:
+		return false
+	return absf(st.yaw - st.yaw_target) < 0.004
 
 
 func _at(delay: float, f: Callable) -> void:
@@ -833,6 +844,9 @@ func _materials() -> void:
 		core.set_shader_parameter("tex", ImageTexture.create_from_image(st._silhouette("front", st.outfit())))
 		core.set_shader_parameter("color", Vector3(0.93, 0.94, 0.94))
 		var wall := BoardShaders.material(BoardShaders.WALL)
+		# 제자리에 남은 조각은 누워 있을 때와 똑같이 하얀 속을 그리지 않음 (윤곽선 밖으로 하얀 점이 다시 돋지 않게).
+		# 떨어져 나간 조각(d_)과 깨진 단면(wall)은 두께가 그대로 보임
+		core.set_shader_parameter("hide", pre == "s_")
 		fmat[pre + "front"] = f
 		fmat[pre + "back"] = bk
 		fmat[pre + "core"] = core

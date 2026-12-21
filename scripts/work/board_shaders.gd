@@ -97,6 +97,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D tex : filter_nearest, repeat_disable;
 uniform vec3 color = vec3(0.95, 0.96, 0.96);
+uniform bool hide = false;          // 촬영대에 누운 채 제자리에 남은 조각: 하얀 속을 그리지 않음
 uniform bool clip_on = false;
 uniform vec4 clip_arc = vec4(0.0, 0.0, 1.0, 1.0);
 uniform bool lens_cut = false;      // 투명인간(111번): 돋보기 안에서는 하얀 판도 안 보임 (속옷과 물건만 허공에)
@@ -109,7 +110,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (texture(tex, UV).a < 0.5) {
+	if (hide || texture(tex, UV).a < 0.5) {
 		discard;
 	}
 	if (lens_cut && distance(SCREEN_UV * VIEWPORT_SIZE, lens_center) < lens_radius) {
