@@ -18,6 +18,7 @@ const SWAP_KEYS := ["cane_free", "collar_free", "alien"]
 
 static var _sets := {}        # tag -> Dictionary
 static var _tags: Array = []
+static var _free_tags: Array = []      # _tags 에서 조건부 캐릭터(120번)를 뺀 것: cast 를 안 준 뽑기가 고르는 범위
 static var _img := {}         # 경로 -> Image
 static var _loaded := false
 
@@ -39,6 +40,9 @@ static func _ensure() -> void:
 			# 잠깐 막아 둔 캐릭터(DB.BLOCKED_CAST): 그림은 읽어 두되(이어하기에 남아 있을 수 있음) 등장·도감 목록에는 안 넣음
 			if not DB.is_blocked(str(tag)):
 				_tags.append(tag)
+				# 120번 업보(DB.KARMA_CAST)는 도감 칸은 있지만 "아무나 뽑기"에는 안 섞임 (Game._draw_karma 로만 등장)
+				if not DB.is_karma(str(tag)):
+					_free_tags.append(tag)
 			# 누르면 통째로 바뀌는 다른 한 벌: 지팡이 없는 그림(86번), 목걸이 없는 그림(101번)
 			for fk in SWAP_KEYS:
 				if d.has(fk):
@@ -146,7 +150,7 @@ static var _pools := {}
 static func cast_pool(cast := -1) -> Array:
 	_ensure()
 	if cast <= 0:
-		return _tags
+		return _free_tags
 	if _pools.has(cast):
 		return _pools[cast]
 	var pool := []
@@ -155,7 +159,7 @@ static func cast_pool(cast := -1) -> Array:
 		if t != "":
 			pool.append(t)
 	if pool.is_empty():
-		pool = _tags      # 순서표에 있는 캐릭터가 아직 하나도 없으면 전부에서
+		pool = _free_tags      # 순서표에 있는 캐릭터가 아직 하나도 없으면 전부에서
 	_pools[cast] = pool
 	return pool
 

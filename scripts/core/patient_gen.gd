@@ -45,6 +45,9 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 	if DB.special(str(p.get("char", ""))).get("robot", false):
 		_robot(p, rng, stage)
 		return p
+	if DB.special(str(p.get("char", ""))).get("karma", false):
+		_karma(p, rng, stage)
+		return p
 	# 깨끗한 환자 (2026-12-10 사용자: 2%): 환복만 하면 바로 촬영. 치울 물건·틀니·이관·장비회사 콜 대상 없음.
 	# 따로 굴린 주사위라 다른 환자들의 뽑기 순서는 그대로입니다. 무해한 과거력(미끼)은 그대로 섞임.
 	var clean_rng := RandomNumberGenerator.new()
@@ -80,6 +83,17 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		_flavor(p, rng, DB.NINJA_HISTORY, 1, 2)
 	if sp.get("snake", false):
 		_snake(p, rng)
+	if sp.get("deaf", false):
+		# 119번: 몇 번째 시도에 환복이 되는지 미리 뽑아 둠 (따로 굴린 주사위라 다른 뽑기 순서는 그대로)
+		var dr := RandomNumberGenerator.new()
+		dr.seed = hash(str(seed_value) + ":deaf")
+		p["deaf"] = true
+		p["deaf_need"] = dr.randi_range(int(DB.DEAF_CHANGE_N[0]), int(DB.DEAF_CHANGE_N[1]))
+		p["deaf_tries"] = 0
+		var dl: Array = DB.DEAF_HISTORY.duplicate()
+		_shuffle(dl, dr)
+		for i in dr.randi_range(1, 2):
+			p["history"].append(dl[i])
 	if sp.get("slime", false):
 		p["slime"] = true
 		_flavor(p, rng, DB.SLIME_HISTORY, 2, 3)
@@ -342,6 +356,22 @@ static func _zipper(p: Dictionary, seed_value: int) -> void:
 	else:
 		p["zipper"] = true
 		p["history"].append(DB.ALIEN_HINTS[zr.randi_range(0, DB.ALIEN_HINTS.size() - 1)])
+
+
+## 120번 업보 (2026-12-21 사용자): 치울 물건도 이관 사유도 없음. 촬영으로 처치하는 것만 정답 (judge_scan), 패널티·징계 없음
+static func _karma(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> void:
+	p["karma"] = true
+	p["job_gimmick"] = false
+	var own := DB.char_job(str(p.get("char", "")))
+	if own != "":
+		p["job"] = own
+	p["birth"] = "불명"
+	p["voice"] = rng.randf_range(float(DB.KARMA_VOICE[0]), float(DB.KARMA_VOICE[1]))
+	p["contrast"] = false
+	_flavor(p, rng, DB.KARMA_HISTORY, 3, 4)
+	_questionnaire(p, rng, stage)
+	for q in p["quest"]:
+		q[1] = "…"
 
 
 ## 103번 로봇: 치울 물건도 이식물도 없고, 온몸이 금속이라 진료과로 이관만 정답 (2026-12-12 사용자: "환복해도 무조건 촬영 못하도록")
@@ -1227,6 +1257,9 @@ static func judge_scan(p: Dictionary) -> Dictionary:
 	if p.get("robot", false):
 		# 로봇은 환복했든 안 했든 기계에 들어가면 폭발 (패널티 없음: work_screen._on_scan_done)
 		return {"ok": false, "hits": [{"anchor": "body", "destroy": "robot", "name": DB.ROBOT_WHY}], "medical": false, "robot": true}
+	if p.get("karma", false):
+		# 120번 업보: 환복했든 안 했든 촬영하면 처치 (패널티·징계 없음: work_screen._on_scan_done)
+		return {"ok": false, "hits": [{"anchor": "body", "destroy": "whole", "name": DB.KARMA_WHY}], "medical": false, "karma": true}
 	if p.get("zipper", false) and not p.get("peeled", false):
 		# 112번: 사람 거죽을 쓴 채로는 무조건 터짐 (2026-12-13 사용자). 다른 위험은 따질 것도 없음
 		return {"ok": false, "hits": [{"anchor": "body", "destroy": "alien", "name": DB.ALIEN_WHY}], "medical": false, "alien": true}

@@ -13,6 +13,7 @@ signal impact(power: float)                # 촬영 사고의 세기 0~1: 화면
 signal quirk_fx(kind: String, at: Vector2)  # 귀여운 버릇에 곁들이는 반짝이·음표 (무대 좌표)
 signal disguise(kind: String)              # 114번 변신: poof(눌러서 연기가 터짐) / revealed(본모습으로 바뀜)
 signal ninja(kind: String)                 # 116번 닌자: log(환복 대신 통나무와 바꿔치기) / back · back_angry(나갈 때 닌자가 돌아옴)
+signal deaf(kind: String)                  # 119번: turn(돌리려는데 못 알아들음: 붉게 움찔, 안 돎)
 signal poked(at: Vector2)                  # 118번 슬라임: 몸을 누른 자리 (무대 좌표). 누를 때마다 화면에 점액이 튐
 signal zipper(kind: String)                # 112번 지퍼: touch(지퍼 근처를 누름) / pull(손잡이를 잡음) / open(끝까지 내려감) / revealed(외계인으로 바뀜)
 
@@ -162,6 +163,8 @@ var poof_t := -1.0              # 연기 연출 경과 초 (-1 = 아님)
 var poof_swapped := false
 var puffs: Array = []           # 연기 덩이·나뭇잎 (화면 좌표)
 var poof_swap_fn := Callable()  # 연기가 가장 짙을 때 할 일 (비어 있으면 114번 변신 풀기)
+var deaf_turn_miss := false     # 119번: 바로 앞의 돌리기 시도를 못 알아들었음 (그다음 시도는 무조건 됨)
+var refuse_sec := REFUSE_SEC    # 지금 붉게 반짝이는 연출의 길이
 var ninja_back := false         # 116번: 통나무와 다시 바꿔치기해 닌자가 돌아와 있음 (나가는 중)
 
 var scan: Node = null
@@ -346,6 +349,7 @@ func clear() -> void:
 	poof_swapped = false
 	poof_swap_fn = Callable()
 	ninja_back = false
+	deaf_turn_miss = false
 	puffs.clear()
 	lens_on = false
 	flyers.clear()
@@ -1290,6 +1294,8 @@ func _gui_input(event: InputEvent) -> void:
 			var d := mm.position - press_pos
 			# 확대한 상태에서 위아래로 끌면 화면 이동, 옆으로 끌면 돌리기
 			drag_mode = "pan" if (zoom > 1.05 and abs(d.y) > abs(d.x) * 1.2) else "spin"
+			if drag_mode == "spin" and _deaf_turn():
+				drag_mode = "blocked"      # 119번이 못 알아들음: 이번 끌기는 버림 (손을 떼도 누른 것으로 안 침)
 		if left_down and drag_mode == "spin" and poly:
 			# 3D 캐릭터: 손은 '가리키는 각도'만 옮기고, 몸은 무게를 갖고 따라옴 (_tick_poly_spin)
 			if poly_mode != "drag":
@@ -1331,6 +1337,8 @@ func _end_spin() -> void:
 ## A/D: 반 바퀴 (앞 <-> 뒤). dir +1 = D(오른쪽으로), -1 = A(왼쪽으로)
 func rotate_step(dir: int) -> void:
 	if not shown or scan.active:
+		return
+	if _deaf_turn():
 		return
 	yaw_target = round(yaw_target / PI) * PI + dir * PI
 	if poly and not (left_down and drag_mode == "spin"):
@@ -1625,8 +1633,25 @@ func walk_out(angry: bool, done: Callable) -> void:
 	_update_lens()
 
 
+## 말풍선 색: 120번 업보만 붉은 바탕에 흰 글씨 (2026-12-21 사용자: "붉은색 말풍선으로 무서운 말을 하고"), 나머지는 흰 바탕
+var bubble_red := false
+
+func _bubble_look() -> void:
+	var red: bool = p.get("karma", false)
+	if red == bubble_red:
+		return
+	bubble_red = red
+	if red:
+		bubble.add_theme_stylebox_override("panel", UI.box(Color(DB.KARMA_BUBBLE), Color(DB.KARMA_BUBBLE_EDGE), 2, 2))
+		bubble_label.add_theme_color_override("font_color", Color(DB.KARMA_BUBBLE_INK))
+	else:
+		bubble.add_theme_stylebox_override("panel", UI.box(Color.WHITE, UI.INK, 2, 2))
+		bubble_label.add_theme_color_override("font_color", UI.INK)
+
+
 func say(text: String, sec := 1.8) -> void:
 	text = Lang.t(text)
+	_bubble_look()
 	bubble_label.text = text
 	bubble_label.add_theme_font_size_override("font_size", UI.fs(18))      # 글씨 크기 설정 반영
 	var long := Lang.width_of(text) > 18.0
@@ -1942,8 +1967,25 @@ func _tick_quirk(delta: float) -> void:
 
 
 ## 환복 거부: 붉게 세 번 반짝이고 살짝 떨림. 누를 때마다 다시 처음부터.
-func refuse() -> void:
+func refuse(sec := REFUSE_SEC) -> void:
 	refuse_t = 0.0
+	refuse_sec = sec
+
+
+## 119번 (2026-12-21 사용자): 돌리려 하면 절반은 못 알아듣고 붉게 움찔거림. 못 알아들은 바로 다음 시도는 무조건 됨.
+## true 면 이번 돌리기는 없던 일. 도감 상세 보기에서는 그냥 돎
+func _deaf_turn() -> bool:
+	if showcase or not p.get("deaf", false) or walk_dir != 0.0:
+		return false
+	if deaf_turn_miss:
+		deaf_turn_miss = false
+		return false
+	if randf() >= float(DB.DEAF_TURN_MISS):
+		return false
+	deaf_turn_miss = true
+	refuse(float(DB.DEAF_REFUSE_SEC))
+	deaf.emit("turn")
+	return true
 
 
 func _tick_refuse(delta: float) -> void:
@@ -1951,8 +1993,8 @@ func _tick_refuse(delta: float) -> void:
 		return
 	refuse_t += delta
 	var a := 0.0
-	if refuse_t < REFUSE_SEC:
-		a = pow(abs(sin(refuse_t / REFUSE_SEC * PI * 3.0)), 0.6)
+	if refuse_t < refuse_sec:
+		a = pow(abs(sin(refuse_t / refuse_sec * PI * (3.0 if refuse_sec > 1.0 else 2.0))), 0.6)
 	else:
 		refuse_t = -1.0
 	for m in [mat_front, mat_back]:

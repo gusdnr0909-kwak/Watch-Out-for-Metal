@@ -451,7 +451,8 @@ func draw_char(seed_value: int, cast: int) -> String:
 	if pool.is_empty():
 		return ""
 	if mode == "career":
-		return _draw_weighted(seed_value, pool)
+		var kt := _draw_karma(seed_value)
+		return kt if kt != "" else _draw_weighted(seed_value, pool)
 	var only: bool = operator and special_only and nosave      # 판을 시작할 때 켜져 있었던 경우만
 	if only:
 		# 운영자 모드 "특수 캐릭터만 등장": 덱을 특수 캐릭터로만 채움 (한 바퀴 다 나와야 다시 섞는 것은 그대로)
@@ -494,6 +495,39 @@ func draw_char(seed_value: int, cast: int) -> String:
 		recent = recent.slice(recent.size() - 12)
 	s["char_deck"] = deck
 	s["deck_cast"] = pool.size()
+	s["recent_chars"] = recent
+	return tag
+
+
+## 120번 업보 (2026-12-21 사용자): 출근 모드에서 징계가 DB.KARMA_AT 번 쌓여 있는 동안만, 환자마다 DB.KARMA_CHANCE 확률로 덱을 건너뛰고 들어옴.
+## "다른 캐릭터들보다 확률이 많이 높아지는 거야. 무조건 나오는 게 아니라." 연속으로는 안 오고, 하루 최대 횟수는 다른 얼굴과 같음.
+## 안 나올 때는 "" (그러면 평소 뽑기). 따로 굴린 주사위라 평소 뽑기 순서는 그대로.
+func _draw_karma(seed_value: int) -> String:
+	if mode != "career" or tutorial or int(s.get("discipline", 0)) != DB.KARMA_AT:
+		return ""
+	var tag := CharLib.tag_of(str(DB.KARMA_CAST[0]))
+	if tag == "":
+		return ""
+	var day := int(s.get("day", 1))
+	var recent: Array = s.get("recent_chars", [])
+	if int(s.get("today_day", 0)) != day:
+		s["today_chars"] = {}
+		s["today_day"] = day
+	var today: Dictionary = s["today_chars"]
+	if (not recent.is_empty() and str(recent[-1]) == tag) or int(today.get(tag, 0)) >= DB.SAME_FACE_PER_DAY:
+		return ""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(seed_value) + ":karma")
+	if rng.randf() >= DB.KARMA_CHANCE:
+		return ""
+	var seen: Dictionary = s.get("seen_chars", {})
+	seen[tag] = int(seen.get(tag, 0)) + 1
+	today[tag] = int(today.get(tag, 0)) + 1
+	recent.append(tag)
+	if recent.size() > 12:
+		recent = recent.slice(recent.size() - 12)
+	s["seen_chars"] = seen
+	s["today_chars"] = today
 	s["recent_chars"] = recent
 	return tag
 
@@ -553,8 +587,8 @@ func set_time_left(t: float) -> void:
 
 func wrong_touch(p: Dictionary) -> Dictionary:
 	p["touches"] = int(p["touches"]) + 1
-	if p.get("weird", false):
-		return {"delta": 0, "left": false, "stop": ""}
+	if p.get("weird", false) or p.get("karma", false):
+		return {"delta": 0, "left": false, "stop": ""}      # 120번 업보: 몸을 눌러도 패널티 없음, 나가지도 않음
 	if p["touches"] >= 2:
 		var r := _apply("left", p)
 		r["left"] = true
@@ -601,6 +635,10 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 	match kind:
 		"ok", "refer_ok":
 			delta = unit
+		"karma_kill":
+			# 120번 업보를 촬영으로 처치 (2026-12-21 사용자: "촬영을 눌러서 죽여야 해. 당연히 패널티 징계 없고"). 정답이라 수당은 평소 한 명분 (Claude 판단)
+			delta = unit
+			entry["kind"] = "ok"
 		"unneeded", "forced":
 			delta = -int(round(unit * unneeded_mult()))
 			s["unneeded"] += 1
@@ -627,6 +665,8 @@ func _apply(kind: String, p: Dictionary) -> Dictionary:
 		"timeout", "weird", "robot_boom":
 			# robot_boom: 로봇(103번)을 촬영해 폭발. 패널티·징계 없음, 수당도 없음, 콤보는 세지도 끊지도 않음 (2026-12-12 사용자)
 			delta = 0
+	if kind == "karma_kill":
+		kind = "ok"          # 아래 셈(환자 수·콤보)은 정상 촬영과 같음
 	if kind in ["ok", "refer_ok", "unneeded", "skip_check", "destroyed", "left", "forced", "impatient"]:
 		s["patients_total"] += 1
 		s["week_n"] = int(s.get("week_n", 0)) + 1

@@ -148,16 +148,32 @@ func music(name: String, fade := FADE_SEC) -> void:
 	music_a.stream = _bgm_cache[name]
 	music_a.volume_db = -60.0
 	music_a.play()
-	create_tween().tween_property(music_a, "volume_db", _gain(name), fade)
+	create_tween().tween_property(music_a, "volume_db", -60.0 if hushed else _gain(name), fade)
 
 
 func _gain(name: String) -> float:
 	return float(BGM_GAIN.get(name, -11.0))
 
 
+## 배경음만 끔/다시 켬 (120번 업보가 와 있는 동안, 2026-12-21 사용자: "이 녀석이 등장하면 음악만 없어져"). 효과음·기계 소리는 그대로.
+## 곡은 소리만 줄인 채 계속 흘러서, 다시 켜면 이어서 들림. 꺼 둔 동안 곡이 바뀌어도(마감 1분 전) 조용한 채로 바뀜
+var hushed := false
+
+func hush(on: bool) -> void:
+	if hushed == on:
+		return
+	hushed = on
+	if music_name == "" or music_a == null or not music_a.playing:
+		return
+	if _duck_tw:
+		_duck_tw.kill()
+	_duck_tw = create_tween()
+	_duck_tw.tween_property(music_a, "volume_db", -60.0 if on else _gain(music_name), 0.25 if on else 0.6)
+
+
 ## 촬영 연출 동안 배경음을 낮춤 (기계 소리가 들리게)
 func duck(on: bool) -> void:
-	if music_name == "" or not music_a.playing:
+	if music_name == "" or not music_a.playing or hushed:
 		return
 	if _duck_tw:
 		_duck_tw.kill()

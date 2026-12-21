@@ -1611,7 +1611,8 @@ func _selftest() -> void:
 			ok = false
 	Game.mode = keep_mode
 	Game.s = keep_s
-	if seen_chars.size() != CharLib.tags().size():
+	# 120번 업보(DB.KARMA_CAST)는 평소 뽑기에 안 섞이므로 뺌
+	if seen_chars.size() != CharLib.tags().size() - DB.KARMA_CAST.size():
 		print("한 번도 안 나온 캐릭터가 있음 ", seen_chars.size(), "/", CharLib.tags().size())
 		ok = false
 	# 등장 캐릭터 수 (2026-12-15 사용자): 근무일마다 D1 15 → D17 85명, 방사선사 모드 전부
@@ -2071,6 +2072,12 @@ func _selftest() -> void:
 	var s6 := _selftest_special6()
 	print("116 닌자(통나무 변신술) · 117 뱀 하반신 · 118 슬라임(누를 때마다 점액) ", s6)
 	ok = s6 and ok
+	var s7 := _selftest_deaf()
+	print("119 못 알아듣는 할아버지: 환복 3~7번째 · 돌리기 절반은 못 알아듣고 다음엔 됨 ", s7)
+	ok = s7 and ok
+	var s8 := _selftest_karma()
+	print("120 업보: 출근 모드 징계 9번일 때만 약 30% · 촬영으로 처치(패널티·징계 없음) · 붉은 말풍선 · 음악 끊김 ", s8)
+	ok = s8 and ok
 	var s115 := _selftest_poly()
 	print("115 집주인 (로우 폴리 3D): 모델 · A/D · 커서 · 옆모습에 못 세움 ", s115)
 	ok = s115 and ok
@@ -3365,6 +3372,297 @@ func _selftest_fox() -> bool:
 	return ok
 
 
+## 119 못 알아듣는 할아버지 (2026-12-21 사용자): 환복은 3~7번째 시도에야 되고(그 전엔 붉게 움찔 + 엉뚱한 대답, 패널티 없음),
+## 돌리기는 절반은 못 알아듣되 못 알아들은 바로 다음 시도는 무조건 됨. 급하게 마구 누르면 평소 규칙대로 잘못된 터치
+func _selftest_deaf() -> bool:
+	var ok := true
+	var t119 := CharLib.tag_of("119")
+	var c119 := CharLib.get_set(t119)
+	if c119.is_empty() or not DB.special(t119).get("deaf", false) or not ("119" in DB.SPECIAL_CAST) or DB.char_lines(t119, "change").size() != 3 \
+			or CharLib.cast_pool(100).has(t119):
+		print("119번 세트·대사 오류")
+		return false
+	for a in c119.get("accessories", []):
+		if str(a["anchor"]).begins_with("wrist") or str(a["anchor"]).begins_with("hand_") or str(a["anchor"]).begins_with("forearm"):
+			print("119번: 뒷짐 진 손에 물건 ", a["item"], "@", a["anchor"])
+			ok = false
+	var needs := {}
+	for i in 300:
+		var p := PatientGen.make(119000 + i * 7, 31, 8, false, t119)
+		var need := int(p.get("deaf_need", 0))
+		needs[need] = true
+		var hint := false
+		for h in p["history"]:
+			if str(h) in DB.DEAF_HISTORY:
+				hint = true
+		if not p.get("deaf", false) or need < int(DB.DEAF_CHANGE_N[0]) or need > int(DB.DEAF_CHANGE_N[1]) or int(p.get("deaf_tries", -1)) != 0 or not hint:
+			print("119번: 차트·시도 횟수 오류 ", need)
+			ok = false
+		for it in p["items"]:
+			if not it.get("hidden", false) and not CharLib.has_acc(c119, str(it["id"]), str(it["anchor"])):
+				print("119번: 그림에 없는 물건 ", it["id"], " ", it["anchor"])
+				ok = false
+		p["changed"] = true
+		for it in p["items"]:
+			it["removed"] = true
+		if PatientGen.judge_scan(p)["ok"] == p["refer"]:
+			print("119번: 다 뺀 뒤 판정이 여느 환자와 다름")
+			ok = false
+	if needs.size() != int(DB.DEAF_CHANGE_N[1]) - int(DB.DEAF_CHANGE_N[0]) + 1:
+		print("119번: 시도 횟수가 고루 안 나옴 ", needs.keys())
+		ok = false
+	for l in DB.DEAF_CHANGE_LINES + DB.DEAF_TURN_LINES:
+		if str(l).length() > 34:
+			print("119번: 대사가 김 ", l)
+			ok = false
+	# ---- 근무 화면: 환복은 deaf_need 번째 시도에야. 그 전 시도는 붉게 움찔 + 엉뚱한 대답, 패널티·잘못된 터치 없음
+	var keep_mode := Game.mode
+	var keep_s: Dictionary = Game.s
+	Game.mode = "radio"
+	Game.s = Game._blank()
+	Game.start_day()
+	var w: Control = WorkScreen.new()
+	add_child(w)
+	w.running = true
+	w.busy = false
+	var st: Control = w.stage
+	var dt := 1.0 / 60.0
+	var p := PatientGen.make(119321, 31, 8, false, t119)
+	var need := int(p["deaf_need"])
+	w.p = p
+	st.set_patient(p)
+	st._process(dt)
+	var said := {}
+	for k in need - 1:
+		w._on_touched("change", -1)
+		if p.get("changed", false) or st.refuse_t < 0.0 or not (st.bubble_label.text in DB.DEAF_CHANGE_LINES) or int(p["deaf_tries"]) != k + 1:
+			print("119번: %d번째 시도에 못 알아듣는 연출이 아님 " % (k + 1), st.bubble_label.text)
+			ok = false
+		said[st.bubble_label.text] = true
+		for i in 50:
+			st._process(dt)
+		if st.refuse_t >= 0.0:
+			print("119번: 붉게 움찔거림이 안 끝남")
+			ok = false
+	if need >= 3 and said.size() < 2:
+		print("119번: 같은 대답만 되풀이 ", said.keys())
+		ok = false
+	if int(Game.s["penalties"]) != 0 or int(p.get("touches", 0)) != 0:
+		print("119번: 못 알아들은 시도에 패널티 ", Game.s["penalties"])
+		ok = false
+	w._on_touched("change", -1)
+	if not p.get("changed", false) or st.outfit() != "gown":
+		print("119번: %d번째 시도에도 환복이 안 됨" % need)
+		ok = false
+	st._tick_change(1.0)
+	# 급해서 환복된 뒤에도 누르면 평소 규칙대로 잘못된 터치 (이게 함정)
+	st.last_change_ms = -100000
+	var kinds := []
+	st.touched.connect(func(kind: String, _i: int): kinds.append(kind))
+	st._click(st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest")))
+	if not kinds.has("wrong") or int(p.get("touches", 0)) != 1:
+		print("119번: 환복된 뒤 누른 것이 잘못된 터치가 아님 ", kinds)
+		ok = false
+	# ---- 돌리기: 못 알아들으면 안 돌고 붉게 움찔, 바로 다음 시도는 무조건 됨. 300번 가운데 첫 시도 실패가 절반쯤
+	var heard := []
+	st.deaf.connect(func(kind: String): heard.append(kind))
+	var miss := 0
+	for i in 300:
+		st.deaf_turn_miss = false
+		var y0: float = st.yaw_target
+		heard.clear()
+		st.rotate_step(1)
+		if st.yaw_target == y0:
+			miss += 1
+			if heard != ["turn"] or not (st.bubble_label.text in DB.DEAF_TURN_LINES) or st.refuse_t < 0.0:
+				print("119번: 못 알아들었는데 연출이 없음")
+				ok = false
+			st.rotate_step(1)
+			if st.yaw_target == y0 or heard.size() != 1:
+				print("119번: 두 번째 돌리기 시도가 안 됨")
+				ok = false
+		elif not heard.is_empty():
+			print("119번: 돌았는데 못 알아들은 신호")
+			ok = false
+	if miss < 110 or miss > 190:
+		print("119번: 돌리기 첫 시도 실패 %d/300 (목표 절반)" % miss)
+		ok = false
+	# 일반 환자·도감 상세 보기에서는 언제나 돎
+	st.set_patient(PatientGen.make(6001, 31, 8, false, CharLib.tag_of("01")))
+	st._process(dt)
+	for i in 20:
+		var y1: float = st.yaw_target
+		st.rotate_step(1)
+		if st.yaw_target == y1:
+			print("119번이 아닌데 돌리기가 막힘")
+			ok = false
+	st.showcase = true
+	st.set_patient(PatientGen.showcase(t119))
+	st._process(dt)
+	for i in 20:
+		var y2: float = st.yaw_target
+		st.rotate_step(1)
+		if st.yaw_target == y2:
+			print("119번: 도감에서 돌리기가 막힘")
+			ok = false
+	st.showcase = false
+	st.clear()
+	remove_child(w)
+	for n in w.find_children("*", "MeshInstance3D", true, false):
+		n.material_override = null
+		n.mesh = null
+	w.free()
+	Game.mode = keep_mode
+	Game.s = keep_s
+	return ok
+
+
+## 120 업보 (2026-12-21 사용자): 출근 모드에서 징계가 9번 쌓여 있을 때만, 다른 얼굴보다 훨씬 높은 확률로(무조건은 아님) 등장.
+## 촬영으로 처치하는 것이 정답이고 패널티·징계 없음, 붉은 말풍선, 와 있는 동안 음악만 꺼짐
+func _selftest_karma() -> bool:
+	var ok := true
+	var tk := CharLib.tag_of("120")
+	var ck := CharLib.get_set(tk)
+	if ck.is_empty() or not DB.special(tk).get("karma", false) or not DB.is_karma(tk) or not DB.is_special(tk) or ("120" in DB.SPECIAL_CAST) or ("120" in DB.CAST_ORDER) \
+			or not ck.get("accessories", []).is_empty() or CharLib.cast_pool(-1).has(tk) or CharLib.cast_pool(DB.CAST_ORDER.size()).has(tk) or not CharLib.tags().has(tk):
+		print("120번 세트·목록 오류")
+		return false
+	for kind in ["enter", "change", "item", "wrong", "angry", "refer", "idle"]:
+		if DB.char_lines(tk, kind).size() != 3:
+			print("120번: 대사 없음 ", kind)
+			ok = false
+	# ---- 환자: 치울 물건·이관 사유 없음, 촬영하면 처치(통째로), 차트 성별 "괴물"·나이 "불명"
+	for i in 60:
+		var q := PatientGen.make(120000 + i * 13, 20, 9, false, tk)
+		var j: Dictionary = PatientGen.judge_scan(q)
+		var hint := 0
+		for h in q["history"]:
+			if str(h) in DB.KARMA_HISTORY:
+				hint += 1
+		if not q.get("karma", false) or not q["items"].is_empty() or q["refer"] or not j.get("karma", false) or j["hits"].size() != 1 or str(j["hits"][0]["destroy"]) != "whole" \
+				or DB.sex_label(q) != "괴물" or DB.age_label(q) != "불명" or str(q["job"]) != DB.char_job(tk) or hint < 3 or q.get("vip", false) or q.has("equip"):
+			print("120번: 환자 만들기 오류 ", q.get("job", ""), " ", hint)
+			ok = false
+		q["changed"] = true
+		if not PatientGen.judge_scan(q).get("karma", false):
+			print("120번: 환복하면 판정이 달라짐")
+			ok = false
+	# ---- 등장: 출근 모드 · 징계 9번일 때만. 날마다 첫 환자로 뽑아 보면 약 KARMA_CHANCE
+	var keep_mode := Game.mode
+	var keep_s: Dictionary = Game.s
+	var keep_tut: bool = Game.tutorial
+	Game.tutorial = false
+	Game.mode = "career"
+	Game.s = Game._blank()
+	var cast := DB.cast_size(20, false)
+	for d in [0, 1, 5, 8, 10]:
+		for i in 250:
+			Game.s["discipline"] = d
+			Game.s["day"] = 20
+			Game.s["today_day"] = 0
+			if Game.draw_char(771000 + d * 1000 + i, cast) == tk:
+				print("120번: 징계 %d번인데 등장" % d)
+				ok = false
+				break
+	var hit := 0
+	for i in 600:
+		Game.s["discipline"] = DB.KARMA_AT
+		Game.s["today_day"] = 0
+		Game.s["recent_chars"] = []
+		if Game.draw_char(880000 + i * 3, cast) == tk:
+			hit += 1
+	if absf(hit / 600.0 - DB.KARMA_CHANCE) > 0.07 or DB.KARMA_CHANCE < 0.1 or DB.KARMA_CHANCE > 0.6:
+		print("120번: 징계 9번일 때 등장 %d/600 (목표 %.2f)" % [hit, DB.KARMA_CHANCE])
+		ok = false
+	# 하루 안에서는 연속으로 안 오고 최대 SAME_FACE_PER_DAY 번
+	Game.s = Game._blank()
+	Game.s["discipline"] = DB.KARMA_AT
+	Game.s["day"] = 20
+	var last := ""
+	var today_n := 0
+	for i in 60:
+		var t := Game.draw_char(990000 + i * 11, cast)
+		if t == tk:
+			today_n += 1
+			if last == tk:
+				print("120번: 연속 등장")
+				ok = false
+		last = t
+	if today_n != DB.SAME_FACE_PER_DAY:
+		print("120번: 하루 등장 %d번 (60명 가운데, 최대 %d번이어야 함)" % [today_n, DB.SAME_FACE_PER_DAY])
+		ok = false
+	# 방사선사 모드에는 (징계 수와 상관없이) 안 나옴
+	Game.mode = "radio"
+	Game.s = Game._blank()
+	Game.s["discipline"] = DB.KARMA_AT
+	for i in 400:
+		if Game.draw_char(660000 + i, DB.cast_size(1, true)) == tk:
+			print("120번: 방사선사 모드에 등장")
+			ok = false
+			break
+	# ---- 결과: 처치는 수당 한 명분, 패널티·징계 그대로(9번인 채), 감옥 아님. 몸을 눌러도 패널티 없음
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = 20
+	Game.s["discipline"] = DB.KARMA_AT
+	Game.s["penalties"] = 12
+	Game.s["combo"] = 3
+	var p := PatientGen.make(120777, 20, 9, false, tk)
+	var unit := Game.pay_unit()
+	var r1: Dictionary = Game.wrong_touch(p)
+	var r2: Dictionary = Game.wrong_touch(p)
+	var r3: Dictionary = Game.wrong_touch(p)
+	if int(r1["delta"]) != 0 or r2.get("left", true) or r3.get("left", true) or int(Game.s["penalties"]) != 12 or int(Game.s["discipline"]) != DB.KARMA_AT or int(Game.s["total"]) != 0 or p.get("touch_penalized", false):
+		print("120번: 몸을 눌렀는데 패널티 ", Game.s["penalties"], " ", Game.s["discipline"], " ", Game.s["total"])
+		ok = false
+	var rk: Dictionary = Game.finish_patient("karma_kill", p)
+	if int(rk["delta"]) != unit or str(rk["stop"]) != "" or int(Game.s["penalties"]) != 12 or int(Game.s["discipline"]) != DB.KARMA_AT or int(Game.s["total"]) != unit \
+			or int(Game.s["combo"]) != 4 or str(Game.s["log"][-1]["kind"]) != "ok" or int(Game.s["patients_total"]) != 1:
+		print("120번: 처치 결과 오류 ", rk, " ", Game.s["penalties"], " ", Game.s["discipline"])
+		ok = false
+	# ---- 근무 화면: 붉은 말풍선, 누르면 전용 대사만(패널티 없음), 음악만 꺼졌다 켜짐
+	var w: Control = WorkScreen.new()
+	add_child(w)
+	w.running = true
+	w.busy = false
+	var st: Control = w.stage
+	var dt := 1.0 / 60.0
+	p = PatientGen.make(120778, 20, 9, false, tk)
+	w.p = p
+	st.set_patient(p)
+	st._process(dt)
+	w._on_touched("wrong", -1)
+	var panel: StyleBoxFlat = st.bubble.get_theme_stylebox("panel")
+	if not st.bubble_red or not st.bubble.visible or panel.bg_color != Color(DB.KARMA_BUBBLE) or not (st.bubble_label.text in DB.char_lines(tk, "wrong")) \
+			or int(Game.s["penalties"]) != 12 or int(Game.s["discipline"]) != DB.KARMA_AT:
+		print("120번: 붉은 말풍선·누름 처리 오류 ", st.bubble_label.text, " ", panel.bg_color)
+		ok = false
+	st.set_patient(PatientGen.make(6001, 20, 9, false, CharLib.tag_of("01")))
+	st._process(dt)
+	st.say("안녕하세요")
+	panel = st.bubble.get_theme_stylebox("panel")
+	if st.bubble_red or panel.bg_color != Color.WHITE:
+		print("120번이 아닌데 붉은 말풍선")
+		ok = false
+	Sfx.hush(true)
+	Sfx.duck(true)
+	var hushed_ok: bool = Sfx.hushed
+	Sfx.hush(false)
+	if not hushed_ok or Sfx.hushed:
+		print("120번: 음악 끄기 오류")
+		ok = false
+	st.clear()
+	remove_child(w)
+	for n in w.find_children("*", "MeshInstance3D", true, false):
+		n.material_override = null
+		n.mesh = null
+	w.free()
+	Game.mode = keep_mode
+	Game.s = keep_s
+	Game.tutorial = keep_tut
+	return ok
+
+
 ## 116 닌자 · 117 뱀 하반신 · 118 슬라임 (2026-12-21 사용자 "얘네 작업해. 기믹은 봐도 알겠지?" / "118번은 클릭할때마다 화면에 점액질이 튀게 하자")
 func _selftest_special6() -> bool:
 	var ok := true
@@ -4121,7 +4419,7 @@ func _selftest_polish() -> bool:
 	for it in DB.dex_items():
 		Game.dex_item(str(it[0]))
 	var c1: Array = Game.dex_counts()
-	if c0[0] != 0 or c0[2] != 0 or c0[1] != 100 - DB.BLOCKED_CAST.size() or half or not Game.dex_complete() or c1[0] != c1[1] or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() or c1[5] != c1[4]:
+	if c0[0] != 0 or c0[2] != 0 or c0[1] != 100 - DB.BLOCKED_CAST.size() or half or not Game.dex_complete() or c1[0] != c1[1] or c1[2] != c1[3] or c1[4] != DB.SPECIAL_CAST.size() + DB.KARMA_CAST.size() or c1[5] != c1[4]:
 		print("도감 오류 ", c0, " ", c1, " ", half)
 		ok = false
 	print("도감: 환자 %d명 + 특수 %d명, 금속 %d종" % [c1[1], c1[5], c1[3]])
@@ -4599,6 +4897,17 @@ func _shots() -> void:
 		await _wait(1.0)
 		print("INPUT special characters 111-112: ", await _shots_special4(s4w))
 		print("INPUT operator mode: ", await _shots_operator())
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "special7":      # 119 못 알아듣는 할아버지 · 120 업보
+		Game.new_career_nosave()       # 저장 파일을 건드리지 않도록 (120번은 출근 모드에서만 나옴)
+		Game.s["day"] = 20
+		var s7w: Control = WorkScreen.new()
+		_show(s7w)
+		s7w.begin(true)
+		await _wait(1.0)
+		print("INPUT special characters 119-120: ", await _shots_special7(s7w))
+		Game.end_nosave()
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "special6":      # 116 닌자 · 117 뱀 하반신 · 118 슬라임
@@ -7956,6 +8265,111 @@ func _shots_fox(w: Control) -> bool:
 	return ok
 
 
+## 119 못 알아듣는 할아버지 · 120 업보 (SHOT_ONLY=special7, 52a~53j)
+func _shots_special7(w: Control) -> bool:
+	var ok := true
+	var st: Control = w.stage
+	w.running = true
+	w.mag.dock()
+	st._zoom_to(1.0, st.size * 0.5)
+	# ---- 119: 환복을 시켜도 붉게 움찔하며 엉뚱한 대답 → 몇 번 만에 환복 → 돌리기도 가끔 못 알아들음
+	var t119 := CharLib.tag_of("119")
+	var p := {}
+	for i in 400:
+		p = PatientGen.make(61190 + i, 20, 9, false, t119)
+		if int(p["deaf_need"]) == 4 and p["items"].size() >= 2:
+			break
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, 9)
+	await _wait(0.5)
+	st.say(w._enter_line(), 2.0)
+	await _wait(0.3)
+	await _snap("52a_deaf_street")
+	for k in 3:
+		w._on_touched("change", -1)
+		await _wait(0.12)
+		await _snap("52%s_deaf_change_miss%d" % ["bcd"[k], k + 1])
+		await _wait(1.0)
+	w._on_touched("change", -1)
+	await _wait(1.6)
+	await _snap("52e_deaf_gown")
+	if not p.get("changed", false) or int(Game.s["penalties"]) != 0:
+		print("119번: 4번째 시도에 환복이 안 됨")
+		ok = false
+	st.deaf_turn_miss = false
+	for i in 40:
+		var y0: float = st.yaw_target
+		st.rotate_step(1)
+		if st.yaw_target == y0:
+			break
+		await _wait(0.5)
+		st.deaf_turn_miss = false
+	await _wait(0.12)
+	await _snap("52f_deaf_turn_miss")
+	await _wait(0.9)
+	if st.facing != "back":
+		st.rotate_step(1)
+		st.rotate_step(1)
+	await _wait(0.9)
+	await _snap("52g_deaf_back")
+	# ---- 120: 징계 9번일 때만. 붉은 말풍선, 음악 꺼짐, 촬영으로 처치 (패널티·징계 없음)
+	Game.s["discipline"] = DB.KARMA_AT
+	Game.s["penalties"] = 14
+	var pen0 := int(Game.s["penalties"])
+	var tk := CharLib.tag_of("120")
+	p = PatientGen.make(61200, 20, 9, false, tk)
+	w.p = p
+	w.busy = false
+	Sfx.hush(true)
+	st.set_patient(p)
+	w.board.set_patient(p, 9)
+	w.xmon.set_patient(p)
+	w._refresh_hud()
+	await _wait(0.5)
+	st.say(w._enter_line(), 2.5)
+	await _wait(0.3)
+	await _snap("53a_karma_street")
+	w._on_touched("wrong", -1)
+	await _wait(0.3)
+	await _snap("53b_karma_touch")
+	await _wait(1.9)
+	st.rotate_step(1)
+	await _wait(0.9)
+	await _snap("53c_karma_back")
+	st.rotate_step(1)
+	await _wait(0.9)
+	w._on_touched("change", -1)
+	await _wait(1.3)
+	await _snap("53d_karma_gown")
+	w.mag.place_lens_at(st.position + st.px_to_screen("front", Vector2(423, 800)))
+	w._sync_lens()
+	await _wait(0.4)
+	await _snap("53e_karma_lens")
+	w.mag.dock()
+	w._sync_lens()
+	if int(Game.s["penalties"]) != pen0 or int(Game.s["discipline"]) != DB.KARMA_AT:
+		print("120번: 누르기·환복에 패널티")
+		ok = false
+	var total0 := int(Game.s["total"])
+	Game.s["in_patient"] = true
+	w._on_scan()
+	for k in 5:
+		await _wait([2.0, 1.6, 1.6, 1.6, 1.6][k])
+		await _snap("53%s_karma_scan%d" % ["fghij"[k], k + 1])
+	for i in 80:
+		if not st.scan.active:
+			break
+		await _wait(0.25)
+	await _wait(0.3)
+	await _snap("53k_karma_after")
+	if int(Game.s["penalties"]) != pen0 or int(Game.s["discipline"]) != DB.KARMA_AT or int(Game.s["total"]) != total0 + Game.pay_unit() or not w.running:
+		print("120번: 처치 결과 오류 ", Game.s["penalties"], " ", Game.s["discipline"], " ", Game.s["total"] - total0)
+		ok = false
+	return ok
+
+
 func _tap(at: Vector2) -> void:
 	get_viewport().warp_mouse(at)
 	for down in [true, false]:
@@ -8249,7 +8663,7 @@ func _drag(a: Vector2, b: Vector2) -> void:
 func _xray_find(day: int, stage: int, want: Callable, from := 1) -> Dictionary:
 	for i in 4000:
 		var q := PatientGen.make(from * 100003 + i * 7919, day, stage)
-		if want.call(q):
+		if q.has("xray") and want.call(q):      # 로봇(103번)은 사진이 없음
 			return q
 	return {}
 

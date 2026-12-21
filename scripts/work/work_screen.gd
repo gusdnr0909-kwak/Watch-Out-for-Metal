@@ -22,6 +22,7 @@ var l_pen: Label
 var l_disc: Label
 var l_combo: Label              # 이어지는 콤보 (2명 연속부터 보임)
 var juice: Control              # 손맛 연출 층: 반짝이·가장자리 빛·화면 흔들림 (juice.gd)
+var deaf_last := ""             # 119번이 마지막으로 한 엉뚱한 대답
 var slime: Control              # 118번: 누를 때마다 화면에 튀어 붙는 점액 (slime_splat.gd)
 var _combo_shown := 0
 var save_icon: Label
@@ -141,6 +142,7 @@ func _ready() -> void:
 	stage.zipper.connect(_on_zipper)
 	stage.disguise.connect(_on_disguise)
 	stage.ninja.connect(_on_ninja)
+	stage.deaf.connect(_on_deaf)
 	stage.poked.connect(_on_poked)
 	board = preload("res://scripts/work/board.gd").new()
 	board.position = Vector2(STAGE_W, HUD_H)
@@ -500,6 +502,7 @@ func _next() -> void:
 		_end_day(1.4, "오늘 접수 마감!")      # 하루 최대 인원 (2026-12-11 사용자)
 		return
 	p = Game.next_patient()
+	Sfx.hush(p.get("karma", false))      # 120번 업보가 와 있는 동안은 음악만 꺼짐 (2026-12-21 사용자)
 	idle_t = 0.0
 	wait_t = 0.0
 	wait_on = false
@@ -526,7 +529,7 @@ func _next() -> void:
 		Sfx.play("steps")       # 요정(102번)은 날아 들어와서 발소리가 없음
 	stage.walk_in(func():
 		busy = false
-		wait_on = Game.impatient_on() and not tutorial and not p.get("weird", false)
+		wait_on = Game.impatient_on() and not tutorial and not p.get("weird", false) and not p.get("karma", false)      # 업보는 기다리다 나가지 않음
 		Sfx.voice(float(p.get("voice", 1.0)), 5)
 		if p.get("weird", false):
 			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 3.0)
@@ -545,7 +548,7 @@ func _enter_line() -> String:
 		return DB.line_for("enter", p)
 	if p.get("alien", false):
 		return DB.ALIEN_ENTER_LINES[randi() % DB.ALIEN_ENTER_LINES.size()]      # 112번이 본모습으로 온 날
-	if int(p.get("revisit", 0)) > 0:
+	if int(p.get("revisit", 0)) > 0 and not p.get("karma", false):
 		var today: bool = p.get("revisit_today", false)
 		if randf() < (0.85 if today else 0.45):
 			var rl := DB.line_for("revisit_today" if today else "revisit", p)
@@ -724,6 +727,11 @@ func _on_touched(kind: String, index: int) -> void:
 					stage.say(DB.SHY_LINE, 2.0)
 					Sfx.play("buzz", 1.4, -10.0)
 					return
+				# 119번: 3~7번째 시도에야 알아들음. 그 전에는 붉게 움찔거리며 엉뚱한 대답 (이 시도 자체는 패널티 없음)
+				if p.get("deaf", false) and int(p.get("deaf_tries", 0)) + 1 < int(p.get("deaf_need", 1)):
+					p["deaf_tries"] = int(p.get("deaf_tries", 0)) + 1
+					_deaf_say(DB.DEAF_CHANGE_LINES)
+					return
 				stage.change_clothes()
 				if p.get("ninja", false):
 					return      # 116번: 환복 대신 통나무와 바꿔치기. 소리·말은 _on_ninja 가 맡음
@@ -731,7 +739,7 @@ func _on_touched(kind: String, index: int) -> void:
 				toast("검사복으로 환복", UI.TEAL_D)
 				var who := p
 				get_tree().create_timer(0.6).timeout.connect(func():
-					if who == p and randf() < 0.7:
+					if who == p and (randf() < 0.7 or p.get("deaf", false)):
 						stage.say(DB.line_for("change", p), 1.8))
 		"item":
 			var it: Dictionary = p["items"][index]
@@ -812,6 +820,14 @@ func _on_touched(kind: String, index: int) -> void:
 		"cooled":
 			Sfx.play("tick", 1.4, -8.0)      # 이미 닦은 문신: 아무 일 없음
 		"wrong":
+			if p.get("karma", false):
+				# 120번 업보: 몸을 눌러도 패널티 없음. 낮은 목소리로 무서운 말만
+				Game.wrong_touch(p)
+				Sfx.voice(float(p.get("voice", 1.0)), 3)
+				Sfx.play("thud", 0.7, -8.0)
+				juice.jolt(0.2)
+				stage.say(DB.line_for("angry" if int(p.get("touches", 0)) >= 3 else "wrong", p), 2.0)
+				return
 			var r: Dictionary = Game.wrong_touch(p)
 			Sfx.voice(float(p.get("voice", 1.0)) * 1.5, 3)
 			Sfx.play("buzz", 1.4, -6.0)
@@ -863,6 +879,26 @@ func _on_ninja(kind: String) -> void:
 			get_tree().create_timer(0.3).timeout.connect(func():
 				if who == p:
 					stage.say(DB.NINJA_BACK_LINES[randi() % DB.NINJA_BACK_LINES.size()], 2.0))
+
+
+## 119번 (2026-12-21 사용자): 못 알아들음. 붉게 움찔거리며 엉뚱하게 알아들은 말을 함 (같은 말이 연달아 안 나오게)
+func _deaf_say(lines: Array) -> void:
+	var line := str(lines[randi() % lines.size()])
+	if line == deaf_last:
+		line = str(lines[(lines.find(line) + 1) % lines.size()])
+	deaf_last = line
+	stage.refuse(float(DB.DEAF_REFUSE_SEC))
+	stage.say(line, 2.0)
+	Sfx.voice(float(p.get("voice", 1.0)), 4)
+	Sfx.play("buzz", 1.4, -10.0)
+
+
+func _on_deaf(kind: String) -> void:
+	if not running:
+		return
+	idle_t = 0.0
+	if kind == "turn":
+		_deaf_say(DB.DEAF_TURN_LINES)
 
 
 ## 118번 슬라임 (2026-12-21 사용자): 몸을 누를 때마다 화면에 점액이 튐. 판정·패널티는 평소대로 (_on_touched)
@@ -1260,9 +1296,13 @@ func _on_scan_done(judge: Dictionary) -> void:
 		kind = "weird"
 	if judge.get("robot", false):
 		kind = "robot_boom"     # 로봇 폭발: 패널티·징계 없음, 게임도 계속 (2026-12-12 사용자)
+	if judge.get("karma", false):
+		kind = "karma_kill"     # 120번 업보 처치: 정답. 패널티·징계 없음 (2026-12-21 사용자)
 	var r: Dictionary = Game.finish_patient(kind, p)
 	if kind == "robot_boom":
 		toast("로봇 폭발 · 패널티 없음", UI.MUTED, 2.6)
+	elif kind == "karma_kill":
+		toast("+%s  …조용해졌다" % Game.won(int(r["delta"])), UI.RED_D, 2.6)
 	elif kind == "destroyed":
 		var what := "신체 파괴"
 		if not judge["hits"].is_empty() and judge["hits"][0]["destroy"] == "missile":
@@ -1328,6 +1368,7 @@ func _after(r: Dictionary) -> void:
 	_refresh_hud()
 	if r.get("stop", "") != "":
 		running = false
+		Sfx.hush(false)
 		var why: String = r["stop"]
 		get_tree().create_timer(0.8).timeout.connect(func(): stopped.emit(why))
 		return
@@ -1364,6 +1405,7 @@ func _end_day(wait: float = 1.4, note := "근무 종료!") -> void:
 		Game.finish_patient("timeout", p)
 	stage.clear()
 	Sfx.stop_loops()
+	Sfx.hush(false)
 	Sfx.play("alarm", 1.2, -4.0)
 	toast(note, UI.INK, 2.0)
 	_boss_leave()
@@ -1659,3 +1701,8 @@ func _sync_lens() -> void:
 		stage.lens_on = want
 		stage.lens_pos = lp
 		stage._update_lens()
+
+
+## 근무 화면을 나갈 때(일시 정지 창의 나가기 등)는 업보 때문에 꺼 둔 음악을 되돌려 둠
+func _exit_tree() -> void:
+	Sfx.hush(false)

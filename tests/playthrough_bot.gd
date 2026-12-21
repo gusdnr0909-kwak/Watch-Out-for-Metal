@@ -242,6 +242,8 @@ func _plan(p: Dictionary) -> Array:
 	if p.get("weird", false):
 		q.append(["refer"])
 		return q
+	if p.get("karma", false):
+		print("BOT karma (120) day ", Game.s.get("day"), " disc=", Game.s.get("discipline"))      # 촬영으로 처치하면 됨: 아래 평소 순서 그대로
 	if DB.disguised(p):
 		q.append(["poof"])
 		q.append(["wait", 3.0])
@@ -252,6 +254,9 @@ func _plan(p: Dictionary) -> Array:
 		q.append(["change"])
 		q.append(["wait", 0.4])
 		q.append(["change"])       # 수줍은 환자는 두 번
+		for k in int(p.get("deaf_need", 0)):
+			q.append(["wait", 0.8])
+			q.append(["change"])   # 119번: 알아들을 때까지 (3~7번째에 됨)
 		q.append(["wait", 1.6])
 	for i in (p["items"] as Array).size():
 		if good or rng.randf() < 0.75:
