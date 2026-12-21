@@ -320,13 +320,16 @@ static func cast_size(day: int, radio := false) -> int:
 
 ## 출근 모드: 이미 나온 얼굴의 뽑힐 가중치 (2026-12-11 사용자: 엔딩에 가까울수록 예전 얼굴은 낮은 빈도).
 ## 처음 보는 얼굴 = 1. 본 얼굴 = D1 1.0 → 마지막 근무일 OLD_FACE_END 로 줄고, 나온 횟수마다 1/(1 + 0.3×횟수) 를 더 곱함 (Claude 판단)
+## 2026-12-21 사용자 "출근모드 4주차 부터는 … 확률을 동일하게": 4주차(22일차~)에는 그날 나오는 캐릭터 모두 같은 확률 (가중치 1).
+## 연속 방지와 하루 최대 2번(SAME_FACE_PER_DAY)은 그대로.
 const OLD_FACE_END := 0.25
+const EVEN_FACE_FROM_DAY := 22
 const OLD_FACE_PER_SEEN := 0.3
 ## 같은 환자는 하루 최대 이 횟수 (사용자 승인 2026-12-11). 인원보다 환자가 훨씬 많아 뽑을 사람이 없으면 그때만 풂
 const SAME_FACE_PER_DAY := 2
 
 static func old_face_weight(day: int, seen_times: int) -> float:
-	if seen_times <= 0:
+	if seen_times <= 0 or day >= EVEN_FACE_FROM_DAY:
 		return 1.0
 	var t := clampf(float(workdays_until(maxi(day, 1)) - 1) / float(WORKDAYS - 1), 0.0, 1.0)
 	return lerpf(1.0, OLD_FACE_END, t) / (1.0 + OLD_FACE_PER_SEEN * seen_times)
