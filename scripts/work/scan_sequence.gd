@@ -402,6 +402,8 @@ func _destroy(h: Dictionary) -> void:
 		Sfx.play("boom", 1.0, -7.0)
 		Sfx.play("clink", 0.7)
 		_flash(Vector2(0, st.height_cm * 0.6), 60.0, Color(1, 1, 1))
+		if st.p.get("slime", false):
+			_goo(Vector2(0, st.height_cm * 0.55), 150, 1.0, DB.SLIME_COLORS)      # 118번: 통째로 터지면 살구색 점액이 쏟아짐
 		return
 	if kind == "alien":
 		# 112번 (2026-12-13 사용자): 사람 거죽을 쓴 채 찍으면 통째로 터지며 조금 밝은 보랏빛 액체가 뿜어져 나옴
@@ -466,6 +468,8 @@ func _destroy(h: Dictionary) -> void:
 			Sfx.play("sizzle")
 			_flash(c, 14.0 * maxf(ks, 0.5), Color(1.0, 0.6, 0.3))
 			_smoke(c, 7)
+	if st.p.get("slime", false):
+		_goo(c, 54, 0.75, DB.SLIME_COLORS)      # 118번: 다친 자리에서 살구색 점액이 튐
 
 
 # ------------------------------------------------------------------ 날아가는 장비 (미사일 효과)
@@ -540,7 +544,7 @@ func _smoke(local: Vector2, n: int) -> void:
 
 
 ## 보랏빛 액체 (112번): 방울이 사방으로 뿜어져 나와 포물선으로 떨어지고, 바닥에 닿으면 납작하게 퍼져 남음
-func _goo(local: Vector2, n: int, power: float) -> void:
+func _goo(local: Vector2, n: int, power: float, colors: Array = DB.ALIEN_COLORS) -> void:
 	for i in n:
 		var ang := randf_range(-PI, PI)
 		var sp := randf_range(60.0, 360.0) * power
@@ -548,7 +552,7 @@ func _goo(local: Vector2, n: int, power: float) -> void:
 		# 대부분은 잔 방울, 열에 둘은 큰 덩어리
 		var big := randf() < 0.2
 		fx.append({"kind": "goo", "at": local + Vector2(randf_range(-8, 8), randf_range(-14, 14)), "vel": vel * (0.7 if big else 1.0),
-			"r": randf_range(6.5, 10.5) if big else randf_range(2.4, 5.6), "col": Color(DB.ALIEN_COLORS[randi() % DB.ALIEN_COLORS.size()]),
+			"r": randf_range(6.5, 10.5) if big else randf_range(2.4, 5.6), "col": Color(colors[randi() % colors.size()]),
 			"t": -randf_range(0.0, 0.12), "life": randf_range(3.0, 3.8)})
 
 

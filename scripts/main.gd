@@ -1278,7 +1278,7 @@ func _selftest() -> void:
 	var year_rx := RegEx.new()
 	year_rx.compile("(19|20)\\d\\d년")
 	for day in [1, 3, 7, 13, 27, 31]:
-		for i in 150:
+		for i in 200:      # 캐릭터가 117명으로 늘어 150번으로는 가끔 한 명이 빠짐 (2026-12-21)
 			var p := PatientGen.make(day * 777 + i, day, DB.stage_of(day))
 			var cs := CharLib.set_for(p)
 			if cs.is_empty():
@@ -2068,6 +2068,9 @@ func _selftest() -> void:
 	ok = s5 and ok
 	ok = _selftest_xray() and ok
 	ok = _selftest_schedule() and ok
+	var s6 := _selftest_special6()
+	print("116 닌자(통나무 변신술) · 117 뱀 하반신 · 118 슬라임(누를 때마다 점액) ", s6)
+	ok = s6 and ok
 	var s115 := _selftest_poly()
 	print("115 집주인 (로우 폴리 3D): 모델 · A/D · 커서 · 옆모습에 못 세움 ", s115)
 	ok = s115 and ok
@@ -3362,6 +3365,250 @@ func _selftest_fox() -> bool:
 	return ok
 
 
+## 116 닌자 · 117 뱀 하반신 · 118 슬라임 (2026-12-21 사용자 "얘네 작업해. 기믹은 봐도 알겠지?" / "118번은 클릭할때마다 화면에 점액질이 튀게 하자")
+func _selftest_special6() -> bool:
+	var ok := true
+	var tags := {}
+	for no in ["116", "117", "118"]:
+		var tg := CharLib.tag_of(no)
+		tags[no] = tg
+		if CharLib.get_set(tg).is_empty() or not DB.is_special(tg) or not (no in DB.SPECIAL_CAST) or DB.char_lines(tg, "wrong").size() != 3 or DB.char_job(tg) == "":
+			print(no, "번 세트·대사 오류")
+			return false
+	var t116: String = tags["116"]
+	var t117: String = tags["117"]
+	var t118: String = tags["118"]
+	# 출근 모드 등장 인원에는 없음 (특수 캐릭터)
+	for tg in [t116, t117, t118]:
+		if CharLib.cast_pool(100).has(tg):
+			print(tg, ": 출근 모드에 나옴")
+			ok = false
+	# ---- 116: 통나무에 박힌 수리검·쿠나이만, 통나무로 바뀐 뒤에만 보임. 일상복(닌자) 그대로 찍으면 전신 파괴
+	var c116 := CharLib.get_set(t116)
+	var ninja_kinds := {}
+	for i in 200:
+		var p := PatientGen.make(116000 + i * 7, 31, 8, false, t116)
+		var flavor := false
+		for h in p["history"]:
+			if str(h) in DB.NINJA_HISTORY:
+				flavor = true
+		if not p.get("ninja", false) or not flavor or (p["items"].is_empty() != bool(p.get("clean", false))) or p["items"].size() > int(DB.NINJA_ITEMS_N[1]):
+			print("116번: 물건 수·차트 오류 ", p["items"].size(), " ", p.get("clean", false))
+			ok = false
+		for it in p["items"]:
+			ninja_kinds[str(it["id"])] = true
+			if not str(it["id"]) in ["shuriken", "kunai"] or not it.get("gown_only", false) or not CharLib.has_acc(c116, str(it["id"]), str(it["anchor"])):
+				print("116번: 통나무에 없는 물건 ", it["id"], " ", it["anchor"])
+				ok = false
+		var j := PatientGen.judge_scan(p)
+		if j["ok"] or str(j["hits"][0]["destroy"]) != "whole":
+			print("116번: 일상복 그대로 촬영 판정 오류")
+			ok = false
+		p["changed"] = true
+		if not p["items"].is_empty() and PatientGen.judge_scan(p)["ok"]:
+			print("116번: 박힌 것을 남겼는데 촬영이 됨")
+			ok = false
+		for it in p["items"]:
+			it["removed"] = true
+		if PatientGen.judge_scan(p)["ok"] == p["refer"]:
+			print("116번: 다 뽑은 뒤 판정이 여느 환자와 다름")
+			ok = false
+	if ninja_kinds.size() != 2:
+		print("116번: 수리검·쿠나이가 고루 안 나옴 ", ninja_kinds.keys())
+		ok = false
+	# ---- 117: 다리가 없음 → 발찌·다리 검사·다리 이식물 없음, 꼬리 링 1~3개, 다리 검사는 꼬리 검사로
+	var c117 := CharLib.get_set(t117)
+	var tail_exam := 0
+	for i in 400:
+		var p := PatientGen.make(117000 + i * 7, 31, 8, false, t117)
+		var rings := 0
+		for it in p["items"]:
+			if str(it["id"]) == "tailring":
+				rings += 1
+			if str(it["id"]).begins_with("anklet") or str(it["anchor"]).begins_with("ankle") or str(it["anchor"]).begins_with("calf") \
+					or (not it.get("hidden", false) and not CharLib.has_acc(c117, str(it["id"]), str(it["anchor"]))):
+				print("117번: 다리에 다는 물건·그림에 없는 물건 ", it["id"], " ", it["anchor"])
+				ok = false
+		if not p.get("snake", false) or DB.sex_label(p) != "암컷" or (rings == 0) != bool(p.get("clean", false)) or rings > int(DB.SNAKE_ITEMS_N[1]):
+			print("117번: 꼬리 링 수·차트 오류 ", rings, " ", p.get("clean", false))
+			ok = false
+		if str(p["exam"]) in ["무릎", "골반", "발목"] or str(p["exam_anchor"]) in ["thigh", "foot"]:
+			print("117번: 다리 검사가 나옴 ", p["exam"])
+			ok = false
+		if str(p["exam"]) == str(DB.SNAKE_EXAM[0]):
+			tail_exam += 1
+		for r in p["reasons"]:
+			if str(r["anchor"]) in DB.SNAKE_NO_ANCHORS:
+				print("117번: 다리 쪽 이관 사유 ", r["text"])
+				ok = false
+		for h in p["history"]:
+			if "무릎" in str(h) or "고관절" in str(h) or "발목" in str(h) or "다리" in str(h) or "%" in str(h):
+				print("117번: 과거력 문장 오류 ", h)
+				ok = false
+		p["changed"] = true
+		for it in p["items"]:
+			it["removed"] = true
+		if PatientGen.judge_scan(p)["ok"] == p["refer"]:
+			print("117번: 다 뺀 뒤 판정이 여느 환자와 다름")
+			ok = false
+	if tail_exam < 40:
+		print("117번: 꼬리 검사가 너무 드묾 ", tail_exam)
+		ok = false
+	# ---- 118: 몸속에 떠 있는 동전·열쇠·옷핀 1~3개, 이식물·이관 사유 없음, 귀 물건·패치·문신 없음
+	var c118 := CharLib.get_set(t118)
+	var slime_kinds := {}
+	for i in 300:
+		var p := PatientGen.make(118000 + i * 7, 31, 8, false, t118)
+		var inside := 0
+		for it in p["items"]:
+			if str(it["id"]).begins_with("slime"):
+				inside += 1
+				slime_kinds[str(it["id"])] = true
+			if str(it["anchor"]).begins_with("ear") or str(it.get("action", "")) in ["peel", "cool"] \
+					or (not it.get("hidden", false) and not CharLib.has_acc(c118, str(it["id"]), str(it["anchor"]))):
+				print("118번: 붙을 수 없는 물건 ", it["id"], " ", it["anchor"])
+				ok = false
+		var flavor := false
+		for h in p["history"]:
+			if str(h) in DB.SLIME_HISTORY:
+				flavor = true
+		if not p.get("slime", false) or not flavor or p["refer"] or not p["reasons"].is_empty() or not p["cards"].is_empty() \
+				or (inside == 0) != bool(p.get("clean", false)) or inside > int(DB.SLIME_ITEMS_N[1]):
+			print("118번: 물건 수·차트 오류 ", inside, " ", p.get("clean", false), " ", p["reasons"].size())
+			ok = false
+		p["changed"] = true
+		for it in p["items"]:
+			it["removed"] = true
+		if not PatientGen.judge_scan(p)["ok"]:
+			print("118번: 다 뺐는데 촬영이 안 됨")
+			ok = false
+	if slime_kinds.size() != 3:
+		print("118번: 동전·열쇠·옷핀이 고루 안 나옴 ", slime_kinds.keys())
+		ok = false
+	for l in DB.NINJA_POOF_LINES + DB.NINJA_BACK_LINES:
+		if str(l).length() > 34:
+			print("116번: 대사가 김 ", l)
+			ok = false
+	for nm in ["poof", "squish"]:
+		if not Sfx.streams.has(nm):
+			ok = false
+	# ---- 무대: 116번은 환복 대신 연기와 함께 통나무와 바뀌고, 나갈 때 닌자가 돌아옴
+	var dt := 1.0 / 60.0
+	var st: Control = preload("res://scripts/work/character_stage.gd").new()
+	st.size = Vector2(500, 668)
+	add_child(st)
+	var pn := {}
+	for i in 200:
+		pn = PatientGen.make(116500 + i, 31, 8, false, t116)
+		if pn["items"].size() >= 2:
+			break
+	st.set_patient(pn)
+	st._process(dt)
+	var heard := []
+	st.ninja.connect(func(kind: String): heard.append(kind))
+	var street_img: Image = st.img["front_show"]
+	if not st.hits.get("front_show", []).is_empty() or st.outfit() != "street":
+		print("116번: 닌자 모습에 물건이 보임")
+		ok = false
+	st.change_clothes()
+	if heard != ["log"] or st.poof_t < 0.0 or st.puffs.is_empty() or not pn.get("changed", false) or st.img["front_show"] != street_img:
+		print("116번: 환복 때 연기가 안 터짐 ", heard)
+		ok = false
+	for i in 90:
+		st._process(dt)
+	var shown_n: int = st.hits.get("front_show", []).size() + st.hits.get("back_show", []).size()
+	var lens_n: int = st.hits.get("front_lens", []).size() + st.hits.get("back_lens", []).size()
+	if st.poof_t >= 0.0 or st.outfit() != "gown" or st.img["front_show"] == street_img or lens_n != pn["items"].size() or shown_n > lens_n:
+		print("116번: 통나무로 안 바뀜 ", st.outfit(), " ", shown_n, " ", lens_n, " / ", pn["items"].size())
+		ok = false
+	var left := [false]
+	st.walk_out(false, func(): left[0] = true)
+	if heard != ["log", "back"] or not st.ninja_back or st.walk_dir != 0.0:
+		print("116번: 나갈 때 닌자가 안 돌아옴 ", heard)
+		ok = false
+	for i in 30:
+		st._process(dt)
+	if st.outfit() != "street" or not st.hits.get("front_show", []).is_empty() or st.walk_dir == 0.0:
+		print("116번: 돌아온 닌자 모습이 이상함 ", st.outfit(), " ", st.walk_dir)
+		ok = false
+	for i in 120:
+		st._process(dt)
+	if not left[0]:
+		print("116번: 걸어 나가지 않음")
+		ok = false
+	# 환복 전에 화나서 나가면 그냥 닌자인 채로 (연기 없음)
+	var pn2 := PatientGen.make(116777, 31, 8, false, t116)
+	st.set_patient(pn2)
+	st._process(dt)
+	st.walk_out(true, func(): pass)
+	if st.ninja_back or st.poof_t >= 0.0 or st.walk_dir == 0.0 or heard.size() != 2:
+		print("116번: 환복 전 퇴장에 연기가 터짐")
+		ok = false
+	# ---- 무대: 118번은 몸을 누를 때마다 poked (환복 전·후, 물건을 눌러도), 몸 밖은 아님
+	var ps := {}
+	for i in 200:
+		ps = PatientGen.make(118500 + i, 31, 8, false, t118)
+		if not ps["items"].is_empty():
+			break
+	st.set_patient(ps)
+	st._process(dt)
+	var pokes := []
+	var kinds := []
+	st.poked.connect(func(at: Vector2): pokes.append(at))
+	st.touched.connect(func(kind: String, _i: int): kinds.append(kind))
+	var chest: Vector2 = st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest"))
+	st._click(Vector2(6, 6))
+	if not pokes.is_empty():
+		print("118번: 몸 밖을 눌렀는데 점액이 튐")
+		ok = false
+	st._click(chest)
+	st._click(chest)
+	if pokes.size() != 2 or kinds != ["change"]:
+		print("118번: 환복 더블클릭 때 점액 ", pokes.size(), " ", kinds)
+		ok = false
+	st.change_clothes()
+	st._tick_change(1.0)
+	st.last_change_ms = -100000
+	st._click(chest)
+	if pokes.size() != 3 or kinds != ["change", "wrong"]:
+		print("118번: 환복 뒤 잘못된 터치 때 점액 ", pokes.size(), " ", kinds)
+		ok = false
+	# 일반 환자는 눌러도 점액이 안 튐
+	st.set_patient(PatientGen.make(6001, 31, 8, false, CharLib.tag_of("01")))
+	st._process(dt)
+	st._click(st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest")))
+	if pokes.size() != 3:
+		print("118번이 아닌데 점액이 튐")
+		ok = false
+	_free_stage(st)
+	# ---- 점액 층: 누를 때마다 덩이가 붙고, 흘러내리다 사라지고, 한도를 안 넘음
+	var sl: Control = preload("res://scripts/work/slime_splat.gd").new()
+	add_child(sl)
+	sl.size = Vector2(1280, 720)
+	sl.splat(Vector2(300, 400))
+	var n0: int = sl.blobs.size()
+	if n0 < int(DB.SLIME_SPLAT_N[0]) or n0 > int(DB.SLIME_SPLAT_N[1]) or sl.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		print("118번: 점액 덩이 수 ", n0)
+		ok = false
+	for i in 40:
+		sl._process(dt)
+	if sl.landed_total != n0 or sl.blobs.size() != n0:
+		print("118번: 점액이 화면에 안 붙음 ", sl.landed_total)
+		ok = false
+	for i in 40:
+		sl.splat(Vector2(300, 400))
+	if sl.blobs.size() > int(DB.SLIME_SPLAT_MAX):
+		print("118번: 점액이 한도를 넘음 ", sl.blobs.size())
+		ok = false
+	for i in int(float(DB.SLIME_SPLAT_SEC) * 1.3 * 60.0):
+		sl._process(dt)
+	if not sl.blobs.is_empty() or sl.is_processing():
+		print("118번: 점액이 안 사라짐 ", sl.blobs.size())
+		ok = false
+	sl.free()
+	return ok
+
+
 ## 트레일러 연출 점검 (2026-12-13): 타이틀 로고 조각, 화면 전환, 귀여운 버릇 표, 새 소리
 ## 저장하지 않는 출근 모드 (2026-12-13 사용자): 출근 저장 파일·도감·엔딩 기록은 그대로, 설정만 저장됨
 ## 111번 투명인간, 112번 사람 거죽을 쓴 외계인, 운영자 모드(설정 창 버튼 다섯 번), 기록 초기화 (2026-12-13 사용자)
@@ -3680,7 +3927,8 @@ func _selftest_trailer() -> bool:
 func _selftest_juice() -> bool:
 	var ok := true
 	var kinds := {}
-	for it in DB.ITEMS + [DB.PROSTHESIS, DB.CANE, DB.COLLAR, DB.COLORLENS] + DB.BONE_ITEMS.values() + DB.HAIR_ITEMS.values():
+	for it in DB.ITEMS + [DB.PROSTHESIS, DB.CANE, DB.COLLAR, DB.COLORLENS] + DB.BONE_ITEMS.values() + DB.HAIR_ITEMS.values() \
+			+ DB.NINJA_ITEMS.values() + DB.SNAKE_ITEMS.values() + DB.SLIME_ITEMS.values():
 		var n := Sfx.item_sound_name(it)
 		kinds[n] = true
 		if not Sfx.streams.has(n):
@@ -4351,6 +4599,16 @@ func _shots() -> void:
 		await _wait(1.0)
 		print("INPUT special characters 111-112: ", await _shots_special4(s4w))
 		print("INPUT operator mode: ", await _shots_operator())
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "special6":      # 116 닌자 · 117 뱀 하반신 · 118 슬라임
+		Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+		Game.s = Game._blank()
+		var s6w: Control = WorkScreen.new()
+		_show(s6w)
+		s6w.begin(true)
+		await _wait(1.0)
+		print("INPUT special characters 116-118: ", await _shots_special6(s6w))
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "special5":      # 114 변신 여우
@@ -7411,6 +7669,182 @@ func _scan_shots(w: Control, name: String, times: Array) -> void:
 		guard += 1
 		await _wait(0.1)
 	w.stage.clear()
+
+
+## 116 닌자 · 117 뱀 하반신 · 118 슬라임 (SHOT_ONLY=special6, 51a~53k)
+func _shots_special6(w: Control) -> bool:
+	var ok := true
+	var st: Control = w.stage
+	var keep_pf: Dictionary = Game.profile.duplicate(true)
+	w.running = true
+	w.mag.dock()
+	st._zoom_to(1.0, st.size * 0.5)
+	# ---- 116: 닌자 → 두 번 누르면 연기 → 검사복 입은 통나무 → 박힌 것 뽑기 → 이관하면 닌자가 돌아와 걸어 나감
+	var t116 := CharLib.tag_of("116")
+	var p := {}
+	for i in 400:
+		p = PatientGen.make(61160 + i, 31, 8, false, t116)
+		if p["items"].size() == 3:
+			break
+	p["reasons"] = []
+	p["refer"] = false
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, 8)
+	await _wait(0.5)
+	st.say(w._enter_line(), 2.0)
+	await _wait(0.3)
+	await _snap("51a_ninja_street")
+	var body: Vector2 = st.position + st.px_to_screen("front", Vector2(321, 800))
+	await _tap(body)
+	await _wait(0.05)
+	await _tap(body)
+	await _wait(0.03)
+	await _snap("51b_ninja_poof")
+	await _wait(0.2)
+	await _snap("51c_ninja_poof_swap")
+	await _wait(0.45)
+	await _snap("51d_ninja_smoke_clearing")
+	await _wait(0.9)
+	await _snap("51e_ninja_log_gown")
+	if not p.get("changed", false) or st.outfit() != "gown" or int(p.get("touches", 0)) != 0:
+		print("116번: 두 번 눌렀는데 통나무로 안 바뀜")
+		ok = false
+	await _wait(2.2)
+	# 돋보기로 검사복 속을 비춤 (통나무에 박힌 것이 보임)
+	w.mag.place_lens_at(st.position + st.px_to_screen("front", Vector2(321, 1000)))
+	w._sync_lens()
+	await _wait(0.4)
+	await _snap("51f_ninja_log_lens")
+	w.mag.dock()
+	w._sync_lens()
+	st.rotate_step(1)
+	await _wait(0.9)
+	await _snap("51g_ninja_log_back")
+	st.rotate_step(1)
+	await _wait(0.9)
+	w._on_refer()
+	await _wait(0.1)
+	await _snap("51h_ninja_back_poof")
+	await _wait(0.5)
+	await _snap("51i_ninja_back_walk")
+	await _wait(2.4)
+	# ---- 117: 뱀 하반신. 일상복·검사복·뒷모습, 꼬리 링
+	var t117 := CharLib.tag_of("117")
+	for i in 400:
+		p = PatientGen.make(61170 + i, 31, 8, false, t117)
+		var rings := 0
+		for it in p["items"]:
+			if str(it["id"]) == "tailring":
+				rings += 1
+		if rings == 3 and str(p["exam"]) == str(DB.SNAKE_EXAM[0]):
+			break
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, 8)
+	await _wait(0.5)
+	st.say(w._enter_line(), 2.0)
+	await _wait(0.3)
+	await _snap("52a_snake_street")
+	st.rotate_step(1)
+	await _wait(0.9)
+	await _snap("52b_snake_street_back")
+	st.rotate_step(1)
+	await _wait(0.9)
+	w._on_touched("change", -1)
+	await _wait(1.4)
+	await _snap("52c_snake_gown")
+	st.rotate_step(1)
+	await _wait(0.9)
+	await _snap("52d_snake_gown_back")
+	st.rotate_step(1)
+	await _wait(0.9)
+	st._zoom_to(2.2, st.px_to_screen("front", CharLib.landmark(st.cs, "front", "tail_2")))
+	await _wait(0.6)
+	await _snap("52e_snake_tail_zoom")
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.6)
+	# ---- 118: 슬라임. 누를 때마다 화면에 점액이 튐
+	var t118 := CharLib.tag_of("118")
+	for i in 400:
+		p = PatientGen.make(61180 + i, 31, 8, false, t118)
+		if p["items"].size() >= 4:
+			break
+	w.p = p
+	w.busy = false
+	st.set_patient(p)
+	w.board.set_patient(p, 8)
+	await _wait(0.5)
+	st.say(w._enter_line(), 2.0)
+	await _wait(0.3)
+	await _snap("53a_slime_street")
+	var chest: Vector2 = st.position + st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest"))
+	var pen: int = int(Game.s["penalties"])
+	await _tap(chest)
+	await _snap("53b_slime_tap_flying")
+	await _tap(chest)
+	await _wait(0.3)
+	await _snap("53c_slime_changed_splat")
+	if not p.get("changed", false) or w.slime.blobs.size() < 2 * int(DB.SLIME_SPLAT_N[0]) or int(Game.s["penalties"]) != pen:
+		print("118번: 두 번 눌러 환복했는데 점액·환복 상태가 이상함 ", w.slime.blobs.size(), " ", p.get("changed", false))
+		ok = false
+	await _wait(1.6)
+	await _snap("53d_slime_dripping")
+	await _wait(3.6)
+	await _snap("53e_slime_gown_clean")
+	if not w.slime.blobs.is_empty():
+		print("118번: 점액이 안 사라짐 ", w.slime.blobs.size())
+		ok = false
+	# 몸속 물건을 돋보기로 보고, 눌러서 꺼냄 (그때도 점액이 튐)
+	w.mag.place_lens_at(st.position + st.px_to_screen("front", Vector2(300, 900)))
+	w._sync_lens()
+	await _wait(0.4)
+	await _snap("53f_slime_lens")
+	w.mag.dock()
+	w._sync_lens()
+	var picked := 0
+	for it in p["items"]:
+		var pair: Dictionary = CharLib.acc(st.cs, str(it["id"]), str(it["anchor"]))
+		if it.get("hidden", false) or not pair.has("front") or str((pair["front"] as Dictionary).get("shows", {}).get("gown", "full")) != "full":
+			continue
+		if await _show_pick(w, str(it["id"]), str(it["anchor"]), "front", 2.2, "53g_slime_pick_%d" % picked):
+			picked += 1
+		await _wait(0.5)
+		if picked >= 2:
+			break
+	st._zoom_to(1.0, st.size * 0.5)
+	await _wait(0.5)
+	# 연달아 여러 번 누르면 화면이 점액투성이
+	for i in 5:
+		w.slime.splat(chest + Vector2(randf_range(-20, 20), randf_range(-60, 120)))
+		await _wait(0.12)
+	await _wait(0.5)
+	await _snap("53h_slime_many")
+	await _wait(4.5)
+	# 물건을 남긴 채 촬영: 다친 자리에서 살구색 점액이 튐 (징계 → 근무 종료 신호는 잠깐 끊어 둠)
+	var left := 0
+	for it in p["items"]:
+		if not it["removed"]:
+			left += 1
+	if left == 0:
+		p["items"][0]["removed"] = false
+	var keep_s: Dictionary = Game.s
+	Game.s = Game._blank()
+	Game.start_day()
+	var conns: Array = w.stopped.get_connections()
+	for c in conns:
+		w.stopped.disconnect(c["callable"])
+	await _scan_shots(w, "53i_slime_scan", [2.2, 3.0, 3.6, 4.6])
+	await _wait(1.0)
+	for c in conns:
+		w.stopped.connect(c["callable"])
+	Game.s = keep_s
+	w.running = true
+	w.busy = false
+	Game.profile = keep_pf
+	return ok
 
 
 ## 114번 변신 여우 (SHOT_ONLY=special5): 다른 환자 모습 → 누르면 연기 → 본모습 → 환복·물건·돋보기는 여느 환자처럼

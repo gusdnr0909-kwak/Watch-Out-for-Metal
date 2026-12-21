@@ -1112,6 +1112,142 @@ def rib_phone():
     return p, (3, 6)
 
 
+def _rows(p, rows, ox=0, oy=0, outline=True):
+    """글자 그림을 그대로 찍음 (PAL 의 글자, '.' 은 빈칸)."""
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch != ".":
+                p.set(ox + x, oy + y, ch, outline)
+
+
+def shuriken():
+    """통나무에 박힌 수리검 (116번 닌자가 변신술을 쓰고 남긴 통나무): 네 날 표창, 가운데 구멍."""
+    p = Pix()
+    _rows(p, [
+        "....W....",
+        "....HS...",
+        "...HSS...",
+        "WHHHSsS..",
+        ".SSSdSSS.",
+        "..SsSHHHs",
+        "...SSH...",
+        "...SH....",
+        "....s....",
+    ])
+    return p, (4, 4)
+
+
+def kunai():
+    """통나무에 박힌 쿠나이: 고리 손잡이 + 감은 자루 + 마름모 날 (날끝이 나무에 박혀 있음)."""
+    p = Pix()
+    _rows(p, [
+        ".SSS.",
+        ".S.S.",
+        ".SSS.",
+        "..B..",
+        "..h..",
+        "..B..",
+        ".HSs.",
+        "WHSss",
+        "HHSss",
+        ".HSs.",
+        "..S..",
+    ])
+    return p, (2, 8)
+
+
+def tail_ring(w, vertical=False):
+    """꼬리 링 (117번 뱀 하반신): 꼬리를 한 바퀴 감은 금 띠, 가운데 붉은 알. w = 꼬리 굵기(칸).
+    가로 띠는 가운데가 살짝 처지게(둥근 꼬리를 감은 모양), vertical 이면 세로로 선 띠(옆으로 누운 꼬리)."""
+    p = Pix()
+    w = max(4, int(round(w)))
+    half = (w - 1) / 2.0
+    deep = 1
+    mid = int(round(half))
+    for x in range(w):
+        e = abs(x - half) / max(1.0, half)
+        bow = int(round(deep * (1.0 - e * e)))
+        cols = ("Y" if e < 0.55 else "G", "G" if e < 0.8 else "g", "g" if e < 0.8 else "o")
+        for i, c in enumerate(cols):
+            if vertical:
+                p.set(bow + i, x, c)
+            else:
+                p.set(x, bow + i, c)
+    for d in (-1, 0, 1):
+        c = "R" if d == 0 else "r"
+        if vertical:
+            p.set(deep + 1, mid + d, c, False)
+        else:
+            p.set(mid + d, deep + 1, c, False)
+    hx = int(round((w - 1) * 0.28))
+    hb = int(round(deep * (1.0 - (abs(hx - half) / max(1.0, half)) ** 2)))
+    if vertical:
+        p.set(hb, hx, "W", False)
+        p.set(hb, hx + 1, "W", False)
+        return p, (deep + 1.0, half)
+    p.set(hx, hb, "W", False)
+    p.set(hx + 1, hb, "W", False)
+    return p, (half, deep + 1.0)
+
+
+SLIME_FILM = (255, 214, 190, 120)       # 물건을 감싼 점액 방울 (118번): 속이 비치는 옅은 살구색
+SLIME_RIM = (255, 240, 228, 235)
+SLIME_EDGE = (214, 120, 92, 215)
+SLIME_INK = (128, 62, 48, 255)
+
+
+def _slime_tint(col, k=0.14):
+    rgb = PAL[col] if isinstance(col, str) else col[:3]
+    return tuple(int(round(rgb[i] * (1.0 - k) + (248, 176, 140)[i] * k)) for i in range(3)) + (255,)
+
+
+def slime_blob(kind):
+    """점액 속에 떠 있는 물건 (118번 슬라임): 동전·열쇠·옷핀이 방울에 싸여 몸속에 박혀 있음.
+    방울은 그림 속 물방울처럼 흰 테(왼쪽 위)와 짙은 살구색 테(오른쪽 아래), 물건은 갈색 외곽선."""
+    inner = Pix()
+    if kind == "coin":
+        inner.disc(0, 0, 2.2, "S")
+        inner.rect(-1, -1, 1, 1, "H")
+        inner.set(-1, -1, "W")
+        inner.set(0, 0, "s")
+        inner.set(1, 2, "D")
+        inner.set(2, 1, "D")
+    elif kind == "key":
+        inner.ring(0, -3, 2.0, "G", thick=1.2)
+        inner.set(-1, -5, "Y")
+        inner.rect(0, -1, 0, 4, "G")
+        inner.set(1, 2, "g")
+        inner.set(1, 4, "g")
+    else:       # 옷핀
+        inner.rect(-3, -1, 3, -1, "S")
+        inner.rect(-3, 1, 2, 1, "s")
+        inner.set(-4, 0, "D")
+        inner.set(-3, 0, "H")
+        inner.rect(3, -2, 4, 0, "D")
+        inner.set(4, -1, "H")
+        inner.set(3, 1, "D")
+    r = 6.0 if kind != "coin" else 5.0
+    p = Pix()
+    for y in range(-8, 9):
+        for x in range(-8, 9):
+            d = math.hypot(x, y)
+            if d <= r - 0.6:
+                p.set(x, y, SLIME_FILM, False)
+            elif d <= r + 0.4:
+                p.set(x, y, SLIME_RIM if (x + y) < 1 else SLIME_EDGE, False)
+    # 물건 둘레에 갈색 외곽선 (점액 속에서도 또렷하게)
+    for (x, y) in list(inner.c):
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if (x + dx, y + dy) not in inner.c:
+                p.set(x + dx, y + dy, SLIME_INK, False)
+    for (x, y), col in inner.c.items():
+        p.set(x, y, _slime_tint(col), False)
+    hx = -int(r * 0.55)
+    p.set(hx, hx - 1, (255, 255, 255, 240), False)       # 방울의 반짝임
+    p.set(hx - 1, hx, (255, 255, 255, 240), False)
+    return p, (0, 0)
+
+
 LENS_TINT = (255, 122, 170, 185)      # 컬러 렌즈의 분홍빛 테 (맨눈의 짙은 빨강과 구분되게)
 LENS_GLINT = (255, 232, 240, 225)
 LENS_FILM = (255, 150, 185, 96)
@@ -1312,6 +1448,22 @@ def specs(lms, P):
             # 107번: 빨간 눈동자 위의 컬러 렌즈. "clens" = 두 눈동자 가운데, "clens_w" = 눈동자 사이 거리 (앞에서만)
             elif k == "clens" and view == "front":
                 add("colorlens", k, view, color_lens(_wd(L, "clens_w", P, 16)), outline=False)
+            # 116번: 변신술로 바꿔치기한 통나무에 박힌 수리검·쿠나이. 손으로 찍어 둔 점 (2026-12-21)
+            elif k.startswith("shuri_"):
+                add("shuriken", k, view, shuriken())
+            elif k.startswith("kunai_"):
+                add("kunai", k, view, kunai())
+            # 117번(뱀 하반신): 꼬리를 감은 금 띠. "tail_N" = 띠 한가운데, "tailw_N" = [꼬리 굵기 px, 0 가로 띠 / 1 세로 띠]
+            elif k.startswith("tail_"):
+                tw = L.get("tailw_" + k[5:], [20 * P, 0])
+                add("tailring", k, view, tail_ring(tw[0] / P, vertical=tw[1] > 0))
+            # 118번(슬라임): 점액 몸속에 떠 있는 동전·열쇠·옷핀. 손으로 찍어 둔 점
+            elif k.startswith("slcoin_"):
+                add("slimecoin", k, view, slime_blob("coin"), outline=False)
+            elif k.startswith("slkey_"):
+                add("slimekey", k, view, slime_blob("key"), outline=False)
+            elif k.startswith("slpin_"):
+                add("slimepin", k, view, slime_blob("pin"), outline=False)
     return out
 
 
