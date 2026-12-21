@@ -629,7 +629,7 @@ def detect(a, view, ref=None, hint=None):
                 # (83번: 귀걸이가 어깨 위 허공에 뜸, 2026-12-13 점검). 귀는 귓불에서 끝나지만 목·어깨 살은 아래로 계속 이어지므로,
                 # 세로줄마다 이 구간 아래까지 이어지는 살색 줄은 몸으로 보고 뺌
                 deeper = max(2, int(h * 0.01))
-                for x_ in np.where(reg[-1])[0]:
+                for x_ in (np.where(reg[-1])[0] if reg.shape[0] else []):      # 얼굴이 없는 그림(120번 괴물)은 구간이 비어 있음
                     if yb >= H or not sk[yb:min(H, yb + deeper), x_].any():
                         continue
                     y_ = reg.shape[0] - 1
