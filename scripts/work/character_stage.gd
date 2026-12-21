@@ -12,6 +12,8 @@ signal cooled_fx(at: Vector2)              # 찬 물수건으로 닦은 문신 �
 signal impact(power: float)                # 촬영 사고의 세기 0~1: 화면 흔들림용
 signal quirk_fx(kind: String, at: Vector2)  # 귀여운 버릇에 곁들이는 반짝이·음표 (무대 좌표)
 signal disguise(kind: String)              # 114번 변신: poof(눌러서 연기가 터짐) / revealed(본모습으로 바뀜)
+signal ninja(kind: String)                 # 116번 닌자: log(환복 대신 통나무와 바꿔치기) / back · back_angry(나갈 때 닌자가 돌아옴)
+signal poked(at: Vector2)                  # 118번 슬라임: 몸을 누른 자리 (무대 좌표). 누를 때마다 화면에 점액이 튐
 signal zipper(kind: String)                # 112번 지퍼: touch(지퍼 근처를 누름) / pull(손잡이를 잡음) / open(끝까지 내려감) / revealed(외계인으로 바뀜)
 
 const BG := Color("#d3dee0")
@@ -159,6 +161,8 @@ var disguised := false          # 아직 변신해 있는 중 (그림·키는 �
 var poof_t := -1.0              # 연기 연출 경과 초 (-1 = 아님)
 var poof_swapped := false
 var puffs: Array = []           # 연기 덩이·나뭇잎 (화면 좌표)
+var poof_swap_fn := Callable()  # 연기가 가장 짙을 때 할 일 (비어 있으면 114번 변신 풀기)
+var ninja_back := false         # 116번: 통나무와 다시 바꿔치기해 닌자가 돌아와 있음 (나가는 중)
 
 var scan: Node = null
 
@@ -340,6 +344,8 @@ func clear() -> void:
 	disguised = false
 	poof_t = -1.0
 	poof_swapped = false
+	poof_swap_fn = Callable()
+	ninja_back = false
 	puffs.clear()
 	lens_on = false
 	flyers.clear()
@@ -805,7 +811,7 @@ func _silhouette(v: String, o: String) -> Image:
 # ------------------------------------------------------------------ 그림 합치기 (옷 + 액세서리)
 
 func outfit() -> String:
-	if p.get("weird", false):
+	if p.get("weird", false) or ninja_back:
 		return "street"
 	return "gown" if p.get("changed", false) else "street"
 
@@ -822,8 +828,8 @@ func _compose() -> void:
 		var lens: Image = CharLib.outfit_image(cs, "body", v).duplicate() if changed else null
 		var hs := []
 		var hl := []
-		# 114번이 변신해 있는 동안은 본인 몸에 맞춘 물건을 그리지 않음 (변신이 풀려야 보임)
-		var items: Array = [] if disguised else p.get("items", [])
+		# 114번이 변신해 있는 동안은 본인 몸에 맞춘 물건을 그리지 않음 (변신이 풀려야 보임). 116번이 돌아온 뒤엔 통나무에 박힌 것도 안 그림
+		var items: Array = [] if disguised or ninja_back else p.get("items", [])
 		for i in items.size():
 			var it: Dictionary = items[i]
 			if it.get("kind", "item") != "item" or it.get("hidden", false):
@@ -900,6 +906,9 @@ func _set_tex(key: String, image: Image) -> void:
 
 ## 검사복으로 환복 (최초 1회 필수). 섬광 실루엣 -> 불룩 -> 머리끝에서 발끝으로 걷힘.
 func change_clothes() -> void:
+	if p.get("ninja", false):
+		_ninja_poof(true)
+		return
 	p["changed"] = true
 	_compose()
 	_swap_cores()
@@ -910,6 +919,9 @@ func change_clothes() -> void:
 
 ## 도감 상세 보기: 일상복 <-> 검사복 (같은 섬광 연출)
 func toggle_clothes() -> void:
+	if DB.special(str(p.get("char", ""))).get("ninja", false):
+		_ninja_poof(not p.get("changed", false))      # 도감에서도 펑
+		return
 	p["changed"] = not p.get("changed", false)
 	_compose()
 	_swap_cores()
@@ -1426,6 +1438,8 @@ func _click(at: Vector2) -> void:
 		# 도감: 몸(가장자리 조금 바깥 포함)을 누를 때마다 한마디("talk"), 곧바로 두 번 누르면 옷을 바꿔 입음
 		if not _opaque_near(facing + "_show", px, (TOL_TOUCH if _is_touch() else TOL_MOUSE * 2.0) / (_px_per_cm() * k_cm)):
 			return
+		if DB.special(str(p.get("char", ""))).get("slime", false):
+			poked.emit(at)      # 118번: 도감에서도 누를 때마다 점액이 튐
 		if pending_click >= 0.0 and at.distance_to(pending_pos) < 60.0:
 			pending_click = -1.0
 			touched.emit("change", -1)
@@ -1447,6 +1461,9 @@ func _click(at: Vector2) -> void:
 		return
 	var in_lens := _in_lens(at)
 	var key := facing + ("_lens" if in_lens else "_show")
+	# 118번 슬라임: 몸(가장자리 조금 바깥 포함)을 누를 때마다 화면에 점액이 튐. 환복·물건·잘못된 터치 판정은 평소대로 이어짐 (2026-12-21 사용자)
+	if p.get("slime", false) and _opaque_near(key, px, (TOL_TOUCH if _is_touch() else TOL_MOUSE * 2.0) / (_px_per_cm() * k_cm)):
+		poked.emit(at)
 	# 환복 더블클릭의 두 번째 터치는 물건 판정보다 먼저 (2026-12-10 테스터: 환복 터치가 잘 안 먹음).
 	# 첫 번째를 몸에 눌렀고 거의 같은 자리를 곧바로 다시 누르면, 물건 테두리나 몸 가장자리에 걸쳐도 환복
 	if not p.get("changed", false) and pending_click >= 0.0 and at.distance_to(pending_pos) < (36.0 if _is_touch() else 20.0):
@@ -1588,8 +1605,18 @@ func walk_out(angry: bool, done: Callable) -> void:
 		done.call()
 		return
 	walk_target = -1.05 if angry else 1.05
-	walk_dir = -1.9 if angry else 1.2   # 화나면 왼쪽(돌아감)으로 빠르게, 촬영·이관은 오른쪽으로 퇴장
+	var dir := -1.9 if angry else 1.2   # 화나면 왼쪽(돌아감)으로 빠르게, 촬영·이관은 오른쪽으로 퇴장
 	walk_done = done
+	if p.get("ninja", false) and p.get("changed", false) and not ninja_back and poof_t < 0.0:
+		# 116번: 통나무를 두고 갈 수는 없으니, 연기와 함께 닌자가 돌아와서 걸어 나감
+		ninja_back = true
+		_ninja_smoke(func():
+			_compose()
+			_swap_cores()
+			walk_dir = dir)
+		ninja.emit("back_angry" if angry else "back")
+	else:
+		walk_dir = dir
 	yaw_target = round(yaw_target / TAU) * TAU
 	zoom_target = 1.0
 	anchor_on = false
@@ -2016,7 +2043,12 @@ func _tick_poof(delta: float) -> void:
 		else:
 			if not poof_swapped:
 				poof_swapped = true
-				_poof_swap()
+				if poof_swap_fn.is_valid():
+					var fn := poof_swap_fn
+					poof_swap_fn = Callable()
+					fn.call()
+				else:
+					_poof_swap()
 			# 본모습이 한 번 통 튀며 자리 잡음
 			var k := clampf((poof_t - POOF_SWAP) / 0.34, 0.0, 1.0)
 			var pop := sin(k * PI)
@@ -2063,6 +2095,31 @@ func _poof_swap() -> void:
 	center_target = _clamp_center(center_target, zoom_target)
 	_apply_camera()
 	disguise.emit("revealed")
+
+
+# ------------------------------------------------------------------ 116번: 통나무 변신술
+
+## 환복 대신 연기가 펑 터지고, 연기가 가장 짙을 때 통나무(검사복·신체 그림)와 바뀜. 도감에서는 누를 때마다 오감
+func _ninja_poof(to_log: bool) -> void:
+	if poof_t >= 0.0:
+		return
+	p["changed"] = to_log
+	last_change_ms = Time.get_ticks_msec()
+	_ninja_smoke(func():
+		_compose()
+		_swap_cores())
+	ninja.emit("log" if to_log else "back")
+
+
+func _ninja_smoke(at_swap: Callable) -> void:
+	poof_t = 0.0
+	poof_swapped = false
+	poof_swap_fn = at_swap
+	pending_click = -1.0
+	left_down = false
+	drag_mode = ""
+	quirk_stop()
+	_puff_burst(height_cm, false)
 
 
 ## 도트 느낌의 둥근 덩이 (4px 계단)

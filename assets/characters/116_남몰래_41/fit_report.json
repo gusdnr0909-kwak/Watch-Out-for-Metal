@@ -1,0 +1,82 @@
+{
+ "placed": [
+  {
+   "key": "kunai@kunai_1@front",
+   "note": "일상복에서는 모자·마스크에 가림(100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "kunai@kunai_2@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "kunai@kunai_3@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "shuriken@shuri_1@front",
+   "note": "일상복에서는 모자·마스크에 가림(100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "shuriken@shuri_2@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "shuriken@shuri_3@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "shuriken@shuri_4@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "kunai@kunai_4@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "kunai@kunai_5@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "shuriken@shuri_5@back",
+   "note": "일상복에서는 모자·마스크에 가림(100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "shuriken@shuri_6@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  }
+ ],
+ "skipped": [],
+ "stats": {
+  "scaled": 0,
+  "refit": 0,
+  "hidden_street": 0,
+  "nudged": 0,
+  "limb_snap": 0,
+  "head_hidden": 3,
+  "sliver_hidden": 0,
+  "ear_covered": 0,
+  "head_moved": 0
+ }
+}

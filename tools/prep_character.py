@@ -1271,7 +1271,8 @@ def main():
         #   "fur": true              = 쇄골 아래가 전부 털 (109번): 털도 몸으로 보고 물건을 맞추고, 떼는 물건은 뗀 자리에 맨살 자국 그림(after)을 같이 구움
         #   skip_anchors 에 "item:tattoo_arm" 꼴로 쓰면 그 물건은 어느 자리에도 굽지 않음
         #   "no_wax": true           = 털 캐릭터지만 뗀 자국 그림은 굽지 않음 (114번 여우 수인: 온몸이 털이라 털도 몸으로 보되, 왁싱 장난은 109번만의 것)
-        opt = {k: ov[k] for k in ("no_accessories", "twin", "skip_anchors", "lens_only", "height", "fur", "no_wax") if k in ov}
+        #   "only": ["shuri_", …]    = 이 말로 시작하는 자리(손으로 찍은 점)에만 굽고 나머지는 전부 비움 (116번: 신체 그림이 통나무라 사람 몸 자리가 없음)
+        opt = {k: ov[k] for k in ("no_accessories", "twin", "skip_anchors", "lens_only", "height", "fur", "no_wax", "only") if k in ov}
     h = lms["front"]["foot_bottom"][1] - lms["front"]["top"][1]
     art_px = float(lms["front"].get("art_px", [ART_PX])[0])
     # 키·체형: 그림 크기에서 어림 (같은 틀이라 캐릭터끼리 키 차이가 그대로 살아남)
@@ -1305,6 +1306,10 @@ def main():
             # 색으로는 옷과 살을 못 가르므로 턱 아래 실루엣 전체를 옷이 가린 곳으로 침
             cov = a[:, :, 3] > 0
             cov[:int(lms[v]["chin"][1])] = False
+        if o in ov_pre.get("bare_below", {}):
+            # landmarks_override.json 의 "bare_below": {"street": y, "gown": y} = 이 높이 아래는 옷이 없음 (117번: 치마·검사복 자락 아래는 맨 꼬리.
+            # 옷 그림마다 꼬리 무늬가 조금씩 달라 색으로는 옷이 가린 것처럼 보임)
+            cov[int(ov_pre["bare_below"][o]):] = False
         covers[(o, v)] = cov
         Image.fromarray(np.where(cov, 255, 0).astype(np.uint8)).save(os.path.join(out_dir, fname(o, v).replace(".png", "_cover.png")), optimize=True)
 
@@ -1330,6 +1335,9 @@ def main():
             covers[(o, "back")] = covers[(o, "back")] | wu
     skip_set = set(opt.get("skip_anchors", []))
     skip_fn = (lambda an: an in skip_set) if skip_set else None
+    if opt.get("only"):
+        only_pre = tuple(opt["only"])
+        skip_fn = lambda an: not an.startswith("item:") and not an.startswith(only_pre)
     lens_set = set(opt.get("lens_only", []))
     lens_fn = (lambda an: an in lens_set) if lens_set else None
     twin_b = None
