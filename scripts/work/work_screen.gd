@@ -22,6 +22,7 @@ var l_pen: Label
 var l_disc: Label
 var l_combo: Label              # 이어지는 콤보 (2명 연속부터 보임)
 var juice: Control              # 손맛 연출 층: 반짝이·가장자리 빛·화면 흔들림 (juice.gd)
+var slime: Control              # 118번: 누를 때마다 화면에 튀어 붙는 점액 (slime_splat.gd)
 var _combo_shown := 0
 var save_icon: Label
 var desk_glasses: Control     # 안경 치트: 돋보기 아래 책상 위에 놓인 AI 글라스 (desk_glasses.gd)
@@ -139,6 +140,8 @@ func _ready() -> void:
 	stage.scan_finished.connect(_on_scan_done)
 	stage.zipper.connect(_on_zipper)
 	stage.disguise.connect(_on_disguise)
+	stage.ninja.connect(_on_ninja)
+	stage.poked.connect(_on_poked)
 	board = preload("res://scripts/work/board.gd").new()
 	board.position = Vector2(STAGE_W, HUD_H)
 	board.size = Vector2(1280 - STAGE_W, 720 - HUD_H)
@@ -273,6 +276,8 @@ func _ready() -> void:
 	toasts.position = Vector2(560, 9)
 	toasts.size = Vector2(10, 34)
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slime = preload("res://scripts/work/slime_splat.gd").new()
+	add_child(slime)
 	juice = preload("res://scripts/work/juice.gd").new()
 	juice.target = self
 	add_child(juice)
@@ -720,6 +725,8 @@ func _on_touched(kind: String, index: int) -> void:
 					Sfx.play("buzz", 1.4, -10.0)
 					return
 				stage.change_clothes()
+				if p.get("ninja", false):
+					return      # 116번: 환복 대신 통나무와 바꿔치기. 소리·말은 _on_ninja 가 맡음
 				Sfx.play("change_gown")
 				toast("검사복으로 환복", UI.TEAL_D)
 				var who := p
@@ -835,6 +842,35 @@ func _on_touched(kind: String, index: int) -> void:
 			Sfx.play("buzz")
 			stage.say(DB.WEIRD_REFUSE[randi() % DB.WEIRD_REFUSE.size()], 2.2)
 			save_flash = 1.0
+
+
+## 116번 닌자 (2026-12-21): 환복시키면 연기와 함께 통나무와 바꿔치기(log), 이관·퇴장으로 나갈 때는 닌자가 돌아옴(back / 화나서 나가면 back_angry)
+func _on_ninja(kind: String) -> void:
+	if not running:
+		return
+	idle_t = 0.0
+	Sfx.play("poof", 1.0, -1.0)
+	Sfx.play("boing", 0.7, -6.0)
+	juice.jolt(0.24)
+	var who := p
+	match kind:
+		"log":
+			toast("변신술! 검사복은 통나무가 입었습니다", UI.TEAL_D, 2.2)
+			get_tree().create_timer(0.38).timeout.connect(func():
+				if who == p and running:
+					stage.say(DB.NINJA_POOF_LINES[randi() % DB.NINJA_POOF_LINES.size()], 2.4))
+		"back":
+			get_tree().create_timer(0.3).timeout.connect(func():
+				if who == p:
+					stage.say(DB.NINJA_BACK_LINES[randi() % DB.NINJA_BACK_LINES.size()], 2.0))
+
+
+## 118번 슬라임 (2026-12-21 사용자): 몸을 누를 때마다 화면에 점액이 튐. 판정·패널티는 평소대로 (_on_touched)
+func _on_poked(at: Vector2) -> void:
+	if not running:
+		return
+	slime.splat(stage.position + at)
+	Sfx.play("squish", randf_range(0.85, 1.2), -2.0)
 
 
 ## 114번 변신 (2026-12-14 사용자): 변신한 몸을 누르면 연기가 펑 터지고, 일상복 차림의 본모습이 "사실 나였어, 자기" 하며 나옴. 패널티 없음.

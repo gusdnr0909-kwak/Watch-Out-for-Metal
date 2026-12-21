@@ -1,0 +1,157 @@
+{
+ "_comment": "118번은 온몸이 살구색 점액(머리카락도 같은 색)이라 턱·목·어깨 자동 찾기가 안 맞음 → 턱 힌트 + 손으로 잰 점 (2026-12-21). 귀가 없어 귀 물건은 비우고, 젖은 몸이라 패치·문신도 비움. sl* = 점액 몸속에 떠 있는 물건 자리",
+ "hint": {
+  "chin_y": 432
+ },
+ "bmi": 23.5,
+ "skip_anchors": [
+  "ear_r",
+  "ear_l",
+  "ear_back_r",
+  "ear_back_l",
+  "hair_side_r",
+  "hair_side_l",
+  "hair_back",
+  "item:nicotine",
+  "item:fentanyl",
+  "item:magtherapy",
+  "item:ecgpad",
+  "item:cgm",
+  "item:motion",
+  "item:insulinpump",
+  "item:tattoo_arm",
+  "item:tattoo_back",
+  "item:tattoo_tribal",
+  "item:tattoo_swallow",
+  "item:tattoo_snake",
+  "item:tattoo_rose"
+ ],
+ "front": {
+  "neck": [
+   294,
+   478
+  ],
+  "neck_mid": [
+   294,
+   462
+  ],
+  "neck_w": [
+   70,
+   0
+  ],
+  "neck_side_r": [
+   268,
+   462
+  ],
+  "neck_side_l": [
+   320,
+   462
+  ],
+  "shoulder_y": [
+   294,
+   505
+  ],
+  "shoulder_r": [
+   130,
+   520
+  ],
+  "shoulder_l": [
+   460,
+   520
+  ],
+  "chest": [
+   294,
+   575
+  ],
+  "back_upper": [
+   294,
+   590
+  ],
+  "slcoin_1": [
+   116,
+   432
+  ],
+  "slkey_1": [
+   119,
+   838
+  ],
+  "slpin_1": [
+   345,
+   745
+  ],
+  "slcoin_2": [
+   222,
+   1085
+  ],
+  "slcoin_3": [
+   362,
+   1425
+  ],
+  "slkey_2": [
+   392,
+   1150
+  ]
+ },
+ "back": {
+  "neck": [
+   294,
+   478
+  ],
+  "neck_mid": [
+   294,
+   462
+  ],
+  "neck_w": [
+   70,
+   0
+  ],
+  "neck_side_l": [
+   268,
+   462
+  ],
+  "neck_side_r": [
+   320,
+   462
+  ],
+  "shoulder_y": [
+   294,
+   505
+  ],
+  "shoulder_l": [
+   130,
+   520
+  ],
+  "shoulder_r": [
+   460,
+   520
+  ],
+  "chest": [
+   294,
+   575
+  ],
+  "back_upper": [
+   294,
+   590
+  ],
+  "slcoin_4": [
+   330,
+   250
+  ],
+  "slkey_3": [
+   405,
+   1125
+  ],
+  "slpin_2": [
+   300,
+   745
+  ],
+  "slpin_3": [
+   481,
+   800
+  ],
+  "slcoin_5": [
+   200,
+   1420
+  ]
+ }
+}

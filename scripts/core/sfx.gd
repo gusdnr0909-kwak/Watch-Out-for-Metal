@@ -215,6 +215,8 @@ func _build() -> void:
 	streams["logo_roll"] = _logo_roll()
 	# 114번: 변신이 풀리며 연기가 펑 (2026-12-14)
 	streams["poof"] = _noise(0.36, 0.5, 950.0)
+	# 118번: 점액이 화면에 튀는 소리 (2026-12-21)
+	streams["squish"] = _squish()
 	# 사용자 제공 효과음 파일
 	for name in FILE_SFX:
 		var path := "res://assets/audio/sfx/%s.wav" % FILE_SFX[name][0]
@@ -296,7 +298,8 @@ const ITEM_SOUND := {"chain": "m_necklace", "pendant": "m_necklace", "ring": "m_
 	"lashes": "m_pin", "device": "m_clunk", "phone": "m_clunk"}
 const ITEM_SOUND_ID := {"denture": "m_denture", "collar": "m_chain", "ribkey": "m_chain", "ribcoin": "m_ring",
 	"beardring": "m_ring", "haircuff": "m_ring", "ribphone": "m_clunk", "cane": "m_clunk", "prosthesis": "m_clunk",
-	"colorlens": "m_pin"}
+	"colorlens": "m_pin", "shuriken": "m_pin", "kunai": "m_clunk", "tailring": "m_ring",
+	"slimecoin": "m_ring", "slimekey": "m_chain", "slimepin": "m_pin"}
 
 
 var _item_shape := {}      # 물건 id -> 모양 (DB.ITEMS 에서 한 번만 읽음)
@@ -456,6 +459,23 @@ func _peel() -> AudioStreamWAV:
 			hold = randf_range(-1.0, 1.0)
 		y += (hold - y) * lerpf(0.25, 0.9, k)
 		out.append(y * 0.3 * sin(k * PI) * (0.6 + 0.4 * k))
+	return _wav(out)
+
+
+## 118번 슬라임: 질척. 물렁하게 떨어지는 음에 젖은 잡음을 섞음
+func _squish() -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	var count := int(0.2 * RATE)
+	var phase := 0.0
+	var y := 0.0
+	var hold := 0.0
+	for i in count:
+		var k := float(i) / count
+		phase += lerpf(520.0, 140.0, sqrt(k)) * (1.0 + 0.25 * sin(k * 46.0)) / RATE
+		if i % 4 == 0:
+			hold = randf_range(-1.0, 1.0)
+		y += (hold - y) * 0.18
+		out.append((sin(phase * TAU) * 0.6 + y * 0.9) * 0.32 * sin(pow(k, 0.6) * PI))
 	return _wav(out)
 
 

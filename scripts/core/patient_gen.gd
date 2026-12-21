@@ -75,6 +75,14 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 		p["history"].append(DB.INVISIBLE_HISTORY[rng.randi_range(0, DB.INVISIBLE_HISTORY.size() - 1)])
 	if sp.get("zipper", false):
 		_zipper(p, seed_value)
+	if sp.get("ninja", false):
+		p["ninja"] = true
+		_flavor(p, rng, DB.NINJA_HISTORY, 1, 2)
+	if sp.get("snake", false):
+		_snake(p, rng)
+	if sp.get("slime", false):
+		p["slime"] = true
+		_flavor(p, rng, DB.SLIME_HISTORY, 2, 3)
 	if sp.get("shift", false):
 		var fr := RandomNumberGenerator.new()
 		fr.seed = hash(str(seed_value) + ":foxhint")
@@ -85,15 +93,15 @@ static func make(seed_value: int, day: int, stage: int, weird := false, char_tag
 			_risks(p, rng, stage)
 	elif not p["clean"]:
 		_items(p, rng, stage, day)
-		# 해골(106번)은 이식물·질환 이력이 없고, 108번이 뇌 검사로 온 날은 머리 코일만이 숙제
-		if not sp.get("bone", false) and not p.get("coil_no", false):
+		# 해골(106번)·슬라임(118번)은 이식물·질환 이력이 없고, 108번이 뇌 검사로 온 날은 머리 코일만이 숙제
+		if not sp.get("bone", false) and not sp.get("slime", false) and not p.get("coil_no", false):
 			_risks(p, rng, stage)
 	else:
 		# 깨끗한 환자는 지팡이·목걸이도 없이
 		for sid in CharLib.SWAP_ITEMS:
 			if CharLib.get_set(str(p["char"])).has(CharLib.SWAP_ITEMS[sid][0]):
 				p[CharLib.SWAP_ITEMS[sid][1]] = true
-	if not sp.get("bone", false):
+	if not sp.get("bone", false) and not sp.get("slime", false):
 		_decoys(p, rng, stage)
 	_xray(p, seed_value, stage)
 	_questionnaire(p, rng, stage)
@@ -205,6 +213,32 @@ static func _bone(p: Dictionary, rng: RandomNumberGenerator) -> void:
 	_shuffle(lines, rng)
 	for i in rng.randi_range(2, 3):
 		p["history"].append(lines[i])
+
+
+## 과거력에 그 캐릭터다운 줄을 lo~hi 개 섞어 넣음 (116번 닌자, 118번 슬라임)
+static func _flavor(p: Dictionary, rng: RandomNumberGenerator, lines: Array, lo: int, hi: int) -> void:
+	var pool: Array = lines.duplicate()
+	_shuffle(pool, rng)
+	for i in mini(pool.size(), rng.randi_range(lo, hi)):
+		p["history"].append(pool[i])
+
+
+## 117번 뱀 하반신: 다리 검사(무릎·골반·발목)로 뽑히면 꼬리 검사로 바뀜. 다리 쪽 이식물·파편은 _fits_age 에서 걸러짐.
+static func _snake(p: Dictionary, rng: RandomNumberGenerator) -> void:
+	p["snake"] = true
+	if str(p.get("exam_anchor", "")) in DB.SNAKE_NO_ANCHORS:
+		p["exam"] = DB.SNAKE_EXAM[0]
+		p["exam_anchor"] = DB.SNAKE_EXAM[1]
+	var pool: Array = DB.SNAKE_HISTORY.duplicate()
+	_shuffle(pool, rng)
+	for i in rng.randi_range(1, 2):
+		var line: String = pool[i]
+		match line.count("%d"):
+			1:
+				line = line % rng.randi_range(380, 460)
+			2:
+				line = line % [rng.randi_range(22, 24), rng.randi_range(0, 9)]
+		p["history"].append(line)
 
 
 ## 108번: 머리가 머리 코일에 안 들어감. 절반은 뇌 검사로 와서 진료과로 이관이 정답, 나머지는 다른 부위라 그대로 촬영.
@@ -479,6 +513,21 @@ static func _items(p: Dictionary, rng: RandomNumberGenerator, stage: int, day: i
 	if sp.get("bone", false):
 		var bn := _spot_items(p, rng, cs, DB.BONE_ITEMS, DB.BONE_ITEMS_N, used)
 		n = bn + clampi(n - bn, 0, 2)
+	# 116번 닌자: 통나무에 박힌 수리검·쿠나이뿐 (자리 이름 shuri_N / kunai_N). 통나무로 바뀐 뒤(환복 뒤)에만 보임
+	if sp.get("ninja", false):
+		var before: int = p["items"].size()
+		_spot_items(p, rng, cs, DB.NINJA_ITEMS, DB.NINJA_ITEMS_N, used)
+		for k in range(before, p["items"].size()):
+			p["items"][k]["gown_only"] = true
+		return
+	# 117번 뱀: 꼬리에 찬 금 띠 (자리 이름 tail_N). 그 밖의 물건은 많아야 둘
+	if sp.get("snake", false):
+		var tn := _spot_items(p, rng, cs, DB.SNAKE_ITEMS, DB.SNAKE_ITEMS_N, used)
+		n = tn + clampi(n - tn, 0, 2)
+	# 118번 슬라임: 몸속에 떠 있는 동전·열쇠·옷핀 (자리 이름 slcoin_N / slkey_N / slpin_N). 그 밖의 물건은 많아야 둘
+	if sp.get("slime", false):
+		var sn := _spot_items(p, rng, cs, DB.SLIME_ITEMS, DB.SLIME_ITEMS_N, used)
+		n = sn + clampi(n - sn, 0, 2)
 	# 107번: 빨간 컬러 렌즈 (돋보기로 얼굴을 비춰야 보임). 자석 속눈썹과는 같이 안 나옴
 	if sp.get("redeye", false) and CharLib.has_acc(cs, str(DB.COLORLENS["id"]), "clens"):
 		var cl2: Dictionary = DB.COLORLENS
@@ -616,6 +665,9 @@ static func _year(p: Dictionary, rng: RandomNumberGenerator, span: Array = [3, 9
 
 ## 이 환자 나이에 있을 수 있는 이식물·사고인지
 static func _fits_age(p: Dictionary, imp: Dictionary) -> bool:
+	# 117번: 다리가 없어 무릎·고관절·다리 파편 이력은 없음
+	if p.get("snake", false) and str(imp.get("anchor", "")) in DB.SNAKE_NO_ANCHORS:
+		return false
 	return _year(p, RandomNumberGenerator.new(), imp.get("age", [3, 99])) >= 0
 
 
@@ -996,6 +1048,8 @@ static func _xray(p: Dictionary, seed_value: int, stage: int) -> void:
 		# 의심할 것이 없는 환자의 사진: 금속 직업이면 눈, 아니면 아무 부위나
 		var parts: Array = DB.XRAY_LABEL.keys()
 		part = "eyes" if p.get("job_metal", false) else str(parts[rng.randi_range(0, parts.size() - 1)])
+		if part == "thigh" and p.get("snake", false):
+			part = "back"        # 117번은 허벅지가 없음
 	var dots := []
 	if real:
 		dots = _xray_dots(part, fid, rng)
@@ -1113,6 +1167,10 @@ static func _decoys(p: Dictionary, rng: RandomNumberGenerator, stage: int) -> vo
 		for key in DB.DECOY_SEX:
 			if key in s and DB.DECOY_SEX[key] != p["sex"]:
 				skip = true
+		if p.get("snake", false):
+			for w in DB.SNAKE_NO_WORDS:
+				if w in s:
+					skip = true      # 117번: 다리가 없음
 		if skip:
 			continue
 		if "%d" in s:

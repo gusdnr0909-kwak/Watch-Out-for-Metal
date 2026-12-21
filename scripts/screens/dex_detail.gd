@@ -50,6 +50,7 @@ var zip_say_ms := 0
 var box: Panel
 var frame: Panel
 var stage: Control
+var slime: Control             # 118번: 누를 때마다 튀는 점액 층
 var no_label: Label
 var name_label: Label
 var facts: Control             # 필수 정보 표 (캐릭터가 바뀔 때마다 다시 채움)
@@ -100,6 +101,16 @@ func _build() -> void:
 	frame.add_child(stage)
 	stage.touched.connect(_on_touched)
 	stage.zipper.connect(_on_zipper)
+	# 116번: 옷을 바꿀 때 연기와 함께 통나무와 오감 / 118번: 누를 때마다 점액이 튐 (근무 화면과 같은 연출)
+	stage.ninja.connect(func(_kind: String):
+		Sfx.play("poof", 1.0, -1.0)
+		Sfx.play("boing", 0.7, -6.0))
+	slime = preload("res://scripts/work/slime_splat.gd").new()
+	slime.z_index = 5
+	add_child(slime)
+	stage.poked.connect(func(at: Vector2):
+		slime.splat(slime.get_global_transform().affine_inverse() * (stage.get_global_transform() * at))
+		Sfx.play("squish", randf_range(0.85, 1.2), -2.0))
 	# 오른쪽 위: 번호 · 이름 · 한 줄 정보
 	no_label = UI.label(box, "", 14, UI.MUTED, UI.small())
 	no_label.position = Vector2(COL_X + 2, 30)
@@ -375,7 +386,8 @@ func _on_touched(kind: String, _index: int) -> void:
 				stage.say(line, 2.0)
 		"change":
 			stage.toggle_clothes()
-			Sfx.play("change_gown")
+			if not DB.special(tag).get("ninja", false):
+				Sfx.play("change_gown")
 			# 검사복으로 갈아입을 땐 환복할 때 하던 말
 			var cl: Array = DB.char_lines(tag, "change")
 			if stage.outfit() == "gown" and not cl.is_empty():
