@@ -1536,10 +1536,17 @@ func _selftest() -> void:
 				over += 1
 	var met: int = Game.s["seen_chars"].size()
 	print("캐릭터 뽑기: 연속 %d번, 3명 안에 다시 %d번, 하루 3번 이상 %d, 만난 얼굴 %d/%d, 마지막 주 새 얼굴 %d/%d" % [repeat, near, over, met, CharLib.cast_pool(int(DB.CAST_BY_WORKDAY[-1])).size(), new_late, late_n])
-	if repeat > 0 or near > 0 or over > 0 or met < 88:
+	# 4주차부터 모두 같은 확률이라(2026-12-21 사용자) 마지막 주에 새 얼굴을 덜 만남 → 만난 얼굴 기준 88 → 80
+	if repeat > 0 or near > 0 or over > 0 or met < 80:
 		ok = false
-	# 가중치: 처음 보는 얼굴 1, 본 얼굴은 D1 1.0 → D18 0.25 (+ 나온 횟수만큼 더 낮게)
-	if absf(DB.old_face_weight(1, 1) - 1.0 / 1.3) > 0.001 or absf(DB.old_face_weight(DB.LAST_DAY, 1) - 0.25 / 1.3) > 0.001 or DB.old_face_weight(DB.LAST_DAY, 0) != 1.0:
+	# 가중치: 처음 보는 얼굴 1, 본 얼굴은 D1 1.0 에서 날마다 줄어듦 (+ 나온 횟수만큼 더 낮게).
+	# 4주차(22일차~)는 모두 같은 확률 (2026-12-21 사용자 "4주차 부터는 … 확률을 동일하게")
+	var w19 := DB.old_face_weight(19, 1)
+	var even4 := DB.EVEN_FACE_FROM_DAY == 22
+	for d4 in range(22, DB.LAST_DAY + 1):
+		for n4 in [0, 1, 5]:
+			even4 = even4 and DB.old_face_weight(d4, n4) == 1.0
+	if absf(DB.old_face_weight(1, 1) - 1.0 / 1.3) > 0.001 or w19 >= DB.old_face_weight(12, 1) or w19 > 0.5 / 1.3 or DB.old_face_weight(19, 3) >= w19 or DB.old_face_weight(19, 0) != 1.0 or not even4:
 		print("본 얼굴 가중치 오류")
 		ok = false
 	# 방사선사 모드 등장 (2026-12-11 사용자): 99명이 한 번씩 다 나와야 다음 바퀴, 바퀴가 바뀔 때도 연속 없음.
