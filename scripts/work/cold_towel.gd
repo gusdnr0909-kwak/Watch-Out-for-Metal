@@ -1,6 +1,6 @@
 extends Control
 ## 찬 물수건 도구 (2026-12-19 사용자: "찬 물수건으로 작업하자", "찬 물수건으로 닦아서 문신이 반딱반딱해지게").
-## 가운데 칸(돋보기 · 엑스레이 모니터 · 안경 아래) 책상 위에 접혀 놓여 있다가, 꾹 눌러 끌어다 문신 위에 놓으면 닦아 줍니다.
+## 가운데 칸(돋보기 아래, 엑스레이 모니터 위. 2026-12-23 사용자) 책상 위에 접혀 놓여 있다가, 꾹 눌러 끌어다 문신 위에 놓으면 닦아 줍니다.
 ## 문신은 그대로 남고, 젖어서 반질반질 빛나는 모습으로 바뀝니다 (character_stage.cool_item).
 ## 검사복 속 문신은 돋보기를 그 자리에 대 둔 채, 렌즈 안으로 끌어다 놓습니다.
 ## 문신이 아닌 곳에 놓으면 아무 일 없이 제자리로 돌아옵니다 (패널티 없음).
@@ -62,6 +62,16 @@ func dock(instant := false) -> void:
 		tw = create_tween()
 		tw.tween_property(self, "position", dock_pos, BACK_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	queue_redraw()
+
+
+## 책상 위에 접혀 놓인 모양 (자리 자국 tool_dents.gd 에 씀). 피어오르는 김은 빼고 몸통만
+func dock_mask() -> Image:
+	var sz := Vector2(GRID) * DOCK_CELL
+	if tex:
+		return preload("res://scripts/work/tool_dents.gd").mask_of(tex.get_image(), sz)
+	var m := Image.create(roundi(sz.x), roundi(sz.y), false, Image.FORMAT_RGBA8)
+	m.fill_rect(Rect2i(Vector2i((Vector2(1, 3) * DOCK_CELL).round()), Vector2i((Vector2(GRID.x - 2, GRID.y - 3) * DOCK_CELL).round())), Color.WHITE)
+	return m
 
 
 func center() -> Vector2:

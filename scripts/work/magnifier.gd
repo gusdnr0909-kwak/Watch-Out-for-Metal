@@ -49,6 +49,16 @@ func place_lens_at(at: Vector2) -> void:
 	docked_changed.emit(false)
 
 
+## 책상 위 제자리 (부모 좌표). 자리 자국(tool_dents.gd)에 씀
+func dock_rect() -> Rect2:
+	var sz := Vector2(TEX.get_size()) * DOCK_SCALE
+	return Rect2((tray_rect.get_center() - sz * 0.5).round(), sz)
+
+
+func dock_mask() -> Image:
+	return preload("res://scripts/work/tool_dents.gd").mask_of(img, dock_rect().size)
+
+
 func lens_center() -> Vector2:
 	return position + LENS_C * sc
 

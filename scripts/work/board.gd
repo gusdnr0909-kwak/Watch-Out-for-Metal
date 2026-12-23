@@ -18,8 +18,6 @@ var scan_btn: Button
 var refer_btn: Button
 var vendor_btn: Button          # 장비회사 콜 (처음부터 보이고, 11일차 전에는 어둡게 잠김)
 signal vendor_pressed
-const DOCK_MARK := preload("res://assets/tools/magnifier_dock.png")
-const DOCK_SCALE := 0.35      # magnifier.gd 의 DOCK_SCALE 과 같음
 var tray_rect := Rect2()   # 도구 트레이 자리 (보드 좌표)
 var t := 0.0
 var flow := UI.FlowEffect.new()
@@ -197,11 +195,8 @@ func _draw_under(c: Control) -> void:
 		var dark := rng.randf() < 0.72
 		var gcol := Color(0.3, 0.23, 0.16, rng.randf_range(0.03, 0.09)) if dark else Color(1, 1, 1, rng.randf_range(0.05, 0.12))
 		c.draw_rect(Rect2(gx, gy, gl, 1 if rng.randf() < 0.7 else 2), gcol)
-	# 돋보기 자리: 네모가 아니라 돋보기 모양으로 살짝 파인 자국 (2026-12-10 사용자)
-	var dsz := Vector2(DOCK_MARK.get_size()) * DOCK_SCALE
-	var dpos := (tray_rect.get_center() - dsz * 0.5).round()
-	c.draw_texture_rect(DOCK_MARK, Rect2(dpos + Vector2(1.5, 2.0), dsz), false, Color(1, 1, 1, 0.5))       # 아래쪽 턱에 걸린 빛
-	c.draw_texture_rect(DOCK_MARK, Rect2(dpos, dsz), false, Color(0.2, 0.15, 0.1, 0.34))                    # 파인 안쪽
+	# 돋보기 자리 자국 (2026-12-10 사용자 "돋보기 모양으로 살짝 파인 자국")은 2026-12-23부터 tool_dents.gd 가
+	# 돋보기 · 찬 물수건 · 엑스레이 모니터 셋 다 같은 방식으로 그림
 	# 클립보드: 그림자 → 판 두께 → 판
 	var cb := CLIPBOARD
 	_rr(c, Rect2(cb.position + Vector2(7, 9), cb.size), Color(0.16, 0.12, 0.08, 0.14), 8.0)
