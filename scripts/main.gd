@@ -6019,7 +6019,7 @@ func _shots_towel() -> bool:
 	Game.s = Game._blank()
 	var w: Control = WorkScreen.new()
 	_show(w)
-	# 1) 날짜별 도구: 1일차부터 돋보기 (2026-12-21 사용자) / 3일차 + 물수건 / 9일차 + 모니터 (위에서부터 돋보기 → 모니터 → 물수건)
+	# 1) 날짜별 도구: 1일차부터 돋보기 (2026-12-21 사용자) / 3일차 + 물수건 / 9일차 + 모니터 (위에서부터 돋보기 → 물수건 → 모니터, 2026-12-23)
 	var vis := {}
 	for d in [1, 2, 3, 9]:
 		Game.s["day"] = d
@@ -6029,12 +6029,13 @@ func _shots_towel() -> bool:
 		if d == 1:
 			await _snap("70a_tools_day1")
 	var days_ok: bool = vis[1] == [true, false, false] and vis[2] == [true, false, false] and vis[3] == [true, true, false] and vis[9] == [true, true, true]
-	var order_ok: bool = w.xmon.position.y + w.xmon.size.y <= w.towel.position.y
+	var order_ok: bool = w.towel.position.y + w.towel.size.y <= w.xmon.position.y and w.mag.position.y + w.mag.size.y <= w.towel.position.y
+	var dents_ok: bool = w.dents.marks.size() == 3
 	# 안경: 늘 맨 아래, 전화기가 올라오는 자리 바로 위
 	w.desk_glasses.visible = true
 	var phone_top: float = w._phone_pos(true).y
 	var g_bottom: float = w.desk_glasses.position.y + w.desk_glasses.size.y
-	var glasses_ok: bool = g_bottom <= phone_top and g_bottom >= phone_top - 16.0 and w.towel.position.y + w.towel.size.y <= w.desk_glasses.position.y
+	var glasses_ok: bool = g_bottom <= phone_top and g_bottom >= phone_top - 16.0 and w.xmon.position.y + w.xmon.size.y <= w.desk_glasses.position.y
 	await _snap("70b_tools_day9_glasses")
 	w._phone_up()
 	await _wait(0.6)
@@ -6106,12 +6107,12 @@ func _shots_towel() -> bool:
 	await _snap("70g_chest_lens_after")
 	var lens_ok: bool = p["items"][1].get("cooled", false)
 	w.mag.dock()
-	print("  towel: days=%s order=%s glasses=%s tap=%s cool=%s still=%s retap=%s blind=%s lens=%s" % [days_ok, order_ok, glasses_ok, tap_ok, cool_ok, still, retap_ok, blind_ok, lens_ok])
+	print("  towel: days=%s order=%s dents=%s glasses=%s tap=%s cool=%s still=%s retap=%s blind=%s lens=%s" % [days_ok, order_ok, dents_ok, glasses_ok, tap_ok, cool_ok, still, retap_ok, blind_ok, lens_ok])
 	w.queue_free()
 	Game.mode = keep_mode
 	Game.s = keep_s
 	Game.tutorial = keep_tut
-	return days_ok and order_ok and glasses_ok and tap_ok and cool_ok and still and retap_ok and blind_ok and lens_ok
+	return days_ok and order_ok and dents_ok and glasses_ok and tap_ok and cool_ok and still and retap_ok and blind_ok and lens_ok
 
 
 ## 딸려 오는 장비 · 원장 VIP · 갑질 쪽지 화면 (SHOT_ONLY=equip, 2026-12-20): 장비 3종의 철제·MRI용 모습, 눌러서 교체, 그대로 촬영(미사일), VIP 표, 붉은 쪽지

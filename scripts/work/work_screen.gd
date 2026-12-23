@@ -26,6 +26,7 @@ var deaf_last := ""             # 119번이 마지막으로 한 엉뚱한 대답
 var slime: Control              # 118번: 누를 때마다 화면에 튀어 붙는 점액 (slime_splat.gd)
 var _combo_shown := 0
 var save_icon: Label
+var dents: Control            # 도구 자리 자국 (tool_dents.gd)
 var desk_glasses: Control     # 안경 치트: 돋보기 아래 책상 위에 놓인 AI 글라스 (desk_glasses.gd)
 var skip_btn: Button
 var zip_say_ms := -100000
@@ -156,6 +157,9 @@ func _ready() -> void:
 		var nt: Control = preload("res://scripts/work/sticky_note.gd").new()
 		board.add_child(nt)         # 보드판 맨 위 (촬영 중 그늘보다는 아래)
 		notes.append(nt)
+	dents = preload("res://scripts/work/tool_dents.gd").new()
+	dents.size = Vector2(1280, 720)
+	add_child(dents)            # 보드판 바로 위, 도구들 아래
 	mag = preload("res://scripts/work/magnifier.gd").new()
 	mag.tray_rect = Rect2(board.position + board.tray_rect.position, board.tray_rect.size)
 	# 안경 (멍청이 월드 엔딩 뒤 해금, 확정): 안경집 없이 돋보기 바로 아래 책상 위 제자리에 놓임 (2026-12-10 사용자)
@@ -183,7 +187,7 @@ func _ready() -> void:
 	phone_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	phone_bubble.visible = false
 	add_child(phone_bubble)
-	# 엑스레이 열람 모니터: 가운데 칸, 돋보기 바로 아래 (안경은 그 아래)
+	# 엑스레이 열람 모니터: 가운데 칸, 찬 물수건 아래 (안경은 그 아래)
 	xmon = preload("res://scripts/work/xray_monitor.gd").new()
 	var xsz: Vector2 = Vector2(xmon.OFF.get_size())
 	# 켜면 캐릭터와 보드판 사이로: 차트 글씨는 가리지 않게 보드판 왼쪽 끝에 맞추고, 돋보기 자리 아래로 (켠 채로도 돋보기를 집을 수 있게)
@@ -1215,13 +1219,19 @@ func _layout_tools() -> void:
 	var cx: float = tray.get_center().x
 	var gap := 8.0
 	var y: float = tray.end.y + gap if mag.visible else tray.position.y
+	# 2026-12-23 사용자 "엑스레이 도구는 찬 수건 아래": 돋보기 → 찬 물수건 → 엑스레이 모니터 (→ 안경 → 전화기)
+	var tsz: Vector2 = Vector2(towel.GRID) * towel.DOCK_CELL
+	towel.dock_pos = Vector2(cx - tsz.x * 0.5, y).round()
+	towel.dock(true)
+	if towel.visible:
+		y += tsz.y + gap
 	var xsz: Vector2 = Vector2(xmon.OFF.get_size()) * xmon.DOCK_SCALE
 	xmon.dock_pos = Vector2(cx - xsz.x * 0.5, y).round()
 	xmon._place()
-	if xmon.visible:
-		y += xsz.y + gap
-	towel.dock_pos = Vector2(cx - towel.size.x * 0.5, y).round()
-	towel.dock(true)
+	# 셋 다 같은 실루엣 자리 자국 (2026-12-23 사용자)
+	dents.set_mark("magnifier", mag.dock_mask(), mag.dock_rect().position, mag.visible)
+	dents.set_mark("towel", towel.dock_mask(), towel.dock_pos, towel.visible)
+	dents.set_mark("xray", xmon.dock_mask(), xmon.dock_pos, xmon.visible)
 	var phone_top: float = _phone_pos(true).y
 	desk_glasses.position = Vector2(cx - desk_glasses.size.x * 0.5, phone_top - 8.0 - desk_glasses.size.y).round()
 
