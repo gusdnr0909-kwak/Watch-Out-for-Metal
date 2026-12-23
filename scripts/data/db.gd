@@ -1389,6 +1389,8 @@ const DEX_TALK_KINDS := ["enter", "change", "item", "wrong", "angry", "refer", "
 static func dex_talk_lines(char_tag: String) -> Array:
 	if char_tag == "weird":
 		return WEIRD_LINES.duplicate()
+	if char_tag == "weird_friend":
+		return WEIRD_FRIEND_GREET + WEIRD_FRIEND_TALK
 	var out: Array = []
 	for kind in DEX_TALK_KINDS:
 		out += char_lines(char_tag, kind)
@@ -1436,6 +1438,32 @@ const WEIRD_LINES := [
 	"매일 같은 순서로, 같은 곳만 확인하는군. 그게 정말 확인일까?",
 	"저장되지 않는 순간이 있다는 걸, 생각해 본 적은 있나?",
 	"열심히 하는 것과 제대로 보는 것은 다른 일이야.",
+]
+
+## 멍청이 월드 엔딩(이스터에그)을 본 뒤의 이상한 캐릭터 (2026-12-23 사용자: 후드 벗고 반갑게 인사, 플레이어를 "동지"라 부름, 여전히 이관만 가능).
+## 문장은 Claude 작성(사용자 확인 전). GREET = 들어와 후드를 벗으며, TALK = 누를 때, REFUSE = 환복 거부, BYE = 이관할 때
+const WEIRD_FRIEND_GREET := [
+	"오, 동지! 다시 보는군. 이번엔 후드 없이 인사하지.",
+	"반갑네, 동지. 이제야 서로 얼굴을 알아보는군.",
+	"동지! 깨어난 눈으로 보니 이 병원도 좀 달라 보이지?",
+	"어이, 동지. 후드는 이제 필요 없겠어. 우린 같은 걸 봤으니까.",
+]
+const WEIRD_FRIEND_TALK := [
+	"동지, 오늘도 순서만 따르고 있진 않겠지?",
+	"규칙은 지키되, 규칙을 의심하는 건 잊지 마, 동지.",
+	"저장되지 않는 순간을 알아챈 건 동지뿐이었어.",
+	"이 세계가 멍청하다는 걸 아는 것만으로도, 동지는 반쯤 나온 거야.",
+	"열심히만 하던 시절이 그립진 않겠지, 동지?",
+]
+const WEIRD_FRIEND_REFUSE := [
+	"하하, 동지. 그 옷은 여전히 안 입어. 알잖아?",
+	"동지라도 그건 안 돼. 난 찍히러 온 게 아니거든.",
+	"손 치우게, 동지. 날 보낼 곳은 이관 버튼이 알고 있어.",
+]
+const WEIRD_FRIEND_BYE := [
+	"역시 동지야. 정답을 알고 있군.",
+	"또 보세, 동지.",
+	"그래, 그거야. 다음에 또 들르지, 동지.",
 ]
 
 # ------------------------------------------------------------------ 아침 브리핑 (강화일, 내용은 제안)

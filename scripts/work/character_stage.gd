@@ -922,6 +922,22 @@ func change_clothes() -> void:
 	pending_click = -1.0
 
 
+## 이상한 캐릭터가 후드를 벗음 (멍청이 월드 엔딩을 본 뒤, 2026-12-23 사용자): 환복과 같은 섬광이 머리끝부터 걷히며 후드 없는 그림으로
+func unhood() -> void:
+	if not p.get("weird", false) or p.get("unhooded", false):
+		return
+	p["unhooded"] = true
+	var f := CharLib.set_for(p)
+	if f.is_empty() or f == cs:
+		return
+	cs = f
+	_glow_tex.clear()
+	_compose()
+	_swap_cores()
+	change_t = 0.0
+	pending_click = -1.0
+
+
 ## 도감 상세 보기: 일상복 <-> 검사복 (같은 섬광 연출)
 func toggle_clothes() -> void:
 	if DB.special(str(p.get("char", ""))).get("ninja", false):

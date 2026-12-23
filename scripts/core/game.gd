@@ -121,6 +121,12 @@ func has_seen(ending_id: String) -> bool:
 	return ending_id in profile["seen"]
 
 
+## 이상한 캐릭터가 "동지"가 됐는지: 멍청이 월드 엔딩(이스터에그)을 한 번이라도 봤으면 (2026-12-23 사용자)
+## 그 뒤로 출근 모드에서는 후드를 벗고 반갑게 인사하고(여전히 이관만 가능), 도감도 후드 벗은 모습
+func weird_friend() -> bool:
+	return has_seen("dumbworld")
+
+
 func mark_seen(ending_id: String) -> void:
 	if not has_seen(ending_id):
 		profile["seen"].append(ending_id)
@@ -315,6 +321,8 @@ func next_patient() -> Dictionary:
 	PatientGen.equip_on = DB.equip_on(mode, int(s["day"])) and not tutorial
 	PatientGen.vip_on = boss_day() and not tutorial
 	var p := PatientGen.make(seed_value, int(s["day"]), stage(), weird, tag, cast, DB.debut_day(mode, int(s["day"])) and not tutorial)
+	if weird and mode == "career" and weird_friend():
+		p["friend"] = true      # 들어와 서면 후드를 벗음 (work_screen._weird_greet)
 	if not weird and tag != "":
 		# 단골 (2026-12-11 사용자): 몇 번째 방문인지. 출근 모드는 _draw_weighted 가 이미 세어 둠
 		if mode != "career":

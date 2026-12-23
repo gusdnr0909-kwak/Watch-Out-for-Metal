@@ -532,12 +532,29 @@ func _next() -> void:
 		busy = false
 		wait_on = Game.impatient_on() and not tutorial and not p.get("weird", false) and not p.get("karma", false)      # 업보는 기다리다 나가지 않음
 		Sfx.voice(float(p.get("voice", 1.0)), 5)
-		if p.get("weird", false):
+		if p.get("friend", false):
+			_weird_greet()
+		elif p.get("weird", false):
 			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 3.0)
 		else:
 			stage.say(_enter_line(), 2.0)
 		_boss_pass())
 	_refresh_hud()
+
+
+## 멍청이 월드 엔딩을 본 뒤의 이상한 캐릭터 (2026-12-23 사용자): 서자마자 후드를 벗고, 벗은 얼굴로 "동지"에게 인사
+func _weird_greet() -> void:
+	var me := p
+	await get_tree().create_timer(0.35).timeout
+	if p != me or not running:
+		return
+	Sfx.play("change_gown", 1.0, -6.0)
+	stage.unhood()
+	await get_tree().create_timer(0.5).timeout
+	if p != me:
+		return
+	Sfx.voice(float(p.get("voice", 1.0)), 5)
+	stage.say(DB.WEIRD_FRIEND_GREET[randi() % DB.WEIRD_FRIEND_GREET.size()], 3.0)
 
 
 ## 들어오며 하는 말. 두 번째 방문부터는 단골 대사가 섞임 (2026-12-11 사용자, 비율은 Claude 판단)
@@ -850,14 +867,19 @@ func _on_touched(kind: String, index: int) -> void:
 			if randf() < 0.3:
 				stage.say(DB.ROBOT_TOUCH_LINES[randi() % DB.ROBOT_TOUCH_LINES.size()], 1.4)
 		"weird":
-			Sfx.play("glitch")
-			stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 2.4)
+			if p.get("friend", false):
+				Sfx.voice(float(p.get("voice", 1.0)), 4)
+				stage.say(DB.WEIRD_FRIEND_TALK[randi() % DB.WEIRD_FRIEND_TALK.size()], 2.4)
+			else:
+				Sfx.play("glitch")
+				stage.say(DB.WEIRD_LINES[randi() % DB.WEIRD_LINES.size()], 2.4)
 			save_flash = 1.0
 		"weird_change":
-			# 검사복은 끝까지 거부: 붉게 반짝 + 말풍선. 진료과로 이관만 가능 (2026-12-10 사용자)
+			# 검사복은 끝까지 거부: 붉게 반짝 + 말풍선. 진료과로 이관만 가능 (2026-12-10 사용자). 동지가 된 뒤에도 똑같이 거부 (2026-12-23)
 			Sfx.play("glitch")
 			Sfx.play("buzz")
-			stage.say(DB.WEIRD_REFUSE[randi() % DB.WEIRD_REFUSE.size()], 2.2)
+			var refuse: Array = DB.WEIRD_FRIEND_REFUSE if p.get("friend", false) else DB.WEIRD_REFUSE
+			stage.say(str(refuse[randi() % refuse.size()]), 2.2)
 			save_flash = 1.0
 
 
@@ -1356,6 +1378,8 @@ func _on_refer() -> void:
 	board.show_stamp("진료과로 이관")
 	if not p.get("weird", false):
 		stage.say(DB.line_for("refer", p), 1.6)
+	elif p.get("friend", false):
+		stage.say(DB.WEIRD_FRIEND_BYE[randi() % DB.WEIRD_FRIEND_BYE.size()], 1.8)
 	if kind == "refer_ok":
 		toast("+%s  진료과로 이관" % Game.won(int(r["delta"])), UI.TEAL_D, 2.0)
 		Sfx.play("coin_up")

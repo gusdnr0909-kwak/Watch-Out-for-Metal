@@ -916,7 +916,7 @@ func _dex_sort(tag: String) -> int:
 ## open_all = 운영자 모드 (2026-12-18 사용자: "운영자 모드에서는 도감 싹다 열리게"): 못 만난 칸도 얼굴·이름이 보이고 눌림. 만난 횟수 기록은 그대로
 func _dex_cell(box: Control, pos: Vector2, tag: String, no: int, met_real: int, open_all := false) -> void:
 	var met := maxi(met_real, 1) if open_all else met_real
-	var cs: Dictionary = CharLib.get_set(tag)
+	var cs: Dictionary = CharLib.get_set(CharLib.WEIRD_UNHOOD_TAG if tag == CharLib.WEIRD_TAG and Game.weird_friend() else tag)
 	var frame := UI.panel(box, Rect2(pos, Vector2(96, 96)), Color("#eef3f4") if met > 0 else Color("#d9e0e2"), UI.INK, 0)
 	frame.clip_contents = true
 	var ex: Dictionary = DB.EXCEPTION_PEOPLE.get(tag, {})
@@ -2371,6 +2371,9 @@ func _selftest_dex_detail() -> bool:
 	wrap_ok = wrap_ok and d.at == 0 and d.tag == first and st.walk_dir == 0.0
 	# 예외 캐릭터 1~3은 도감에 없고, 이상한 캐릭터만 맨 끝 "No.???" (2026-12-18 사용자). 여기서도 옷은 안 갈아입음
 	var no_ex_ok: bool = d.tags.find("ex_kiki") < 0 and str(d.tags[-1]) == CharLib.WEIRD_TAG
+	# 멍청이 월드 엔딩을 보기 전에는 후드 쓴 모습 (본 뒤의 "동지" 모습은 아래에서 따로 봄)
+	var keep_seen: Array = (Game.profile.get("seen", []) as Array).duplicate()
+	Game.profile["seen"] = keep_seen.filter(func(e): return e != "dumbworld")
 	d._step(-1)
 	st._process(3.0)
 	st._process(3.0)
@@ -2381,6 +2384,21 @@ func _selftest_dex_detail() -> bool:
 	st._click(body)
 	var weird_ok: bool = weird_said and st.bubble_label.text in DB.WEIRD_REFUSE and d.tag == CharLib.WEIRD_TAG and st.visible and d.no_label.text == "No.???" and d.name_label.text == "???" \
 		and d.fact_values.get("직업", "") == "???" and d.fact_values.get("만난 횟수", "") == "1번" and got == ["weird", "weird_change"] and st.outfit() == "street"
+	weird_ok = weird_ok and str(st.cs.get("tag", "")) == CharLib.WEIRD_TAG
+	# 멍청이 월드 엔딩을 본 뒤 (2026-12-23 사용자): 도감도 후드 벗은 모습, 말은 "동지"에게. 옷은 여전히 안 갈아입음
+	Game.profile["seen"] = keep_seen + ["dumbworld"]
+	d._show_char()
+	st._process(3.0)
+	got.clear()
+	st._click(body)
+	var friend_said: bool = st.bubble_label.text in (DB.WEIRD_FRIEND_GREET + DB.WEIRD_FRIEND_TALK)
+	st._click(body)
+	weird_ok = weird_ok and friend_said and str(st.cs.get("tag", "")) == CharLib.WEIRD_UNHOOD_TAG and st.bubble_label.text in DB.WEIRD_FRIEND_REFUSE \
+		and st.outfit() == "street" and d.name_label.text == "???"
+	if not weird_ok:
+		print("이상한 캐릭터 도감: ", st.cs.get("tag", ""), " / ", st.bubble_label.text, " / ", got)
+	Game.profile["seen"] = keep_seen
+	d._show_char()
 	# 112번(나인간): 도감에서도 검사복 차림에서 지퍼를 끝까지 내리면 거죽이 벗겨짐. 기록은 안 바뀌고, 다시 보면 사람 모습 (2026-12-18 사용자)
 	var seen_before: bool = Game.profile.get("alien_seen", false)
 	d.at = d.tags.find(CharLib.tag_of("112"))
@@ -4963,6 +4981,17 @@ func _shots() -> void:
 		lw.begin(true)
 		await _wait(1.0)
 		print("INPUT lying flat: ", await _shots_lying(lw))
+		Game.end_nosave()
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "friend":      # 멍청이 월드 엔딩을 본 뒤의 이상한 캐릭터 (2026-12-23)
+		Game.new_career_nosave()
+		Game.s["day"] = 10
+		var fw: Control = WorkScreen.new()
+		_show(fw)
+		fw.begin(true)
+		await _wait(1.0)
+		print("INPUT weird friend: ", await _shots_weird_friend(fw))
 		Game.end_nosave()
 		get_tree().quit()
 		return
@@ -8330,6 +8359,64 @@ func _shots_fox(w: Control) -> bool:
 		ok = false
 	Game.profile = keep_pf
 	return ok
+
+
+## 멍청이 월드 엔딩을 본 뒤의 이상한 캐릭터 (SHOT_ONLY=friend, 61a~61f, 2026-12-23 사용자): 후드 쓰고 들어와 서면 후드를 벗고 "동지" 인사,
+## 촬영 잠김·환복 거부는 그대로, 이관하면 작별 인사. 마지막으로 도감 칸과 상세 보기도 후드 벗은 모습. 저장 파일은 건드리지 않음
+func _shots_weird_friend(w: Control) -> bool:
+	var keep_seen: Array = (Game.profile.get("seen", []) as Array).duplicate()
+	var keep_dc: Dictionary = Game.profile.get("dex_chars", {}).duplicate()
+	Game.profile["seen"] = keep_seen + ["dumbworld"]
+	var st: Control = w.stage
+	Game.s["weird_at"] = int(Game.s["patient_index"])
+	Game.s["weird_seen"] = false
+	w.time_left = maxf(w.time_left, 120.0)
+	w.running = true
+	w.paused = false
+	w.busy = false
+	w._next()
+	await _wait(0.6)
+	await _snap("61a_friend_walk_in_hood")
+	var hood_first: bool = str(st.cs.get("tag", "")) == CharLib.WEIRD_TAG and w.p.get("friend", false)
+	var g := 0
+	while w.busy and g < 80:
+		g += 1
+		await _wait(0.1)
+	await _wait(0.5)
+	await _snap("61b_friend_unhood_flash")
+	await _wait(0.6)
+	await _snap("61c_friend_greet")
+	var greet_ok: bool = str(st.cs.get("tag", "")) == CharLib.WEIRD_UNHOOD_TAG and st.bubble_label.text in DB.WEIRD_FRIEND_GREET
+	await _wait(2.6)
+	var chest: Vector2 = st.position + st.px_to_screen("front", CharLib.landmark(st.cs, "front", "chest"))
+	await _tap(chest)
+	await _wait(0.12)
+	await _tap(chest)
+	await _wait(0.25)
+	await _snap("61d_friend_refuse")
+	var refuse_ok: bool = float(st.refuse_t) >= 0.0 and st.bubble_label.text in DB.WEIRD_FRIEND_REFUSE and st.outfit() == "street"
+	var locks_ok: bool = w.board.scan_btn.disabled and not w.board.refer_btn.disabled
+	await _wait(1.5)
+	w._on_refer()
+	await _wait(0.3)
+	await _snap("61e_friend_bye")
+	var bye_ok: bool = st.bubble_label.text in DB.WEIRD_FRIEND_BYE
+	await _wait(2.5)
+	var dc := {}
+	for t in _dex_order():
+		dc[str(t)] = 1
+	Game.profile["dex_chars"] = dc
+	_dex(0, _dex_last_page())
+	await _wait(0.4)
+	await _snap("61f_friend_dex_grid")
+	var d: Control = _dex_detail(CharLib.WEIRD_TAG)
+	await _wait(2.6)
+	await _snap("61g_friend_dex_detail")
+	var dex_ok: bool = str(d.stage.cs.get("tag", "")) == CharLib.WEIRD_UNHOOD_TAG
+	Game.profile["seen"] = keep_seen
+	Game.profile["dex_chars"] = keep_dc
+	print("weird friend: hood_first=", hood_first, " greet=", greet_ok, " refuse=", refuse_ok, " locks=", locks_ok, " bye=", bye_ok, " dex=", dex_ok)
+	return hood_first and greet_ok and refuse_ok and locks_ok and bye_ok and dex_ok
 
 
 ## 119 못 알아듣는 할아버지 · 120 업보 (SHOT_ONLY=special7, 52a~53j)

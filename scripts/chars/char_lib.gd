@@ -9,6 +9,10 @@ const ROOT := "res://assets/characters/"
 ## 일반 환자 목록에 섞이지 않는 특별 캐릭터 (이상한 캐릭터). get_set("weird") 로 꺼냅니다.
 const WEIRD_DIR := "res://assets/characters_special/예외04_이상한캐릭터_33/"
 const WEIRD_TAG := "weird"
+## 후드를 벗은 이상한 캐릭터 (2026-12-23 사용자: 멍청이 월드 엔딩을 본 뒤로는 출근 모드에서 후드를 벗고 "동지"라 부르며 인사, 도감도 이 모습).
+## 같은 틀·기준점으로 잘라 두어서 바꿔 끼워도 크기·자리가 그대로. p["unhooded"] 면 set_for 가 이 세트를 돌려줌
+const WEIRD_UNHOOD_DIR := "res://assets/characters_special/예외04_이상한캐릭터_33_후드해제/"
+const WEIRD_UNHOOD_TAG := "weird_unhood"
 ## 지팡이를 든 캐릭터의 "지팡이 없는" 그림 세트 (tools/cane.py). character.json 의 cane_free 가 이 폴더의 태그.
 const SPECIAL_ROOT := "res://assets/characters_special/"
 
@@ -61,6 +65,12 @@ static func _ensure() -> void:
 		w["tag"] = WEIRD_TAG
 		_index_accessories(w)
 		_sets[WEIRD_TAG] = w
+	var wu = _json(WEIRD_UNHOOD_DIR + "character.json")
+	if wu is Dictionary:
+		wu["dir"] = WEIRD_UNHOOD_DIR
+		wu["tag"] = WEIRD_UNHOOD_TAG
+		_index_accessories(wu)
+		_sets[WEIRD_UNHOOD_TAG] = wu
 
 
 static func _json(path: String):
@@ -122,6 +132,11 @@ static func pick(rng: RandomNumberGenerator, cast := -1) -> Dictionary:
 ## 이 환자가 지금 보여 줄 그림 세트: 지팡이를 안 들고 왔거나 치웠으면 지팡이 없는 세트
 static func set_for(p: Dictionary) -> Dictionary:
 	var cs := get_set(str(p.get("char", "")))
+	# 이상한 캐릭터가 후드를 벗었으면 후드 없는 세트
+	if p.get("weird", false) and p.get("unhooded", false):
+		var wu := get_set(WEIRD_UNHOOD_TAG)
+		if not wu.is_empty():
+			return wu
 	# 112번: 거죽을 벗었거나 처음부터 본모습으로 온 날은 외계인 세트
 	if p.get("alien", false) and cs.has("alien"):
 		var al := get_set(str(cs["alien"]))
