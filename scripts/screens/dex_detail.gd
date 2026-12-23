@@ -257,6 +257,10 @@ func _show_char(enter := 0) -> void:
 	var met := int(Game.profile.get("dex_chars", {}).get(tag, 0))
 	var rows := []          # [[항목, 값], …]
 	p = PatientGen.showcase(tag)
+	if p.get("weird", false) and Game.weird_friend():
+		# 멍청이 월드 엔딩을 본 뒤로는 도감도 후드 벗은 모습, 말도 "동지"에게 (2026-12-23 사용자)
+		p["friend"] = true
+		p["unhooded"] = true
 	stage.visible = not p.is_empty()
 	if p.is_empty():
 		stage.clear()
@@ -366,7 +370,7 @@ func _scroll_note(ch: int) -> void:
 func _next_talk() -> String:
 	if talk_deck.is_empty():
 		# 거죽을 벗은 112번은 본모습일 때 하던 말
-		talk_deck = (DB.ALIEN_ENTER_LINES + DB.ALIEN_REVEAL_LINES) if p.get("alien", false) else DB.dex_talk_lines(tag)
+		talk_deck = (DB.ALIEN_ENTER_LINES + DB.ALIEN_REVEAL_LINES) if p.get("alien", false) else DB.dex_talk_lines("weird_friend" if p.get("friend", false) else tag)
 		talk_deck.shuffle()
 		if talk_deck.size() > 1 and str(talk_deck[-1]) == talk_last:
 			talk_deck.push_front(talk_deck.pop_back())
@@ -394,13 +398,17 @@ func _on_touched(kind: String, _index: int) -> void:
 				stage.say(str(cl[randi() % cl.size()]), 2.0)
 		"weird":
 			# 이상한 캐릭터: 누를 때마다 말만 겁니다
-			Sfx.play("glitch")
+			if p.get("friend", false):
+				Sfx.voice(float(p.get("voice", 1.0)), 4)
+			else:
+				Sfx.play("glitch")
 			stage.say(_next_talk(), 2.4)
 		"weird_change":
 			# 옷은 여기서도 끝까지 안 갈아입음 (붉게 반짝)
 			Sfx.play("glitch")
 			Sfx.play("buzz")
-			stage.say(DB.WEIRD_REFUSE[randi() % DB.WEIRD_REFUSE.size()], 2.2)
+			var refuse: Array = DB.WEIRD_FRIEND_REFUSE if p.get("friend", false) else DB.WEIRD_REFUSE
+			stage.say(str(refuse[randi() % refuse.size()]), 2.2)
 
 
 ## 112번 지퍼 (근무 화면과 같은 소리·말). 여기서는 기록에 남기지 않음
