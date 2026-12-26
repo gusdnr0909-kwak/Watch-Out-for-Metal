@@ -1212,28 +1212,44 @@ func _on_towel_drop(at: Vector2) -> void:
 		toast("문신 위에 놓아야 닦여요", UI.MUTED, 1.4)
 
 
-## 가운데 칸 도구 자리 (2026-12-19 사용자): 위에서부터 돋보기(트레이) → 엑스레이 모니터 → 찬 물수건, 그날 나오는 것만 빈틈없이 쌓음.
-## 안경은 늘 맨 아래, 전화기가 올라오는 자리 바로 위 ("도구 탭에서 안경을 항상 맨 아래 (전화기 위)").
+## 가운데 칸 도구 자리: 위에서부터 돋보기(트레이) → 찬 물수건 → 엑스레이 모니터 (2026-12-23 사용자), 그날 나오는 것만.
+## 안경은 늘 맨 아래, 전화기가 올라오는 자리 바로 위 (2026-12-19 사용자 "도구 탭에서 안경을 항상 맨 아래 (전화기 위)").
+## 2026-12-26 사용자 "왜이렇게 다닥 다닥 붙어 있어" → 남는 세로 자리를 도구 사이에 고르게 나눔 (TOOL_GAP_MIN ~ TOOL_GAP_MAX)
+const TOOL_GAP_MIN := 12.0
+const TOOL_GAP_MAX := 30.0
+
 func _layout_tools() -> void:
 	var tray: Rect2 = mag.tray_rect
 	var cx: float = tray.get_center().x
-	var gap := 8.0
-	var y: float = tray.end.y + gap if mag.visible else tray.position.y
-	# 2026-12-23 사용자 "엑스레이 도구는 찬 수건 아래": 돋보기 → 찬 물수건 → 엑스레이 모니터 (→ 안경 → 전화기)
+	var phone_top: float = _phone_pos(true).y
+	var glasses_top: float = phone_top - 8.0 - desk_glasses.size.y
+	desk_glasses.position = Vector2(cx - desk_glasses.size.x * 0.5, glasses_top).round()
 	var tsz: Vector2 = Vector2(towel.GRID) * towel.DOCK_CELL
+	var xsz: Vector2 = Vector2(xmon.OFF.get_size()) * xmon.DOCK_SCALE
+	var top: float = mag.dock_rect().end.y if mag.visible else tray.position.y
+	var bottom: float = glasses_top if desk_glasses.visible else phone_top - 8.0
+	var used := 0.0
+	var gaps := 0
+	for item in [[towel.visible, tsz.y], [xmon.visible, xsz.y]]:
+		if item[0]:
+			used += item[1]
+			gaps += 1
+	if desk_glasses.visible and gaps > 0:
+		gaps += 1          # 맨 아래 도구와 안경 사이도 같은 간격
+	var gap := TOOL_GAP_MAX
+	if gaps > 0:
+		gap = clampf((bottom - top - used) / float(gaps), TOOL_GAP_MIN, TOOL_GAP_MAX)
+	var y: float = top + gap if mag.visible else top
 	towel.dock_pos = Vector2(cx - tsz.x * 0.5, y).round()
 	towel.dock(true)
 	if towel.visible:
 		y += tsz.y + gap
-	var xsz: Vector2 = Vector2(xmon.OFF.get_size()) * xmon.DOCK_SCALE
 	xmon.dock_pos = Vector2(cx - xsz.x * 0.5, y).round()
 	xmon._place()
 	# 셋 다 같은 실루엣 자리 자국 (2026-12-23 사용자)
 	dents.set_mark("magnifier", mag.dock_mask(), mag.dock_rect().position, mag.visible)
 	dents.set_mark("towel", towel.dock_mask(), towel.dock_pos, towel.visible)
 	dents.set_mark("xray", xmon.dock_mask(), xmon.dock_pos, xmon.visible)
-	var phone_top: float = _phone_pos(true).y
-	desk_glasses.position = Vector2(cx - desk_glasses.size.x * 0.5, phone_top - 8.0 - desk_glasses.size.y).round()
 
 
 func _phone_pos(shown: bool) -> Vector2:

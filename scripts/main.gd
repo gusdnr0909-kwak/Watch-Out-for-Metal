@@ -6032,7 +6032,13 @@ func _shots_towel() -> bool:
 	var order_ok: bool = w.towel.position.y + w.towel.size.y <= w.xmon.position.y and w.mag.position.y + w.mag.size.y <= w.towel.position.y
 	var dents_ok: bool = w.dents.marks.size() == 3
 	# 안경: 늘 맨 아래, 전화기가 올라오는 자리 바로 위
+	await _snap("70b0_tools_day9")
+	var gap_free: float = w.xmon.position.y - (w.towel.position.y + w.towel.size.y)
 	w.desk_glasses.visible = true
+	w._layout_tools()            # 안경이 있으면 그 위까지만 (안경은 begin 전에 정해짐)
+	var gap_glasses: float = w.xmon.position.y - (w.towel.position.y + w.towel.size.y)
+	order_ok = order_ok and gap_free >= w.TOOL_GAP_MIN and gap_glasses >= w.TOOL_GAP_MIN
+	print("  tools gap: %.0f (안경 없음) / %.0f (안경 있음)" % [gap_free, gap_glasses])
 	var phone_top: float = w._phone_pos(true).y
 	var g_bottom: float = w.desk_glasses.position.y + w.desk_glasses.size.y
 	var glasses_ok: bool = g_bottom <= phone_top and g_bottom >= phone_top - 16.0 and w.xmon.position.y + w.xmon.size.y <= w.desk_glasses.position.y
