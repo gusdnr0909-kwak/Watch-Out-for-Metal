@@ -5,20 +5,25 @@ extends Control
 ## 검사복 속 문신은 돋보기를 그 자리에 대 둔 채, 렌즈 안으로 끌어다 놓습니다.
 ## 문신이 아닌 곳에 놓으면 아무 일 없이 제자리로 돌아옵니다 (패널티 없음).
 ## 문신 기믹이 열리는 날(DB.TOWEL_STAGE)까지는 책상에 보이지 않습니다.
-## 그림: 코드로 그린 도트 (CELL 픽셀 한 칸). assets/tools/cold_towel.png 를 넣으면 그 그림을 씁니다.
+## 그림: 코드로 그린 도트 (책상 위 한 칸 2px, 다른 도구와 같은 굵기). assets/tools/cold_towel.png 를 넣으면 그 그림을 씁니다.
 
 signal dropped(at: Vector2)     # 부모(근무 화면) 좌표, 물수건 가운데
 
 const TEX_PATH := "res://assets/tools/cold_towel.png"
-const GRID := Vector2i(24, 15)
-const DOCK_CELL := 3.5
-const DRAG_CELL := 6.0
+# 2026-12-26 사용자 "찬물수건만 도트가 너무 굵어" → 한 칸 3.5px → 2px (돋보기·모니터·안경·전화기와 같은 굵기), 칸 수를 늘려 더 촘촘히
+const GRID := Vector2i(40, 23)
+const TOP := 5                  # 위 5칸은 찬 기운이 피어오르는 자리
+const DOCK_CELL := 2.0
+const DRAG_CELL := 4.0
 const BACK_SEC := 0.18
-const BODY := Color("#e3f1f6")
+const OUTLINE := Color("#2e1920")     # 돋보기·안경 외곽선과 같은 진한 색
+const BODY := Color("#e6f3f7")
+const LIGHT := Color("#f7fcfd")
 const STRIPE := Color("#8fc7dc")
-const SHADE := Color("#b6d6e2")
-const EDGE := Color("#5f97ad")
-const FOLD := Color("#c9e3ec")
+const STRIPE_D := Color("#6fb0c8")
+const SHADE := Color("#bcdbe6")
+const SHADE_D := Color("#9cc6d6")
+const FOLD := Color("#a9cfdc")
 const DROP := Color("#ffffff")
 const FROST := Color("#d9f6ff")
 
@@ -70,7 +75,7 @@ func dock_mask() -> Image:
 	if tex:
 		return preload("res://scripts/work/tool_dents.gd").mask_of(tex.get_image(), sz)
 	var m := Image.create(roundi(sz.x), roundi(sz.y), false, Image.FORMAT_RGBA8)
-	m.fill_rect(Rect2i(Vector2i((Vector2(1, 3) * DOCK_CELL).round()), Vector2i((Vector2(GRID.x - 2, GRID.y - 3) * DOCK_CELL).round())), Color.WHITE)
+	m.fill_rect(Rect2i(Vector2i((Vector2(1, TOP) * DOCK_CELL).round()), Vector2i((Vector2(GRID.x - 2, GRID.y - TOP) * DOCK_CELL).round())), Color.WHITE)
 	return m
 
 
@@ -125,39 +130,56 @@ func _cell(x: int, y: int, c: Color) -> void:
 
 func _draw() -> void:
 	if not dragging:
-		draw_rect(Rect2(Vector2(3, 4) + Vector2(cell, cell * 3), size - Vector2(cell * 2, cell * 3)), Color(0.15, 0.1, 0.06, 0.2))
+		draw_rect(Rect2(Vector2(3, 4) + Vector2(cell, cell * TOP), size - Vector2(cell * 2, cell * TOP)), Color(0.15, 0.1, 0.06, 0.22))
 	if tex:
 		draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)
 		return
-	# 접힌 수건: 위 3칸은 찬 기운이 피어오르는 자리, 그 아래 두 겹으로 접힌 몸통
-	var top := 3
-	for y in range(top, GRID.y):
-		for x in range(1, GRID.x - 1):
+	# 접힌 수건 (TOP 아래): 두 겹으로 접힌 몸통, 둥근 모서리에 진한 외곽선
+	var x0 := 1
+	var x1 := GRID.x - 2
+	var y0 := TOP
+	var y1 := GRID.y - 1
+	var fold := y0 + 9                 # 접힌 선
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var corner := (x == x0 or x == x1) and (y == y0 or y == y1)
+			if corner:
+				continue
+			var edge := x == x0 or x == x1 or y == y0 or y == y1
 			var c := BODY
-			var yy := y - top
-			if yy == 0 or y == GRID.y - 1 or x == 1 or x == GRID.x - 2:
-				c = EDGE
-			elif yy == 5:
-				c = FOLD.darkened(0.12)        # 접힌 선
-			elif yy > 5 and (x == 4 or x == 6):
-				c = STRIPE                     # 아래 겹의 줄무늬
-			elif yy < 5 and (x == 18 or x == 20):
-				c = STRIPE                     # 위 겹의 줄무늬
-			elif y == GRID.y - 2 or x == GRID.x - 3:
+			if edge:
+				c = OUTLINE
+			elif y == fold:
+				c = FOLD
+			elif y == fold + 1:
+				c = SHADE                       # 아래 겹 위쪽에 진 그늘
+			elif y == y0 + 1 or (x == x0 + 1 and y < fold):
+				c = LIGHT                       # 위 겹 윗면에 받은 빛
+			elif y == y1 - 1:
+				c = SHADE_D
+			elif x == x1 - 1:
 				c = SHADE
+			elif y < fold and (x == 29 or x == 30 or x == 33):
+				c = STRIPE if x != 30 else STRIPE_D     # 위 겹 줄무늬
+			elif y > fold and (x == 6 or x == 9 or x == 10):
+				c = STRIPE if x != 10 else STRIPE_D     # 아래 겹 줄무늬
+			elif (x + y * 3) % 7 == 0 and y != fold - 1:
+				c = BODY.darkened(0.035)        # 올 결
 			_cell(x, y, c)
-	# 물방울 (젖은 수건)
-	for d in [Vector2i(8, 5), Vector2i(13, 7), Vector2i(10, 10), Vector2i(16, 11)]:
+	# 물방울 (젖은 수건): 하얀 점 아래 옅은 그늘
+	for d in [Vector2i(12, 8), Vector2i(21, 11), Vector2i(17, 17), Vector2i(26, 19), Vector2i(35, 9)]:
 		_cell(d.x, d.y, DROP)
+		_cell(d.x, d.y + 1, SHADE)
 	# 찬 기운: 작은 김 세 줄기가 천천히 오르내림
 	for i in 3:
-		var x := 6 + i * 6
+		var x := 9 + i * 10
 		var ph := fmod(t * 0.9 + i * 0.37, 1.0)
-		var y := 2 - int(ph * 3.0)
+		var y := TOP - 2 - int(ph * float(TOP - 1))
 		var a := 1.0 - ph
 		if y >= 0:
-			draw_rect(Rect2(Vector2(x, y) * cell, Vector2(cell, cell)), Color(FROST, 0.75 * a))
-			draw_rect(Rect2(Vector2(x + 1, y + 1) * cell, Vector2(cell, cell)), Color(FROST, 0.45 * a))
+			var wob := int(round(sin((ph + i) * 6.0)))
+			draw_rect(Rect2(Vector2(x + wob, y) * cell, Vector2(cell, cell) * 2.0), Color(FROST, 0.75 * a))
+			draw_rect(Rect2(Vector2(x + wob + 2, y + 1) * cell, Vector2(cell, cell)), Color(FROST, 0.45 * a))
 
 
 ## 문신을 손으로 눌렀을 때: 책상 위 물수건이 톡 튀며 "나를 써" 하고 알려 줌
