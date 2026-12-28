@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""출근 모드 돈·엔딩 밸런스 시뮬레이션 (2026-12-20 판: 주 5일·근무 20일(그 전 표본은 주 6일·18일), 촬영 중에도 시계가 흐름).
+"""출근 모드 돈·엔딩 밸런스 시뮬레이션 (2026-12-28 판: 수당 = 그 환자 검사비 × 수당률, 차감도 그 환자 수당 기준.
+2026-12-20: 주 5일·근무 20일(그 전 표본은 주 6일·18일), 촬영 중에도 시계가 흐름).
 
 쓰는 법:
   1) godot --headless -- --tool=res://tools/balance_stats.gd stats.json 600    (지금 코드로 환자 표본 뽑기)
@@ -68,7 +69,11 @@ class Rules:
         for k, v in over.items():
             setattr(self, k, v)
         self.last = meta.get("last_day", 31)
-        self.pay0, self.pay_step = meta.get("pay", [9000, 1350])
+        self.pay0, self.pay_step = meta.get("pay", [9000, 1350])       # 예전 표본(누구든 같은 수당)에서만 씀
+        # 2026-12-28: 수당 = 검사비 × 수당률(만분율). 표본에 검사비가 없으면(예전 표본) 위의 고정 수당으로 셈
+        self.prices = meta.get("exam_price")
+        self.avg_price = meta.get("exam_price_avg", 680000)
+        self.rate0, self.rate_step, self.rate_radio = meta.get("pay_rate_bp", [150, 15, 300])
         self.exam_stage = meta.get("exam_stage", 99)      # 이 단계부터 불필요 이관 차감이 exam_mult 배
         self.exam_mult = meta.get("exam_mult", 1.2)
         self.un_mult = meta.get("unneeded_mult", 1.2)     # 불필요 이관 배수 (2026-12-18 부터 언제나 1.1)
@@ -97,6 +102,14 @@ class Rules:
 
     def pay(self, d):
         return self.pay0 + self.pay_step * self.stage(d)
+
+    def unit(self, d, row, radio=False):
+        """그 환자의 수당: 검사비 × 그날 수당률, 100원 단위 (DB.exam_pay 와 같은 셈)"""
+        if not self.prices:
+            return 19800 if radio else self.pay(d)
+        bp = self.rate_radio if radio else self.rate0 + self.rate_step * self.stage(d)
+        price = self.prices.get(row[11] if len(row) > 11 else "", self.avg_price)
+        return (price * bp + 500000) // 1000000 * 100
 
     def rsec(self, d):
         sec = 0
@@ -167,7 +180,6 @@ def career(t, rng, R, data):
         if R.junk[0] <= d <= R.junk[1]:
             calls = 1 + (rng.random() < 0.5) + (rng.random() < 0.25)
             time -= calls * JUNK_SEC
-        u = R.pay(d)
         exam = R.stage(d) >= R.exam_stage
         refer_all = R.strategy == "refer" or (R.strategy == "refer_exam" and exam)
         un_mult = R.un_mult
@@ -181,6 +193,7 @@ def career(t, rng, R, data):
             out, T = impatient(R, d, out, T)
             if T > time:
                 break
+            u = R.unit(d, row)
             time -= T
             seen += 1
             n_all += 1
@@ -289,7 +302,7 @@ def radio(t, rng, data, meta, days=40):
             if T > time:
                 break
             time -= T
-            u = 19800
+            u = RR.unit(d, row, True)
             if touch:
                 tot -= u
             if out in ("ok", "refer"):

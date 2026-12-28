@@ -654,7 +654,8 @@ func _payslip(quiet := false) -> void:
 	var rent := int(s.get("day_rent", 0))
 	var fee := int(s.get("day_fee", 0))
 	var rows := [
-		["오늘 수당", "+" + Game.won(int(s["day_income"]))],
+		# 수당률 (2026-12-28): 수당 = 그 환자의 검사비 × 수당률. 오늘 몇 % 였는지 금액 뒤 작은 글씨로
+		["오늘 수당", "+" + Game.won(int(s["day_income"])), "검사비의 %s" % DB.pay_rate_text(Game.pay_rate_bp())],
 		["오늘 차감", "-" + Game.won(int(s["day_deduct"]))],
 	]
 	# 콤보 보너스 (2026-12-11 사용자, 12-13 강화): 실수 없이 연속 5·10·13명째, 15명째부터는 매번
@@ -2633,8 +2634,34 @@ func _selftest_schedule() -> bool:
 			or DB.stage_of(DB.day_of_workday(5)) != DB.VENDOR_STAGE or DB.stage_of(DB.day_of_workday(7)) != DB.XRAY_STAGE:
 		print("개편: 단계가 열리는 날이 다름")
 		ok = false
-	if DB.pay_per_patient(DB.LAST_DAY) != 19800 or DB.pay_per_patient(1) != DB.PAY_START:
-		print("개편: 환자당 수당 오류 ", DB.pay_per_patient(1), " ", DB.pay_per_patient(DB.LAST_DAY))
+	# 수당 = 검사비 × 수당률 (2026-12-28): 1.5% 에서 마지막 단계 3%, 방사선사 모드는 늘 3%
+	if DB.pay_rate_bp(1) != 150 or DB.pay_rate_bp(DB.LAST_DAY) != 300 or DB.RADIO_PAY_RATE_BP != 300 \
+			or DB.exam_pay("무릎", 150) != 6000 or DB.exam_pay("심장", 150) != 22500 or DB.exam_pay("경추", 165) != 8300 \
+			or DB.exam_pay("뇌", 300) != 21000 or DB.exam_pay("심장", 300) != 45000 or DB.exam_pay("전부", 300) != 20400 \
+			or DB.pay_rate_text(150) != "1.5%" or DB.pay_rate_text(165) != "1.65%" or DB.pay_rate_text(300) != "3%":
+		print("개편: 환자당 수당 오류 ", DB.pay_rate_bp(1), " ", DB.pay_rate_bp(DB.LAST_DAY), " ", DB.exam_pay("경추", 165), " ", DB.pay_rate_text(165))
+		ok = false
+	for e in DB.EXAMS:
+		if not DB.EXAM_PRICE.has(str(e[0])):
+			print("개편: 검사비가 없는 검사 ", e[0])
+			ok = false
+	# 같은 날이어도 환자마다 수당과 차감이 다름: 심장은 무릎의 3.75배
+	var pay_keep := [Game.mode, Game.s]
+	Game.mode = "career"
+	Game.s = Game._blank()
+	Game.s["day"] = DB.LAST_DAY
+	var pay_knee := {"name": "시험", "exam": "무릎", "items": [], "reasons": [], "refer": false, "touches": 0}
+	var pay_heart := {"name": "시험", "exam": "심장", "items": [], "reasons": [], "refer": false, "touches": 0}
+	var pay_r := [int(Game.finish_patient("ok", pay_knee)["delta"]), int(Game.finish_patient("destroyed", pay_heart)["delta"]),
+			int(Game.finish_patient("unneeded", pay_knee)["delta"]), int(Game.wrong_touch(pay_heart)["delta"]), int(Game.wrong_touch(pay_heart)["delta"])]
+	Game.mode = "radio"
+	pay_r.append(int(Game.finish_patient("ok", pay_heart)["delta"]))
+	Game.s["day"] = 1
+	pay_r.append(int(Game.finish_patient("ok", pay_knee)["delta"]))
+	Game.mode = pay_keep[0]
+	Game.s = pay_keep[1]
+	if pay_r != [12000, -90000, -13200, -45000, -13500, 45000, 12000]:
+		print("개편: 환자별 수당·차감 오류 ", pay_r)
 		ok = false
 	var date_re := RegEx.new()
 	date_re.compile("(\\d{4}-\\d{2}-\\d{2})")
@@ -2935,7 +2962,7 @@ func _selftest_day16_17() -> bool:
 	var p0 := int(Game.s["penalties"])
 	var t0 := int(Game.s["total"])
 	var ir := Game.finish_patient("impatient", ip)
-	if int(Game.s["discipline"]) != d0 + 1 or int(Game.s["penalties"]) != p0 + 1 or int(ir["delta"]) != -int(round(Game.pay_unit() * DB.IMPATIENT_MULT)) \
+	if int(Game.s["discipline"]) != d0 + 1 or int(Game.s["penalties"]) != p0 + 1 or int(ir["delta"]) != -int(round(Game.pay_unit(ip) * DB.IMPATIENT_MULT)) \
 			or int(Game.s["total"]) != t0 + int(ir["delta"]) or str(Game.s["log"][-1]["missed"][0]) != DB.IMPATIENT_WHY or DB.why_for(DB.IMPATIENT_WHY) == "" \
 			or DB.why_for(DB.TESLA_LOW_WHY) == "":
 		print("기다리다 지친 환자: 차감·징계 오류 ", ir, " ", Game.s["discipline"])
@@ -3621,7 +3648,7 @@ func _selftest_karma() -> bool:
 	Game.s["penalties"] = 12
 	Game.s["combo"] = 3
 	var p := PatientGen.make(120777, 20, 9, false, tk)
-	var unit := Game.pay_unit()
+	var unit := Game.pay_unit(p)
 	var r1: Dictionary = Game.wrong_touch(p)
 	var r2: Dictionary = Game.wrong_touch(p)
 	var r3: Dictionary = Game.wrong_touch(p)
@@ -4398,8 +4425,8 @@ func _selftest_polish() -> bool:
 	Game.s = Game._blank()
 	Game.s["day"] = 1
 	Game.start_day()
-	var unit := Game.pay_unit()
-	var fake := {"name": "시험", "items": [], "reasons": [], "refer": false, "touches": 0}
+	var fake := {"name": "시험", "exam": "뇌", "items": [], "reasons": [], "refer": false, "touches": 0}
+	var unit := Game.pay_unit(fake)
 	var bonuses := []
 	for i in 17:
 		if i == 7:
@@ -8514,6 +8541,7 @@ func _shots_special7(w: Control) -> bool:
 		print("120번: 누르기·환복에 패널티")
 		ok = false
 	var total0 := int(Game.s["total"])
+	var karma_unit := Game.pay_unit(w.p)
 	Game.s["in_patient"] = true
 	w._on_scan()
 	for k in 5:
@@ -8525,7 +8553,7 @@ func _shots_special7(w: Control) -> bool:
 		await _wait(0.25)
 	await _wait(0.3)
 	await _snap("53k_karma_after")
-	if int(Game.s["penalties"]) != pen0 or int(Game.s["discipline"]) != DB.KARMA_AT or int(Game.s["total"]) != total0 + Game.pay_unit() or not w.running:
+	if int(Game.s["penalties"]) != pen0 or int(Game.s["discipline"]) != DB.KARMA_AT or int(Game.s["total"]) != total0 + karma_unit or not w.running:
 		print("120번: 처치 결과 오류 ", Game.s["penalties"], " ", Game.s["discipline"], " ", Game.s["total"] - total0)
 		ok = false
 	# ---- 그날의 잔해: 다음 환자를 촬영할 때 검사실 바닥에 조각과 핏자국이 그대로 있음. 그 환자도 사고가 나면 그 위에 더 쌓임
