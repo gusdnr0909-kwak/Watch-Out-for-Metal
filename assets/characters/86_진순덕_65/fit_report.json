@@ -9,13 +9,13 @@
   {
    "key": "bracelet@wrist_r@front",
    "note": "",
-   "off_body": 0.02,
+   "off_body": 0.03,
    "warn": false
   },
   {
    "key": "rosary@wrist_r@front",
    "note": "",
-   "off_body": 0.02,
+   "off_body": 0.01,
    "warn": false
   },
   {
@@ -110,19 +110,19 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@front",
-   "note": "paint 맞춤 +0,+0 (98%)",
+   "note": "paint 맞춤 +1,+0 (98%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 +7,+14 (94%)",
+   "note": "paint 맞춤 +5,+15 (92%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_r@front",
-   "note": "paint 맞춤 +0,-15 (97%) 일상복에서는 옷에 가려 조각만 남아 숨김 검사복 자리 따로 +13,-21",
+   "note": "paint 맞춤 +5,-15 (94%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -195,7 +195,7 @@
   {
    "key": "couplering@hand_l@front",
    "note": "일상복 자리 따로 +22,-24",
-   "off_body": 0.03,
+   "off_body": 0.02,
    "warn": false
   },
   {
@@ -272,19 +272,25 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@front",
-   "note": "paint 맞춤 +2,+6 (97%)",
+   "note": "paint 맞춤 +2,+2 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 -7,+14 (94%)",
+   "note": "paint 맞춤 -5,+15 (91%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_l@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_l@front",
-   "note": "paint 맞춤 +0,+0 (99%)",
+   "note": "paint 맞춤 +2,-12 (89%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -380,7 +386,19 @@
   },
   {
    "key": "tattoo_swallow@chest@front",
-   "note": "paint 맞춤 -16,+0 (71%)",
+   "note": "paint 맞춤 -16,+0 (64%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_lotus@chest@front",
+   "note": "paint 맞춤 +0,+0 (99%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_heart@thigh@front",
+   "note": "paint 맞춤 +15,-5 (76%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -392,7 +410,7 @@
   },
   {
    "key": "bracelet@wrist_r@back",
-   "note": "일상복 자리 따로 -14,+3",
+   "note": "일상복 자리 따로 -14,+4",
    "off_body": 0.0,
    "warn": false
   },
@@ -446,13 +464,13 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@back",
-   "note": "paint 맞춤 +1,+0 (97%)",
+   "note": "paint 맞춤 +5,-7 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 +0,-12 (95%)",
+   "note": "paint 맞춤 -5,-11 (77%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -566,7 +584,7 @@
   },
   {
    "key": "tattoo_arm@forearm_l@back",
-   "note": "paint 맞춤 -2,-1 (97%)",
+   "note": "paint 맞춤 +5,+2 (81%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -614,7 +632,13 @@
   },
   {
    "key": "tattoo_back@back_upper@back",
-   "note": "paint 맞춤 +0,-16 (87%)",
+   "note": "paint 맞춤 -15,-5 (65%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_butterfly@spine@back",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   }
@@ -638,15 +662,19 @@
   },
   {
    "key": "ring@hand_r@front",
-   "note": "검사복 그림에서 71% 가 허공 → 자세가 달라 자리 없음"
+   "note": "검사복 그림에서 73% 가 허공 → 자세가 달라 자리 없음"
   },
   {
    "key": "couplering@hand_r@front",
-   "note": "검사복 그림에서 71% 가 허공 → 자세가 달라 자리 없음"
+   "note": "검사복 그림에서 66% 가 허공 → 자세가 달라 자리 없음"
   },
   {
    "key": "magnail@hand_r@front",
    "note": "nail 맞춤 +0,+0 (0%, 크기 72% 까지 줄여 봄) → 자리 없음"
+  },
+  {
+   "key": "tattoo_dagger@calf_r@front",
+   "note": "paint 맞춤 +0,+0 (0%, 크기 60% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "magnail@hand_l@front",
@@ -757,7 +785,7 @@
   "scaled": 0,
   "refit": 14,
   "hidden_street": 6,
-  "nudged": 15,
+  "nudged": 14,
   "limb_snap": 1,
   "head_hidden": 0,
   "sliver_hidden": 1,

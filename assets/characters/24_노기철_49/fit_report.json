@@ -122,13 +122,13 @@
   },
   {
    "key": "bobbypin@hair_side_r@front",
-   "note": "hair 맞춤 +0,+0 (97%) 일상복에서는 모자·마스크에 가림(74%)",
+   "note": "hair 맞춤 -1,+0 (98%) 일상복에서는 모자·마스크에 가림(74%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_r@front",
-   "note": "hair 맞춤 +0,+0 (99%) 일상복에서는 모자·마스크에 가림(66%)",
+   "note": "hair 맞춤 +0,+0 (99%) 일상복에서는 모자·마스크에 가림(67%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -152,19 +152,25 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@front",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +0,+0 (98%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 +0,+16 (90%) 일상복 얼굴 자리 따라 +0,-11",
+   "note": "paint 맞춤 -5,+15 (82%) 일상복 얼굴 자리 따라 +0,-11",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_r@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_r@front",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +4,-15 (92%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -290,7 +296,7 @@
   },
   {
    "key": "bobbypin@hair_side_l@front",
-   "note": "hair 맞춤 +1,+1 (97%) 일상복에서는 모자·마스크에 가림(76%)",
+   "note": "hair 맞춤 +1,+1 (97%) 일상복에서는 모자·마스크에 가림(75%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -320,19 +326,25 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@front",
-   "note": "paint 맞춤 +0,-3 (97%)",
+   "note": "paint 맞춤 +0,-1 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 +5,+15 (88%) 일상복 얼굴 자리 따라 +0,-11",
+   "note": "paint 맞춤 +5,+15 (80%) 일상복 얼굴 자리 따라 +0,-11",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_l@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_l@front",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +2,-15 (92%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -429,6 +441,18 @@
   {
    "key": "tattoo_swallow@chest@front",
    "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_lotus@chest@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_heart@thigh@front",
+   "note": "paint 맞춤 +14,+7 (87%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -560,7 +584,7 @@
   },
   {
    "key": "snapclip@hair_side_r@back",
-   "note": "hair 맞춤 +0,+0 (100%) 일상복에서는 모자·마스크에 가림(45%)",
+   "note": "hair 맞춤 +0,+0 (100%) 일상복에서는 모자·마스크에 가림(46%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -584,7 +608,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@back",
-   "note": "paint 맞춤 +1,+0 (97%)",
+   "note": "paint 맞춤 +2,+0 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -596,7 +620,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +2,-15 (93%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -728,7 +752,7 @@
   },
   {
    "key": "snapclip@hair_side_l@back",
-   "note": "hair 맞춤 +0,+0 (100%) 일상복에서는 모자·마스크에 가림(51%)",
+   "note": "hair 맞춤 +0,+0 (100%) 일상복에서는 모자·마스크에 가림(52%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -752,7 +776,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@back",
-   "note": "paint 맞춤 +0,+1 (97%)",
+   "note": "paint 맞춤 +0,+0 (99%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -764,7 +788,7 @@
   },
   {
    "key": "tattoo_arm@forearm_l@back",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +5,-15 (91%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -794,7 +818,7 @@
   },
   {
    "key": "hairclaw@hair_back@back",
-   "note": "hair 맞춤 +0,+0 (100%) 일상복에서는 모자·마스크에 가림(58%)",
+   "note": "hair 맞춤 +0,+0 (100%) 일상복에서는 모자·마스크에 가림(59%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -812,6 +836,12 @@
   },
   {
    "key": "tattoo_back@back_upper@back",
+   "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_butterfly@spine@back",
    "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false

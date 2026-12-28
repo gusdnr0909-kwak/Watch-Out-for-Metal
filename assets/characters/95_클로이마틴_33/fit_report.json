@@ -146,13 +146,19 @@
   },
   {
    "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 +9,+13 (93%)",
+   "note": "paint 맞춤 +5,+15 (92%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_r@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_r@front",
-   "note": "paint 맞춤 +9,+2 (60%)",
+   "note": "paint 맞춤 +15,-2 (65%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -224,7 +230,7 @@
   },
   {
    "key": "couplering@hand_l@front",
-   "note": "일상복 자리 따로 -38,-3 크기 85%",
+   "note": "일상복 자리 따로 -43,-6",
    "off_body": 0.0,
    "warn": false
   },
@@ -284,7 +290,7 @@
   },
   {
    "key": "snapclip@hair_side_l@front",
-   "note": "hair 맞춤 +0,-5 (97%)",
+   "note": "hair 맞춤 +1,-5 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -307,20 +313,20 @@
    "warn": false
   },
   {
-   "key": "tattoo_tribal@arm_upper_l@front",
-   "note": "paint 맞춤 +6,-5 (55%) 크기 72%",
+   "key": "tattoo_rose@neck_side_l@front",
+   "note": "paint 맞춤 -5,+15 (92%)",
    "off_body": 0.0,
    "warn": false
   },
   {
-   "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 -9,+13 (95%)",
+   "key": "tattoo_dagger@calf_l@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_l@front",
-   "note": "paint 맞춤 -11,-11 (69%)",
+   "note": "paint 맞춤 -4,+7 (69%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -416,7 +422,19 @@
   },
   {
    "key": "tattoo_swallow@chest@front",
-   "note": "paint 맞춤 +16,+0 (58%)",
+   "note": "paint 맞춤 +15,+5 (60%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_lotus@chest@front",
+   "note": "paint 맞춤 +0,+0 (99%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_heart@thigh@front",
+   "note": "paint 맞춤 +16,+0 (81%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -434,7 +452,7 @@
   },
   {
    "key": "bracelet@wrist_r@back",
-   "note": "검사복 자리 따로 -12,-3",
+   "note": "일상복에서는 옷에 가려 조각만 남아 숨김 검사복 자리 따로 -12,-3",
    "off_body": 0.0,
    "warn": false
   },
@@ -524,7 +542,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@back",
-   "note": "paint 맞춤 +0,+0 (98%)",
+   "note": "paint 맞춤 +2,+0 (98%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -536,7 +554,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +3,-1 (87%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -602,13 +620,13 @@
   },
   {
    "key": "ring@hand_l@back",
-   "note": "일상복 자리 따로 +27,-11",
+   "note": "일상복 자리 따로 +32,-10",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "couplering@hand_l@back",
-   "note": "일상복 자리 따로 +23,-13",
+   "note": "",
    "off_body": 0.0,
    "warn": false
   },
@@ -644,7 +662,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@back",
-   "note": "paint 맞춤 +0,+0 (98%)",
+   "note": "paint 맞춤 +0,+0 (99%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -656,7 +674,7 @@
   },
   {
    "key": "tattoo_arm@forearm_l@back",
-   "note": "paint 맞춤 +0,+0 (99%)",
+   "note": "paint 맞춤 +5,-12 (85%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -677,12 +695,6 @@
    "note": "skin 맞춤 +25,+24 (87%) 크기 85%",
    "off_body": 0.0,
    "warn": false
-  },
-  {
-   "key": "tattoo_back@back_upper@back",
-   "note": "paint 맞춤 -10,+24 (50%) 크기 60%",
-   "off_body": 0.0,
-   "warn": false
   }
  ],
  "skipped": [
@@ -692,7 +704,11 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@front",
-   "note": "paint 맞춤 +5,-21 (34%, 크기 72% 까지 줄여 봄) → 자리 없음"
+   "note": "paint 맞춤 +2,-24 (30%, 크기 72% 까지 줄여 봄) → 자리 없음"
+  },
+  {
+   "key": "tattoo_tribal@arm_upper_l@front",
+   "note": "paint 맞춤 +1,-5 (46%, 크기 72% 까지 줄여 봄) → 자리 없음"
   },
   {
    "key": "earring@ear_r@back",
@@ -773,16 +789,24 @@
   {
    "key": "magtherapy@back_upper@back",
    "note": "skin 맞춤 -9,+43 (52%, 크기 60% 까지 줄여 봄) → 자리 없음"
+  },
+  {
+   "key": "tattoo_back@back_upper@back",
+   "note": "paint 맞춤 +0,+26 (48%, 크기 60% 까지 줄여 봄) → 자리 없음"
+  },
+  {
+   "key": "tattoo_butterfly@spine@back",
+   "note": "paint 맞춤 +0,-26 (34%, 크기 60% 까지 줄여 봄) → 자리 없음"
   }
  ],
  "stats": {
-  "scaled": 4,
+  "scaled": 2,
   "refit": 1,
   "hidden_street": 0,
-  "nudged": 37,
+  "nudged": 36,
   "limb_snap": 0,
   "head_hidden": 0,
-  "sliver_hidden": 0,
+  "sliver_hidden": 1,
   "ear_covered": 14,
   "head_moved": 0
  }

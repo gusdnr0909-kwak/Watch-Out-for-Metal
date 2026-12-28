@@ -742,7 +742,7 @@
    ],
    "size": [
     55,
-    38
+    44
    ],
    "shows": {
     "street": "full",
@@ -764,7 +764,7 @@
    ],
    "size": [
     55,
-    50
+    55
    ],
    "shows": {
     "street": "full",
@@ -815,8 +815,8 @@
     "gown": "full"
    },
    "pos_street": [
-    53,
-    808
+    54,
+    807
    ],
    "pos_gown": [
     47,
@@ -1199,12 +1199,12 @@
    "view": "front",
    "file": "acc/tattoo_tribal_arm_upper_r_front.png",
    "pos": [
-    88,
-    486
+    89,
+    491
    ],
    "size": [
     28,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -1217,16 +1217,34 @@
    "view": "front",
    "file": "acc/tattoo_rose_neck_side_r_front.png",
    "pos": [
-    205,
-    328
+    198,
+    325
    ],
    "size": [
-    44,
-    66
+    50,
+    77
    ],
    "shows": {
     "street": "full",
     "gown": "full"
+   }
+  },
+  {
+   "item": "tattoo_dagger",
+   "anchor": "calf_r",
+   "view": "front",
+   "file": "acc/tattoo_dagger_calf_r_front.png",
+   "pos": [
+    153,
+    1142
+   ],
+   "size": [
+    38,
+    126
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
    }
   },
   {
@@ -1235,11 +1253,11 @@
    "view": "front",
    "file": "acc/tattoo_arm_forearm_r_front.png",
    "pos": [
-    66,
-    645
+    62,
+    630
    ],
    "size": [
-    38,
+    50,
     110
    ],
    "shows": {
@@ -1302,12 +1320,17 @@
    ],
    "size": [
     55,
-    38
+    44
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    386,
+    798
+   ],
+   "file_street": "acc/bracelet_wrist_l_front_street.png"
   },
   {
    "item": "rosary",
@@ -1320,7 +1343,7 @@
    ],
    "size": [
     55,
-    50
+    55
    ],
    "shows": {
     "street": "full",
@@ -1367,8 +1390,8 @@
     "gown": "full"
    },
    "pos_street": [
-    378,
-    796
+    375,
+    803
    ]
   },
   {
@@ -1735,12 +1758,12 @@
    "view": "front",
    "file": "acc/tattoo_tribal_arm_upper_l_front.png",
    "pos": [
-    359,
-    485
+    358,
+    490
    ],
    "size": [
     28,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -1753,16 +1776,34 @@
    "view": "front",
    "file": "acc/tattoo_rose_neck_side_l_front.png",
    "pos": [
-    231,
-    328
+    232,
+    325
    ],
    "size": [
-    44,
-    66
+    50,
+    77
    ],
    "shows": {
     "street": "full",
     "gown": "full"
+   }
+  },
+  {
+   "item": "tattoo_dagger",
+   "anchor": "calf_l",
+   "view": "front",
+   "file": "acc/tattoo_dagger_calf_l_front.png",
+   "pos": [
+    288,
+    1140
+   ],
+   "size": [
+    38,
+    126
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
    }
   },
   {
@@ -1771,18 +1812,17 @@
    "view": "front",
    "file": "acc/tattoo_arm_forearm_l_front.png",
    "pos": [
-    373,
-    644
+    367,
+    630
    ],
    "size": [
-    38,
+    50,
     110
    ],
    "shows": {
-    "street": "part",
+    "street": "none",
     "gown": "full"
-   },
-   "file_street": "acc/tattoo_arm_forearm_l_front_street.png"
+   }
   },
   {
    "item": "headband",
@@ -1957,7 +1997,7 @@
    ],
    "size": [
     82,
-    60
+    66
    ],
    "shows": {
     "street": "full",
@@ -2060,18 +2100,54 @@
    "view": "front",
    "file": "acc/tattoo_swallow_chest_front.png",
    "pos": [
-    126,
-    379
+    132,
+    367
    ],
    "size": [
-    192,
-    55
+    214,
+    72
    ],
    "shows": {
     "street": "part",
     "gown": "none"
    },
    "file_street": "acc/tattoo_swallow_chest_front_street.png"
+  },
+  {
+   "item": "tattoo_lotus",
+   "anchor": "chest",
+   "view": "front",
+   "file": "acc/tattoo_lotus_chest_front.png",
+   "pos": [
+    197,
+    382
+   ],
+   "size": [
+    82,
+    82
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_heart",
+   "anchor": "thigh",
+   "view": "front",
+   "file": "acc/tattoo_heart_thigh_front.png",
+   "pos": [
+    108,
+    922
+   ],
+   "size": [
+    82,
+    77
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
   },
   {
    "item": "watch",
@@ -2542,12 +2618,12 @@
    "view": "back",
    "file": "acc/tattoo_tribal_arm_upper_r_back.png",
    "pos": [
-    347,
-    499
+    348,
+    503
    ],
    "size": [
     38,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -2578,15 +2654,15 @@
    "view": "back",
    "file": "acc/tattoo_arm_forearm_r_back.png",
    "pos": [
-    377,
-    662
+    372,
+    655
    ],
    "size": [
-    38,
+    44,
     110
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -2848,11 +2924,7 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   },
-   "pos_street": [
-    48,
-    870
-   ]
+   }
   },
   {
    "item": "magnail",
@@ -3076,12 +3148,12 @@
    "view": "back",
    "file": "acc/tattoo_tribal_arm_upper_l_back.png",
    "pos": [
-    92,
-    503
+    90,
+    504
    ],
    "size": [
     38,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -3112,15 +3184,15 @@
    "view": "back",
    "file": "acc/tattoo_arm_forearm_l_back.png",
    "pos": [
-    64,
-    662
+    63,
+    660
    ],
    "size": [
-    38,
+    44,
     110
    ],
    "shows": {
-    "street": "full",
+    "street": "none",
     "gown": "full"
    }
   },
@@ -3149,11 +3221,11 @@
    "file": "acc/hairclaw_hair_back_back.png",
    "pos": [
     198,
-    152
+    147
    ],
    "size": [
     82,
-    55
+    60
    ],
    "shows": {
     "street": "full",
@@ -3203,18 +3275,36 @@
    "view": "back",
    "file": "acc/tattoo_back_back_upper_back.png",
    "pos": [
-    187,
-    446
+    178,
+    455
    ],
    "size": [
-    107,
-    119
+    123,
+    99
    ],
    "shows": {
     "street": "none",
     "gown": "none"
    },
    "scale": 0.72
+  },
+  {
+   "item": "tattoo_butterfly",
+   "anchor": "spine",
+   "view": "back",
+   "file": "acc/tattoo_butterfly_spine_back.png",
+   "pos": [
+    198,
+    639
+   ],
+   "size": [
+    82,
+    66
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
   }
  ]
 }

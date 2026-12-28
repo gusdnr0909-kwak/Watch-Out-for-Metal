@@ -146,7 +146,7 @@
   },
   {
    "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 +16,+0 (78%)",
+   "note": "paint 맞춤 +15,+5 (81%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -296,7 +296,7 @@
   },
   {
    "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 -16,+0 (78%)",
+   "note": "paint 맞춤 -15,+4 (82%)",
    "off_body": 0.0,
    "warn": false
   },

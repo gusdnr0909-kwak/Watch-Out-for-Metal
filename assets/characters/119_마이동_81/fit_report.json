@@ -62,13 +62,13 @@
   },
   {
    "key": "bobbypin@hair_side_r@front",
-   "note": "hair 맞춤 +15,+16 (80%)",
-   "off_body": 0.13,
+   "note": "hair 맞춤 +15,+16 (81%)",
+   "off_body": 0.12,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_r@front",
-   "note": "hair 맞춤 +19,+11 (82%)",
+   "note": "hair 맞춤 +16,+15 (81%)",
    "off_body": 0.14,
    "warn": false
   },
@@ -98,7 +98,13 @@
   },
   {
    "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 +0,+16 (88%)",
+   "note": "paint 맞춤 +0,+16 (83%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_r@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -170,7 +176,7 @@
   },
   {
    "key": "snapclip@hair_side_l@front",
-   "note": "hair 맞춤 -25,+15 (97%) 크기 85%",
+   "note": "hair 맞춤 -24,+17 (97%) 크기 85%",
    "off_body": 0.01,
    "warn": false
   },
@@ -200,7 +206,13 @@
   },
   {
    "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 +0,+16 (88%)",
+   "note": "paint 맞춤 +0,+16 (82%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_l@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -297,6 +309,18 @@
   {
    "key": "tattoo_swallow@chest@front",
    "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_lotus@chest@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_heart@thigh@front",
+   "note": "paint 맞춤 +0,+26 (51%) 크기 85%",
    "off_body": 0.0,
    "warn": false
   },
@@ -551,11 +575,17 @@
    "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
+  },
+  {
+   "key": "tattoo_butterfly@spine@back",
+   "note": "paint 맞춤 +0,-16 (96%)",
+   "off_body": 0.0,
+   "warn": false
   }
  ],
  "skipped": [],
  "stats": {
-  "scaled": 4,
+  "scaled": 5,
   "refit": 0,
   "hidden_street": 0,
   "nudged": 0,

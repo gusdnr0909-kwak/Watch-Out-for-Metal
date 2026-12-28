@@ -743,15 +743,15 @@
    ],
    "size": [
     55,
-    38
+    44
    ],
    "shows": {
     "street": "full",
     "gown": "full"
    },
    "pos_gown": [
-    60,
-    760
+    59,
+    759
    ]
   },
   {
@@ -765,7 +765,7 @@
    ],
    "size": [
     55,
-    50
+    55
    ],
    "shows": {
     "street": "full",
@@ -818,7 +818,7 @@
    },
    "pos_gown": [
     61,
-    753
+    752
    ]
   },
   {
@@ -921,7 +921,7 @@
    "view": "front",
    "file": "acc/couplering_hand_r_front.png",
    "pos": [
-    78,
+    77,
     861
    ],
    "size": [
@@ -1174,11 +1174,11 @@
    "file": "acc/tattoo_tribal_arm_upper_r_front.png",
    "pos": [
     103,
-    463
+    468
    ],
    "size": [
     28,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -1191,16 +1191,34 @@
    "view": "front",
    "file": "acc/tattoo_rose_neck_side_r_front.png",
    "pos": [
-    216,
-    345
+    212,
+    341
    ],
    "size": [
-    44,
-    66
+    50,
+    77
    ],
    "shows": {
     "street": "full",
     "gown": "full"
+   }
+  },
+  {
+   "item": "tattoo_dagger",
+   "anchor": "calf_r",
+   "view": "front",
+   "file": "acc/tattoo_dagger_calf_r_front.png",
+   "pos": [
+    165,
+    1135
+   ],
+   "size": [
+    38,
+    126
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
    }
   },
   {
@@ -1209,11 +1227,11 @@
    "view": "front",
    "file": "acc/tattoo_arm_forearm_r_front.png",
    "pos": [
-    82,
-    621
+    81,
+    625
    ],
    "size": [
-    50,
+    55,
     110
    ],
    "shows": {
@@ -1284,7 +1302,7 @@
    ],
    "size": [
     55,
-    38
+    44
    ],
    "shows": {
     "street": "full",
@@ -1295,8 +1313,8 @@
     788
    ],
    "pos_gown": [
-    379,
-    761
+    380,
+    762
    ]
   },
   {
@@ -1310,7 +1328,7 @@
    ],
    "size": [
     55,
-    50
+    55
    ],
    "shows": {
     "street": "full",
@@ -1730,12 +1748,12 @@
    "view": "front",
    "file": "acc/tattoo_tribal_arm_upper_l_front.png",
    "pos": [
-    366,
-    463
+    365,
+    468
    ],
    "size": [
     28,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -1748,16 +1766,34 @@
    "view": "front",
    "file": "acc/tattoo_rose_neck_side_l_front.png",
    "pos": [
-    244,
-    346
+    241,
+    341
    ],
    "size": [
-    44,
-    66
+    50,
+    77
    ],
    "shows": {
     "street": "full",
     "gown": "full"
+   }
+  },
+  {
+   "item": "tattoo_dagger",
+   "anchor": "calf_l",
+   "view": "front",
+   "file": "acc/tattoo_dagger_calf_l_front.png",
+   "pos": [
+    295,
+    1109
+   ],
+   "size": [
+    38,
+    126
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
    }
   },
   {
@@ -1766,11 +1802,11 @@
    "view": "front",
    "file": "acc/tattoo_arm_forearm_l_front.png",
    "pos": [
-    370,
-    620
+    365,
+    613
    ],
    "size": [
-    50,
+    55,
     110
    ],
    "shows": {
@@ -1951,7 +1987,7 @@
    ],
    "size": [
     82,
-    60
+    66
    ],
    "shows": {
     "street": "full",
@@ -2054,12 +2090,48 @@
    "view": "front",
    "file": "acc/tattoo_swallow_chest_front.png",
    "pos": [
-    133,
-    384
+    137,
+    375
    ],
    "size": [
-    204,
-    55
+    226,
+    72
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_lotus",
+   "anchor": "chest",
+   "view": "front",
+   "file": "acc/tattoo_lotus_chest_front.png",
+   "pos": [
+    209,
+    379
+   ],
+   "size": [
+    82,
+    82
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "tattoo_heart",
+   "anchor": "thigh",
+   "view": "front",
+   "file": "acc/tattoo_heart_thigh_front.png",
+   "pos": [
+    118,
+    891
+   ],
+   "size": [
+    82,
+    77
    ],
    "shows": {
     "street": "none",
@@ -2505,11 +2577,11 @@
    "file": "acc/tattoo_tribal_arm_upper_r_back.png",
    "pos": [
     354,
-    508
+    513
    ],
    "size": [
     38,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -2540,11 +2612,11 @@
    "view": "back",
    "file": "acc/tattoo_arm_forearm_r_back.png",
    "pos": [
-    390,
-    661
+    376,
+    655
    ],
    "size": [
-    38,
+    50,
     110
    ],
    "shows": {
@@ -2991,11 +3063,11 @@
    "file": "acc/tattoo_tribal_arm_upper_l_back.png",
    "pos": [
     102,
-    508
+    513
    ],
    "size": [
     38,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -3026,11 +3098,11 @@
    "view": "back",
    "file": "acc/tattoo_arm_forearm_l_back.png",
    "pos": [
-    72,
-    660
+    71,
+    649
    ],
    "size": [
-    38,
+    50,
     110
    ],
    "shows": {
@@ -3063,11 +3135,11 @@
    "file": "acc/hairclaw_hair_back_back.png",
    "pos": [
     208,
-    161
+    156
    ],
    "size": [
     82,
-    55
+    60
    ],
    "shows": {
     "street": "full",
@@ -3117,12 +3189,31 @@
    "view": "back",
    "file": "acc/tattoo_back_back_upper_back.png",
    "pos": [
-    176,
-    420
+    188,
+    467
    ],
    "size": [
-    148,
-    165
+    123,
+    99
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   },
+   "scale": 0.72
+  },
+  {
+   "item": "tattoo_butterfly",
+   "anchor": "spine",
+   "view": "back",
+   "file": "acc/tattoo_butterfly_spine_back.png",
+   "pos": [
+    208,
+    633
+   ],
+   "size": [
+    82,
+    66
    ],
    "shows": {
     "street": "none",

@@ -28,7 +28,11 @@
   "calf_r",
   "calf_l",
   "neck_side_r",
-  "neck_side_l"
+  "neck_side_l",
+  "item:tattoo_dagger",
+  "item:tattoo_butterfly",
+  "item:tattoo_heart",
+  "item:tattoo_lotus"
  ],
  "lens_only": [
   "ribcoin_1",

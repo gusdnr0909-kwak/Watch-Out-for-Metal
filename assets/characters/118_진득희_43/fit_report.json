@@ -105,7 +105,7 @@
   {
    "key": "rosary@wrist_l@front",
    "note": "검사복 자리 따로 -9,-1",
-   "off_body": 0.01,
+   "off_body": 0.02,
    "warn": false
   },
   {
@@ -296,7 +296,7 @@
   },
   {
    "key": "bracelet@wrist_r@back",
-   "note": "",
+   "note": "일상복 자리 따로 -6,+1",
    "off_body": 0.01,
    "warn": false
   },
@@ -374,7 +374,7 @@
   },
   {
    "key": "bracelet@wrist_l@back",
-   "note": "",
+   "note": "검사복 자리 따로 +11,-7",
    "off_body": 0.01,
    "warn": false
   },
@@ -498,7 +498,7 @@
   "scaled": 4,
   "refit": 0,
   "hidden_street": 0,
-  "nudged": 14,
+  "nudged": 16,
   "limb_snap": 0,
   "head_hidden": 0,
   "sliver_hidden": 0,

@@ -32,7 +32,7 @@ PAL = {
     # 보라 (네일)
     "V": (168, 126, 236), "v": (106, 74, 180), "L": (220, 198, 255),
     # 나무·거북 무늬
-    "T": (168, 110, 70), "u": (116, 72, 44), "U": (204, 150, 102),
+    "T": (168, 110, 70), "u": (116, 72, 44), "U": (204, 150, 102), "X": (82, 48, 32),
     # 문신 잉크
     "N": (40, 48, 60),
     # 잇몸, 치아
@@ -173,40 +173,55 @@ def smartwatch(w, view):
 
 
 def bracelet(w, view):
-    """금속 팔찌: 굵은 금 사슬 + 작은 참."""
+    """금속 팔찌: 굵은 금 사슬(마디마다 밝은 면·그늘·틈) + 앞쪽에 둥근 동전 참과 작은 청록 보석 참. 뒤는 잠금 고리."""
     p = Pix()
     for x, e in _band_cols(w):
-        p.set(x, 0, "Y" if x % 2 == 0 and e < 0.7 else "G")
-        p.set(x, 1, "g" if x % 2 == 0 else "o")
+        k = x % 3
+        if e > 0.72:                                   # 손목 옆으로 돌아가는 쪽은 한 단계 어둡게
+            p.set(x, 0, ("G", "g", "o")[k])
+            p.set(x, 1, ("g", "o", "o")[k])
+        else:
+            p.set(x, 0, ("Y", "G", "g")[k])
+            p.set(x, 1, ("G", "g", "o")[k])
     cx = (w - 1) / 2.0
     if view == "front":
-        p.set(cx + 1, 2, "g")
-        p.disc(cx + 1, 3.4, 1.0, "G")
-        p.set(cx + 0.6, 3, "Y", False)
+        p.set(int(round((w - 1) * 0.25)), 0, "W", False)
+        cc = int(math.floor(cx + 1.5))                 # 동전 참: 고리 한 칸 + 둥근 판
+        p.set(cc, 2, "g")
+        for (dx, dy, c) in ((0, 3, "Y"), (-1, 4, "Y"), (0, 4, "G"), (1, 4, "g"), (0, 5, "g")):
+            p.set(cc + dx, dy, c)
+        gx = cc - 4                                    # 보석 참 (손목이 가늘면 동전 참만)
+        if gx >= 1:
+            p.set(gx, 2, "C")
+            p.set(gx, 3, "c")
+    else:
+        c0 = int(round(cx))
+        p.set(c0, 0, "W", False)
+        p.set(c0, 1, "Y", False)
+        p.set(c0 + 1, 0, "o", False)
+        p.set(c0 + 1, 1, "o", False)
     return p, (cx, 0.5)
 
 
 def rosary(w, view):
-    """묵주 팔찌: 나무 구슬 + 작은 은 십자가."""
+    """묵주 팔찌: 밝고 어두운 나무 구슬이 번갈아 꿰임(알마다 왼쪽 위가 밝고 오른쪽 아래가 어두움) + 은 고리에 매달린 은 십자가."""
     p = Pix()
-    x = 0
-    i = 0
-    while x < w:
-        p.set(x, 0, "U" if i % 2 == 0 else "T")
-        p.set(x, 1, "T" if i % 2 == 0 else "u")
-        if x + 1 < w:
-            p.set(x + 1, 0, "T" if i % 2 == 0 else "u")
-            p.set(x + 1, 1, "u")
-        x += 2
-        i += 1
-    for x in range(1, w, 2):
-        p.set(x, -0.0, p.get(x, 0) or "T")
+    w = int(w)
+    off = (3 - (w % 3)) % 3 // 2                       # 양 끝이 고르게 남도록
+    for x in range(w):
+        k = (x + off) % 3                              # 두 칸짜리 구슬 + 그늘진 틈 한 칸
+        p.set(x, 0, ("U", "T", "u")[k])
+        p.set(x, 1, ("T", "u", "X")[k])
     cx = int(round((w - 1) / 2.0))
     if view == "front":
-        p.rect(cx, 2, cx, 6, "S")
-        p.rect(cx - 1, 3, cx + 1, 3, "S")
-        p.set(cx, 2, "H")
-        p.set(cx - 1, 3, "H")
+        p.set(cx, 2, "D")
+        p.rect(cx, 3, cx, 7, "S")
+        p.rect(cx - 1, 4, cx + 1, 4, "S")
+        p.set(cx, 3, "W")
+        p.set(cx - 1, 4, "H")
+        p.set(cx + 1, 4, "s")
+        p.set(cx, 6, "s")
+        p.set(cx, 7, "D")
     return p, ((w - 1) / 2.0, 0.5)
 
 
@@ -272,16 +287,21 @@ def anklet_double(w, view):
 
 
 def bangle(w, view):
-    """금속 뱅글: 통으로 된 넓은 금 띠 (빛 반사 한 줄)."""
+    """금속 뱅글: 통으로 된 넓은 금 띠. 위는 밝은 모서리, 가운데는 새김 무늬 한 줄, 아래는 그늘 (빛 반사 두 군데)."""
     p = Pix()
     for x, e in _band_cols(w):
         p.set(x, 0, "Y" if e < 0.5 else "G")
-        p.set(x, 1, "G" if e < 0.8 else "g")
-        p.set(x, 2, "g" if e < 0.8 else "o")
+        if e < 0.8:
+            p.set(x, 1, "o" if x % 3 == 1 else "G")     # 새김 무늬
+            p.set(x, 2, "g")
+        else:
+            p.set(x, 1, "g")
+            p.set(x, 2, "o")
     if view == "front":
         x0 = int(round((w - 1) * 0.3))
         p.set(x0, 0, "W", False)
         p.set(x0 + 1, 0, "W", False)
+        p.set(int(round((w - 1) * 0.75)), 0, "W", False)
     return p, ((w - 1) / 2.0, 1.0)
 
 
@@ -348,7 +368,7 @@ def heart_earring(view):
 # ================================================================ 손
 
 def ring(kind, finger_w):
-    """반지: 손가락 하나를 두른 띠 (손가락 폭 + 외곽선). ring = 금 + 붉은 알, couplering = 은 민무늬."""
+    """반지: 손가락 하나를 두른 띠 (손가락 폭 + 외곽선). ring = 금 + 붉은 알(넓으면 두 칸: 밝은 면과 어두운 면), couplering = 은 민무늬."""
     p = Pix()
     w = max(3, min(6, int(round(finger_w + 1.4))))
     hi, mid, lo = ("Y", "G", "g") if kind == "ring" else ("H", "S", "s")
@@ -356,8 +376,14 @@ def ring(kind, finger_w):
         p.set(x, 0, hi if x < w - 1 else mid)
         p.set(x, 1, mid if x < w - 1 else lo)
     if kind == "ring":
-        p.set(w // 2, -1, "R")
-        p.set(w // 2, 0, "r", False)
+        c = w // 2
+        p.set(c, -1, "R")
+        p.set(c, 0, "r", False)
+        if w >= 4:
+            p.set(c - 1, -1, "I")
+            p.set(c - 1, 0, "g", False)
+    else:
+        p.set(0, 0, "W", False)
     return p, ((w - 1) / 2.0, 0.5)
 
 
@@ -408,9 +434,10 @@ def necklace(neck_w, pendant, view):
         p.set(0, by + 1, "H")
         p.set(-1, by + 2, "H")
     else:
-        p.disc(0, by + 1.4, 1.2, "G")
-        p.set(0, by + 1, "Y", False)
-        p.set(0, by + 3, "g")
+        # 금테를 두른 청록 물방울 보석
+        p.set(0, by, "g")
+        for (dx, dy, c) in ((0, 1, "Y"), (-1, 2, "G"), (0, 2, "C"), (1, 2, "g"), (-1, 3, "G"), (0, 3, "c"), (1, 3, "g"), (0, 4, "g")):
+            p.set(dx, by + dy, c)
     return p, (0, 0)
 
 
@@ -724,46 +751,47 @@ def headband(w):
 
 
 def hairclaw():
-    """헤어집게: 뒤통수의 거북 무늬 집게."""
+    """헤어집게: 뒤통수의 거북 무늬 집게. 둥근 등에 밝은 빛줄과 짙은 얼룩, 가운데 은빛 용수철 핀, 아래로 길고 짧은 이빨이 번갈아."""
     p = Pix()
-    p.rect(0, 2, 12, 4, "T")
-    p.rect(1, 1, 11, 1, "U")
-    p.rect(1, 5, 11, 5, "u")
-    for x in (2, 5, 8, 11):
-        p.set(x, 3, "u", False)
-        p.set(x - 1, 2, "U", False)
-    for x in range(0, 13, 2):                      # 이빨
-        p.set(x, 0, "T")
-        p.set(x, 6, "u")
-        p.set(x, 7, "u")
-    p.rect(5, 2, 7, 4, "u", False)                 # 가운데 스프링
-    p.set(6, 3, "S", False)
+    _rows(p, [
+        "...UUUUUUU...",
+        ".UUWWUTTTTTT.",
+        "UTTTXuTTTuTTu",
+        "TTuTTTSTTXuTT",
+        "TXuTTuTTTTTuu",
+        "uTuuTXuTuuTuX",
+        "T.T.T.T.T.T.T",
+        "u.u.u.u.u.u.u",
+        "u...u...u...u",
+    ], 0, -1)
     return p, (6, 3.5)
 
 
 def bobbypin():
-    """실핀: 머리카락 위의 가는 검은 핀."""
+    """실핀: 머리카락 위의 가는 검은 핀. 윗다리는 매끈하고 아랫다리는 올록볼록, 끝에는 둥근 마감."""
     p = Pix()
     for x in range(8):
         p.set(x, 0, "h" if x in (1, 2) else "B", False)
         if x > 0:
-            p.set(x, 1, "n", False)
-    p.set(8, 0, "S", False)
+            p.set(x, 1, "n" if x % 2 else "b", False)
+    p.set(8, 0, "H", False)
+    p.set(8, 1, "s", False)
     return p, (4, 0.5)
 
 
 def snapclip():
-    """똑딱핀: 분홍 세모 핀."""
+    """똑딱핀: 볼록한 분홍 세모 핀. 위는 빛, 가운데 홈, 아래는 그늘, 뾰족한 쪽 끝은 은빛 쇠."""
     p = Pix()
     for x in range(8):
         hgt = 1 if x < 2 or x > 6 else 2
         for y in range(-hgt + 1, hgt):
-            p.set(x, y, "I")
-    for x in range(2, 6):
+            p.set(x, y, "I" if y <= 0 else "i")
+    for x in range(3, 6):
         p.set(x, 0, "i", False)
     p.set(1, 0, "W", False)
     p.set(2, -1, "W", False)
-    p.set(7, 0, "i")
+    p.set(3, -1, "W", False)
+    p.set(7, 0, "S")
     return p, (4, 0)
 
 
@@ -863,15 +891,22 @@ def mag_discs():
 
 
 def phone():
-    """검사복 주머니 위로 삐져나온 휴대폰."""
+    """검사복 주머니 위로 삐져나온 휴대폰 (뒷면): 왼쪽 위 카메라 섬에 렌즈 둘과 플래시, 옆면은 빛 받은 테."""
     p = Pix()
-    p.rect(0, 0, 6, 9, "b")
-    p.rect(1, 1, 5, 9, "n", False)
-    p.rect(1, 1, 5, 3, "d", False)
-    p.set(1, 1, "h", False)
-    p.set(2, 1, "h", False)
-    p.set(3, 0, "h", False)
-    p.set(5, 2, "t", False)
+    _rows(p, [
+        "hhhhhhB",
+        "hnnnBBb",
+        "hnDnBBb",
+        "hnnnYBb",
+        "hncnBBb",
+        "hnnnBBb",
+        "hBBBBBb",
+        "hBBBBBb",
+        "hBBBBBb",
+        "hBBBBBb",
+    ])
+    for (x, y) in ((1, 1), (2, 1), (3, 1), (1, 2), (2, 2), (3, 2), (1, 3), (2, 3), (3, 3), (4, 3), (1, 4), (2, 4), (3, 4), (1, 5), (2, 5), (3, 5)):
+        p.plain.add((x, y))
     # 주머니 선 (아래쪽을 가림)
     p.rect(-2, 7, 8, 7, "K", False)
     p.rect(-2, 8, 8, 9, (150, 196, 190, 255), False)
@@ -879,7 +914,7 @@ def phone():
 
 
 def tattoo(w, h_, seed):
-    """큰 검은 문신: 좌우 대칭 덩굴 무늬 (외곽선 없음)."""
+    """(옛 그림, 견본 비교용) 큰 검은 문신: 좌우 대칭 덩굴 무늬 (외곽선 없음)."""
     p = Pix()
     ink = (38, 46, 58, 235)
     w, h_ = int(w), int(h_)
@@ -901,27 +936,241 @@ def tattoo(w, h_, seed):
 
 
 INK = (38, 46, 58, 235)
+INK_MID = (38, 46, 58, 175)        # 한 번 더 풀어 넣은 잉크 (회색 음영)
+INK_WASH = (38, 46, 58, 105)       # 옅게 번진 음영: 살빛이 비침
 INK_RED = (168, 38, 50, 235)
 INK_RED_L = (204, 70, 74, 235)
+INK_RED_WASH = (190, 52, 60, 120)
 INK_GREEN = (40, 82, 62, 235)
+INK_GREEN_L = (70, 120, 84, 235)
+INK_BLUE = (44, 78, 128, 235)
+INK_BLUE_WASH = (58, 100, 150, 125)
+# 문신 글자 그림에 쓰는 글자: K 짙은 선, m 회색, w 옅은 음영, R 빨강, r 밝은 빨강, p 옅은 빨강, G 초록, g 밝은 초록, B 파랑, b 옅은 파랑
+TAT_COLS = {"K": INK, "m": INK_MID, "w": INK_WASH, "R": INK_RED, "r": INK_RED_L, "p": INK_RED_WASH, "G": INK_GREEN, "g": INK_GREEN_L,
+            "B": INK_BLUE, "b": INK_BLUE_WASH}
+
+
+def sleeve(w, seed=0):
+    """아래팔을 감싼 블랙워크 문신: 굵은 띠, 톱니, 마름모 줄, 회색 띠, 바둑 무늬가 층층이 (외곽선 없음).
+    폭 w 칸으로 그리고, 굽는 쪽에서 팔 모양대로 다시 오려 냄. seed 가 홀수면 층 순서를 뒤집어 좌우 팔이 똑같지 않게."""
+    p = Pix()
+    w = max(4, int(w))
+    tiers = ["fade", "solid", "solid", "gap", "saw", "solid", "gap", "dia_a", "dia_b", "dia_a", "gap",
+             "solid", "grey", "solid", "gap", "chk_a", "chk_b", "gap", "solid", "fade"]
+    if seed % 2:
+        tiers = tiers[::-1]
+    ph = seed % 4
+    for y, kind in enumerate(tiers):
+        for x in range(w):
+            k = (x + ph) % 4
+            col = None
+            if kind == "solid":
+                col = INK
+            elif kind == "fade":
+                col = INK_WASH
+            elif kind == "grey":
+                col = INK_MID if k % 2 else INK_WASH
+            elif kind == "saw":
+                col = INK if k % 2 == 0 else None
+            elif kind == "dia_a":
+                col = INK if k == 1 else None
+            elif kind == "dia_b":
+                col = INK if k in (0, 1, 2) else None
+            elif kind == "chk_a":
+                col = INK if k % 2 == 0 else INK_WASH
+            elif kind == "chk_b":
+                col = INK if k % 2 == 1 else INK_WASH
+            if col:
+                p.set(x, y, col, False)
+    return p, (w / 2.0, len(tiers) / 2.0)
+
+
+def wings(W=15, H=26):
+    """등의 큰 날개 문신: 어깨뼈에서 허리 쪽으로 늘어진 한 쌍. 위쪽 굵은 뼈대 아래로 덮깃 한 줄, 그 아래로 긴 깃 다섯 장이
+    바깥으로 갈수록 길어짐. 깃 속은 옅게 번진 음영이라 살빛이 비침 (외곽선 없음). 가운데(등골) 한 칸은 비움.
+    W = 날개 한 짝의 폭(칸), H = 높이(칸)."""
+    p = Pix()
+    fx, fy = W / 13.0, H / 23.0
+
+    def sc(pts):
+        return [(x * fx, y * fy) for x, y in pts]
+
+    tips = sc([(2.4, 22.6), (5.0, 18.6), (7.5, 15.0), (10.0, 11.6), (12.2, 8.6)])          # 깃 끝 (바깥 → 등골)
+    notch = sc([(3.9, 17.6), (6.4, 14.0), (8.9, 10.6), (11.3, 7.8)])                       # 깃 사이 홈
+    poly = sc([(12.7, 4.0), (11.0, 1.4), (8.0, 0.0), (4.0, 0.2), (1.2, 1.8), (0.0, 5.0), (0.0, 14.0), (0.9, 19.0)])
+    for i, t in enumerate(tips):
+        poly.append(t)
+        if i < len(notch):
+            poly.append(notch[i])
+    cells = _poly_cells(poly, W, H, fill=0.45)
+
+    def inside(x, y):
+        return 0 <= x < W and 0 <= y < H and cells[y, x]
+
+    art = {}
+    for y in range(H):
+        for x in range(W):
+            if cells[y, x]:
+                edge = not all(inside(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                art[(x, y)] = INK if edge else INK_WASH
+    bone = int(round(3 * fy))                           # 이 줄까지가 뼈대
+    # 깃 사이 금: 홈에서 뼈대까지 살짝 바깥으로 기울어 올라감
+    for (nx, ny), bx in zip(notch, (2.6 * fx, 5.2 * fx, 7.8 * fx, 10.4 * fx)):
+        n = int(ny - bone - 1) * 2
+        for i in range(n + 1):
+            t = i / float(max(1, n))
+            q = (int(math.floor(nx + (bx - nx) * t + 0.5)), int(math.floor(ny + (bone + 1.0 - ny) * t)))
+            if q in art:
+                art[q] = INK
+    # 뼈대(짙은 회색)와 덮깃 한 줄(작은 반달이 나란히)
+    for (x, y) in list(art):
+        if art[(x, y)] is INK_WASH and y <= bone:
+            art[(x, y)] = INK_MID
+    for x in range(1, W - 1):
+        if (x, bone + 1) in art and art[(x, bone + 1)] is not INK:
+            art[(x, bone + 1)] = INK if x % 3 == 1 else INK_MID
+        if (x, bone + 2) in art and art[(x, bone + 2)] is INK_WASH and x % 3 == 0:
+            art[(x, bone + 2)] = INK_MID
+    for (x, y), col in art.items():
+        p.set(x - W, y, col, False)
+        p.set(W - x, y, col, False)
+    return p, (0, H / 2.0)
+
+
+def dagger():
+    """정강이의 단검 문신: 둥근 자루 끝, 감은 손잡이, 양쪽으로 휜 날밑, 가운데 홈이 있는 곧은 날, 끝에 붉은 방울 (외곽선 없음)."""
+    p = Pix()
+    rows = [
+        "...K...",
+        "..KwK..",
+        "...K...",
+        "..KKK..",
+        "...K...",
+        "..KKK..",
+        "K..K..K",
+        "KKKKKKK",
+        ".KKwKK.",
+        "..KwK..",
+        "..KwK..",
+        "..KwK..",
+        "..KwK..",
+        "..KwK..",
+        "..KwK..",
+        "..KwK..",
+        "..KwK..",
+        "...K...",
+        "...K...",
+        ".......",
+        "...R...",
+        "..RrR..",
+        "...R...",
+    ]
+    _stamp(p, rows, 0, 0, cols=TAT_COLS)
+    return p, (3, 11)
+
+
+def butterfly():
+    """허리의 나비 문신: 좌우로 펼친 날개(옅은 음영 속에 붉은 점), 가운데 몸통과 더듬이 (외곽선 없음)."""
+    p = Pix()
+    half = [            # x=0 이 바깥, x=6 이 몸통 옆
+        ".KKKK..",
+        "KwwwwK.",
+        "KwRwwwK",
+        "KwwwmwK",
+        ".KwwwmK",
+        "..KKKK.",
+        ".KKwwK.",
+        "KwRwmK.",
+        "KwwwK..",
+        ".KKK...",
+    ]
+    for y, row in enumerate(half):
+        for x, ch in enumerate(row):
+            if ch in TAT_COLS:
+                p.set(x - 7, y, TAT_COLS[ch], False)
+                p.set(7 - x, y, TAT_COLS[ch], False)
+    for y in range(1, 9):
+        p.set(0, y, INK, False)
+    p.set(0, 0, INK, False)
+    for sx in (-1, 1):                    # 더듬이
+        p.set(sx, -1, INK, False)
+        p.set(sx * 2, -2, INK, False)
+        p.set(sx * 3, -2, INK, False)
+    return p, (0, 4.5)
+
+
+def heart_banner():
+    """허벅지의 붉은 하트 문신: 검은 선으로 두른 붉은 하트에 빈 리본이 가로지름. 리본 양 끝은 갈라져 나부낌 (외곽선 없음)."""
+    p = Pix()
+    rows = [
+        "...KKK...KKK...",
+        "..KRrRK.KRRRK..",
+        ".KRrrRRKRRRRRK.",
+        ".KRrRRRRRRRRRK.",
+        "KKKKKKKKKKKKKKK",
+        "K.w.........w.K",
+        "KK.w.......w.KK",
+        ".KKKKKKKKKKKKK.",
+        "..KRRRRRRRRRK..",
+        "...KRRRRRRRK...",
+        "....KRRRRRK....",
+        ".....KRRRK.....",
+        "......KRK......",
+        ".......K.......",
+    ]
+    _stamp(p, rows, 0, 0, cols=TAT_COLS)
+    return p, (7, 6.5)
+
+
+def lotus():
+    """가슴 가운데의 연꽃 문신: 곧게 선 가운데 꽃잎과 양옆으로 벌어진 꽃잎들(끝은 옅은 분홍), 아래 받침과 늘어진 점 장식 (외곽선 없음)."""
+    p = Pix()
+    half = [            # x=0 이 바깥, x=7 이 가운데 줄
+        ".......K",
+        "......Kp",
+        "......Kp",
+        "...K.Kpw",
+        "..KpKKww",
+        "..KppKww",
+        "K.KpwwKw",
+        "KKKKwwKw",
+        "KppwKwKw",
+        ".KwwwKKK",
+        "..KKKKK.",
+        ".......K",
+        ".....K..",
+        ".......K",
+        ".......m",
+    ]
+    for y, row in enumerate(half):
+        for x, ch in enumerate(row):
+            if ch in TAT_COLS:
+                p.set(x - 7, y, TAT_COLS[ch], False)
+                p.set(7 - x, y, TAT_COLS[ch], False)
+    return p, (0, 6)
 
 
 def tribal(w, seed=0):
-    """위팔을 두르는 트라이벌 띠: 위아래로 갈고리처럼 뻗는 검은 가시 (외곽선 없음)."""
+    """위팔을 두르는 트라이벌 띠: 위는 오른쪽으로, 아래는 왼쪽으로 누운 상어 이빨 무늬 두 줄, 그 사이 살빛 틈에 점 (외곽선 없음)."""
     p = Pix()
     w = max(5, int(w))
+    tile = [
+        "K...",
+        "KK..",
+        "KKK.",
+        "KKKK",
+        ".m..",
+        "KKKK",
+        ".KKK",
+        "..KK",
+        "...K",
+    ]
     for x in range(w):
-        p.rect(x, 4, x, 6, INK, False)
-        ph = (x + seed) % 6
-        up = [0, 1, 3, 4, 2, 0][ph]          # 한쪽으로 휘어 올라가는 가시
-        dn = [3, 2, 0, 0, 1, 2][(ph + 3) % 6]
-        for k in range(1, up + 1):
-            p.set(x, 4 - k, INK, False)
-        for k in range(1, dn + 1):
-            p.set(x, 6 + k, INK, False)
-    # 띠 가운데 빈 홈 (덩어리처럼 안 보이게)
-    for x in range(1, w - 1, 3):
-        p.c.pop((x, 5), None)
+        tx = (x + seed) % 4
+        for y, row in enumerate(tile):
+            ch = row[tx]
+            if ch in TAT_COLS:
+                p.set(x, y + 1, TAT_COLS[ch], False)
     return p, (w / 2.0, 5)
 
 
@@ -949,46 +1198,57 @@ def _stamp(p, rows, x0, y0, mirror=False, cols=None):
 
 
 def swallows(span):
-    """가슴 위쪽 양옆에 마주 보는 제비 두 마리 (전통 세일러 문신, 외곽선 없음)."""
+    """가슴 위쪽 양옆에 마주 보는 제비 두 마리 (전통 세일러 문신, 외곽선 없음).
+    뾰족한 부리와 붉은 목, 뒤로 젖힌 긴 위 날개, 아래로 내린 날개, 깊게 갈라진 꼬리. 배는 옅은 음영."""
     p = Pix()
-    cells = _poly_cells(SWALLOW_POLY, 18, 12)
+    rows = [            # 왼쪽을 보는 제비 (x=0 이 부리)
+        "............KK....",
+        "...........KKK....",
+        ".........KKKK.....",
+        "........KKKK.....K",
+        "..KKK..KKKKK...KKK",
+        ".KK.KKKKKKKKKKKKK.",
+        "KKRRKKKKKKKKKKK...",
+        "..RRwwKKKKKKKKKK..",
+        "...KwwwKKKK..KKKKK",
+        "....KKKKKK......KK",
+        ".....KKKK.........",
+        "......KKK.........",
+        ".......KK.........",
+    ]
     gap = max(2, int(round(span / 2.0 - 17)))
-    for y in range(cells.shape[0]):
-        for x in range(cells.shape[1]):
-            if not cells[y, x]:
-                continue
-            col = INK_RED if (x in (2, 3) and y in (6, 7)) else INK       # 붉은 목
-            p.set(gap + x, y, col, False)
-            p.set(-gap - x, y, col, False)
-    for sx in (gap + 2, -gap - 2):
-        p.c.pop((sx, 5), None)                                           # 눈
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch in TAT_COLS:
+                p.set(gap + x, y, TAT_COLS[ch], False)
+                p.set(-gap - x, y, TAT_COLS[ch], False)
     return p, (0, 6)
 
 
 def snake(h_=22):
-    """종아리를 감아 오르는 뱀: 초록 비늘 몸통, 붉은 눈과 갈라진 혀 (외곽선 없음)."""
+    """종아리를 감아 오르는 뱀: 짙은 몸통에 초록 마름모 비늘, 세모 머리에 붉은 눈과 갈라진 혀 (외곽선 없음)."""
     p = Pix()
-    G2 = (70, 120, 84, 235)
     body = []
     for i in range(int(h_ * 3)):
         y = 5 + i / 3.0
         if y > h_:
             break
         x = 4.0 + 2.6 * math.sin((y - 5) * 2 * math.pi / 11.0)
-        r = 1.25 if y < h_ - 5 else 1.25 * (h_ - y) / 5.0 + 0.3     # 꼬리는 가늘게
+        r = 1.3 if y < h_ - 5 else 1.3 * (h_ - y) / 5.0 + 0.3      # 꼬리는 가늘게
         body.append((x, y, r))
     for x, y, r in body:
         p.disc(x, y, r, INK, False)
-    for x, y, r in body[::4]:
+    for i, (x, y, r) in enumerate(body[::3]):
         if r > 0.9:
-            p.set(x, y, G2 if int(y) % 2 else INK_GREEN, False)          # 등 비늘
-    # 머리 (마름모), 눈, 혀
+            p.set(x, y, INK_GREEN_L if i % 2 else INK_GREEN, False)   # 등줄기를 따라 밝고 어두운 비늘이 번갈아
+    # 머리 (세모꼴), 눈, 혀
     hx = 4.0
-    for dy, half in ((1, 1), (2, 2), (3, 2), (4, 1.5)):
+    for dy, half in ((1, 1), (2, 2), (3, 2), (4, 1)):
         for dx in range(-int(half), int(half) + 1):
             p.set(hx + dx, dy, INK, False)
-    p.set(hx - 1, 2, INK_RED, False)
-    p.set(hx + 1, 2, INK_RED, False)
+    p.set(hx, 3, INK_GREEN, False)
+    p.set(hx - 1, 2, INK_RED_L, False)
+    p.set(hx + 1, 2, INK_RED_L, False)
     p.set(hx, 0, INK_RED, False)
     p.set(hx - 1, -1, INK_RED, False)
     p.set(hx + 1, -1, INK_RED, False)
@@ -996,24 +1256,26 @@ def snake(h_=22):
 
 
 def rose(mirror=False):
-    """목 옆의 작은 장미: 붉은 꽃잎 소용돌이, 검은 줄기와 초록 잎 (외곽선 없음)."""
+    """목 옆의 장미: 겹겹이 말린 붉은 꽃잎(밝은 빨강으로 결), 검은 줄기에 초록 잎 두 장과 가시 (외곽선 없음)."""
     p = Pix()
     rows = [
-        "..KRRK..",
-        ".KRrrRK.",
-        "KRrKKrRK",
-        "KRKrrKRK",
-        "KRrKRrRK",
-        ".KRRRRK.",
-        "..KKKK..",
-        "...K..GG",
-        "GG.K.GG.",
-        ".GGK....",
-        "...K....",
-        "...K....",
+        "..KKKK...",
+        ".KRrrRK..",
+        "KRrKKrRK.",
+        "KrKRRKrK.",
+        "KRKrRKRK.",
+        "KRrKKrRK.",
+        ".KRRRRK..",
+        "..KKKK.gG",
+        "GG..K.gGG",
+        "GgG.KGGG.",
+        ".GGGK....",
+        "...KK....",
+        "....K....",
+        "....K....",
     ]
-    _stamp(p, rows, 7 if mirror else 0, 0, mirror=mirror)
-    return p, (3.5, 6)
+    _stamp(p, rows, 8 if mirror else 0, 0, mirror=mirror, cols=TAT_COLS)
+    return p, (4, 7)
 
 
 def denture():
@@ -1279,6 +1541,7 @@ FIT = {
     "motion": "skin", "insulinpump": "skin",
     "tattoo_arm": "paint", "tattoo_back": "paint",
     "tattoo_tribal": "paint", "tattoo_swallow": "paint", "tattoo_snake": "paint", "tattoo_rose": "paint",
+    "tattoo_dagger": "paint", "tattoo_butterfly": "paint", "tattoo_heart": "paint", "tattoo_lotus": "paint",
     "bobbypin": "hair", "snapclip": "hair", "hairclaw": "hair", "pearlpin": "hair",
     "choker": "on_skin",     # 목에 딱 붙는 띠: 긴 머리가 뒷목을 덮으면 뒤쪽은 비움
     "magnail": "nail",       # 손끝 살 위로 조금만 밀어 올림 (손이 주먹·뾰족한 모양이어도 허공에 뜨지 않게)
@@ -1392,8 +1655,10 @@ def specs(lms, P):
                 add("tattoo_snake", "calf_" + s, view, snake(), outline=False)
             else:
                 add("tattoo_rose", "neck_side_" + s, view, rose(mirror=(out_dir < 0)), outline=False)
+                add("tattoo_dagger", "calf_" + s, view, dagger(), dy=1.0, outline=False)      # 정강이: 앞에서만 보임 (뱀은 뒤에서만)
             fw = _wd(L, "forearm_w_" + s, P, 10)
-            add("tattoo_arm", "forearm_" + s, view, tattoo(max(4, int(fw * 0.8)), 20, 7 if s == "r" else 11), outline=False)
+            # 팔을 두르는 띠라 팔 폭에 거의 꽉 차게 그리고, 굽는 쪽에서 팔 모양대로 오려 냄
+            add("tattoo_arm", "forearm_" + s, view, sleeve(max(4, int(round(fw * 0.95))), 7 if s == "r" else 10), outline=False)
         hbw = _wd(L, "headband_w", P, 40)
         add("headband", "head_top", view, headband(hbw * 0.96))
         if view == "front":
@@ -1416,6 +1681,11 @@ def specs(lms, P):
             # 제비는 쇄골 아래 (목과 가슴 기준점 사이 42%), 가슴이 낮은 체형에서도 젖꼭지 위로 오지 않게
             sy_ = (L["neck"][1] + (L["chest"][1] - L["neck"][1]) * 0.42 - L["chest"][1]) / P
             add("tattoo_swallow", "chest", view, swallows(sw * 0.62), dy=sy_, outline=False)
+            # 연꽃은 가슴뼈 위쪽 한가운데 (목과 가슴 기준점의 가운데): 가슴 굴곡·속옷 선 위
+            ly_ = (L["neck"][1] + (L["chest"][1] - L["neck"][1]) * 0.5 - L["chest"][1]) / P
+            add("tattoo_lotus", "chest", view, lotus(), dy=ly_, outline=False)
+            # 허벅지 기준점은 화면 왼쪽 다리 하나뿐이라 앞에서만 (뒤에서는 같은 자리가 반대쪽 다리)
+            add("tattoo_heart", "thigh", view, heart_banner(), dy=2.0, outline=False)
         else:
             nw = _wd(L, "neck_w", P, 11)
             add("necklace", "neck", view, necklace(nw, "none", view), dy=0.5, outline=False)
@@ -1424,7 +1694,8 @@ def specs(lms, P):
             add("hairclaw", "hair_back", view, hairclaw())
             add("fentanyl", "back_upper", view, patch_rect(), dx=-9)
             add("magtherapy", "back_upper", view, mag_discs(), dy=-7)
-            add("tattoo_back", "back_upper", view, tattoo(27, 30, 5), dy=-2, outline=False)
+            add("tattoo_back", "back_upper", view, wings(), dy=-2, outline=False)
+            add("tattoo_butterfly", "spine", view, butterfly(), dy=2.0, outline=False)
         # 수염·머리가 아주 긴 캐릭터(105번): 타래마다 손으로 찍어 둔 점에 금속 링 (2026-12-12)
         for k in sorted(L):
             if k.startswith("beard_"):
@@ -1981,12 +2252,13 @@ def contact_sheet(path, P=6):
         ("glasses", glasses(18, 7, 4, 34)), ("round", glasses_style(18, 7, 4, 34, "round")), ("horn", glasses_style(18, 7, 4, 34, "horn")), ("aviator", glasses_style(18, 7, 4, 34, "aviator")), ("choker", choker(10, "front")), ("pearlpin", pearl_pin()), ("lashes", lashes(18, 7, 4)), ("brow", stud_pair()), ("nose", nose_stud()), ("lip", lip_ring()),
         ("headband", headband(44)), ("claw", hairclaw()), ("bobby", bobbypin()), ("snap", snapclip()),
         ("navel", navel_pierce()), ("nicotine", patch_square(6)), ("fentanyl", patch_rect()), ("cgm", cgm()), ("pump", insulin_pump()),
-        ("ecg", ecg_pads(9)), ("magnet", mag_discs()), ("phone", phone()), ("tattoo arm", tattoo(6, 20, 7)), ("tattoo back", tattoo(27, 30, 5)), ("tribal", tribal(11)), ("swallow", swallows(40)), ("snake", snake()), ("rose", rose()), ("denture", denture()),
+        ("ecg", ecg_pads(9)), ("magnet", mag_discs()), ("phone", phone()), ("tattoo arm", sleeve(7, 7)), ("tattoo back", wings()), ("tribal", tribal(11)), ("swallow", swallows(40)), ("snake", snake()), ("rose", rose()),
+        ("dagger", dagger()), ("butterfly", butterfly()), ("heart tat", heart_banner()), ("lotus", lotus()), ("denture", denture()),
     ]
     from PIL import ImageDraw
     tiles = []
     for name, (pz, _) in items:
-        im, _o = pz.render(P, name not in ("tattoo arm", "tattoo back", "tribal", "swallow", "snake", "rose", "glasses", "round", "horn", "aviator", "choker", "lashes", "necklace", "cross", "neck B", "anklet", "bobby"))
+        im, _o = pz.render(P, name not in ("tattoo arm", "tattoo back", "tribal", "swallow", "snake", "rose", "dagger", "butterfly", "heart tat", "lotus", "glasses", "round", "horn", "aviator", "choker", "lashes", "necklace", "cross", "neck B", "anklet", "bobby"))
         t = Image.new("RGBA", (max(im.width + 16, 110), im.height + 30), (250, 205, 178, 255))
         t.alpha_composite(im, ((t.width - im.width) // 2, 8))
         ImageDraw.Draw(t).text((4, t.height - 14), name, fill=(40, 30, 30, 255))

@@ -24,7 +24,11 @@
   "item:tattoo_tribal",
   "item:tattoo_swallow",
   "item:tattoo_snake",
-  "item:tattoo_rose"
+  "item:tattoo_rose",
+  "item:tattoo_dagger",
+  "item:tattoo_butterfly",
+  "item:tattoo_heart",
+  "item:tattoo_lotus"
  ],
  "front": {
   "neck": [

@@ -784,13 +784,12 @@
    ],
    "size": [
     60,
-    38
+    44
    ],
    "shows": {
-    "street": "part",
+    "street": "full",
     "gown": "full"
-   },
-   "file_street": "acc/bracelet_wrist_r_front_street.png"
+   }
   },
   {
    "item": "rosary",
@@ -803,7 +802,7 @@
    ],
    "size": [
     60,
-    50
+    55
    ],
    "shows": {
     "street": "full",
@@ -1144,11 +1143,11 @@
    "file": "acc/tattoo_tribal_arm_upper_r_front.png",
    "pos": [
     296,
-    544
+    550
    ],
    "size": [
     33,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -1161,12 +1160,12 @@
    "view": "front",
    "file": "acc/tattoo_rose_neck_side_r_front.png",
    "pos": [
-    405,
-    400
+    402,
+    395
    ],
    "size": [
-    44,
-    66
+    50,
+    77
    ],
    "shows": {
     "street": "full",
@@ -1179,11 +1178,11 @@
    "view": "front",
    "file": "acc/tattoo_arm_forearm_r_front.png",
    "pos": [
-    260,
-    691
+    256,
+    684
    ],
    "size": [
-    38,
+    50,
     110
    ],
    "shows": {
@@ -1240,7 +1239,7 @@
    ],
    "size": [
     60,
-    38
+    44
    ],
    "shows": {
     "street": "part",
@@ -1259,7 +1258,7 @@
    ],
    "size": [
     60,
-    50
+    55
    ],
    "shows": {
     "street": "part",
@@ -1601,12 +1600,12 @@
    "view": "front",
    "file": "acc/tattoo_tribal_arm_upper_l_front.png",
    "pos": [
-    537,
-    541
+    536,
+    546
    ],
    "size": [
     38,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -1619,12 +1618,12 @@
    "view": "front",
    "file": "acc/tattoo_rose_neck_side_l_front.png",
    "pos": [
-    424,
-    400
+    422,
+    395
    ],
    "size": [
-    44,
-    66
+    50,
+    77
    ],
    "shows": {
     "street": "full",
@@ -1637,11 +1636,11 @@
    "view": "front",
    "file": "acc/tattoo_arm_forearm_l_front.png",
    "pos": [
-    568,
-    685
+    563,
+    674
    ],
    "size": [
-    38,
+    50,
     110
    ],
    "shows": {
@@ -1822,7 +1821,7 @@
    ],
    "size": [
     82,
-    60
+    66
    ],
    "shows": {
     "street": "none",
@@ -1927,12 +1926,31 @@
    "view": "front",
    "file": "acc/tattoo_swallow_chest_front.png",
    "pos": [
-    323,
+    318,
     447
    ],
    "size": [
-    192,
-    55
+    182,
+    61
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   },
+   "scale": 0.85
+  },
+  {
+   "item": "tattoo_lotus",
+   "anchor": "chest",
+   "view": "front",
+   "file": "acc/tattoo_lotus_chest_front.png",
+   "pos": [
+    394,
+    433
+   ],
+   "size": [
+    82,
+    82
    ],
    "shows": {
     "street": "none",
@@ -2260,11 +2278,11 @@
    "file": "acc/tattoo_tribal_arm_upper_r_back.png",
    "pos": [
     529,
-    547
+    552
    ],
    "size": [
     38,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -2277,11 +2295,11 @@
    "view": "back",
    "file": "acc/tattoo_arm_forearm_r_back.png",
    "pos": [
-    571,
+    562,
     691
    ],
    "size": [
-    38,
+    50,
     110
    ],
    "shows": {
@@ -2341,7 +2359,11 @@
    "shows": {
     "street": "none",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    230,
+    841
+   ]
   },
   {
    "item": "rosary",
@@ -2548,11 +2570,11 @@
    "file": "acc/tattoo_tribal_arm_upper_l_back.png",
    "pos": [
     296,
-    540
+    546
    ],
    "size": [
     38,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -2565,11 +2587,11 @@
    "view": "back",
    "file": "acc/tattoo_arm_forearm_l_back.png",
    "pos": [
-    260,
-    675
+    256,
+    674
    ],
    "size": [
-    50,
+    60,
     110
    ],
    "shows": {
@@ -2656,11 +2678,11 @@
    "file": "acc/hairclaw_hair_back_back.png",
    "pos": [
     393,
-    190
+    185
    ],
    "size": [
     82,
-    55
+    60
    ],
    "shows": {
     "street": "full",
@@ -2704,6 +2726,24 @@
     "gown": "none"
    },
    "scale": 0.6
+  },
+  {
+   "item": "tattoo_butterfly",
+   "anchor": "spine",
+   "view": "back",
+   "file": "acc/tattoo_butterfly_spine_back.png",
+   "pos": [
+    393,
+    675
+   ],
+   "size": [
+    82,
+    66
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
   },
   {
    "item": "tailring",

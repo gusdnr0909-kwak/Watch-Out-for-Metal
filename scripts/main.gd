@@ -4937,6 +4937,10 @@ func _shots() -> void:
 		print("INPUT polish2: ", await _shots_polish2())
 		get_tree().quit()
 		return
+	if OS.get_environment("SHOT_ONLY") == "ink":      # 다시 그린 액세서리·문신, 새 문신 4종 (2026-12-28)
+		print("INPUT ink: ", await _shots_ink())
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") == "xray":
 		await _shots_xray()
 		get_tree().quit()
@@ -8105,6 +8109,92 @@ func _shots_collar(w: Control) -> bool:
 		collar_ok = p["items"][0]["removed"] and str(st.cs["tag"]) != lbefore and p.get("collar_off", false)
 		await _snap("29k_collar_removed")
 	return collar_ok
+
+
+## 2026-12-28 다시 그린 액세서리·문신 화면 (SHOT_ONLY=ink, SHOT_CAST=번호들, 96a~96e): 새 문신 4종(단검·연꽃·하트·나비)과
+## 다시 그린 날개·팔 띠가 캐릭터에 붙는지, 검사복 속 문신은 돋보기를 댄 채 찬 물수건으로 닦이는지
+func _shots_ink() -> bool:
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	var keep_tut: bool = Game.tutorial
+	Game.tutorial = true            # 켜 두면 저장 파일에 쓰지 않음
+	Game.mode = "career"
+	Game.s = Game._blank()
+	var w: Control = WorkScreen.new()
+	_show(w)
+	Game.s["day"] = 9
+	w.begin(true)
+	await _wait(0.3)
+	var st = w.stage
+	var want := [["tattoo_arm", "forearm_r"], ["tattoo_tribal", "arm_upper_l"], ["tattoo_rose", "neck_side_r"], ["tattoo_lotus", "chest"],
+		["tattoo_heart", "thigh"], ["tattoo_dagger", "calf_l"], ["tattoo_back", "back_upper"], ["tattoo_butterfly", "spine"],
+		["bracelet", "wrist_l"], ["necklace", "neck"], ["hairclaw", "hair_back"]]
+	var tags: Array = _shot_cast() if OS.get_environment("SHOT_CAST") != "" else [CharLib.tag_of("01"), CharLib.tag_of("02")]
+	var ok := true
+	for tag in tags:
+		var cs_t := CharLib.get_set(str(tag))
+		var p := _shot_patient(5004, 9, want, "knee", tag)
+		var room := 0
+		for pr in want:
+			if CharLib.has_acc(cs_t, pr[0], pr[1]):
+				room += 1
+		if p["items"].size() != room:
+			print("  ink: 물건이 다 안 붙음 ", tag, " ", p["items"].size(), "/", room)
+			ok = false
+		var no := str(tag).substr(0, 2)
+		p["changed"] = false
+		w.p = p
+		w.busy = false
+		Game.s["in_patient"] = true
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		await _snap("96a_ink_%s_street" % no)
+		p["changed"] = true
+		st.set_patient(p)
+		await _wait(0.5)
+		await _snap("96b_ink_%s_gown_front" % no)
+		# 검사복 속 문신: 돋보기를 대고 찬 물수건
+		for pair in [["tattoo_lotus", "chest", "96c"], ["tattoo_heart", "thigh", "96d"]]:
+			var a = CharLib.acc(st.cs, pair[0], pair[1])
+			var idx := -1
+			for i in p["items"].size():
+				if p["items"][i]["id"] == pair[0]:
+					idx = i
+			if idx < 0 or not a or not a.has("front"):
+				continue
+			var at: Vector2 = st.position + st._item_screen_rect(a["front"], "front").get_center()
+			w.mag.place_lens_at(at)
+			await _wait(0.3)
+			await _snap("%s_ink_%s_%s_lens" % [pair[2], no, pair[0]])
+			if not p["items"][idx]["removed"]:      # 검사복 밖으로 드러난 캐릭터는 렌즈 없이도 닦임
+				await _drag(w.towel.get_global_rect().get_center(), at)
+				await _wait(0.5)
+			if not p["items"][idx].get("cooled", false):
+				print("  ink: 검사복 속 문신이 안 닦임 ", tag, " ", pair[0])
+				ok = false
+			w.mag.dock()
+			await _wait(0.2)
+		st.rotate_step(1)
+		await _wait(0.9)
+		var wing = CharLib.acc(st.cs, "tattoo_back", "back_upper")
+		if wing and wing.has("back"):
+			w.mag.place_lens_at(st.position + st._item_screen_rect(wing["back"], "back").get_center())
+			await _wait(0.3)
+		await _snap("96e_ink_%s_back_wings" % no)
+		var bf = CharLib.acc(st.cs, "tattoo_butterfly", "spine")
+		if bf and bf.has("back"):
+			w.mag.place_lens_at(st.position + st._item_screen_rect(bf["back"], "back").get_center())
+			await _wait(0.3)
+			await _snap("96f_ink_%s_back_butterfly" % no)
+		w.mag.dock()
+		st.rotate_step(-1)
+		await _wait(0.9)
+	w.queue_free()
+	Game.mode = keep_mode
+	Game.s = keep_s
+	Game.tutorial = keep_tut
+	return ok
 
 
 ## 2026-12-28 다듬기 화면 (SHOT_ONLY=polish2, 90a~94b): 타이틀 안내문 줄바꿈, 말풍선 꼬리와 등장, 떼는 순간 하얀 번쩍임,

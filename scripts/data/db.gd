@@ -1040,6 +1040,12 @@ const ITEMS := [
 	{"id": "tattoo_swallow", "min_age": 19, "name": "가슴의 짙은 제비 문신", "stage": 2, "layer": "under", "anchors": ["chest"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
 	{"id": "tattoo_snake", "min_age": 19, "name": "종아리의 짙은 뱀 문신", "stage": 2, "layer": "outer", "anchors": ["calf_r", "calf_l"], "shape": "tattoo", "color": "#28523e", "destroy": "burn", "action": "cool"},
 	{"id": "tattoo_rose", "min_age": 19, "name": "목의 진한 빨간 장미 문신", "stage": 2, "layer": "outer", "anchors": ["neck_side_r", "neck_side_l"], "shape": "tattoo", "color": "#a82632", "destroy": "burn", "action": "cool"},
+	## 문신 4종 더 (2026-12-28 사용자: "문신 종류랑 디자인도 조금 더 개선 + 추가"). 도안·이름·자리는 Claude 가 정함.
+	## 정강이 단검은 앞에서만(뱀은 뒤에서만) 보이고, 나비(허리)·하트(허벅지)·연꽃(가슴)은 검사복 속이라 돋보기로 찾음
+	{"id": "tattoo_dagger", "min_age": 19, "name": "정강이의 짙은 단검 문신", "stage": 2, "layer": "outer", "anchors": ["calf_r", "calf_l"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_butterfly", "min_age": 19, "name": "허리의 짙은 나비 문신", "stage": 2, "layer": "under", "anchors": ["spine"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_heart", "min_age": 19, "name": "허벅지의 진한 빨간 하트 문신", "stage": 2, "layer": "under", "anchors": ["thigh"], "shape": "tattoo", "color": "#a82632", "destroy": "burn", "action": "cool"},
+	{"id": "tattoo_lotus", "min_age": 19, "name": "가슴의 짙은 연꽃 문신", "stage": 2, "layer": "under", "anchors": ["chest"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
 ]
 
 
