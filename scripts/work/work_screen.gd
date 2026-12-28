@@ -858,7 +858,7 @@ func _on_touched(kind: String, index: int) -> void:
 				busy = true
 				wait_on = false
 				stage.say(DB.line_for("angry", p), 2.2)
-				toast("%s  환자 퇴장 · 징계" % Game.won(-int(round(Game.pay_unit() * 0.5))), UI.RED_D, 2.5)
+				toast("%s  환자 퇴장 · 징계" % Game.won(int(r["delta"])), UI.RED_D, 2.5)
 				_boss_react("left")
 				_refresh_hud()
 				stage.walk_out(true, func(): _after(r))

@@ -447,6 +447,8 @@ func _chart() -> String:
 	if glasses and p.get("contrast", false) and p.get("refer", false) and str(p["reasons"][0].get("why", "")).begins_with("조영"):
 		exam_line = "[b][flow]%s[/flow][/b]" % exam_line
 	o += _row("검사", exam_line)
+	# 검사비 (2026-12-28): 수당과 차감이 이 값에서 나옴 (수당 = 검사비 × 오늘 수당률). 이상한 캐릭터는 값이 없음
+	o += _row("검사비", "?" if p.get("weird", false) else _t(Game.won(DB.exam_price(str(p["exam"])))))
 	o += "\n%s\n" % Lang.t("과거력 / 수술력")
 	for line in p["history"]:
 		var shown := _t(line)

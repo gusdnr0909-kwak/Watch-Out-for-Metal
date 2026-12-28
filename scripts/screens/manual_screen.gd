@@ -119,4 +119,5 @@ func open(stage: int, new_stage := -1, today := -2) -> void:
 
 ## 금액 자리를 지금 값으로 채움
 func _fill(text: String) -> String:
-	return text.replace("{rent1}", Game.won(DB.rent(1))).replace("{rentN}", Game.won(DB.rent(DB.LAST_DAY))).replace("{bribe}", Game.won(DB.BRIBE_COST))
+	return text.replace("{rent1}", Game.won(DB.rent(1))).replace("{rentN}", Game.won(DB.rent(DB.LAST_DAY))).replace("{bribe}", Game.won(DB.BRIBE_COST)) \
+			.replace("{rate1}", DB.pay_rate_text(DB.PAY_RATE_START_BP)).replace("{rateN}", DB.pay_rate_text(DB.RADIO_PAY_RATE_BP))

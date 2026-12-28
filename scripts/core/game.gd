@@ -278,8 +278,15 @@ func stage() -> int:
 	return DB.MAX_STAGE if mode == "radio" else DB.stage_of(int(s["day"]))
 
 
-func pay_unit() -> int:
-	return 19800 if mode == "radio" else DB.pay_per_patient(int(s["day"]))
+## 오늘의 수당률 (만분율. 150 = 1.5%). 방사선사 모드는 늘 3%
+func pay_rate_bp() -> int:
+	return DB.RADIO_PAY_RATE_BP if mode == "radio" else DB.pay_rate_bp(int(s["day"]))
+
+
+## 그 환자의 수당 = 검사비 × 오늘 수당률 (2026-12-28). 차감과 콤보 보너스도 이 값의 배수.
+## 환자를 넘기지 않으면 평균 검사비 기준의 한 명분
+func pay_unit(p: Dictionary = {}) -> int:
+	return DB.exam_pay(str(p.get("exam", "")), pay_rate_bp())
 
 
 func round_seconds() -> float:
@@ -601,7 +608,7 @@ func wrong_touch(p: Dictionary) -> Dictionary:
 		var r := _apply("left", p)
 		r["left"] = true
 		return r
-	var unit := pay_unit()
+	var unit := pay_unit(p)
 	var delta := -unit
 	s["total"] += delta
 	s["day_deduct"] += -delta
@@ -637,7 +644,7 @@ func finish_patient(kind: String, p: Dictionary) -> Dictionary:
 
 
 func _apply(kind: String, p: Dictionary) -> Dictionary:
-	var unit := pay_unit()
+	var unit := pay_unit(p)
 	var delta := 0
 	var entry := {"name": p.get("name", "?"), "kind": kind, "missed": []}
 	match kind:

@@ -4,7 +4,7 @@ extends RefCounted
 ## 지금 코드의 PatientGen 으로 근무일마다(출근 모드) 그리고 방사선사 모드 환자를 만들어,
 ## 환자 한 명을 [겉 물건 수, 돋보기가 필요한 물건 수, 틀니(0/1), 이관 대상(0/1), 장비회사 확인 필요(0/1), 촬영 가능 답(0/1), 특수(이름),
 ## 겁나 보임(0/1: 카드·카드 없음 쪽지·엑스레이 확인 대상·조영 검사·장비회사 확인 가운데 하나라도),
-## 엑스레이 확인 대상(0/1), 찬 물수건을 대야 하는 문신 수, 바꿔 줘야 하는 철제 장비(0/1)] 로 적습니다.
+## 엑스레이 확인 대상(0/1), 찬 물수건을 대야 하는 문신 수, 바꿔 줘야 하는 철제 장비(0/1), 검사 이름(수당 = 검사비 × 수당률, 2026-12-28)] 로 적습니다.
 ## 이 표본을 tools/balance_sim.py 가 읽어 엔딩 분포를 계산합니다.
 
 func run(args: Array) -> void:
@@ -53,7 +53,8 @@ func run(args: Array) -> void:
 		"combo": [DB.COMBO_MARKS, DB.COMBO_STREAK_FROM, DB.COMBO_BONUS_RATE], "cap_mult": DB.DAY_CAP_MULT,
 		"cast": DB.CAST_BY_WORKDAY, "refer_stage": DB.REFER_STAGE, "vendor_stage": DB.VENDOR_STAGE,
 		"edu": [DB.EDU_FEE, DB.EDU_EVERY], "vendor_call_sec": DB.VENDOR_CALL_SEC,
-		"last_day": DB.LAST_DAY, "pay": [DB.PAY_START, DB.PAY_STEP], "exam_stage": DB.EXAM_STAGE, "exam_mult": DB.UNNEEDED_MULT,
+		"last_day": DB.LAST_DAY, "exam_price": DB.EXAM_PRICE, "exam_price_avg": DB.EXAM_PRICE_AVG,
+		"pay_rate_bp": [DB.PAY_RATE_START_BP, DB.PAY_RATE_STEP_BP, DB.RADIO_PAY_RATE_BP], "exam_stage": DB.EXAM_STAGE, "exam_mult": DB.UNNEEDED_MULT,
 		"junk_days": DB.JUNK_CALL_DAYS, "rent_by_day": rent_by_day,
 		"unneeded_mult": DB.UNNEEDED_MULT, "left_extra": DB.LEFT_EXTRA_MULT,
 		"impatient": [DB.IMPATIENT_FROM_DAY, DB.IMPATIENT_SEC, DB.IMPATIENT_MULT],
@@ -89,4 +90,4 @@ func _row(p: Dictionary) -> Array:
 	var scary: bool = not p["cards"].is_empty() or str(p.get("card_note", "")) != "" or p.get("xray_need", false) or p.get("contrast", false) \
 			or v.get("need", false) or p["refer"]
 	return [outer, under, dent, 1 if p["refer"] else 0, 1 if v.get("need", false) else 0, 1 if v.get("ok", false) else 0, kind, 1 if scary else 0,
-			1 if p.get("xray_need", false) else 0, cool, 1 if PatientGen.equip_risk(p) else 0]
+			1 if p.get("xray_need", false) else 0, cool, 1 if PatientGen.equip_risk(p) else 0, str(p.get("exam", ""))]
