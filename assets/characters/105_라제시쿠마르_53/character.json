@@ -814,12 +814,16 @@
    ],
    "size": [
     60,
-    38
+    44
    ],
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    211,
+    865
+   ]
   },
   {
    "item": "rosary",
@@ -832,7 +836,7 @@
    ],
    "size": [
     60,
-    50
+    55
    ],
    "shows": {
     "street": "full",
@@ -1217,12 +1221,12 @@
    "view": "front",
    "file": "acc/tattoo_tribal_arm_upper_r_front.png",
    "pos": [
-    243,
-    443
+    244,
+    449
    ],
    "size": [
     50,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -1235,11 +1239,11 @@
    "view": "front",
    "file": "acc/tattoo_arm_forearm_r_front.png",
    "pos": [
-    224,
-    672
+    218,
+    657
    ],
    "size": [
-    38,
+    50,
     110
    ],
    "shows": {
@@ -1294,7 +1298,7 @@
    ],
    "size": [
     55,
-    38
+    44
    ],
    "shows": {
     "street": "full",
@@ -1312,7 +1316,7 @@
    ],
    "size": [
     55,
-    50
+    55
    ],
    "shows": {
     "street": "full",
@@ -1698,11 +1702,11 @@
    "file": "acc/tattoo_tribal_arm_upper_l_front.png",
    "pos": [
     510,
-    433
+    435
    ],
    "size": [
     138,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -1715,11 +1719,11 @@
    "view": "front",
    "file": "acc/tattoo_arm_forearm_l_front.png",
    "pos": [
-    626,
-    665
+    621,
+    655
    ],
    "size": [
-    50,
+    55,
     110
    ],
    "shows": {
@@ -1900,7 +1904,7 @@
    ],
    "size": [
     116,
-    77
+    82
    ],
    "shows": {
     "street": "none",
@@ -2002,6 +2006,43 @@
     "gown": "none"
    },
    "lens": true
+  },
+  {
+   "item": "tattoo_swallow",
+   "anchor": "chest",
+   "view": "front",
+   "file": "acc/tattoo_swallow_chest_front.png",
+   "pos": [
+    325,
+    388
+   ],
+   "size": [
+    226,
+    72
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   },
+   "lens": true
+  },
+  {
+   "item": "tattoo_heart",
+   "anchor": "thigh",
+   "view": "front",
+   "file": "acc/tattoo_heart_thigh_front.png",
+   "pos": [
+    302,
+    946
+   ],
+   "size": [
+    82,
+    77
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
   },
   {
    "item": "beardring",
@@ -2651,12 +2692,12 @@
    "view": "back",
    "file": "acc/tattoo_tribal_arm_upper_r_back.png",
    "pos": [
-    593,
-    480
+    597,
+    490
    ],
    "size": [
     60,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -2669,11 +2710,11 @@
    "view": "back",
    "file": "acc/tattoo_arm_forearm_r_back.png",
    "pos": [
-    637,
-    681
+    635,
+    666
    ],
    "size": [
-    38,
+    44,
     110
    ],
    "shows": {
@@ -3130,12 +3171,12 @@
    "view": "back",
    "file": "acc/tattoo_tribal_arm_upper_l_back.png",
    "pos": [
-    241,
-    487
+    238,
+    488
    ],
    "size": [
     60,
-    55
+    50
    ],
    "shows": {
     "street": "none",
@@ -3148,11 +3189,11 @@
    "view": "back",
    "file": "acc/tattoo_arm_forearm_l_back.png",
    "pos": [
-    218,
-    680
+    217,
+    665
    ],
    "size": [
-    38,
+    44,
     110
    ],
    "shows": {
@@ -3242,11 +3283,11 @@
    "file": "acc/hairclaw_hair_back_back.png",
    "pos": [
     406,
-    120
+    115
    ],
    "size": [
     82,
-    55
+    60
    ],
    "shows": {
     "street": "full",

@@ -778,7 +778,7 @@
    ],
    "size": [
     50,
-    38
+    44
    ],
    "shows": {
     "street": "full",
@@ -796,7 +796,7 @@
    ],
    "size": [
     50,
-    50
+    55
    ],
    "shows": {
     "street": "full",
@@ -1041,7 +1041,7 @@
    ],
    "size": [
     50,
-    38
+    44
    ],
    "shows": {
     "street": "full",
@@ -1063,7 +1063,7 @@
    ],
    "size": [
     50,
-    50
+    55
    ],
    "shows": {
     "street": "full",
@@ -1442,7 +1442,7 @@
    ],
    "size": [
     82,
-    60
+    66
    ],
    "shows": {
     "street": "none",
@@ -1673,7 +1673,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_street": [
+    476,
+    952
+   ]
   },
   {
    "item": "rosary",
@@ -1924,7 +1928,11 @@
    "shows": {
     "street": "full",
     "gown": "full"
-   }
+   },
+   "pos_gown": [
+    70,
+    944
+   ]
   },
   {
    "item": "rosary",

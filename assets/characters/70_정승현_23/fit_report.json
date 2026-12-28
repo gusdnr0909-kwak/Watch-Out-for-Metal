@@ -122,13 +122,13 @@
   },
   {
    "key": "bobbypin@hair_side_r@front",
-   "note": "hair 맞춤 +1,-1 (98%)",
+   "note": "hair 맞춤 +1,+0 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_r@front",
-   "note": "hair 맞춤 +4,-2 (97%)",
+   "note": "hair 맞춤 +4,-3 (97%)",
    "off_body": 0.01,
    "warn": false
   },
@@ -152,19 +152,25 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@front",
-   "note": "paint 맞춤 +4,+4 (97%)",
+   "note": "paint 맞춤 +4,+15 (96%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 +0,+16 (90%)",
+   "note": "paint 맞춤 +0,+16 (85%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_r@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_r@front",
-   "note": "paint 맞춤 +0,+0 (100%) 일상복에서는 옷에 가려 조각만 남아 숨김",
+   "note": "paint 맞춤 +5,-14 (90%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -290,13 +296,13 @@
   },
   {
    "key": "bobbypin@hair_side_l@front",
-   "note": "hair 맞춤 -10,+0 (98%)",
-   "off_body": 0.01,
+   "note": "hair 맞춤 -9,+4 (97%)",
+   "off_body": 0.02,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_l@front",
-   "note": "hair 맞춤 -7,+0 (98%)",
+   "note": "hair 맞춤 -7,+0 (97%)",
    "off_body": 0.02,
    "warn": false
   },
@@ -320,19 +326,25 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@front",
-   "note": "paint 맞춤 +2,+15 (94%)",
+   "note": "paint 맞춤 +2,+6 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 +0,+16 (90%)",
+   "note": "paint 맞춤 +0,+16 (84%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_l@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_l@front",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +2,-9 (90%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -428,7 +440,19 @@
   },
   {
    "key": "tattoo_swallow@chest@front",
+   "note": "paint 맞춤 +0,+0 (98%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_lotus@chest@front",
    "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_heart@thigh@front",
+   "note": "paint 맞춤 +15,+5 (92%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -446,8 +470,8 @@
   },
   {
    "key": "bracelet@wrist_r@back",
-   "note": "",
-   "off_body": 0.06,
+   "note": "검사복 자리 따로 -9,+3",
+   "off_body": 0.07,
    "warn": false
   },
   {
@@ -584,7 +608,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@back",
-   "note": "paint 맞춤 -15,+5 (76%)",
+   "note": "paint 맞춤 -15,+5 (85%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -596,7 +620,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 -16,+0 (62%) 일상복에서는 옷에 가려 조각만 남아 숨김",
+   "note": "paint 맞춤 -16,+0 (67%) 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -615,7 +639,7 @@
   {
    "key": "bracelet@wrist_l@back",
    "note": "",
-   "off_body": 0.07,
+   "off_body": 0.08,
    "warn": false
   },
   {
@@ -752,7 +776,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@back",
-   "note": "paint 맞춤 +25,+7 (93%) 크기 85%",
+   "note": "paint 맞춤 +15,+5 (56%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -764,7 +788,7 @@
   },
   {
    "key": "tattoo_arm@forearm_l@back",
-   "note": "paint 맞춤 +16,+0 (62%)",
+   "note": "paint 맞춤 +25,-6 (97%) 크기 85% 일상복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -815,6 +839,12 @@
    "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
+  },
+  {
+   "key": "tattoo_butterfly@spine@back",
+   "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
   }
  ],
  "skipped": [],
@@ -822,10 +852,10 @@
   "scaled": 3,
   "refit": 0,
   "hidden_street": 0,
-  "nudged": 3,
+  "nudged": 4,
   "limb_snap": 0,
   "head_hidden": 0,
-  "sliver_hidden": 2,
+  "sliver_hidden": 4,
   "ear_covered": 0,
   "head_moved": 0
  }

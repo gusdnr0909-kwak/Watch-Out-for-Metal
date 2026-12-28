@@ -15,7 +15,11 @@
   "item:tattoo_tribal",
   "item:tattoo_swallow",
   "item:tattoo_snake",
-  "item:navelpierce"
+  "item:navelpierce",
+  "item:tattoo_dagger",
+  "item:tattoo_butterfly",
+  "item:tattoo_heart",
+  "item:tattoo_lotus"
  ],
  "front": {
   "head": [

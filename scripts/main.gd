@@ -32,6 +32,7 @@ func _ready() -> void:
 			Lang.force = Lang.DEFAULT
 			Lang.apply()
 			theme = UI.theme()
+			payslip_anim = false
 			_selftest.call_deferred()
 			return
 		elif a.begins_with("--tool="):
@@ -42,6 +43,7 @@ func _ready() -> void:
 			get_tree().quit()
 			return
 	if shots_dir != "":
+		payslip_anim = false
 		# SHOT_LANG=en 처럼 주면 그 언어로 찍음 (저장된 설정은 건드리지 않음). 화면에 한글이 남은 곳은 LEAK 줄로 알려 줌
 		if OS.get_environment("SHOT_LANG") != "":
 			Lang.force = OS.get_environment("SHOT_LANG")
@@ -169,6 +171,15 @@ func _title(intro := false) -> void:
 	disc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	disc.custom_minimum_size = Vector2(1000, 0)
 	disc.size = Vector2(1000, 40)
+	if Lang.cur() == Lang.DEFAULT:
+		# 한글은 낱말 가운데서도 줄이 바뀌어 끝이 "따르세 / 요." 로 끊겼음 (2026-12-28): 한국어일 때는 마지막 문장 앞에서 줄을 바꾸고 폭을 조금 넓힘.
+		# 번역 열쇠인 DB.DISCLAIMER 는 그대로 두고 보이는 글만 바꿈
+		var cut := DB.DISCLAIMER.rfind(". ", DB.DISCLAIMER.length() - 3)
+		if cut > 0:
+			disc.text = DB.DISCLAIMER.substr(0, cut + 1) + "\n" + DB.DISCLAIMER.substr(cut + 2)
+			disc.position.x = 80
+			disc.custom_minimum_size.x = 1120
+			disc.size.x = 1120
 	disc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ver := UI.label(c, "v" + Ranking.VERSION, 12, UI.MUTED, UI.small())
 	ver.position = Vector2(16, 696)
@@ -642,6 +653,11 @@ func _on_day_over() -> void:
 	_payslip()
 
 
+## 급여명세서 줄이 차례로 찍히는 연출. 자동 화면 점검(--shots)·자체 점검 중에는 끔 (찍는 순간 줄이 비어 보이지 않게)
+const PAYSLIP_ROW_FIRST := 0.18
+const PAYSLIP_ROW_GAP := 0.07
+var payslip_anim := true
+
 func _payslip(quiet := false) -> void:
 	var s: Dictionary = Game.s
 	var c := _screen()
@@ -690,15 +706,36 @@ func _payslip(quiet := false) -> void:
 	var vx := 300.0
 	for r in rows:
 		vx = maxf(vx, 48.0 + UI.font().get_string_size(Lang.t(str(r[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 24.0)
+	# 줄이 위에서부터 차례로 찍히고, '오늘 합계'는 0에서 또르륵 올라감 (2026-12-28 다듬기). 보이는 것만 늦을 뿐 버튼은 처음부터 눌림.
+	# 뇌물을 낸 뒤 다시 그릴 때(quiet)와 자동 화면 점검 중에는 바로 다 보임
+	var anim := payslip_anim and not quiet
+	var row_i := 0
 	for r in rows:
 		var k := UI.label(box, r[0], rfs, UI.MUTED)
 		k.position = Vector2(48, y)
 		var v := UI.label(box, r[1], rfs, UI.INK, UI.bold())
 		v.position = Vector2(vx, y)
+		var shown: Array = [k, v]
 		if r.size() > 2 and str(r[2]) != "":
 			var note := UI.label(box, str(r[2]), 14, UI.TEAL_D, UI.small())
 			note.position = Vector2(vx + UI.bold().get_string_size(Lang.t(str(r[1])), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x + 14.0, y + 4)
 			UI.fit_label(note, 680.0 - 28.0 - note.position.x, 10)
+			shown.append(note)
+		if anim:
+			var at := PAYSLIP_ROW_FIRST + PAYSLIP_ROW_GAP * row_i
+			for l in shown:
+				(l as Label).modulate.a = 0.0
+			var tw := box.create_tween()
+			tw.tween_interval(at)
+			tw.tween_callback(func():
+				for l in shown:
+					(l as Label).modulate.a = 1.0
+				Sfx.play("tick", 1.0 + 0.04 * row_i, -8.0))
+			if str(r[0]) == "오늘 합계":
+				var sum := int(s["day_income"]) + bonus - int(s["day_deduct"]) - rent - fee
+				tw.tween_method(func(x: float): v.text = Game.won(int(round(x / 100.0)) * 100), 0.0, float(sum), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				tw.tween_callback(func(): v.text = Game.won(sum))
+		row_i += 1
 		y += step
 	if Game.mode == "career":
 		# 출근 모드만 놓친 리스크 표시 (확정)
@@ -4896,6 +4933,14 @@ func _shots() -> void:
 		await _shots_juice()
 		get_tree().quit()
 		return
+	if OS.get_environment("SHOT_ONLY") == "polish2":      # 말풍선 꼬리 · 무사한 촬영 · 돈 숫자 · 떼는 순간 번쩍 (2026-12-28)
+		print("INPUT polish2: ", await _shots_polish2())
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "ink":      # 다시 그린 액세서리·문신, 새 문신 4종 (2026-12-28)
+		print("INPUT ink: ", await _shots_ink())
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_ONLY") == "xray":
 		await _shots_xray()
 		get_tree().quit()
@@ -8064,6 +8109,189 @@ func _shots_collar(w: Control) -> bool:
 		collar_ok = p["items"][0]["removed"] and str(st.cs["tag"]) != lbefore and p.get("collar_off", false)
 		await _snap("29k_collar_removed")
 	return collar_ok
+
+
+## 2026-12-28 다시 그린 액세서리·문신 화면 (SHOT_ONLY=ink, SHOT_CAST=번호들, 96a~96e): 새 문신 4종(단검·연꽃·하트·나비)과
+## 다시 그린 날개·팔 띠가 캐릭터에 붙는지, 검사복 속 문신은 돋보기를 댄 채 찬 물수건으로 닦이는지
+func _shots_ink() -> bool:
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	var keep_tut: bool = Game.tutorial
+	Game.tutorial = true            # 켜 두면 저장 파일에 쓰지 않음
+	Game.mode = "career"
+	Game.s = Game._blank()
+	var w: Control = WorkScreen.new()
+	_show(w)
+	Game.s["day"] = 9
+	w.begin(true)
+	await _wait(0.3)
+	var st = w.stage
+	var want := [["tattoo_arm", "forearm_r"], ["tattoo_tribal", "arm_upper_l"], ["tattoo_rose", "neck_side_r"], ["tattoo_lotus", "chest"],
+		["tattoo_heart", "thigh"], ["tattoo_dagger", "calf_l"], ["tattoo_back", "back_upper"], ["tattoo_butterfly", "spine"],
+		["bracelet", "wrist_l"], ["necklace", "neck"], ["hairclaw", "hair_back"]]
+	var tags: Array = _shot_cast() if OS.get_environment("SHOT_CAST") != "" else [CharLib.tag_of("01"), CharLib.tag_of("02")]
+	var ok := true
+	for tag in tags:
+		var cs_t := CharLib.get_set(str(tag))
+		var p := _shot_patient(5004, 9, want, "knee", tag)
+		var room := 0
+		for pr in want:
+			if CharLib.has_acc(cs_t, pr[0], pr[1]):
+				room += 1
+		if p["items"].size() != room:
+			print("  ink: 물건이 다 안 붙음 ", tag, " ", p["items"].size(), "/", room)
+			ok = false
+		var no := str(tag).substr(0, 2)
+		p["changed"] = false
+		w.p = p
+		w.busy = false
+		Game.s["in_patient"] = true
+		st.set_patient(p)
+		w.board.set_patient(p, DB.stage_of(9))
+		await _wait(0.5)
+		await _snap("96a_ink_%s_street" % no)
+		p["changed"] = true
+		st.set_patient(p)
+		await _wait(0.5)
+		await _snap("96b_ink_%s_gown_front" % no)
+		# 검사복 속 문신: 돋보기를 대고 찬 물수건
+		for pair in [["tattoo_lotus", "chest", "96c"], ["tattoo_heart", "thigh", "96d"]]:
+			var a = CharLib.acc(st.cs, pair[0], pair[1])
+			var idx := -1
+			for i in p["items"].size():
+				if p["items"][i]["id"] == pair[0]:
+					idx = i
+			if idx < 0 or not a or not a.has("front"):
+				continue
+			var at: Vector2 = st.position + st._item_screen_rect(a["front"], "front").get_center()
+			w.mag.place_lens_at(at)
+			await _wait(0.3)
+			await _snap("%s_ink_%s_%s_lens" % [pair[2], no, pair[0]])
+			if not p["items"][idx]["removed"]:      # 검사복 밖으로 드러난 캐릭터는 렌즈 없이도 닦임
+				await _drag(w.towel.get_global_rect().get_center(), at)
+				await _wait(0.5)
+			if not p["items"][idx].get("cooled", false):
+				print("  ink: 검사복 속 문신이 안 닦임 ", tag, " ", pair[0])
+				ok = false
+			w.mag.dock()
+			await _wait(0.2)
+		st.rotate_step(1)
+		await _wait(0.9)
+		var wing = CharLib.acc(st.cs, "tattoo_back", "back_upper")
+		if wing and wing.has("back"):
+			w.mag.place_lens_at(st.position + st._item_screen_rect(wing["back"], "back").get_center())
+			await _wait(0.3)
+		await _snap("96e_ink_%s_back_wings" % no)
+		var bf = CharLib.acc(st.cs, "tattoo_butterfly", "spine")
+		if bf and bf.has("back"):
+			w.mag.place_lens_at(st.position + st._item_screen_rect(bf["back"], "back").get_center())
+			await _wait(0.3)
+			await _snap("96f_ink_%s_back_butterfly" % no)
+		w.mag.dock()
+		st.rotate_step(-1)
+		await _wait(0.9)
+	w.queue_free()
+	Game.mode = keep_mode
+	Game.s = keep_s
+	Game.tutorial = keep_tut
+	return ok
+
+
+## 2026-12-28 다듬기 화면 (SHOT_ONLY=polish2, 90a~94b): 타이틀 안내문 줄바꿈, 말풍선 꼬리와 등장, 떼는 순간 하얀 번쩍임,
+## 상단 돈 숫자 굴리기, 무사히 끝나는 촬영의 표시등·보어 빛·완료 반짝임, 급여명세서 줄이 차례로 찍힘
+func _shots_polish2() -> bool:
+	var ok := true
+	_title()
+	await _wait(0.4)
+	await _snap("90a_title_disclaimer")
+	Game.mode = "radio"            # 저장 파일을 건드리지 않도록
+	Game.s = Game._blank()
+	var w: Control = WorkScreen.new()
+	_show(w)
+	w.begin(true)
+	w.stage.scan_finished.disconnect(w._on_scan_done)
+	var st: Control = w.stage
+	var tag := str(CharLib.tags()[0])
+	var p := _shot_patient(4242, 9, [["necklace", "neck"], ["watch", "wrist_l"]], "head", tag)
+	w.p = p
+	st.set_patient(p)
+	w.board.set_patient(p, 8)
+	st.walk_in(func(): w.busy = false)
+	await _wait(1.6)
+	# 1) 말풍선: 나오는 중(작음) → 다 나온 뒤(꼬리가 머리를 가리킴)
+	st.say("저 오늘 처음인데요.")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var popping: bool = st.bubble.scale.x < 0.99
+	await _snap("91a_bubble_pop")
+	await _wait(0.4)
+	if not popping or st.bubble.scale != Vector2.ONE or st.bubble_tail < 0.0:
+		print("말풍선: 등장·꼬리가 안 나옴 ", popping, " ", st.bubble.scale, " ", st.bubble_tail)
+		ok = false
+	await _snap("91b_bubble_tail")
+	w._on_touched("change", -1)
+	await _wait(1.0)
+	# 2) 떼는 순간: 물건 모양 그대로 하얗게 번쩍
+	w._on_touched("item", 1)
+	await _wait(0.03)
+	if st.flyers.is_empty() or not (st.flyers[0] as Dictionary).has("white"):
+		print("떼는 순간 번쩍임이 없음")
+		ok = false
+	await _snap("92a_remove_flash")
+	w._on_touched("item", 0)
+	await _wait(0.6)
+	# 3) 상단 돈 숫자: 바로 바뀌지 않고 굴러감
+	Game.s["day_income"] = int(Game.s["day_income"]) + 19800
+	Game.s["total"] = int(Game.s["total"]) + 19800
+	w._refresh_hud()
+	await _wait(0.12)
+	var mid: int = w._money_shown("today")
+	await _snap("93a_money_rolling")
+	await _wait(0.7)
+	if mid <= 0 or mid >= 19800 or w._money_shown("today") != 19800 or w.l_today.text != "오늘 +19,800":
+		print("돈 숫자 굴리기: 중간 값 ", mid, " 끝 값 ", w._money_shown("today"), " ", w.l_today.text)
+		ok = false
+	# 4) 무사히 끝나는 촬영: 들어가는 중(표시등 하나씩) → 찍는 중(보어 안 빛) → 완료(표시등 셋 + 별)
+	w.busy = true
+	w.mag.dock()
+	w._set_dim(true)
+	st.start_scan(PatientGen.judge_scan(p))
+	var sc = st.scan
+	var seen := {}
+	var guard := 0
+	while sc.active and sc.phase != "end" and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+		var lit := 0
+		for l in sc.leds:
+			lit += 1 if bool((l as Node3D).get_meta("on", false)) else 0
+		if sc.phase == "in" and lit == 1 and not seen.has("in") and sc.ph_t > 0.5:
+			seen["in"] = true
+			await _snap("94a_scan_led_chase")
+		elif sc.phase == "scan" and sc.glow_k > 0.8 and not seen.has("scan") and sc.ph_t > 0.3:
+			seen["scan"] = true
+			await _snap("94b_scan_bore_glow")
+		elif sc.phase == "done" and lit == 3 and not seen.has("done") and sc.ph_t > 0.12:
+			seen["done"] = true
+			await _snap("94c_scan_done_twinkle")
+	if seen.size() != 3:
+		print("무사한 촬영 연출: 못 본 단계가 있음 ", seen.keys())
+		ok = false
+	st.clear()
+	w._set_dim(false)
+	# 5) 급여명세서: 줄이 차례로 찍힘 (점검 중에는 꺼 두는 연출을 여기서만 켬)
+	Game.s["day_income"] = 158400
+	Game.s["day_deduct"] = 19800
+	Game.s["total"] = 138600
+	Game.s["log"] = []
+	payslip_anim = true
+	_payslip()
+	await _wait(0.42)
+	await _snap("95a_payslip_rows_coming")
+	await _wait(1.6)
+	await _snap("95b_payslip_done")
+	payslip_anim = false
+	return ok
 
 
 func _scan_shots(w: Control, name: String, times: Array) -> void:

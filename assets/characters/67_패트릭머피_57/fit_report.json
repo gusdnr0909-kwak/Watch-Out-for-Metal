@@ -62,13 +62,13 @@
   },
   {
    "key": "ring@hand_r@front",
-   "note": "몸 위로 -3,-3 (89%→98%)",
+   "note": "몸 위로 -1,-4 (89%→97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "couplering@hand_r@front",
-   "note": "",
+   "note": "몸 위로 -2,-3 (89%→97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -122,14 +122,14 @@
   },
   {
    "key": "bobbypin@hair_side_r@front",
-   "note": "hair 맞춤 +8,+19 (98%)",
-   "off_body": 0.0,
+   "note": "hair 맞춤 +7,+19 (97%)",
+   "off_body": 0.01,
    "warn": false
   },
   {
    "key": "snapclip@hair_side_r@front",
    "note": "hair 맞춤 +11,+18 (96%)",
-   "off_body": 0.01,
+   "off_body": 0.02,
    "warn": false
   },
   {
@@ -152,19 +152,25 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@front",
-   "note": "paint 맞춤 +2,+2 (97%)",
+   "note": "paint 맞춤 +5,+12 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_rose@neck_side_r@front",
-   "note": "paint 맞춤 +5,+15 (90%)",
+   "note": "paint 맞춤 +3,+15 (85%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_r@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_r@front",
-   "note": "paint 맞춤 +0,+0 (97%)",
+   "note": "paint 맞춤 +4,-15 (89%) 검사복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -200,7 +206,7 @@
   },
   {
    "key": "bangle@wrist_l@front",
-   "note": "일상복 자리 따로 -6,+9",
+   "note": "일상복 자리 따로 -6,+10",
    "off_body": 0.0,
    "warn": false
   },
@@ -290,8 +296,8 @@
   },
   {
    "key": "bobbypin@hair_side_l@front",
-   "note": "hair 맞춤 -9,+18 (97%)",
-   "off_body": 0.01,
+   "note": "hair 맞춤 -11,+18 (97%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
@@ -320,19 +326,25 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@front",
-   "note": "paint 맞춤 +5,+7 (97%)",
+   "note": "paint 맞춤 +2,+6 (97%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_rose@neck_side_l@front",
-   "note": "paint 맞춤 -5,+15 (91%)",
+   "note": "paint 맞춤 -2,+15 (85%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_l@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_l@front",
-   "note": "paint 맞춤 +1,+0 (97%)",
+   "note": "paint 맞춤 +4,-15 (88%) 검사복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -428,7 +440,19 @@
   },
   {
    "key": "tattoo_swallow@chest@front",
+   "note": "paint 맞춤 +0,+0 (98%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_lotus@chest@front",
    "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_heart@thigh@front",
+   "note": "paint 맞춤 +14,+7 (76%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -584,7 +608,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@back",
-   "note": "paint 맞춤 +0,+0 (99%)",
+   "note": "paint 맞춤 +6,+3 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -596,7 +620,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 -5,-6 (90%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -668,7 +692,7 @@
   },
   {
    "key": "couplering@hand_l@back",
-   "note": "검사복 자리 따로 +8,-13",
+   "note": "검사복 자리 따로 +7,-13",
    "off_body": 0.0,
    "warn": false
   },
@@ -752,7 +776,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@back",
-   "note": "paint 맞춤 +1,+0 (97%)",
+   "note": "paint 맞춤 +2,+8 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -764,7 +788,7 @@
   },
   {
    "key": "tattoo_arm@forearm_l@back",
-   "note": "paint 맞춤 +0,+0 (100%)",
+   "note": "paint 맞춤 +3,-7 (89%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -794,7 +818,7 @@
   },
   {
    "key": "hairclaw@hair_back@back",
-   "note": "hair 맞춤 +0,+9 (97%)",
+   "note": "hair 맞춤 -5,+16 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -815,6 +839,12 @@
    "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
+  },
+  {
+   "key": "tattoo_butterfly@spine@back",
+   "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
   }
  ],
  "skipped": [],
@@ -823,9 +853,9 @@
   "refit": 0,
   "hidden_street": 0,
   "nudged": 17,
-  "limb_snap": 1,
+  "limb_snap": 2,
   "head_hidden": 0,
-  "sliver_hidden": 2,
+  "sliver_hidden": 4,
   "ear_covered": 0,
   "head_moved": 0
  }

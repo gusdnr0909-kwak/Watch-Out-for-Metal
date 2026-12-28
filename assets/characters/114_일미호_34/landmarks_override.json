@@ -5,7 +5,7 @@
  "no_wax": true,
  "tone": {"h": 25.7, "s": 0.22, "v": 0.99, "dark": 93.0},
  "skip_anchors": ["head_top", "ear_back_r", "ear_back_l", "wrist_r@back", "forearm_r@back", "hand_r@back", "hip_r@back",
-  "item:tattoo_arm", "item:tattoo_back", "item:tattoo_tribal", "item:tattoo_swallow", "item:tattoo_snake", "item:tattoo_rose"],
+  "item:tattoo_arm", "item:tattoo_back", "item:tattoo_tribal", "item:tattoo_swallow", "item:tattoo_snake", "item:tattoo_rose", "item:tattoo_dagger", "item:tattoo_butterfly", "item:tattoo_heart", "item:tattoo_lotus"],
  "front": {
   "cx": [485, 0], "top": [485, 28], "foot_bottom": [485, 1443],
   "head": [486, 228], "head_top": [486, 90], "headband_w": [150, 0], "head_w": [360, 0],

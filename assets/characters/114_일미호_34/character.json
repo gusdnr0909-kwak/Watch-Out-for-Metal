@@ -742,7 +742,7 @@
    ],
    "size": [
     55,
-    38
+    44
    ],
    "shows": {
     "street": "none",
@@ -760,7 +760,7 @@
    ],
    "size": [
     55,
-    50
+    55
    ],
    "shows": {
     "street": "none",
@@ -1158,7 +1158,7 @@
    ],
    "size": [
     55,
-    38
+    44
    ],
    "shows": {
     "street": "none",
@@ -1176,7 +1176,7 @@
    ],
    "size": [
     55,
-    50
+    55
    ],
    "shows": {
     "street": "none",
@@ -1316,8 +1316,8 @@
    "view": "front",
    "file": "acc/couplering_hand_l_front.png",
    "pos": [
-    666,
-    884
+    662,
+    883
    ],
    "size": [
     33,
@@ -1443,8 +1443,8 @@
    "view": "front",
    "file": "acc/bobbypin_hair_side_l_front.png",
    "pos": [
-    579,
-    218
+    578,
+    215
    ],
    "size": [
     50,
@@ -1682,7 +1682,7 @@
    ],
    "size": [
     72,
-    55
+    60
    ],
    "shows": {
     "street": "full",
@@ -2131,8 +2131,8 @@
    "view": "back",
    "file": "acc/bobbypin_hair_side_l_back.png",
    "pos": [
-    327,
-    249
+    329,
+    247
    ],
    "size": [
     50,
@@ -2260,11 +2260,11 @@
    "file": "acc/hairclaw_hair_back_back.png",
    "pos": [
     446,
-    202
+    197
    ],
    "size": [
     82,
-    55
+    60
    ],
    "shows": {
     "street": "full",

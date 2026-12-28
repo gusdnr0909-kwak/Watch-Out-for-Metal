@@ -206,8 +206,8 @@
   },
   {
    "key": "couplering@hand_l@front",
-   "note": "",
-   "off_body": 0.05,
+   "note": "몸 위로 -4,-1 (89%→97%)",
+   "off_body": 0.01,
    "warn": false
   },
   {
@@ -248,7 +248,7 @@
   },
   {
    "key": "bobbypin@hair_side_l@front",
-   "note": "hair 맞춤 -4,-2 (97%)",
+   "note": "hair 맞춤 -5,-5 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -387,7 +387,7 @@
   {
    "key": "snapclip@hair_side_r@back",
    "note": "hair 맞춤 +0,+0 (99%)",
-   "off_body": 0.0,
+   "off_body": 0.01,
    "warn": false
   },
   {
@@ -476,8 +476,8 @@
   },
   {
    "key": "bobbypin@hair_side_l@back",
-   "note": "hair 맞춤 +2,+5 (97%)",
-   "off_body": 0.01,
+   "note": "hair 맞춤 +4,+3 (97%)",
+   "off_body": 0.0,
    "warn": false
   },
   {
@@ -602,7 +602,7 @@
   "refit": 0,
   "hidden_street": 0,
   "nudged": 0,
-  "limb_snap": 0,
+  "limb_snap": 1,
   "head_hidden": 0,
   "sliver_hidden": 0,
   "ear_covered": 12,

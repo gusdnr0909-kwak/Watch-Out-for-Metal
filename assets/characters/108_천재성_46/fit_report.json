@@ -152,13 +152,19 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@front",
-   "note": "paint 맞춤 +6,-14 (97%)",
+   "note": "paint 맞춤 +6,-7 (95%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_r@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_r@front",
-   "note": "paint 맞춤 +2,-10 (90%) 검사복에서는 옷에 가려 조각만 남아 숨김",
+   "note": "paint 맞춤 +1,+15 (88%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -314,13 +320,19 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@front",
-   "note": "paint 맞춤 -14,-7 (96%)",
+   "note": "paint 맞춤 -12,-8 (97%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_dagger@calf_l@front",
+   "note": "paint 맞춤 +0,+0 (99%)",
    "off_body": 0.0,
    "warn": false
   },
   {
    "key": "tattoo_arm@forearm_l@front",
-   "note": "paint 맞춤 +4,+2 (95%)",
+   "note": "paint 맞춤 +5,+15 (80%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -410,7 +422,19 @@
   },
   {
    "key": "tattoo_swallow@chest@front",
-   "note": "paint 맞춤 +0,+16 (93%)",
+   "note": "paint 맞춤 +0,+16 (80%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_lotus@chest@front",
+   "note": "paint 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_heart@thigh@front",
+   "note": "paint 맞춤 +2,-1 (70%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -428,7 +452,7 @@
   },
   {
    "key": "bracelet@wrist_r@back",
-   "note": "몸 위로 -4,+2 (89%→97%)",
+   "note": "몸 위로 -5,+1 (87%→98%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -566,7 +590,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_r@back",
-   "note": "paint 맞춤 -7,+0 (97%)",
+   "note": "paint 맞춤 -8,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -578,7 +602,7 @@
   },
   {
    "key": "tattoo_arm@forearm_r@back",
-   "note": "paint 맞춤 -6,-9 (90%) 검사복에서는 옷에 가려 조각만 남아 숨김",
+   "note": "paint 맞춤 +0,+16 (85%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -734,7 +758,7 @@
   },
   {
    "key": "tattoo_tribal@arm_upper_l@back",
-   "note": "paint 맞춤 +6,+0 (99%)",
+   "note": "paint 맞춤 +2,+8 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -746,7 +770,7 @@
   },
   {
    "key": "tattoo_arm@forearm_l@back",
-   "note": "paint 맞춤 +0,+2 (92%)",
+   "note": "paint 맞춤 +7,-5 (76%) 검사복에서는 옷에 가려 조각만 남아 숨김",
    "off_body": 0.0,
    "warn": false
   },
@@ -782,7 +806,13 @@
   },
   {
    "key": "tattoo_back@back_upper@back",
-   "note": "paint 맞춤 +0,+0 (99%)",
+   "note": "paint 맞춤 +0,+16 (88%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "tattoo_butterfly@spine@back",
+   "note": "paint 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   }
@@ -795,7 +825,7 @@
   "nudged": 0,
   "limb_snap": 7,
   "head_hidden": 12,
-  "sliver_hidden": 2,
+  "sliver_hidden": 1,
   "ear_covered": 0,
   "head_moved": 0
  }
