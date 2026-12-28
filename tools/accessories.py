@@ -1978,7 +1978,7 @@ def contact_sheet(path, P=6):
         ("ring", ring("ring", 9)), ("couple", ring("couplering", 9)), ("nails", nails(9, "front")),
         ("necklace", necklace(11, "none", "front")), ("cross", necklace(11, "cross", "front")), ("neck B", necklace(11, "none", "back")),
         ("hoop", hoop("front")), ("earcuff", earcuff()), ("cartilage", cartilage()), ("aid F", hearing_aid("front", 1)), ("aid B", hearing_aid("back", 1)), ("motion", motion_patch()),
-        ("glasses", glasses(18, 9, 34)), ("round", glasses_style(18, 7, 4, 34, "round")), ("horn", glasses_style(18, 7, 4, 34, "horn")), ("aviator", glasses_style(18, 7, 4, 34, "aviator")), ("choker", choker(10, "front")), ("pearlpin", pearl_pin()), ("lashes", lashes(18, 9)), ("brow", stud_pair()), ("nose", nose_stud()), ("lip", lip_ring()),
+        ("glasses", glasses(18, 7, 4, 34)), ("round", glasses_style(18, 7, 4, 34, "round")), ("horn", glasses_style(18, 7, 4, 34, "horn")), ("aviator", glasses_style(18, 7, 4, 34, "aviator")), ("choker", choker(10, "front")), ("pearlpin", pearl_pin()), ("lashes", lashes(18, 7, 4)), ("brow", stud_pair()), ("nose", nose_stud()), ("lip", lip_ring()),
         ("headband", headband(44)), ("claw", hairclaw()), ("bobby", bobbypin()), ("snap", snapclip()),
         ("navel", navel_pierce()), ("nicotine", patch_square(6)), ("fentanyl", patch_rect()), ("cgm", cgm()), ("pump", insulin_pump()),
         ("ecg", ecg_pads(9)), ("magnet", mag_discs()), ("phone", phone()), ("tattoo arm", tattoo(6, 20, 7)), ("tattoo back", tattoo(27, 30, 5)), ("tribal", tribal(11)), ("swallow", swallows(40)), ("snake", snake()), ("rose", rose()), ("denture", denture()),

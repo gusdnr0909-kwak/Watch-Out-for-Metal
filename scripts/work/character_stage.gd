@@ -110,6 +110,7 @@ var walk_done: Callable = Callable()
 var bob := 0.0
 var wiggle_t := 0.0
 var flyers: Array = []          # 떼어낸 액세서리가 커지며 사라지는 연출
+const FLY_FLASH := 0.16         # 그 연출의 처음 이만큼(0~1)은 하얗게 번쩍임
 ## 특수 캐릭터 (2026-12-12 사용자)
 const FAIRY_LIFT := 100.0       # 요정(102번)이 떠 있는 높이 (cm). 키가 30cm 라 확대해야 물건이 보임
 const WING_Z := 0.7             # 날개 판: 등 바로 뒤 (앞에서는 몸에 가리고, 뒤에서는 몸 위로)
@@ -259,6 +260,7 @@ func _ready() -> void:
 	bubble_label = UI.label(bubble, "", 18)
 	bubble.visible = false
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bubble.draw.connect(_draw_bubble_tail)
 	add_child(bubble)
 	scan = preload("res://scripts/work/scan_sequence.gd").new()
 	add_child(scan)
@@ -1110,6 +1112,19 @@ func _drop_swap(flag: String) -> void:
 	_glow_tex.clear()
 
 
+## 그림과 같은 모양의 하얀 그림: 떼는 순간 물건이 한 번 하얗게 번쩍이는 데 씀 (2026-12-28 다듬기)
+func _white_of(image: Image) -> ImageTexture:
+	var src := image.duplicate() as Image
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var white := Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
+	white.fill(Color.WHITE)
+	var out := Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
+	out.blit_rect_mask(white, src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i.ZERO)
+	return ImageTexture.create_from_image(out)
+
+
 func _fly(image: Image, at: Vector2, start_scale: float, pop: bool) -> void:
 	var c := size * 0.5
 	var d := at - c
@@ -1122,7 +1137,7 @@ func _fly(image: Image, at: Vector2, start_scale: float, pop: bool) -> void:
 	var s0: float = min(start_scale * _px_per_cm() * k_cm, 110.0 / big)
 	if pop:
 		s0 = 110.0 / big
-	flyers.append({"tex": ImageTexture.create_from_image(image), "from": at, "dir": dir, "t": 0.0, "s0": s0, "pop": pop})
+	flyers.append({"tex": ImageTexture.create_from_image(image), "white": _white_of(image), "from": at, "dir": dir, "t": 0.0, "s0": s0, "pop": pop})
 	item_popped.emit(at)
 
 
@@ -1652,6 +1667,28 @@ func walk_out(angry: bool, done: Callable) -> void:
 
 ## 말풍선 색: 120번 업보만 붉은 바탕에 흰 글씨 (2026-12-21 사용자: "붉은색 말풍선으로 무서운 말을 하고"), 나머지는 흰 바탕
 var bubble_red := false
+## 말풍선 꼬리와 등장 (2026-12-28 다듬기): 꼬리는 말하는 사람 머리 쪽을 가리키는 도트 계단 삼각형,
+## 말풍선은 꼬리 끝에서 톡 튀어나오듯 커지며 나옴. 머리가 화면 밖이거나 돋보기를 피해 옮겨 앉으면 꼬리는 안 그림.
+const BUBBLE_POP_SEC := 0.2
+var bubble_tail := -1.0         # 꼬리 x (말풍선 안 좌표). 음수 = 꼬리 없음
+var bubble_pop := 1.0           # 나온 뒤 지난 시간 (초)
+
+func _draw_bubble_tail() -> void:
+	if bubble_tail < 0.0:
+		return
+	var fill := Color(DB.KARMA_BUBBLE) if bubble_red else Color.WHITE
+	var ink := Color(DB.KARMA_BUBBLE_EDGE) if bubble_red else UI.INK
+	var tx := roundf(bubble_tail)
+	var y0 := bubble.size.y
+	# 상자 아래 테두리(선 2 + 그림자 2)를 꼬리 폭만큼 바탕색으로 덮어 속이 이어져 보이게
+	bubble.draw_rect(Rect2(tx - 4.0, y0 - 4.0, 8.0, 4.0), fill)
+	for i in 4:
+		var w := 8.0 - 2.0 * i
+		var y := y0 + 2.0 * i
+		bubble.draw_rect(Rect2(tx - w * 0.5 - 2.0, y, w + 4.0, 2.0), ink)
+		bubble.draw_rect(Rect2(tx - w * 0.5, y, w, 2.0), fill)
+	bubble.draw_rect(Rect2(tx - 1.0, y0 + 8.0, 2.0, 2.0), ink)
+
 
 func _bubble_look() -> void:
 	var red: bool = p.get("karma", false)
@@ -1678,6 +1715,9 @@ func say(text: String, sec := 1.8) -> void:
 	bubble.size = Vector2.ZERO
 	bubble.visible = true
 	bubble.reset_size()
+	bubble_pop = 0.0
+	bubble.scale = Vector2.ONE * 0.6
+	bubble.queue_redraw()
 	bubble_time = max(sec, 0.9 + Lang.width_of(text) * 0.06)      # 긴 대사는 읽을 시간을 더 줌
 
 
@@ -1827,13 +1867,30 @@ func _process(delta: float) -> void:
 			bubble.visible = false
 		else:
 			var sp := head_screen()
-			bubble.position = (sp - Vector2(bubble.size.x * 0.5, bubble.size.y + 10)).clamp(Vector2(8, 8), size - bubble.size - Vector2(8, 8))
+			# 머리 위 12px: 그 틈에 꼬리(10px)가 들어감
+			bubble.position = (sp - Vector2(bubble.size.x * 0.5, bubble.size.y + 12)).clamp(Vector2(8, 8), size - bubble.size - Vector2(8, 8)).round()
+			var tail := sp.x - bubble.position.x
+			# 꼬리는 말풍선이 제자리(머리 바로 위)에 있을 때만: 머리가 화면 밖이라 밀려났으면 가리킬 곳이 없음
+			if bubble.position.y + bubble.size.y > sp.y - 10.0 or tail < 14.0 or tail > bubble.size.x - 14.0:
+				tail = -1.0
 			# 돋보기가 얼굴 위에 있으면 말풍선이 돋보기에 가려지므로 돋보기 위(자리가 없으면 아래)로 비켜 줌
 			if lens_on and Rect2(bubble.position, bubble.size).intersects(Rect2(lens_pos - Vector2(LENS_R, LENS_R) * 1.42, Vector2(LENS_R, LENS_R) * 2.84)):
 				var by: float = lens_pos.y - LENS_R * 1.42 - bubble.size.y - 6.0
 				if by < 8.0:
 					by = lens_pos.y + LENS_R * 1.42 + 6.0
 				bubble.position.y = minf(by, size.y - bubble.size.y - 8.0)
+				tail = -1.0
+			if tail != bubble_tail:
+				bubble_tail = tail
+				bubble.queue_redraw()
+			# 톡 튀어나옴: 꼬리 끝(없으면 아래 가운데)을 축으로 살짝 넘쳤다가 제 크기로
+			if bubble_pop < BUBBLE_POP_SEC:
+				bubble_pop += delta / maxf(0.01, Engine.time_scale)
+				var k := clampf(bubble_pop / BUBBLE_POP_SEC, 0.0, 1.0) - 1.0
+				bubble.pivot_offset = Vector2(tail if tail >= 0.0 else bubble.size.x * 0.5, bubble.size.y + 10.0)
+				bubble.scale = Vector2.ONE * (0.6 + 0.4 * (1.0 + 2.70158 * k * k * k + 1.70158 * k * k))
+			elif bubble.scale != Vector2.ONE:
+				bubble.scale = Vector2.ONE
 
 
 # ------------------------------------------------------------------ 귀여운 버릇
@@ -2554,6 +2611,9 @@ func _draw_overlay() -> void:
 		var a: float = 1.0 - smoothstep(0.55, 1.0, k)
 		var sz := tx.get_size() * sc
 		overlay.draw_texture_rect(tx, Rect2(pos - sz * 0.5, sz), false, Color(1, 1, 1, a))
+		if k < FLY_FLASH and f.has("white"):
+			# 떼는 순간: 물건 모양 그대로 하얗게 번쩍였다가 제 색으로
+			overlay.draw_texture_rect(f["white"], Rect2(pos - sz * 0.5, sz), false, Color(1, 1, 1, 0.9 * (1.0 - k / FLY_FLASH)))
 	# 안경: 입안의 틀니처럼 그림이 없는 것만 모서리 괄호로 (나머지는 glow_layer 가 모양 그대로 윤곽)
 	for r in _glow_brackets():
 		_bracket_rect(r.grow(5))

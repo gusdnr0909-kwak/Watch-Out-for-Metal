@@ -1558,13 +1558,60 @@ func _refresh_hud() -> void:
 			l_combo.scale = Vector2(1.5, 1.5)
 			l_combo.create_tween().tween_property(l_combo, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_combo_shown = cmb
-	l_today.text = "오늘 +%s" % Game.won(int(s["day_income"]) + int(s.get("day_bonus", 0))).trim_suffix("원")
-	l_total.text = "누계 %s" % Game.won(int(s["total"]))
+	_roll_to("today", int(s["day_income"]) + int(s.get("day_bonus", 0)))
+	_roll_to("total", int(s["total"]))
+	_money_text()
 	l_pen.text = "패널티 %d" % int(s["penalties"])
 	if Game.mode == "career":
 		l_disc.text = "징계 %d/10" % int(s["discipline"])
 	else:
 		l_disc.text = "징계 %d/1 · 불필요 %d/3" % [int(s["discipline"]), int(s["unneeded"])]
+
+
+## 상단 돈 숫자 (2026-12-28 다듬기): 값이 바뀌면 바로 바뀌지 않고 또르륵 굴러가며, 오르는 동안은 청록·내리는 동안은 빨강.
+## 보여 주는 숫자만 따라가는 것이고 실제 값(Game.s)과 판정에는 관계없음. 화면을 처음 열 때는 굴리지 않음.
+const MONEY_ROLL_SEC := 0.5
+var _money := {}        # "today"/"total" -> {"from": 시작 값, "to": 목표 값, "k": 0~1 진행}
+
+func _roll_to(key: String, target: int) -> void:
+	if not _money.has(key):
+		_money[key] = {"from": target, "to": target, "k": 1.0}
+	elif int(_money[key]["to"]) != target:
+		_money[key] = {"from": _money_shown(key), "to": target, "k": 0.0}
+
+
+func _money_shown(key: String) -> int:
+	var m: Dictionary = _money[key]
+	var k: float = m["k"]
+	if k >= 1.0:
+		return int(m["to"])
+	var e := 1.0 - pow(1.0 - k, 3.0)
+	# 100원 단위로 굴림 (끝자리까지 다 바뀌면 숫자가 어지러움)
+	return int(round(lerpf(float(m["from"]), float(m["to"]), e) / 100.0)) * 100
+
+
+func _money_text() -> void:
+	if _money.is_empty():
+		return
+	l_today.text = "오늘 +%s" % Game.won(_money_shown("today")).trim_suffix("원")
+	l_total.text = "누계 %s" % Game.won(_money_shown("total"))
+	for pair in [["today", l_today], ["total", l_total]]:
+		var m: Dictionary = _money[pair[0]]
+		var col := UI.INK
+		if float(m["k"]) < 1.0:
+			col = UI.TEAL_D if int(m["to"]) > int(m["from"]) else UI.RED_D
+		(pair[1] as Label).add_theme_color_override("font_color", col)
+
+
+func _tick_money(delta: float) -> void:
+	var moving := false
+	for key in _money:
+		var m: Dictionary = _money[key]
+		if float(m["k"]) < 1.0:
+			m["k"] = minf(1.0, float(m["k"]) + delta / maxf(0.01, Engine.time_scale) / MONEY_ROLL_SEC)
+			moving = true
+	if moving:
+		_money_text()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1616,6 +1663,7 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	_tick_money(delta)
 	_sync_lens()
 	_coach_update()
 	# 107번: 감고 있던 눈이 돋보기 속에서는 뜨여 있음. 처음 마주친 순간 한마디

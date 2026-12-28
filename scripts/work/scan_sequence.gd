@@ -87,6 +87,21 @@ var heap := {}                   # x 칸 -> 쌓인 높이 (cm)
 var stains: Array = []           # 바닥에 남은 얼룩 {"x": cm, "z": 앞으로 나온 정도 cm, "r": cm, "col": Color}
 var pile_on := false
 
+## 무사히 끝나는 촬영의 연출 (2026-12-28 다듬기): 기계 표시등 세 개가 차례로 깜빡이고, 찍는 동안 보어 안이 박동에 맞춰 밝아졌다가,
+## 끝나면 표시등이 다 켜지고 보어 테두리에 별이 반짝임. 판정·시간과는 무관하고, 사고가 나면 꺼짐 (경보가 대신함).
+const LED_PX := [Vector2(456.0, 880.0), Vector2(497.0, 880.0), Vector2(539.0, 880.0)]      # 기계 그림 속 표시등 중심 (px)
+const LED_CELL := 4.0                                  # 표시등 도트 한 칸 (기계 그림 px)
+const BORE_DARK := Rect2(212.0, 1154.0, 572.0, 140.0)  # 보어 안쪽 어두운 곳 (기계 그림 px)
+const BORE_CELL := 8.0                                 # 기계 그림의 도트 한 칸 (px)
+const GLOW_COL := Color("#7fe8dc")
+static var _led_tex: ImageTexture
+static var _led_off_tex: ImageTexture
+static var _bore_tex: ImageTexture
+var leds: Array = []             # MeshInstance3D 세 개 (기계의 자식)
+var bore_glow: MeshInstance3D
+var bore_mat: StandardMaterial3D
+var glow_k := 0.0                # 보어 안 빛 (0~1)
+
 
 func setup(stage: Control) -> void:
 	st = stage
@@ -117,6 +132,10 @@ func reset() -> void:
 		if f["node"] != null and is_instance_valid(f["node"]):
 			(f["node"] as Node).queue_free()
 	machine = null
+	leds.clear()
+	bore_glow = null
+	bore_mat = null
+	glow_k = 0.0
 	bed_base = null
 	bed_top = null
 	frag_root = null
@@ -223,6 +242,122 @@ func _sprite(tex: Texture2D, w_cm: float, z: float) -> MeshInstance3D:
 	return mi
 
 
+# ------------------------------------------------------------------ 촬영 중 표시등과 보어 안 빛
+
+## 표시등 불빛(그림 속 표시등과 같은 도트 십자 모양)과 보어 안 빛을 기계 그림 위에 얹음. 기계의 자식이라 함께 내려오고 함께 치워짐
+func _scan_lights(mpc: float) -> void:
+	if _led_tex == null:
+		# 8x8 칸: 가운데 6x6 이 그림 속 표시등과 같은 십자 모양. 켜진 것은 밝은 청록에 한 칸 번진 빛, 꺼진 것은 어두운 회청색
+		var on_i := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		var off_i := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		for y in 8:
+			for x in 8:
+				var ix := x - 1
+				var iy := y - 1
+				var inside := ix >= 0 and ix <= 5 and iy >= 0 and iy <= 5 and not ((ix == 0 or ix == 5) and (iy == 0 or iy == 5))
+				var core := ix >= 2 and ix <= 3 and iy >= 2 and iy <= 3
+				var corner := (x == 0 or x == 7) and (y == 0 or y == 7)
+				if inside:
+					on_i.set_pixel(x, y, Color.WHITE if core else Color("#19e6d2"))
+					off_i.set_pixel(x, y, Color("#b7c4c6") if core else Color("#5f7f88"))
+				elif not corner:
+					on_i.set_pixel(x, y, Color(Color("#5ff0e0"), 0.5))
+		_led_tex = ImageTexture.create_from_image(on_i)
+		_led_off_tex = ImageTexture.create_from_image(off_i)
+	if _bore_tex == null:
+		# 기계 그림에서 보어 안쪽의 가장 어두운 남색만 골라, 도트 한 칸 단위로 아래쪽(안쪽 바닥)일수록 밝은 세 단 빛을 만듦
+		var src := MACHINE.get_image()
+		if src.is_compressed():
+			src.decompress()
+		var cw := int(BORE_DARK.size.x / BORE_CELL)
+		var ch := int(ceil(BORE_DARK.size.y / BORE_CELL))
+		var bi := Image.create(cw, ch, false, Image.FORMAT_RGBA8)
+		for y in ch:
+			for x in cw:
+				var px := Vector2i(int(BORE_DARK.position.x + (x + 0.5) * BORE_CELL), int(BORE_DARK.position.y + (y + 0.5) * BORE_CELL))
+				var c := src.get_pixelv(px.clamp(Vector2i.ZERO, src.get_size() - Vector2i.ONE))
+				var dark := c.a > 0.8 and c.r < 0.2 and c.b < 0.4
+				var band := [0.35, 0.6, 1.0][clampi(int(float(y) / ch * 3.0), 0, 2)] as float
+				bi.set_pixel(x, y, Color(GLOW_COL, band) if dark else Color(0, 0, 0, 0))
+		_bore_tex = ImageTexture.create_from_image(bi)
+	leds.clear()
+	for c in LED_PX:
+		var q := _light_quad(_led_off_tex, Vector2(8.0, 8.0) * LED_CELL / mpc, c, mpc, false)
+		q.visible = false
+		leds.append(q)
+	bore_glow = _light_quad(_bore_tex, BORE_DARK.size / mpc, BORE_DARK.get_center(), mpc, true)
+	bore_mat = bore_glow.material_override
+	bore_glow.visible = false
+
+
+## 기계 그림의 한 점(px)에 얹는 작은 판
+func _light_quad(tex: Texture2D, size_cm: Vector2, at_px: Vector2, mpc: float, add: bool) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = size_cm
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = tex
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if add:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mi.material_override = m
+	mi.position = Vector3((at_px.x - MACHINE_PX.x * 0.5) / mpc, -(at_px.y - MACHINE_PX.y * 0.5) / mpc, 0.2)
+	machine.add_child(mi)
+	return mi
+
+
+func _update_lights(delta: float) -> void:
+	if leds.is_empty() or machine == null:
+		return
+	var on := [false, false, false]
+	var want := 0.0
+	var show := not triggered and phase in ["in", "scan", "done"]      # 그 밖(내려오는 중·사고·끝)에는 그림 속 표시등 그대로
+	if show:
+		match phase:
+			"in":
+				# 베드가 들어가는 동안: 왼쪽부터 하나씩
+				on[int(ph_t * 5.0) % 3] = true
+			"scan":
+				# 찍는 동안: 박동(knock)마다 셋이 함께 켜졌다 꺼지고, 보어 안이 밝아졌다 가라앉음
+				var beat := clampf(knock_t / 0.36, 0.0, 1.0)      # 1 = 방금 울림
+				on = [beat > 0.45, beat > 0.45, beat > 0.45]
+				want = 0.3 + 0.7 * beat * beat
+			"done":
+				on = [true, true, true]
+				want = 0.85
+	for i in leds.size():
+		var led := leds[i] as MeshInstance3D
+		led.visible = show
+		(led.material_override as StandardMaterial3D).albedo_texture = _led_tex if on[i] else _led_off_tex
+		led.set_meta("on", show and on[i])
+	glow_k = want if want > glow_k else maxf(want, glow_k - delta * 3.0)
+	bore_glow.visible = glow_k > 0.02
+	bore_mat.albedo_color = Color(1, 1, 1, glow_k * 0.5)
+
+
+## 기계 그림의 한 점(px)이 화면 어디인가 (기계는 환자보다 9cm 뒤에 있어 원근만큼 살짝 안쪽)
+func _machine_screen(px: Vector2) -> Vector2:
+	var mpc := MACHINE_PX.y / MACHINE_LEN
+	var w := Vector2(machine.position.x + (px.x - MACHINE_PX.x * 0.5) / mpc, machine.position.y - (px.y - MACHINE_PX.y * 0.5) / mpc)
+	var k: float = st.CAM_DIST / (st.CAM_DIST - machine.position.z)
+	return st.size * 0.5 + Vector2(w.x - st.center.x, -(w.y - st.center.y)) * st._px_per_cm() * k
+
+
+## 촬영 완료: 보어 테두리 둘레에 십자 별 몇 개가 반짝였다 사라짐
+func _done_twinkle() -> void:
+	if machine == null:
+		return
+	for i in 5:
+		var ang := PI * (0.12 + 0.19 * i) + randf_range(-0.08, 0.08)
+		# 보어 테두리(하얀 둥근 턱) 위쪽 반 바퀴를 따라
+		var at := BORE_C + Vector2(-cos(ang) * BORE_R.x * 1.12, -sin(ang) * BORE_R.y * 1.45 + 26.0)
+		fx.append({"kind": "twinkle", "px": at, "t": -0.04 * i, "life": randf_range(0.4, 0.55), "s": 3.0 if i % 2 == 0 else 4.0})
+
+
 # ------------------------------------------------------------------ 시작
 
 func run(j: Dictionary) -> void:
@@ -243,6 +378,7 @@ func run(j: Dictionary) -> void:
 	machine.set_meta("rest_y", top_y - MACHINE_LEN * 0.5)
 	machine.position = Vector3((MACHINE_PX.x * 0.5 - BORE_C.x) / mpc, top_y - MACHINE_LEN * 0.5 + 420.0, -9.0)
 	st.world.add_child(machine)
+	_scan_lights(mpc)
 	arc = Vector4(0.0, arc_top - BORE_R.y / mpc, BORE_R.x / mpc, BORE_R.y / mpc)
 	# 받침: 보어 아래 테두리에 물려 있음
 	bed_base = _sprite(BED_BASE, BED_BASE_W, -6.0)
@@ -368,6 +504,7 @@ func _process(delta: float) -> void:
 				shake = max(shake, 0.08)
 	_update_frags(delta)
 	_update_missile(delta)
+	_update_lights(delta)
 	if alarm:
 		alarm_beat -= delta
 		if alarm_beat <= 0:
@@ -439,6 +576,7 @@ func _start_scan() -> void:
 		_at(0.5, func(): Sfx.play("glitch"))
 	_at(1.25, func():
 		phase = "done"
+		_done_twinkle()
 		Sfx.play("beep"))
 	_at(1.6, _finish)
 
@@ -754,6 +892,18 @@ func _draw() -> void:
 			continue
 		if f["kind"] == "goo":
 			_draw_goo(f, ppc)
+			continue
+		if f["kind"] == "twinkle":
+			if machine:
+				var tp := _machine_screen(f["px"]).round()
+				var sz: float = f["s"]
+				var arm: float = round(1.0 + 3.0 * sin(k * PI)) * sz
+				var ta := minf(1.0, sin(k * PI) * 1.8)
+				# 기계가 하얘서 흰 별은 안 보임: 청록 십자에 가운데만 하얗게
+				var cw := Color(Color("#19c9b8"), ta)
+				draw_rect(Rect2(tp - Vector2(arm, sz * 0.5), Vector2(arm * 2.0, sz)), cw)
+				draw_rect(Rect2(tp - Vector2(sz * 0.5, arm), Vector2(sz, arm * 2.0)), cw)
+				draw_rect(Rect2(tp - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), Color(1, 1, 1, ta))
 			continue
 		var lp: Vector2 = f["at"]
 		if st.facing == "back":
