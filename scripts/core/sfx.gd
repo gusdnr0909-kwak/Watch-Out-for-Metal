@@ -315,7 +315,8 @@ const ITEM_SOUND := {"chain": "m_necklace", "pendant": "m_necklace", "ring": "m_
 const ITEM_SOUND_ID := {"denture": "m_denture", "collar": "m_chain", "ribkey": "m_chain", "ribcoin": "m_ring",
 	"beardring": "m_ring", "haircuff": "m_ring", "ribphone": "m_clunk", "cane": "m_clunk", "prosthesis": "m_clunk",
 	"colorlens": "m_pin", "shuriken": "m_pin", "kunai": "m_clunk", "tailring": "m_ring",
-	"slimecoin": "m_ring", "slimekey": "m_chain", "slimepin": "m_pin"}
+	"slimecoin": "m_ring", "slimekey": "m_chain", "slimepin": "m_pin",
+	"earbud": "m_pin", "pocketkeys": "m_chain"}
 
 
 var _item_shape := {}      # 물건 id -> 모양 (DB.ITEMS 에서 한 번만 읽음)

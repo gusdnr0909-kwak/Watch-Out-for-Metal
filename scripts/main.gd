@@ -2147,6 +2147,9 @@ func _selftest() -> void:
 	var lg := _selftest_lang()
 	print("언어 목록 16개: 국기 · 자기 나라말 이름 · 언어별 글꼴 · 설정의 언어 탭 ", lg)
 	ok = lg and ok
+	var a9 := _selftest_acc9()
+	print("새 액세서리 9종 (2026-12-30): 그림 · 뽑기 · 주머니 열쇠 · 핫팩 · 설명 · 소리 ", a9)
+	ok = a9 and ok
 	print("SELFTEST ", "OK" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
 
@@ -3602,26 +3605,45 @@ func _selftest_karma() -> bool:
 		if not PatientGen.judge_scan(q).get("karma", false):
 			print("120번: 환복하면 판정이 달라짐")
 			ok = false
-	# ---- 등장: 출근 모드 · 징계 9번일 때만. 날마다 첫 환자로 뽑아 보면 약 KARMA_CHANCE
+	# ---- 등장: 출근 모드 · 마지막 주(22~26일차) · 징계 9번일 때만. 날마다 첫 환자로 뽑아 보면 약 KARMA_CHANCE
 	var keep_mode := Game.mode
 	var keep_s: Dictionary = Game.s
 	var keep_tut: bool = Game.tutorial
 	Game.tutorial = false
 	Game.mode = "career"
 	Game.s = Game._blank()
-	var cast := DB.cast_size(20, false)
+	var cast := DB.cast_size(24, false)
+	if DB.karma_week(19) or not DB.karma_week(22) or not DB.karma_week(DB.LAST_DAY) or DB.day_of_workday(DB.KARMA_FROM_WORKDAY) != 22 \
+			or DB.KARMA_FROM_WORKDAY != DB.WORKDAYS - 4:
+		print("120번: 마지막 주 판정이 22~26일차가 아님")
+		ok = false
 	for d in [0, 1, 5, 8, 10]:
 		for i in 250:
 			Game.s["discipline"] = d
-			Game.s["day"] = 20
+			Game.s["day"] = 24
 			Game.s["today_day"] = 0
 			if Game.draw_char(771000 + d * 1000 + i, cast) == tk:
 				print("120번: 징계 %d번인데 등장" % d)
 				ok = false
 				break
+	# 마지막 주가 되기 전에는 징계가 9번이어도 안 나옴 (2026-12-30 사용자). 1~19일차의 근무일마다 뽑아 봄
+	for day0 in range(1, 22):
+		if DB.is_weekend(day0):
+			continue
+		for i in 60:
+			Game.s["discipline"] = DB.KARMA_AT
+			Game.s["day"] = day0
+			Game.s["today_day"] = 0
+			Game.s["recent_chars"] = []
+			Game.s["karma_seen"] = false
+			if Game.draw_char(552000 + day0 * 100 + i, DB.cast_size(day0, false)) == tk or Game.s.get("karma_seen", false):
+				print("120번: 마지막 주가 아닌 %d일차에 등장" % day0)
+				ok = false
+				break
 	var hit := 0
 	for i in 600:
 		Game.s["discipline"] = DB.KARMA_AT
+		Game.s["day"] = [22, 23, 24, 25, 26][i % 5]
 		Game.s["today_day"] = 0
 		Game.s["recent_chars"] = []
 		Game.s["karma_seen"] = false
@@ -3635,7 +3657,7 @@ func _selftest_karma() -> bool:
 	Game.s["discipline"] = DB.KARMA_AT
 	var run_n := 0
 	for i in 120:
-		Game.s["day"] = 18 + i / 40
+		Game.s["day"] = 22 + i / 40
 		if Game.draw_char(990000 + i * 11, cast) == tk:
 			run_n += 1
 	if run_n != 1 or not Game.s.get("karma_seen", false) or Game._blank().get("karma_seen", false):
@@ -3653,11 +3675,11 @@ func _selftest_karma() -> bool:
 	# ---- 결과: 처치는 수당 한 명분, 패널티·징계 그대로(9번인 채), 감옥 아님. 몸을 눌러도 패널티 없음
 	Game.mode = "career"
 	Game.s = Game._blank()
-	Game.s["day"] = 20
+	Game.s["day"] = 24
 	Game.s["discipline"] = DB.KARMA_AT
 	Game.s["penalties"] = 12
 	Game.s["combo"] = 3
-	var p := PatientGen.make(120777, 20, 9, false, tk)
+	var p := PatientGen.make(120777, 24, 9, false, tk)
 	var unit := Game.pay_unit()
 	var r1: Dictionary = Game.wrong_touch(p)
 	var r2: Dictionary = Game.wrong_touch(p)
@@ -4935,6 +4957,10 @@ func _shots() -> void:
 		return
 	if OS.get_environment("SHOT_ONLY") == "polish2":      # 말풍선 꼬리 · 무사한 촬영 · 돈 숫자 · 떼는 순간 번쩍 (2026-12-28)
 		print("INPUT polish2: ", await _shots_polish2())
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_ONLY") == "acc9":      # 새 액세서리 9종 (2026-12-30)
+		print("INPUT acc9: ", await _shots_acc9())
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_ONLY") == "ink":      # 다시 그린 액세서리·문신, 새 문신 4종 (2026-12-28)
@@ -8109,6 +8135,213 @@ func _shots_collar(w: Control) -> bool:
 		collar_ok = p["items"][0]["removed"] and str(st.cs["tag"]) != lbefore and p.get("collar_off", false)
 		await _snap("29k_collar_removed")
 	return collar_ok
+
+
+## 2026-12-30 새 액세서리 9종 (사용자: "악세서리 종류 추가하고"): 무선 이어폰 · 스마트 반지 · 활동량 밴드 · 군번줄 · 진주 목걸이 ·
+## 은비녀 · 코걸이 · 검사복 주머니 속 열쇠 꾸러미 · 붙이는 핫팩
+const ACC9 := ["earbud", "smartring", "fitband", "dogtag", "pearls", "binyeo", "septum", "pocketkeys", "hotpack"]
+
+
+func _selftest_acc9() -> bool:
+	var ok := true
+	var by_id := {}
+	for it in DB.ITEMS:
+		by_id[str(it["id"])] = it
+	# 그림: 일반 캐릭터 100명 가운데 몇 명에게 맞춰 구워졌는지 (머리 모양·귀가 덮인 정도에 따라 빠지는 캐릭터가 있음)
+	var need := {"earbud": 80, "smartring": 70, "fitband": 80, "dogtag": 80, "pearls": 80, "binyeo": 60, "septum": 85, "pocketkeys": 85, "hotpack": 80}
+	var have := {}
+	for id in ACC9:
+		have[id] = 0
+		if not by_id.has(id):
+			print("새 액세서리: DB.ITEMS 에 없음 ", id)
+			return false
+		var it: Dictionary = by_id[id]
+		if DB.why_for(str(it["name"])) == "" or not Sfx.streams.has(Sfx.item_sound_name(it)):
+			print("새 액세서리: 설명이나 소리가 없음 ", id)
+			ok = false
+	for tag in CharLib.tags():
+		if DB.is_special(str(tag)) or DB.is_karma(str(tag)):
+			continue
+		var cs := CharLib.get_set(str(tag))
+		for id in ACC9:
+			for an in by_id[id]["anchors"]:
+				if CharLib.has_acc(cs, id, str(an)):
+					have[id] += 1
+					break
+	for id in ACC9:
+		if int(have[id]) < int(need[id]):
+			print("새 액세서리: 그림이 있는 캐릭터가 적음 ", id, " ", have[id], "/", need[id])
+			ok = false
+	if DB.why_for("붙이는 핫팩") != DB.WHY["hotpack"] or DB.why_for("진주 목걸이") != DB.WHY["collar"] or DB.why_for("스마트 반지") != DB.WHY["device"] \
+			or DB.why_for("검사복 주머니 속 열쇠 꾸러미") != DB.WHY["pocket"] or DB.why_for("무선 이어폰") != DB.WHY["device"] or DB.why_for("은비녀") != DB.WHY["hairpin"]:
+		print("새 액세서리: 놓쳤을 때 설명이 엉뚱함")
+		ok = false
+	# 뽑기: 9종 모두 나오고, 열쇠는 검사복 주머니 물건, 핫팩은 검사복 속에서 떼는 물건, 비녀는 45세부터, 진주는 여성에게 훨씬 자주
+	var seen := {}
+	var pearl := {"F": [0, 0], "M": [0, 0]}
+	for i in 4000:
+		var gp := PatientGen.make(930000 + i * 3, DB.LAST_DAY, DB.MAX_STAGE)
+		if DB.is_special(str(gp.get("char", ""))):
+			continue
+		if int(gp["age"]) >= 19:
+			pearl[gp["sex"]][1] += 1
+		for it in gp["items"]:
+			var id := str(it["id"])
+			if not id in ACC9:
+				continue
+			seen[id] = int(seen.get(id, 0)) + 1
+			if id == "pocketkeys" and (not it.get("gown_only", false) or not str(it["anchor"]).begins_with("hip_")):
+				ok = false
+			if id == "hotpack" and (str(it["layer"]) != "under" or str(it["action"]) != "peel" or str(it["destroy"]) != "burn" or not str(it["anchor"]) in ["belly", "spine"]):
+				ok = false
+			if id == "binyeo" and int(gp["age"]) < 45:
+				ok = false
+			if id in ["smartring", "dogtag", "pearls"] and int(gp["age"]) < 19:
+				ok = false
+			if id == "pearls":
+				pearl[gp["sex"]][0] += 1
+	for id in ACC9:
+		if int(seen.get(id, 0)) < 8:
+			print("새 액세서리: 거의 안 나옴 ", id, " ", seen.get(id, 0))
+			ok = false
+	var pf: float = float(pearl["F"][0]) / maxf(1.0, pearl["F"][1])
+	var pm: float = float(pearl["M"][0]) / maxf(1.0, pearl["M"][1])
+	if pf < pm * 4.0:
+		print("새 액세서리: 진주 목걸이 빈도 여 %.3f 남 %.3f" % [pf, pm])
+		ok = false
+	# 1일차(단계 0)에는 이어폰·반지·밴드·군번줄·진주만, 핫팩은 3일차(단계 2)부터
+	for i in 600:
+		var p0 := PatientGen.make(940000 + i, 1, 0)
+		for it in p0["items"]:
+			if str(it["id"]) in ["binyeo", "septum", "pocketkeys", "hotpack"]:
+				print("새 액세서리: 1일차에 ", it["id"])
+				ok = false
+		var p1 := PatientGen.make(950000 + i, 2, 1)
+		for it in p1["items"]:
+			if str(it["id"]) == "hotpack":
+				print("새 액세서리: 2일차에 핫팩")
+				ok = false
+	# 그대로 촬영하면 사고: 이어폰은 폭발, 핫팩은 화상
+	for pair in [["earbud", "explode"], ["hotpack", "burn"], ["pocketkeys", "projectile"]]:
+		var found := false
+		for i in 400:
+			var q := PatientGen.make(960000 + i * 7, DB.LAST_DAY, DB.MAX_STAGE)
+			if q["refer"] or DB.is_special(str(q.get("char", ""))):
+				continue
+			var has := false
+			for it in q["items"]:
+				has = has or str(it["id"]) == pair[0]
+			if not has:
+				continue
+			q["changed"] = true
+			var j: Dictionary = PatientGen.judge_scan(q)
+			for h in j["hits"]:
+				if str(h.get("destroy", "")) == pair[1]:
+					found = true
+			if found:
+				break
+		if not found:
+			print("새 액세서리: 그대로 촬영해도 사고가 안 남 ", pair[0])
+			ok = false
+	return ok
+
+
+## 새 액세서리 9종 화면 (SHOT_ONLY=acc9, SHOT_CAST=번호들, 97a~97g): 일상복·검사복 앞, 얼굴·손·주머니 확대, 돋보기로 본 핫팩, 뒤(비녀·진주 잠금쇠·허리 핫팩)
+func _shots_acc9() -> bool:
+	var keep_mode: String = Game.mode
+	var keep_s: Dictionary = Game.s
+	var keep_tut: bool = Game.tutorial
+	Game.tutorial = true            # 켜 두면 저장 파일에 쓰지 않음
+	Game.mode = "career"
+	Game.s = Game._blank()
+	var w: Control = WorkScreen.new()
+	_show(w)
+	Game.s["day"] = 9
+	w.begin(true)
+	await _wait(0.3)
+	var st = w.stage
+	var tags: Array = _shot_cast() if OS.get_environment("SHOT_CAST") != "" else [CharLib.tag_of("01"), CharLib.tag_of("80")]
+	var ok := true
+	for tag in tags:
+		var cs_t := CharLib.get_set(str(tag))
+		var no := str(tag).get_slice("_", 0)
+		# 목걸이는 한 번에 하나라 두 묶음으로: A = 진주, B = 군번줄 (뒤에서는 A 의 허리 핫팩, B 의 비녀)
+		var sets := [
+			[["earbud", "ear_r"], ["septum", "nose"], ["pearls", "neck"], ["smartring", "hand_l"], ["fitband", "wrist_r"], ["pocketkeys", "hip_l"], ["hotpack", "belly"], ["binyeo", "hair_back"]],
+			[["earbud", "ear_l"], ["dogtag", "neck"], ["fitband", "wrist_l"], ["smartring", "hand_r"], ["pocketkeys", "hip_r"], ["hotpack", "spine"]]]
+		for k in sets.size():
+			var want: Array = sets[k]
+			var ab := "ab"[k]
+			var p := _shot_patient(5030 + k, 9, want, "knee", tag)
+			var room := 0
+			for pr in want:
+				if CharLib.has_acc(cs_t, pr[0], pr[1]):
+					room += 1
+			if p["items"].size() != room:
+				print("  acc9: 물건이 다 안 붙음 ", tag, " ", p["items"].size(), "/", room)
+				ok = false
+			p["changed"] = false
+			w.p = p
+			w.busy = false
+			Game.s["in_patient"] = true
+			st.set_patient(p)
+			w.board.set_patient(p, DB.stage_of(9))
+			await _wait(0.5)
+			await _snap("97a_acc9_%s%s_street" % [no, ab])
+			p["changed"] = true
+			st.set_patient(p)
+			await _wait(0.5)
+			await _snap("97b_acc9_%s%s_gown_front" % [no, ab])
+			if k == 0:
+				var ear = CharLib.acc(st.cs, "earbud", "ear_r")
+				if ear and ear.has("front"):
+					st._zoom_to(3.0, st._item_screen_rect(ear["front"], "front").get_center())
+					await _wait(0.9)
+					await _snap("97c_acc9_%s_face" % no)
+					st._zoom_to(1.0, st.size * 0.5)
+					await _wait(0.8)
+				var key = CharLib.acc(st.cs, "pocketkeys", "hip_l")
+				if key and key.has("front"):
+					st._zoom_to(2.4, st._item_screen_rect(key["front"], "front").get_center())
+					await _wait(0.9)
+					await _snap("97d_acc9_%s_pocket_hand" % no)
+					st._zoom_to(1.0, st.size * 0.5)
+					await _wait(0.8)
+				# 검사복 속 핫팩: 돋보기를 대고 눌러 뗌
+				var hp = CharLib.acc(st.cs, "hotpack", "belly")
+				var idx := -1
+				for i in p["items"].size():
+					if p["items"][i]["id"] == "hotpack":
+						idx = i
+				if idx >= 0 and hp and hp.has("front"):
+					var at: Vector2 = st.position + st._item_screen_rect(hp["front"], "front").get_center()
+					w.mag.place_lens_at(at)
+					await _wait(0.3)
+					await _snap("97e_acc9_%s_hotpack_lens" % no)
+					await _tap(at)
+					await _wait(0.4)
+					if not p["items"][idx]["removed"]:
+						print("  acc9: 돋보기 속 핫팩이 안 떼어짐 ", tag)
+						ok = false
+					w.mag.dock()
+					await _wait(0.2)
+			st.rotate_step(1)
+			await _wait(0.9)
+			await _snap("97f_acc9_%s%s_back" % [no, ab])
+			if k == 1:
+				var hb = CharLib.acc(st.cs, "hotpack", "spine")
+				if hb and hb.has("back"):
+					w.mag.place_lens_at(st.position + st._item_screen_rect(hb["back"], "back").get_center())
+					await _wait(0.3)
+					await _snap("97g_acc9_%s_back_hotpack_lens" % no)
+					w.mag.dock()
+			st.rotate_step(-1)
+			await _wait(0.9)
+	w.queue_free()
+	Game.mode = keep_mode
+	Game.s = keep_s
+	Game.tutorial = keep_tut
+	return ok
 
 
 ## 2026-12-28 다시 그린 액세서리·문신 화면 (SHOT_ONLY=ink, SHOT_CAST=번호들, 96a~96e): 새 문신 4종(단검·연꽃·하트·나비)과

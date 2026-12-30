@@ -43,6 +43,12 @@
    "warn": false
   },
   {
+   "key": "fitband@wrist_r@front",
+   "note": "",
+   "off_body": 0.01,
+   "warn": false
+  },
+  {
    "key": "ring@hand_r@front",
    "note": "",
    "off_body": 0.0,
@@ -50,6 +56,12 @@
   },
   {
    "key": "couplering@hand_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartring@hand_r@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -86,6 +98,12 @@
   },
   {
    "key": "earcuff@ear_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earbud@ear_r@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -128,6 +146,12 @@
   },
   {
    "key": "pocketphone@hip_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "pocketkeys@hip_r@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -193,6 +217,12 @@
    "warn": false
   },
   {
+   "key": "fitband@wrist_l@front",
+   "note": "",
+   "off_body": 0.02,
+   "warn": false
+  },
+  {
    "key": "ring@hand_l@front",
    "note": "",
    "off_body": 0.0,
@@ -200,6 +230,12 @@
   },
   {
    "key": "couplering@hand_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartring@hand_l@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -236,6 +272,12 @@
   },
   {
    "key": "earcuff@ear_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earbud@ear_l@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -278,6 +320,12 @@
   },
   {
    "key": "pocketphone@hip_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "pocketkeys@hip_l@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -343,6 +391,12 @@
    "warn": false
   },
   {
+   "key": "septum@nose@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "browpierce@brow@front",
    "note": "",
    "off_body": 0.0,
@@ -373,8 +427,26 @@
    "warn": false
   },
   {
+   "key": "dogtag@neck@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "pearls@neck@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "navelpierce@belly@front",
    "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hotpack@belly@front",
+   "note": "skin 맞춤 +0,+0 (99%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -463,6 +535,12 @@
    "warn": false
   },
   {
+   "key": "fitband@wrist_r@back",
+   "note": "",
+   "off_body": 0.02,
+   "warn": false
+  },
+  {
    "key": "ring@hand_r@back",
    "note": "",
    "off_body": 0.0,
@@ -470,6 +548,12 @@
   },
   {
    "key": "couplering@hand_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartring@hand_r@back",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -559,6 +643,12 @@
    "warn": false
   },
   {
+   "key": "fitband@wrist_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "ring@hand_l@back",
    "note": "",
    "off_body": 0.0,
@@ -566,6 +656,12 @@
   },
   {
    "key": "couplering@hand_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartring@hand_l@back",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -637,8 +733,32 @@
    "warn": false
   },
   {
+   "key": "dogtag@neck@back",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "pearls@neck@back",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "hairclaw@hair_back@back",
    "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "binyeo@hair_back@back",
+   "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hotpack@spine@back",
+   "note": "skin 맞춤 +0,-3 (97%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -705,6 +825,10 @@
    "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
   },
   {
+   "key": "earbud@ear_r@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
    "key": "cartilage@ear_r@back",
    "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
   },
@@ -737,6 +861,10 @@
    "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
   },
   {
+   "key": "earbud@ear_l@back",
+   "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
+  },
+  {
    "key": "cartilage@ear_l@back",
    "note": "귀가 머리카락에 덮여 뒤에서는 안 보임 (앞에서만 나옴)"
   },
@@ -761,7 +889,7 @@
   "limb_snap": 0,
   "head_hidden": 0,
   "sliver_hidden": 0,
-  "ear_covered": 14,
+  "ear_covered": 16,
   "head_moved": 0
  }
 }

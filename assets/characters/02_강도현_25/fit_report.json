@@ -43,6 +43,12 @@
    "warn": false
   },
   {
+   "key": "fitband@wrist_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_r@front",
    "note": "",
    "off_body": 0.0,
@@ -68,6 +74,12 @@
   },
   {
    "key": "couplering@hand_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartring@hand_r@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -104,6 +116,12 @@
   },
   {
    "key": "earcuff@ear_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earbud@ear_r@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -146,6 +164,12 @@
   },
   {
    "key": "pocketphone@hip_r@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "pocketkeys@hip_r@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -217,6 +241,12 @@
    "warn": false
   },
   {
+   "key": "fitband@wrist_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_l@front",
    "note": "",
    "off_body": 0.0,
@@ -247,6 +277,12 @@
    "warn": false
   },
   {
+   "key": "smartring@hand_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@front",
    "note": "",
    "off_body": 0.33,
@@ -272,6 +308,12 @@
   },
   {
    "key": "earcuff@ear_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earbud@ear_l@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -314,6 +356,12 @@
   },
   {
    "key": "pocketphone@hip_l@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "pocketkeys@hip_l@front",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -385,6 +433,12 @@
    "warn": false
   },
   {
+   "key": "septum@nose@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "browpierce@brow@front",
    "note": "",
    "off_body": 0.0,
@@ -415,8 +469,26 @@
    "warn": false
   },
   {
+   "key": "dogtag@neck@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "pearls@neck@front",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "navelpierce@belly@front",
    "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hotpack@belly@front",
+   "note": "skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -493,6 +565,12 @@
    "warn": false
   },
   {
+   "key": "fitband@wrist_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_r@back",
    "note": "",
    "off_body": 0.0,
@@ -518,6 +596,12 @@
   },
   {
    "key": "couplering@hand_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "smartring@hand_r@back",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -554,6 +638,12 @@
   },
   {
    "key": "earcuff@ear_r@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earbud@ear_r@back",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -661,6 +751,12 @@
    "warn": false
   },
   {
+   "key": "fitband@wrist_l@back",
+   "note": "검사복 자리 따로 -13,-9",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "anklet@ankle_l@back",
    "note": "",
    "off_body": 0.0,
@@ -691,6 +787,12 @@
    "warn": false
   },
   {
+   "key": "smartring@hand_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "earring@ear_l@back",
    "note": "",
    "off_body": 0.38,
@@ -716,6 +818,12 @@
   },
   {
    "key": "earcuff@ear_l@back",
+   "note": "",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "earbud@ear_l@back",
    "note": "",
    "off_body": 0.0,
    "warn": false
@@ -805,8 +913,32 @@
    "warn": false
   },
   {
+   "key": "dogtag@neck@back",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "pearls@neck@back",
+   "note": "on_skin 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
    "key": "hairclaw@hair_back@back",
    "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "binyeo@hair_back@back",
+   "note": "hair 맞춤 +0,+0 (100%)",
+   "off_body": 0.0,
+   "warn": false
+  },
+  {
+   "key": "hotpack@spine@back",
+   "note": "skin 맞춤 +0,+0 (100%)",
    "off_body": 0.0,
    "warn": false
   },
@@ -849,7 +981,7 @@
   "scaled": 1,
   "refit": 1,
   "hidden_street": 0,
-  "nudged": 7,
+  "nudged": 8,
   "limb_snap": 0,
   "head_hidden": 0,
   "sliver_hidden": 1,
