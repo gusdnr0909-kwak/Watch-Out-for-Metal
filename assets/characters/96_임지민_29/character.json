@@ -839,6 +839,28 @@
    ]
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_r",
+   "view": "front",
+   "file": "acc/fitband_wrist_r_front.png",
+   "pos": [
+    41,
+    768
+   ],
+   "size": [
+    50,
+    33
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_gown": [
+    50,
+    768
+   ]
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_r",
    "view": "front",
@@ -927,6 +949,24 @@
    "anchor": "hand_r",
    "view": "front",
    "file": "acc/couplering_hand_r_front.png",
+   "pos": [
+    76,
+    858
+   ],
+   "size": [
+    33,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "smartring",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/smartring_hand_r_front.png",
    "pos": [
     76,
     858
@@ -1042,6 +1082,24 @@
    "size": [
     28,
     22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earbud",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earbud_ear_r_front.png",
+   "pos": [
+    115,
+    248
+   ],
+   "size": [
+    22,
+    38
    ],
    "shows": {
     "street": "full",
@@ -1168,6 +1226,24 @@
    "size": [
     60,
     60
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pocketkeys",
+   "anchor": "hip_r",
+   "view": "front",
+   "file": "acc/pocketkeys_hip_r_front.png",
+   "pos": [
+    110,
+    776
+   ],
+   "size": [
+    72,
+    66
    ],
    "shows": {
     "street": "none",
@@ -1374,6 +1450,24 @@
    }
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_l",
+   "view": "front",
+   "file": "acc/fitband_wrist_l_front.png",
+   "pos": [
+    375,
+    782
+   ],
+   "size": [
+    50,
+    33
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_l",
    "view": "front",
@@ -1458,6 +1552,24 @@
    "anchor": "hand_l",
    "view": "front",
    "file": "acc/couplering_hand_l_front.png",
+   "pos": [
+    388,
+    858
+   ],
+   "size": [
+    33,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "smartring",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/smartring_hand_l_front.png",
    "pos": [
     388,
     858
@@ -1573,6 +1685,24 @@
    "size": [
     28,
     22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earbud",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earbud_ear_l_front.png",
+   "pos": [
+    328,
+    248
+   ],
+   "size": [
+    22,
+    38
    ],
    "shows": {
     "street": "full",
@@ -1699,6 +1829,24 @@
    "size": [
     60,
     60
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pocketkeys",
+   "anchor": "hip_l",
+   "view": "front",
+   "file": "acc/pocketkeys_hip_l_front.png",
+   "pos": [
+    283,
+    776
+   ],
+   "size": [
+    72,
+    66
    ],
    "shows": {
     "street": "none",
@@ -1905,6 +2053,24 @@
    }
   },
   {
+   "item": "septum",
+   "anchor": "nose",
+   "view": "front",
+   "file": "acc/septum_nose_front.png",
+   "pos": [
+    226,
+    291
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "browpierce",
    "anchor": "brow",
    "view": "front",
@@ -1995,6 +2161,42 @@
    }
   },
   {
+   "item": "dogtag",
+   "anchor": "neck",
+   "view": "front",
+   "file": "acc/dogtag_neck_front.png",
+   "pos": [
+    191,
+    388
+   ],
+   "size": [
+    82,
+    82
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "pearls",
+   "anchor": "neck",
+   "view": "front",
+   "file": "acc/pearls_neck_front.png",
+   "pos": [
+    191,
+    388
+   ],
+   "size": [
+    82,
+    50
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
    "item": "navelpierce",
    "anchor": "belly",
    "view": "front",
@@ -2006,6 +2208,24 @@
    "size": [
     28,
     38
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "hotpack",
+   "anchor": "belly",
+   "view": "front",
+   "file": "acc/hotpack_belly_front.png",
+   "pos": [
+    206,
+    578
+   ],
+   "size": [
+    55,
+    66
    ],
    "shows": {
     "street": "none",
@@ -2257,6 +2477,28 @@
    ]
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_r",
+   "view": "back",
+   "file": "acc/fitband_wrist_r_back.png",
+   "pos": [
+    380,
+    788
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_gown": [
+    371,
+    788
+   ]
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_r",
    "view": "back",
@@ -2333,6 +2575,24 @@
    "anchor": "hand_r",
    "view": "back",
    "file": "acc/couplering_hand_r_back.png",
+   "pos": [
+    391,
+    858
+   ],
+   "size": [
+    38,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "smartring",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/smartring_hand_r_back.png",
    "pos": [
     391,
     858
@@ -2617,6 +2877,24 @@
    }
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_l",
+   "view": "back",
+   "file": "acc/fitband_wrist_l_back.png",
+   "pos": [
+    47,
+    788
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_l",
    "view": "back",
@@ -2693,6 +2971,24 @@
    "anchor": "hand_l",
    "view": "back",
    "file": "acc/couplering_hand_l_back.png",
+   "pos": [
+    50,
+    858
+   ],
+   "size": [
+    33,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "smartring",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/smartring_hand_l_back.png",
    "pos": [
     50,
     858
@@ -2924,6 +3220,42 @@
    }
   },
   {
+   "item": "dogtag",
+   "anchor": "neck",
+   "view": "back",
+   "file": "acc/dogtag_neck_back.png",
+   "pos": [
+    210,
+    374
+   ],
+   "size": [
+    55,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "pearls",
+   "anchor": "neck",
+   "view": "back",
+   "file": "acc/pearls_neck_back.png",
+   "pos": [
+    210,
+    374
+   ],
+   "size": [
+    55,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
    "item": "hairclaw",
    "anchor": "hair_back",
    "view": "back",
@@ -2939,6 +3271,42 @@
    "shows": {
     "street": "full",
     "gown": "full"
+   }
+  },
+  {
+   "item": "binyeo",
+   "anchor": "hair_back",
+   "view": "back",
+   "file": "acc/binyeo_hair_back_back.png",
+   "pos": [
+    191,
+    173
+   ],
+   "size": [
+    94,
+    38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "hotpack",
+   "anchor": "spine",
+   "view": "back",
+   "file": "acc/hotpack_spine_back.png",
+   "pos": [
+    210,
+    636
+   ],
+   "size": [
+    55,
+    66
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
    }
   },
   {

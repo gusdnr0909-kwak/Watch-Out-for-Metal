@@ -814,6 +814,24 @@
    }
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_r",
+   "view": "front",
+   "file": "acc/fitband_wrist_r_front.png",
+   "pos": [
+    42,
+    940
+   ],
+   "size": [
+    66,
+    33
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_r",
    "view": "front",
@@ -892,6 +910,24 @@
    "anchor": "hand_r",
    "view": "front",
    "file": "acc/couplering_hand_r_front.png",
+   "pos": [
+    96,
+    1016
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "smartring",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/smartring_hand_r_front.png",
    "pos": [
     96,
     1016
@@ -996,6 +1032,24 @@
    }
   },
   {
+   "item": "earbud",
+   "anchor": "ear_r",
+   "view": "front",
+   "file": "acc/earbud_ear_r_front.png",
+   "pos": [
+    128,
+    360
+   ],
+   "size": [
+    22,
+    38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "cartilage",
    "anchor": "ear_r",
    "view": "front",
@@ -1061,6 +1115,24 @@
    "size": [
     60,
     60
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pocketkeys",
+   "anchor": "hip_r",
+   "view": "front",
+   "file": "acc/pocketkeys_hip_r_front.png",
+   "pos": [
+    211,
+    785
+   ],
+   "size": [
+    72,
+    66
    ],
    "shows": {
     "street": "none",
@@ -1254,6 +1326,24 @@
    }
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_l",
+   "view": "front",
+   "file": "acc/fitband_wrist_l_front.png",
+   "pos": [
+    514,
+    960
+   ],
+   "size": [
+    88,
+    33
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_l",
    "view": "front",
@@ -1332,6 +1422,24 @@
    "anchor": "hand_l",
    "view": "front",
    "file": "acc/couplering_hand_l_front.png",
+   "pos": [
+    504,
+    1016
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "smartring",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/smartring_hand_l_front.png",
    "pos": [
     504,
     1016
@@ -1436,6 +1544,24 @@
    }
   },
   {
+   "item": "earbud",
+   "anchor": "ear_l",
+   "view": "front",
+   "file": "acc/earbud_ear_l_front.png",
+   "pos": [
+    491,
+    360
+   ],
+   "size": [
+    22,
+    38
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "cartilage",
    "anchor": "ear_l",
    "view": "front",
@@ -1501,6 +1627,24 @@
    "size": [
     60,
     60
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pocketkeys",
+   "anchor": "hip_l",
+   "view": "front",
+   "file": "acc/pocketkeys_hip_l_front.png",
+   "pos": [
+    363,
+    785
+   ],
+   "size": [
+    72,
+    66
    ],
    "shows": {
     "street": "none",
@@ -1689,6 +1833,24 @@
    }
   },
   {
+   "item": "septum",
+   "anchor": "nose",
+   "view": "front",
+   "file": "acc/septum_nose_front.png",
+   "pos": [
+    300,
+    282
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
    "item": "browpierce",
    "anchor": "brow",
    "view": "front",
@@ -1761,6 +1923,42 @@
    }
   },
   {
+   "item": "dogtag",
+   "anchor": "neck",
+   "view": "front",
+   "file": "acc/dogtag_neck_front.png",
+   "pos": [
+    235,
+    451
+   ],
+   "size": [
+    170,
+    126
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "pearls",
+   "anchor": "neck",
+   "view": "front",
+   "file": "acc/pearls_neck_front.png",
+   "pos": [
+    235,
+    451
+   ],
+   "size": [
+    170,
+    94
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
    "item": "navelpierce",
    "anchor": "belly",
    "view": "front",
@@ -1777,6 +1975,25 @@
     "street": "none",
     "gown": "none"
    }
+  },
+  {
+   "item": "hotpack",
+   "anchor": "belly",
+   "view": "front",
+   "file": "acc/hotpack_belly_front.png",
+   "pos": [
+    258,
+    706
+   ],
+   "size": [
+    40,
+    48
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   },
+   "scale": 0.72
   },
   {
    "item": "insulinpump",
@@ -1941,6 +2158,24 @@
    }
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_r",
+   "view": "back",
+   "file": "acc/fitband_wrist_r_back.png",
+   "pos": [
+    511,
+    965
+   ],
+   "size": [
+    94,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_r",
    "view": "back",
@@ -2017,6 +2252,24 @@
    "anchor": "hand_r",
    "view": "back",
    "file": "acc/couplering_hand_r_back.png",
+   "pos": [
+    503,
+    1016
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "smartring",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/smartring_hand_r_back.png",
    "pos": [
     503,
     1016
@@ -2114,6 +2367,24 @@
    "size": [
     28,
     22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earbud",
+   "anchor": "ear_r",
+   "view": "back",
+   "file": "acc/earbud_ear_r_back.png",
+   "pos": [
+    493,
+    360
+   ],
+   "size": [
+    22,
+    38
    ],
    "shows": {
     "street": "full",
@@ -2378,6 +2649,24 @@
    }
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_l",
+   "view": "back",
+   "file": "acc/fitband_wrist_l_back.png",
+   "pos": [
+    37,
+    965
+   ],
+   "size": [
+    88,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_l",
    "view": "back",
@@ -2454,6 +2743,24 @@
    "anchor": "hand_l",
    "view": "back",
    "file": "acc/couplering_hand_l_back.png",
+   "pos": [
+    91,
+    1016
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "smartring",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/smartring_hand_l_back.png",
    "pos": [
     91,
     1016
@@ -2551,6 +2858,24 @@
    "size": [
     28,
     22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "earbud",
+   "anchor": "ear_l",
+   "view": "back",
+   "file": "acc/earbud_ear_l_back.png",
+   "pos": [
+    130,
+    360
+   ],
+   "size": [
+    22,
+    38
    ],
    "shows": {
     "street": "full",
@@ -2726,6 +3051,43 @@
    "scale": 0.72
   },
   {
+   "item": "binyeo",
+   "anchor": "hair_back",
+   "view": "back",
+   "file": "acc/binyeo_hair_back_back.png",
+   "pos": [
+    288,
+    109
+   ],
+   "size": [
+    67,
+    28
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "scale": 0.72
+  },
+  {
+   "item": "hotpack",
+   "anchor": "spine",
+   "view": "back",
+   "file": "acc/hotpack_spine_back.png",
+   "pos": [
+    294,
+    640
+   ],
+   "size": [
+    55,
+    66
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
    "item": "fentanyl",
    "anchor": "back_upper",
    "view": "back",
@@ -2848,6 +3210,7 @@
   "anklet_double:ankle_r",
   "bangle:wrist_l",
   "bangle:wrist_r",
+  "binyeo:hair_back",
   "bracelet:wrist_l",
   "bracelet:wrist_r",
   "browpierce:brow",
@@ -2857,6 +3220,8 @@
   "cgm:arm_upper_r",
   "couplering:hand_l",
   "couplering:hand_r",
+  "earbud:ear_l",
+  "earbud:ear_r",
   "earcuff:ear_l",
   "earcuff:ear_r",
   "earring:ear_l",
@@ -2869,6 +3234,8 @@
   "earring_heart:ear_r",
   "ecgpad:chest",
   "fentanyl:back_upper",
+  "fitband:wrist_l",
+  "fitband:wrist_r",
   "glasses:face",
   "glasses_aviator:face",
   "glasses_horn:face",
@@ -2877,6 +3244,8 @@
   "headband:head_top",
   "hearingaid:ear_back_l",
   "hearingaid:ear_back_r",
+  "hotpack:belly",
+  "hotpack:spine",
   "insulinpump:belly",
   "lippierce:lip",
   "magbracelet:wrist_l",
@@ -2891,12 +3260,17 @@
   "nicotine:arm_upper_l",
   "nicotine:arm_upper_r",
   "nosepierce:nose",
+  "pocketkeys:hip_l",
+  "pocketkeys:hip_r",
   "pocketphone:hip_l",
   "pocketphone:hip_r",
   "ring:hand_l",
   "ring:hand_r",
   "rosary:wrist_l",
   "rosary:wrist_r",
+  "septum:nose",
+  "smartring:hand_l",
+  "smartring:hand_r",
   "smartwatch:wrist_l",
   "smartwatch:wrist_r",
   "tattoo_arm:forearm_l",

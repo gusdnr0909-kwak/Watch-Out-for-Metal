@@ -858,6 +858,24 @@
    }
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_r",
+   "view": "front",
+   "file": "acc/fitband_wrist_r_front.png",
+   "pos": [
+    58,
+    948
+   ],
+   "size": [
+    50,
+    33
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_r",
    "view": "front",
@@ -950,6 +968,25 @@
    "file_street": "acc/couplering_hand_r_front_street.png"
   },
   {
+   "item": "smartring",
+   "anchor": "hand_r",
+   "view": "front",
+   "file": "acc/smartring_hand_r_front.png",
+   "pos": [
+    90,
+    1007
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/smartring_hand_r_front_street.png"
+  },
+  {
    "item": "magnail",
    "anchor": "hand_r",
    "view": "front",
@@ -980,6 +1017,24 @@
    "size": [
     60,
     60
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pocketkeys",
+   "anchor": "hip_r",
+   "view": "front",
+   "file": "acc/pocketkeys_hip_r_front.png",
+   "pos": [
+    174,
+    788
+   ],
+   "size": [
+    72,
+    66
    ],
    "shows": {
     "street": "none",
@@ -1141,6 +1196,28 @@
    ]
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_l",
+   "view": "front",
+   "file": "acc/fitband_wrist_l_front.png",
+   "pos": [
+    480,
+    948
+   ],
+   "size": [
+    50,
+    33
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_gown": [
+    471,
+    946
+   ]
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_l",
    "view": "front",
@@ -1233,6 +1310,25 @@
    "file_street": "acc/couplering_hand_l_front_street.png"
   },
   {
+   "item": "smartring",
+   "anchor": "hand_l",
+   "view": "front",
+   "file": "acc/smartring_hand_l_front.png",
+   "pos": [
+    454,
+    1007
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "full"
+   },
+   "file_street": "acc/smartring_hand_l_front_street.png"
+  },
+  {
    "item": "magnail",
    "anchor": "hand_l",
    "view": "front",
@@ -1263,6 +1359,24 @@
    "size": [
     60,
     60
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "full"
+   }
+  },
+  {
+   "item": "pocketkeys",
+   "anchor": "hip_l",
+   "view": "front",
+   "file": "acc/pocketkeys_hip_l_front.png",
+   "pos": [
+    342,
+    788
+   ],
+   "size": [
+    72,
+    66
    ],
    "shows": {
     "street": "none",
@@ -1396,6 +1510,24 @@
    }
   },
   {
+   "item": "septum",
+   "anchor": "nose",
+   "view": "front",
+   "file": "acc/septum_nose_front.png",
+   "pos": [
+    285,
+    373
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   }
+  },
+  {
    "item": "browpierce",
    "anchor": "brow",
    "view": "front",
@@ -1486,6 +1618,44 @@
     "gown": "part"
    },
    "file_gown": "acc/cross_neck_front_gown.png"
+  },
+  {
+   "item": "dogtag",
+   "anchor": "neck",
+   "view": "front",
+   "file": "acc/dogtag_neck_front.png",
+   "pos": [
+    253,
+    481
+   ],
+   "size": [
+    82,
+    82
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "part"
+   },
+   "file_gown": "acc/dogtag_neck_front_gown.png"
+  },
+  {
+   "item": "pearls",
+   "anchor": "neck",
+   "view": "front",
+   "file": "acc/pearls_neck_front.png",
+   "pos": [
+    253,
+    481
+   ],
+   "size": [
+    82,
+    50
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "part"
+   },
+   "file_gown": "acc/pearls_neck_front_gown.png"
   },
   {
    "item": "navelpierce",
@@ -1756,6 +1926,28 @@
    }
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_r",
+   "view": "back",
+   "file": "acc/fitband_wrist_r_back.png",
+   "pos": [
+    482,
+    951
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_street": [
+    476,
+    952
+   ]
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_r",
    "view": "back",
@@ -1848,6 +2040,26 @@
    },
    "file_street": "acc/couplering_hand_r_back_street.png",
    "file_gown": "acc/couplering_hand_r_back_gown.png"
+  },
+  {
+   "item": "smartring",
+   "anchor": "hand_r",
+   "view": "back",
+   "file": "acc/smartring_hand_r_back.png",
+   "pos": [
+    454,
+    1007
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "part"
+   },
+   "file_street": "acc/smartring_hand_r_back_street.png",
+   "file_gown": "acc/smartring_hand_r_back_gown.png"
   },
   {
    "item": "magnail",
@@ -2011,6 +2223,28 @@
    }
   },
   {
+   "item": "fitband",
+   "anchor": "wrist_l",
+   "view": "back",
+   "file": "acc/fitband_wrist_l_back.png",
+   "pos": [
+    59,
+    951
+   ],
+   "size": [
+    50,
+    22
+   ],
+   "shows": {
+    "street": "full",
+    "gown": "full"
+   },
+   "pos_gown": [
+    70,
+    944
+   ]
+  },
+  {
    "item": "anklet",
    "anchor": "ankle_l",
    "view": "back",
@@ -2105,6 +2339,26 @@
    "file_gown": "acc/couplering_hand_l_back_gown.png"
   },
   {
+   "item": "smartring",
+   "anchor": "hand_l",
+   "view": "back",
+   "file": "acc/smartring_hand_l_back.png",
+   "pos": [
+    91,
+    1005
+   ],
+   "size": [
+    44,
+    22
+   ],
+   "shows": {
+    "street": "part",
+    "gown": "part"
+   },
+   "file_street": "acc/smartring_hand_l_back_street.png",
+   "file_gown": "acc/smartring_hand_l_back_gown.png"
+  },
+  {
    "item": "magnail",
    "anchor": "hand_l",
    "view": "back",
@@ -2182,6 +2436,42 @@
    "anchor": "neck",
    "view": "back",
    "file": "acc/cross_neck_back.png",
+   "pos": [
+    264,
+    467
+   ],
+   "size": [
+    60,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "dogtag",
+   "anchor": "neck",
+   "view": "back",
+   "file": "acc/dogtag_neck_back.png",
+   "pos": [
+    264,
+    467
+   ],
+   "size": [
+    60,
+    22
+   ],
+   "shows": {
+    "street": "none",
+    "gown": "none"
+   }
+  },
+  {
+   "item": "pearls",
+   "anchor": "neck",
+   "view": "back",
+   "file": "acc/pearls_neck_back.png",
    "pos": [
     264,
     467

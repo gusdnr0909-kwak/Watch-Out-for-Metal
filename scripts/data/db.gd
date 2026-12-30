@@ -106,15 +106,23 @@ const SPECIAL_RATE := 1.0 / 3.0
 ## "이 캐릭터는... 일반적으로는 등장하지 않고, 사람을 죽인 징계가 9번일 때만 등장할 수 있도록 조치해줘. 얘는 붉은색 말풍선으로 무서운 말을 하고,
 ##  촬영을 눌러서 죽여야 해. 당연히 패널티 징계 없고, 이 녀석이 등장하면 음악만 없어져."
 ## "징계 9번 쌓였을 때, 다른 캐릭터들보다 확률이 많이 높아지는 거야. 무조건 나오는 게 아니라." / "얘는 방사선사가 아니라 출근 모드에서 나오게 해야할 듯?"
-## → CAST_ORDER·SPECIAL_CAST 어디에도 없음(평소 뽑기·방사선사 모드 덱에 안 섞임). 출근 모드에서 징계가 KARMA_AT 번 쌓여 있는 동안만
+## → CAST_ORDER·SPECIAL_CAST 어디에도 없음(평소 뽑기·방사선사 모드 덱에 안 섞임). 출근 모드에서 징계가 KARMA_AT 번 쌓여 있는 동안만(2026-12-30 부터는 그중 마지막 주에만)
 ##   환자마다 KARMA_CHANCE 확률로 덱을 건너뛰고 들어옴 (Game._draw_karma).
 ## "환자마다 30%로 나오고, 다시는 그 출근 모드에서는 나오지 말아야 해." (같은 날 사용자) → 한 번 나오면 그 판에서는 다시 안 나옴 (Game.s.karma_seen).
 ##   도감에는 특수 캐릭터와 같은 줄(is_special)로 오름. 근무표·매뉴얼에는 쓰지 않음(이스터에그).
 ## Claude 가 정한 것(사용자 확인 전): 이름 업보·직업 "수금원", 징계는 화면에 보이는 징계 수(퇴장 징계 포함) 기준,
 ##   처치하면 수당은 평소 한 명분(콤보도 이어짐), 몸을 눌러도 패널티 없이 무서운 말만, 오래 붙잡아도 안 나감, 이관하면 평소처럼 불필요 이관.
+## "그 괴물 있잖아? 걔는 출근 모드 기준 마지막 주 동안만 등장할 수 있음." (2026-12-30 사용자) → 근무 4주차(D16~D20 = 22~26일차)에만 나옴 (KARMA_FROM_WORKDAY).
+##   그 전에 징계가 9번이 되어도 안 나오고, 4주차가 시작될 때 아직 9번이면 그때부터 나올 수 있음.
+##   징계 9번 조건을 같이 두는 것은 Claude 해석(사용자 확인 전): "등장할 수 있음"을 기존 조건 위에 기간 제한을 더하는 말로 읽음.
 const KARMA_CAST := ["120"]
 const KARMA_AT := 9
 const KARMA_CHANCE := 0.3
+const KARMA_FROM_WORKDAY := 16
+
+## 120번 업보가 나올 수 있는 날인지 (출근 모드의 마지막 주)
+static func karma_week(day: int) -> bool:
+	return workdays_until(maxi(day, 1)) >= KARMA_FROM_WORKDAY
 const KARMA_WHY := "업보 처치"
 const KARMA_BUBBLE := "#8f1414"          # 붉은 말풍선 바탕
 const KARMA_BUBBLE_EDGE := "#2b0505"
@@ -1046,6 +1054,18 @@ const ITEMS := [
 	{"id": "tattoo_butterfly", "min_age": 19, "name": "허리의 짙은 나비 문신", "stage": 2, "layer": "under", "anchors": ["spine"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
 	{"id": "tattoo_heart", "min_age": 19, "name": "허벅지의 진한 빨간 하트 문신", "stage": 2, "layer": "under", "anchors": ["thigh"], "shape": "tattoo", "color": "#a82632", "destroy": "burn", "action": "cool"},
 	{"id": "tattoo_lotus", "min_age": 19, "name": "가슴의 짙은 연꽃 문신", "stage": 2, "layer": "under", "anchors": ["chest"], "shape": "tattoo", "color": "#25303a", "destroy": "burn", "action": "cool"},
+	## 액세서리 9종 추가 (2026-12-30 사용자: "악세서리 종류 추가하고"). 종류·이름·도안·자리·나오는 날은 Claude 가 정함(사용자 확인 전).
+	## 배터리가 든 것(이어폰·스마트 반지·활동량 밴드)은 폭발, 진주 목걸이는 알이 아니라 뒷목 잠금쇠가 금속, 비녀는 뒤로 돌려야 보임,
+	## 열쇠는 휴대폰처럼 검사복 주머니 속(환복한 뒤에만), 핫팩은 검사복 속 배·허리(돋보기)에 붙어 있고 떼는 물건.
+	{"id": "earbud", "name": "무선 이어폰", "stage": 0, "layer": "outer", "anchors": ["ear_r", "ear_l"], "shape": "device", "color": "#f2f4f5", "destroy": "explode", "action": "remove"},
+	{"id": "smartring", "min_age": 19, "name": "스마트 반지", "stage": 0, "layer": "outer", "anchors": ["hand_l", "hand_r"], "shape": "ring", "color": "#3c3f4a", "destroy": "explode", "action": "remove"},
+	{"id": "fitband", "name": "활동량 밴드", "stage": 0, "layer": "outer", "anchors": ["wrist_r", "wrist_l"], "shape": "watch", "color": "#f69eb4", "destroy": "explode", "action": "remove"},
+	{"id": "dogtag", "min_age": 19, "name": "군번줄", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "pendant", "color": "#c4cdd6", "destroy": "projectile", "action": "remove"},
+	{"id": "pearls", "min_age": 19, "male_rate": 0.08, "female_boost": 2, "name": "진주 목걸이", "stage": 0, "layer": "outer", "anchors": ["neck"], "shape": "chain", "color": "#fafaf8", "destroy": "projectile", "action": "remove"},
+	{"id": "binyeo", "min_age": 45, "male_rate": 0.04, "name": "은비녀", "stage": 1, "layer": "outer", "anchors": ["hair_back"], "shape": "pin", "color": "#c4cdd6", "destroy": "projectile", "action": "remove"},
+	{"id": "septum", "min_age": 15, "name": "코걸이", "stage": 1, "layer": "outer", "anchors": ["nose"], "shape": "stud", "color": "#dfe4e8", "destroy": "projectile", "action": "remove"},
+	{"id": "pocketkeys", "name": "검사복 주머니 속 열쇠 꾸러미", "stage": 1, "layer": "outer", "anchors": ["hip_l", "hip_r"], "shape": "chain", "color": "#eec054", "destroy": "projectile", "action": "remove", "gown_only": true},
+	{"id": "hotpack", "name": "붙이는 핫팩", "stage": 2, "layer": "under", "anchors": ["belly", "spine"], "shape": "patch", "color": "#fafaf8", "destroy": "burn", "action": "peel"},
 ]
 
 
@@ -1912,6 +1932,7 @@ const WHY := {
 	"tesla_low": "MR Conditional 조건은 시험한 장비에서만 보장됩니다. 3T 에서만 시험한 이식물은 1.5T 가 더 약하니 괜찮겠지 싶어도, 전자파 파장이 달라 리드선 끝이 오히려 더 뜨거워질 수 있습니다. 라벨에 없는 세기는 쓰지 않습니다.",
 	"impatient": "MRI 대기는 길고 환자는 지칩니다. 안전 확인은 빼먹지 않되, 한 사람을 너무 오래 세워 두지 않도록 순서를 정해 빠르게 보는 것도 실력입니다. [게임 단순화]",
 	"equip": "실제 MRI 사망 사고의 주범은 환자 몸의 금속보다 같이 들어온 장비입니다. 철제 산소통·휠체어·링거 폴대는 문턱을 넘는 순간 자석 쪽으로 날아갑니다(미사일 효과). 검사실에는 MR 표시가 붙은 비자성 장비만 들입니다.",
+	"hotpack": "붙이는 핫팩 속에는 쇳가루가 들어 있습니다(쇳가루가 녹슬면서 열이 남). 쇳가루는 자석에 끌리고 영상을 일그러뜨리며, 촬영 중에 더 뜨거워져 화상을 입힐 수 있습니다. 옷 속에 붙여 두고 잊기 쉬우니 검사 전에 꼭 물어보고 뗍니다.",
 	"touch": "환자 몸에 손을 대기 전에는 무엇을 왜 하는지 먼저 설명하고 동의를 구합니다. 금속 확인도 마찬가지입니다.",
 }
 const WHY_BY_NAME := {
@@ -1930,7 +1951,8 @@ const WHY_BY_NAME := {
 	"철제 산소통을 그대로 들임": "equip", "철제 휠체어를 그대로 들임": "equip", "철제 링거 폴대를 그대로 들임": "equip",
 }
 const WHY_BY_ID := {"magbracelet": "magnet", "magnail": "magnet", "magtherapy": "magnet", "maglash": "magnet", "cgm": "sensor",
-	"insulinpump": "sensor", "ecgpad": "ecg", "motion": "patch"}
+	"insulinpump": "sensor", "ecgpad": "ecg", "motion": "patch",
+	"smartring": "device", "pearls": "collar", "pocketkeys": "pocket", "hotpack": "hotpack"}
 const WHY_BY_SHAPE := {"watch": "device", "device": "device", "phone": "device", "glasses": "glasses", "headband": "hairpin", "clip": "hairpin",
 	"pin": "hairpin", "lashes": "magnet", "tattoo": "tattoo", "patch": "patch"}
 

@@ -518,6 +518,8 @@ func _draw_karma(seed_value: int) -> String:
 	if tag == "":
 		return ""
 	var day := int(s.get("day", 1))
+	if not DB.karma_week(day):
+		return ""          # 마지막 주(근무 4주차)에만 나올 수 있음 (2026-12-30 사용자)
 	var recent: Array = s.get("recent_chars", [])
 	if int(s.get("today_day", 0)) != day:
 		s["today_chars"] = {}

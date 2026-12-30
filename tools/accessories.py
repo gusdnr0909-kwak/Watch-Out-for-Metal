@@ -368,14 +368,19 @@ def heart_earring(view):
 # ================================================================ 손
 
 def ring(kind, finger_w):
-    """반지: 손가락 하나를 두른 띠 (손가락 폭 + 외곽선). ring = 금 + 붉은 알(넓으면 두 칸: 밝은 면과 어두운 면), couplering = 은 민무늬."""
+    """반지: 손가락 하나를 두른 띠 (손가락 폭 + 외곽선). ring = 금 + 붉은 알(넓으면 두 칸: 밝은 면과 어두운 면), couplering = 은 민무늬, smartring = 검정 띠 + 청록 불빛."""
     p = Pix()
     w = max(3, min(6, int(round(finger_w + 1.4))))
-    hi, mid, lo = ("Y", "G", "g") if kind == "ring" else ("H", "S", "s")
+    hi, mid, lo = ("Y", "G", "g") if kind == "ring" else (("h", "B", "b") if kind == "smartring" else ("H", "S", "s"))
     for x in range(w):
         p.set(x, 0, hi if x < w - 1 else mid)
         p.set(x, 1, mid if x < w - 1 else lo)
-    if kind == "ring":
+    if kind == "smartring":
+        # 스마트 반지: 무광 검정 티타늄 띠, 안쪽 센서의 청록 불빛 한 점
+        c = w // 2
+        p.set(c, 1, "C", False)
+        p.set(0, 0, "S", False)
+    elif kind == "ring":
         c = w // 2
         p.set(c, -1, "R")
         p.set(c, 0, "r", False)
@@ -401,9 +406,23 @@ def nails(hand_w, view):
 # ================================================================ 목
 
 def necklace(neck_w, pendant, view):
-    """목걸이: 목 양옆에서 쇄골 가운데로 늘어지는 사슬. pendant = none / cross."""
+    """목걸이: 목 양옆에서 쇄골 가운데로 늘어지는 사슬. pendant = none / cross / dogtag(군번줄: 은 구슬 줄 + 인식표 두 장) / pearls(진주 알, 뒷목에 금 잠금쇠)."""
     p = Pix()
-    hi, mid, lo = ("Y", "G", "o") if pendant != "cross" else ("H", "S", "D")
+    hi, mid, lo = ("Y", "G", "o") if pendant not in ("cross", "dogtag", "pearls") else (("W", "E", "s") if pendant == "pearls" else ("H", "S", "D"))
+    if view == "back" and pendant == "pearls":
+        # 진주 목걸이 뒷목: 알 사이 한가운데에 금 잠금쇠 (금속은 여기)
+        w = int(round(neck_w * 0.9))
+        cx = int(round((w - 1) / 2.0))
+        for x in range(w):
+            e = abs(x - (w - 1) / 2.0) / max(1.0, (w - 1) / 2.0)
+            y = round(-1.6 * e * e)
+            p.set(x, y, "W" if x % 2 == 0 else "E", False)
+            p.set(x, y + 1, "s" if x % 2 == 0 else "S", False)
+        p.rect(cx - 1, 0, cx + 1, 1, "G")
+        p.set(cx - 1, 0, "Y")
+        p.set(cx, 0, "Y")
+        p.set(cx + 1, 1, "g")
+        return p, ((w - 1) / 2.0, 0)
     if view == "back":
         w = int(round(neck_w * 0.9))
         for x in range(w):
@@ -422,7 +441,7 @@ def necklace(neck_w, pendant, view):
         pts.append((x, int(round(depth * (1 - e * e)))))
     for i, (x, y) in enumerate(pts):
         p.set(x, y, mid if i % 2 == 0 else hi, False)
-        p.set(x, y + 1, lo, False)
+        p.set(x, y + 1, lo if pendant != "pearls" or i % 2 == 0 else "S", False)
         if i > 0:
             px_, py_ = pts[i - 1]
             for yy in range(min(y, py_) + 1, max(y, py_)):
@@ -433,6 +452,23 @@ def necklace(neck_w, pendant, view):
         p.rect(-1, by + 2, 1, by + 2, "S")
         p.set(0, by + 1, "H")
         p.set(-1, by + 2, "H")
+    elif pendant == "dogtag":
+        # 군번줄: 겹쳐 늘어진 인식표 두 장 (뒤 장은 어둡게), 위쪽 줄 구멍과 찍힌 글자 줄
+        p.rect(1, by + 2, 3, by + 7, "s")
+        p.rect(3, by + 3, 3, by + 7, "D")
+        p.rect(1, by + 7, 3, by + 7, "D")
+        p.rect(-2, by + 1, 1, by + 6, "H")
+        p.rect(1, by + 1, 1, by + 6, "S")
+        p.rect(-2, by + 6, 1, by + 6, "s")
+        p.set(-2, by + 1, "W")
+        p.set(-1, by + 1, "W")
+        p.set(0, by + 2, "d", False)            # 줄 구멍
+        p.rect(-1, by + 4, 0, by + 4, "s", False)
+        p.set(-1, by + 5, "s", False)
+    elif pendant == "pearls":
+        # 한가운데의 큰 알
+        p.set(0, by, "W", False)
+        p.set(0, by + 1, "S", False)
     else:
         # 금테를 두른 청록 물방울 보석
         p.set(0, by, "g")
@@ -911,6 +947,110 @@ def phone():
     p.rect(-2, 7, 8, 7, "K", False)
     p.rect(-2, 8, 8, 9, (150, 196, 190, 255), False)
     return p, (3, 6)
+
+
+# ================================================================ 2026-12-30 추가 (사용자: "악세서리 종류 추가") — 도안·이름·자리는 Claude
+
+def earbud(view, side_out):
+    """무선 이어폰: 귓구멍에 꽂힌 흰 머리에서 아래로 내려온 짧은 기둥. side_out = 바깥쪽이 +1(화면 오른쪽) / -1."""
+    p = Pix()
+    s = side_out
+    p.set(0, 0, "W")
+    p.set(s, 0, "E")
+    p.set(0, 1, "E")
+    p.set(s, 1, "e")
+    p.set(s, 1, "s", False)          # 스피커 망
+    p.set(0, 2, "W")
+    p.set(0, 3, "E")
+    p.set(0, 4, "e")
+    return p, (s * 0.5, 0.5)
+
+
+def fitband(w, view):
+    """활동량 밴드: 얇은 분홍 고무 띠에 길쭉한 검은 화면 (스마트워치보다 가늘고 작음)."""
+    p = Pix()
+    for x, e in _band_cols(w):
+        p.set(x, 0, "I" if e < 0.6 else "i")
+        p.set(x, 1, "i")
+    cx = (w - 1) / 2.0
+    if view == "front":
+        x0 = int(round(cx - 2.5))
+        p.rect(x0, -1, x0 + 5, 2, "b")
+        p.rect(x0 + 1, 0, x0 + 4, 1, "n", False)
+        p.set(x0 + 1, 0, "C", False)      # 걸음 수 숫자 느낌
+        p.set(x0 + 2, 0, "c", False)
+        p.set(x0 + 1, 1, "c", False)
+        p.set(x0 + 4, 1, "R", False)      # 심박 불빛
+        p.set(x0, -1, "h")
+    else:
+        p.set(cx, 0, "H")                 # 똑딱 잠금
+        p.set(cx, 1, "s")
+        for x in (int(cx) - 2, int(cx) + 2):
+            if 0 <= x < w:
+                p.set(x, 0, "i", False)
+    return p, (cx, 0.5)
+
+
+def binyeo():
+    """은비녀: 쪽 진 머리를 비스듬히 가로지르는 은 막대, 머리에는 금 장식과 붉은 산호 알."""
+    p = Pix()
+    _rows(p, [
+        ".YG............",
+        "YRrGHHH........",
+        "GrRgSSsHHHH....",
+        ".Gg....sssSHHHS",
+        "...........ssss",
+    ])
+    p.set(1, 1, "I", False)
+    return p, (7, 2)
+
+
+def septum():
+    """코걸이: 코 가운데(비중격)에 건 은 말굽 고리, 양 끝에 작은 구슬."""
+    p = Pix()
+    p.set(-1, 0, "W", False)
+    p.set(1, 0, "H", False)
+    p.set(-1, 1, "S", False)
+    p.set(1, 1, "D", False)
+    p.set(0, 2, "D", False)
+    return p, (0, 0)
+
+
+def pocket_keys():
+    """검사복 주머니에 넣은 열쇠 꾸러미: 은 고리 윗부분이 주머니 위로 나오고, 금빛 열쇠 하나가 주머니 밖으로 늘어짐."""
+    p = Pix()
+    # 고리 (아래 절반은 주머니 속)
+    _rows(p, [
+        "..SHS",
+        ".H...s",
+        ".S...s",
+    ])
+    # 주머니 선과 검사복 천
+    p.rect(-2, 3, 10, 3, "K", False)
+    p.rect(-2, 4, 10, 5, (150, 196, 190, 255), False)
+    # 고리에 걸려 밖으로 늘어진 열쇠: 구멍 뚫린 둥근 손잡이, 자루, 이 두 개
+    for (x, y, c) in ((6, 2, "Y"), (5, 3, "Y"), (7, 3, "G"), (6, 4, "G"), (6, 5, "G"), (6, 6, "G"), (7, 6, "g"), (6, 7, "G"), (6, 8, "G"), (7, 8, "g"), (6, 9, "g")):
+        p.set(x, y, c)
+    p.set(6, 3, "o", False)
+    return p, (4, 2)
+
+
+def hotpack():
+    """붙이는 핫팩: 흰 부직포 주머니에 빨간 불꽃 그림과 인쇄 줄. 속에 든 것은 쇳가루."""
+    p = Pix()
+    _rows(p, [
+        ".EEEEEE.",
+        "EWWEEEEe",
+        "EWEERREe",
+        "EEERRrEe",
+        "EERGRrEe",
+        "EERYGrEe",
+        "EEErrEEe",
+        "EqqqqqEe",
+        "EEqqqEee",
+        ".eeeeee.",
+    ])
+    return p, (3.5, 4.5)
 
 
 def tattoo(w, h_, seed):
@@ -1542,13 +1682,14 @@ FIT = {
     "tattoo_arm": "paint", "tattoo_back": "paint",
     "tattoo_tribal": "paint", "tattoo_swallow": "paint", "tattoo_snake": "paint", "tattoo_rose": "paint",
     "tattoo_dagger": "paint", "tattoo_butterfly": "paint", "tattoo_heart": "paint", "tattoo_lotus": "paint",
-    "bobbypin": "hair", "snapclip": "hair", "hairclaw": "hair", "pearlpin": "hair",
+    "bobbypin": "hair", "snapclip": "hair", "hairclaw": "hair", "pearlpin": "hair", "binyeo": "hair",
+    "hotpack": "skin",
     "choker": "on_skin",     # 목에 딱 붙는 띠: 긴 머리가 뒷목을 덮으면 뒤쪽은 비움
     "magnail": "nail",       # 손끝 살 위로 조금만 밀어 올림 (손이 주먹·뾰족한 모양이어도 허공에 뜨지 않게)
 }
 FIT_MIN_ITEM = {"ecgpad": 0.4, "motion": 0.5}          # 여러 조각이거나 자리가 좁은 물건은 기준을 낮춤
 # on_skin = 밀지는 않지만 살이 드러난 곳이어야 함 (뒷목 목걸이·귀 뒤 물건이 긴 머리 위에 뜨지 않게)
-FIT_BACK = {"necklace": "on_skin", "cross": "on_skin",
+FIT_BACK = {"necklace": "on_skin", "cross": "on_skin", "dogtag": "on_skin", "pearls": "on_skin", "earbud": "near_skin",
             # near_skin = 뒷모습의 귀 물건: 귀(살)가 바로 곁에 드러나 있어야 함. 긴 머리가 귀를 덮은 뒷모습에서는 머리카락 위에 떠 보여서
             # 그 면에는 안 만듦 (앞에서는 그대로 보임, 2026-12-13 점검)
             "earring": "near_skin", "earring_drop": "near_skin", "earring_chandelier": "near_skin", "earring_heart": "near_skin",
@@ -1620,14 +1761,14 @@ def specs(lms, P):
             out_dir = 1 if L["wrist_" + s][0] > cx else -1
             ww = max(2, int(round(_wd(L, "wrist_w_" + s, P, 9))))
             for item, fn in (("watch", watch), ("smartwatch", smartwatch), ("bracelet", bracelet), ("rosary", rosary), ("medalert", medalert),
-                             ("bangle", bangle), ("magbracelet", magbracelet)):
+                             ("bangle", bangle), ("magbracelet", magbracelet), ("fitband", fitband)):
                 add(item, "wrist_" + s, view, fn(ww, view))
             aw = max(2, int(round(_wd(L, "ankle_w_" + s, P, 12))))
             add("anklet", "ankle_" + s, view, anklet(aw, view), outline=False)
             add("anklet_charm", "ankle_" + s, view, anklet_charm(aw, view), outline=False)
             add("anklet_double", "ankle_" + s, view, anklet_double(aw, view), outline=False)
             fgw = _wd(L, "finger_w_" + s, P, 3)
-            for item in ("ring", "couplering"):
+            for item in ("ring", "couplering", "smartring"):
                 add(item, "hand_" + s, view, ring(item, fgw), at="finger_" + s)
             nlw = _wd(L, "nail_w_" + s, P, 5)
             add("magnail", "hand_" + s, view, nails(nlw, view), at="nail_" + s, dy=0.3, outline=False)
@@ -1636,6 +1777,7 @@ def specs(lms, P):
             add("earring_chandelier", "ear_" + s, view, chandelier_earring(view), dx=out_dir * 0.3, dy=0.5)
             add("earring_heart", "ear_" + s, view, heart_earring(view), dx=out_dir * 0.3, dy=0.5)
             add("earcuff", "ear_" + s, view, earcuff(), dx=out_dir * 0.4, dy=-3.5)
+            add("earbud", "ear_" + s, view, earbud(view, out_dir), dx=-out_dir * 0.3, dy=-2.5)
             add("cartilage", "ear_" + s, view, cartilage(), dx=out_dir * 0.2, dy=-4.5)
             add("hearingaid", "ear_back_" + s, view, hearing_aid(view, out_dir), dx=out_dir * (0.4 if view == "front" else 1.6), dy=-1.0 if view == "front" else 1.0)
             add("bobbypin", "hair_side_" + s, view, bobbypin(), outline=False)
@@ -1648,6 +1790,7 @@ def specs(lms, P):
                 uw = _wd(L, "arm_upper_w_" + s, P, 7)
                 add("nicotine", "arm_upper_" + s, view, patch_square(max(3, min(6, int(uw - 0.6)))))
                 add("pocketphone", "hip_" + s, view, phone(), outline=True)
+                add("pocketkeys", "hip_" + s, view, pocket_keys(), outline=True)
             uw2 = _wd(L, "arm_upper_w_" + s, P, 7)
             add("tattoo_tribal", "arm_upper_" + s, view, tribal(max(5, int(uw2 * 0.92)), 0 if s == "r" else 3), dy=-1.5, outline=False)
             if view == "back":
@@ -1667,13 +1810,18 @@ def specs(lms, P):
                 add("glasses_" + gs, "face", view, glasses_style(eye_dist, eye_w, eye_h, face_w, gs), at="eyes", outline=False)
             add("maglash", "eyes", view, lashes(eye_dist, eye_w, eye_h), outline=False)
             add("nosepierce", "nose", view, nose_stud(), outline=False)
+            # 코걸이는 콧방울이 아니라 코 한가운데 아래 (코 기준점은 얼굴 폭의 4.5% 만큼 옆에 찍혀 있음)
+            add("septum", "nose", view, septum(), dx=-face_w * 0.045, dy=0.4, outline=False)
             add("browpierce", "brow", view, stud_pair(), outline=False)
             add("lippierce", "lip", view, lip_ring(), dx=2.0, dy=1.0, outline=False)
             nw = _wd(L, "neck_w", P, 11)
             add("necklace", "neck", view, necklace(nw, "none", view), dy=1.0, outline=False)
             add("choker", "neck", view, choker(nw * 0.82, view), at="neck_mid", outline=False)
             add("cross", "neck", view, necklace(nw, "cross", view), dy=1.0, outline=False)
+            add("dogtag", "neck", view, necklace(nw, "dogtag", view), dy=1.0, outline=False)
+            add("pearls", "neck", view, necklace(nw, "pearls", view), dy=1.0, outline=False)
             add("navelpierce", "belly", view, navel_pierce())
+            add("hotpack", "belly", view, hotpack(), dy=-7.5)        # 배꼽 위 명치 아래
             add("insulinpump", "belly", view, insulin_pump(), dx=-12, dy=3)
             sw = abs(L["shoulder_l"][0] - L["shoulder_r"][0]) / P
             spread = min(sw * 0.17, 15.0)
@@ -1691,7 +1839,11 @@ def specs(lms, P):
             add("necklace", "neck", view, necklace(nw, "none", view), dy=0.5, outline=False)
             add("choker", "neck", view, choker(nw * 0.82, view), at="neck_mid", outline=False)
             add("cross", "neck", view, necklace(nw, "cross", view), dy=0.5, outline=False)
+            add("dogtag", "neck", view, necklace(nw, "dogtag", view), dy=0.5, outline=False)
+            add("pearls", "neck", view, necklace(nw, "pearls", view), dy=0.5, outline=False)
             add("hairclaw", "hair_back", view, hairclaw())
+            add("binyeo", "hair_back", view, binyeo())
+            add("hotpack", "spine", view, hotpack(), dy=1.0)         # 허리
             add("fentanyl", "back_upper", view, patch_rect(), dx=-9)
             add("magtherapy", "back_upper", view, mag_discs(), dy=-7)
             add("tattoo_back", "back_upper", view, wings(), dy=-2, outline=False)
@@ -1742,7 +1894,7 @@ def specs(lms, P):
 OFF_BODY_WARN = {"earring": 0.7, "hearingaid": 0.6, "earcuff": 0.6, "cartilage": 0.6, "headband": 0.5,
                  "watch": 0.5, "smartwatch": 0.5, "bracelet": 0.5, "rosary": 0.5, "medalert": 0.5, "anklet": 0.5,
                  "bangle": 0.5, "magbracelet": 0.5, "anklet_charm": 0.5, "anklet_double": 0.5, "earring_drop": 0.7,
-                 "earring_chandelier": 0.9, "earring_heart": 0.9}
+                 "earring_chandelier": 0.9, "earring_heart": 0.9, "earbud": 0.6, "fitband": 0.5}
 
 
 # 원래 몸 밖으로 늘어지는 물건: 옷 입은 그림에서 허공에 있어도 정상
@@ -1760,7 +1912,7 @@ TIDY_BELOW = {"skin": 0.8, "hair": 0.8}
 # 옷 입은 그림에서 손·팔 자세가 달라 허공에 뜨면: 그 옷 그림에서 손을 다시 찾아 그 자리에 따로 맞춤 (pos_<옷>)
 REFIT_SCALES = (1.0, 0.85, 0.72)
 # ---- 2026-12-13 전수 점검에서 고친 것들
-BANDS = ("watch", "smartwatch", "bracelet", "rosary", "medalert", "bangle", "magbracelet", "anklet", "anklet_charm", "anklet_double")
+BANDS = ("watch", "smartwatch", "bracelet", "rosary", "medalert", "bangle", "magbracelet", "fitband", "anklet", "anklet_charm", "anklet_double")
 # 손목·발목 띠는 원래 팔다리 폭에 꼭 맞게 그려짐(신체 그림에서는 거의 100% 몸 위). 옷 그림에서 이만큼 넘게 허공이면 자세가 다른 것
 BAND_AIR_MAX = 0.40
 # 옷 그림에서 허공에 나간 비율이 신체 그림보다 이만큼 넘게 늘면(팔이 한두 칸 옆에 그려짐) 그 옷 그림에 맞춰 살짝 옮겨 봄
@@ -1768,7 +1920,7 @@ NUDGE_AIR = 0.10
 # 모자·마스크·후드: 턱 위에서 살이던 곳이 살이 아니게 되거나 머리카락이던 곳이 머리카락 색이 아니게 된 곳. 물건 자리의 이만큼이 그러면 그 옷에서는 가려진 것으로 침
 HEAD_CHANGED = 0.40
 LIMB_ANCHORS = ("wrist_", "hand_", "ankle_", "forearm_", "arm_upper_", "calf_")
-SKIN_ITEMS = ("ring", "couplering", "magnail", "earcuff", "cartilage", "hearingaid", "motion")   # 옷 그림에서도 살 위에 있어야 하는 물건
+SKIN_ITEMS = ("ring", "couplering", "smartring", "magnail", "earcuff", "earbud", "cartilage", "hearingaid", "motion")   # 옷 그림에서도 살 위에 있어야 하는 물건
 LIMB_KEYS = ("wrist_", "hand_", "finger_", "nail_")
 
 
@@ -1845,7 +1997,8 @@ def face_shift(body, outfit, L, P):
 
 
 # 붙였다 떼는 물건: 털 위에 붙어 있었다면 떼면서 털이 같이 뽑힘 (109번, build_all 의 bald)
-PEEL_ITEMS = ("nicotine", "fentanyl", "motion", "cgm", "insulinpump", "ecgpad", "magtherapy")
+PEEL_ITEMS = ("nicotine", "fentanyl", "motion", "cgm", "insulinpump", "ecgpad", "magtherapy", "hotpack")
+POCKET_ITEMS = ("pocketphone", "pocketkeys")            # 검사복 주머니에만 있는 물건: 일상복에서는 안 보임
 
 
 def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=None, suffix="", skip=None, clear=True, lens=None, bald=None):
@@ -2093,7 +2246,7 @@ def build_all(out_dir, lms, P, imgs, covers, overrides=None, skin_fn=None, olms=
             note = (note + " 돋보기 전용").strip()
             stats["lens_only"] = stats.get("lens_only", 0) + 1
         for outfit in (() if only_lens else ("street", "gown")):
-            if item == "pocketphone":
+            if item in POCKET_ITEMS:
                 entry["shows"][outfit] = "full" if outfit == "gown" else "none"
                 continue
             if head_item:
@@ -2254,11 +2407,14 @@ def contact_sheet(path, P=6):
         ("navel", navel_pierce()), ("nicotine", patch_square(6)), ("fentanyl", patch_rect()), ("cgm", cgm()), ("pump", insulin_pump()),
         ("ecg", ecg_pads(9)), ("magnet", mag_discs()), ("phone", phone()), ("tattoo arm", sleeve(7, 7)), ("tattoo back", wings()), ("tribal", tribal(11)), ("swallow", swallows(40)), ("snake", snake()), ("rose", rose()),
         ("dagger", dagger()), ("butterfly", butterfly()), ("heart tat", heart_banner()), ("lotus", lotus()), ("denture", denture()),
+        ("earbud", earbud("front", 1)), ("smartring", ring("smartring", 9)), ("fitband", fitband(10, "front")), ("fitband B", fitband(10, "back")),
+        ("dogtag", necklace(11, "dogtag", "front")), ("pearls", necklace(11, "pearls", "front")), ("pearls B", necklace(11, "pearls", "back")),
+        ("binyeo", binyeo()), ("septum", septum()), ("keys", pocket_keys()), ("hotpack", hotpack()),
     ]
     from PIL import ImageDraw
     tiles = []
     for name, (pz, _) in items:
-        im, _o = pz.render(P, name not in ("tattoo arm", "tattoo back", "tribal", "swallow", "snake", "rose", "dagger", "butterfly", "heart tat", "lotus", "glasses", "round", "horn", "aviator", "choker", "lashes", "necklace", "cross", "neck B", "anklet", "bobby"))
+        im, _o = pz.render(P, name not in ("tattoo arm", "tattoo back", "tribal", "swallow", "snake", "rose", "dagger", "butterfly", "heart tat", "lotus", "glasses", "round", "horn", "aviator", "choker", "lashes", "necklace", "cross", "neck B", "anklet", "bobby", "dogtag", "pearls", "pearls B", "septum"))
         t = Image.new("RGBA", (max(im.width + 16, 110), im.height + 30), (250, 205, 178, 255))
         t.alpha_composite(im, ((t.width - im.width) // 2, 8))
         ImageDraw.Draw(t).text((4, t.height - 14), name, fill=(40, 30, 30, 255))
